@@ -1,0 +1,146 @@
+/**
+ * @file card_body.hh
+ * @brief The word card's body, drawn from plain data (spec 031 T016,
+ *        contracts/drawing-seams.md).
+ *
+ * The real card (word_info_window.cc) gathers what it shows from the live
+ * lookup - the snippet processor's snapshot, KANJIDIC, UniDic's accents,
+ * the analyzer, the lookup log, Anki, the voice - into a View, and hands
+ * the actions back through a Sink. The tour builds its View from the mock
+ * set and its Sink raises pretend-screen events. Both draw here, so the
+ * pretend card is the real one (FR-005).
+ *
+ * Pure drawing: nothing here looks anything up, writes a setting, speaks
+ * or changes a mode (tools/check_tour_isolation.py).
+ */
+
+#pragma once
+
+#include "nihongo/kanji_strokes.hh"
+#include "word_card_model.hh"
+#include "word_examples.hh"
+
+#include <cstdint>
+#include <ctime>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace KaiwaUI::Card
+{
+
+enum class Page
+{
+    Word,
+    Kanji,
+    Examples,
+};
+
+/// One character of the word with its KANJIDIC facts (#338).
+struct KanjiRow
+{
+    uint32_t cp = 0;
+    std::string kun;
+    std::string on;
+    std::string meanings;
+    uint32_t strokeCount = 0;
+    /// Its stroke paths, valid for the frame; null or empty draws the
+    /// character large instead.
+    const std::vector<Nihongo::KanjiStroke> *strokes = nullptr;
+};
+
+/// One dictionary entry, as the Word and Examples pages show it.
+struct Entry
+{
+    uint32_t id = 0;
+    std::string surface;
+    std::vector<std::string> kanji;
+    std::vector<std::string> readings;
+    std::vector<std::string> meanings;
+    std::vector<ExampleSentence> examples;
+};
+
+enum class Voices
+{
+    /// Not known yet: Hear it is not drawn.
+    Unknown,
+    Present,
+    Absent,
+};
+
+struct View
+{
+    /// What was looked up. The per-word state resets when it changes.
+    std::string snippet;
+    /// The lookup is still in flight.
+    bool loading = false;
+    /// The dictionary has an entry for it.
+    bool hasEntry = false;
+    WordCardModel header;
+    /// UniDic accent types of the dictionary form.
+    std::vector<int> accents;
+    /// How often the word was looked up, and since when (#368).
+    int lookups = 0;
+    std::time_t firstSeen = 0;
+    std::vector<Entry> entries;
+    std::vector<KanjiRow> kanji;
+
+    /// The action row (spec 022 US3), and what the last Save said.
+    std::vector<CardAction> actions;
+    bool saving = false;
+    bool saved = false;
+    std::string saveMessage;
+    Voices voices = Voices::Unknown;
+    /// "Computer voice (Haruka)": what Hear it speaks with.
+    std::string voiceLabel;
+    /// Hear it is speaking now: the button says so.
+    bool speaking = false;
+};
+
+/// What the card asks its owner to do. Any may be empty.
+struct Sink
+{
+    /// A related word or an example's word was clicked: open its card.
+    std::function<void(const std::string &word)> openWord;
+    std::function<void()> save;
+    std::function<void()> hear;
+    /// No Japanese voice: the setup helper was asked for. Called where the
+    /// popup it opens is drawn, so ImGui::OpenPopup finds it.
+    std::function<void()> setupVoice;
+    /// Draws the voice-setup popup, every frame, at its place in the row.
+    std::function<void()> voicePopup;
+    /// The relationships panel was opened: its contents, one query a press.
+    std::function<RelationshipsView()> relationships;
+
+    /// For the tour (spec 031 T026): a page was opened, the pitch line or a
+    /// stroke diagram is pointed at.
+    std::function<void(Page)> pageOpened;
+    std::function<void()> pitchPointed;
+    std::function<void()> strokesPointed;
+};
+
+enum class Panel
+{
+    None,
+    Grammar,
+    Relationships,
+};
+
+/// One card's state between frames; the real card keeps one, the tour its own.
+struct State
+{
+    /// The snippet the per-word state belongs to.
+    std::string stateFor;
+    Page page = Page::Word;
+    /// The Word page's entry pager (#338 Q3).
+    int entry = 0;
+    /// The header's measured height, reused the next frame.
+    float headerHeight = 150.0f;
+    Panel panel = Panel::None;
+    RelationshipsView relations;
+};
+
+/// The card from its header down, into the current ImGui window, filling it.
+void drawBody(const View &view, State &state, const Sink &sink);
+
+} // namespace KaiwaUI::Card

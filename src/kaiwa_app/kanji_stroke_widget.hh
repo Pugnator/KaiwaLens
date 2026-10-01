@@ -10,12 +10,17 @@
 #pragma once
 
 #include "imgui.h"
+#include "nihongo/kanji_strokes.hh"
 
 #include <cstdint>
 #include <vector>
 
 namespace KaiwaUI
 {
+
+/// The corpus's strokes for @p codepoint, cached; empty when it has none
+/// (yet). The reference stays valid while the program runs.
+const std::vector<Nihongo::KanjiStroke> &kanjiStrokesFor(uint32_t codepoint);
 
 /**
  * @brief Draw one kanji's strokes at the current cursor position.

@@ -32,7 +32,19 @@ TOUR_DIR = "src/kaiwa_app/tour"
 
 # The real screens' drawing, split from their live sources so the tour can
 # draw with it (T012-T016). Each must keep the same rule.
-SHARED_DRAWING: list[str] = []
+SHARED_DRAWING: list[str] = [
+    "src/kaiwa_app/card_body.hh",
+    "src/kaiwa_app/card_body.cc",
+    "src/kaiwa_app/card_pitch.hh",
+    "src/kaiwa_app/card_pitch.cc",
+    "src/kaiwa_app/kanji_stroke_draw.hh",
+    "src/kaiwa_app/kanji_stroke_draw.cc",
+    "src/kaiwa_app/popup_draw.hh",
+    "src/kaiwa_app/popup_draw.cc",
+    "src/kaiwa_app/reading_strip_window.hh",
+    "src/kaiwa_app/reading_strip_window.cc",
+    "src/kaiwa_app/word_examples.hh",
+]
 
 # Headers through which something live is reached. A pattern matches the
 # include's path; the reason is what the finding says.

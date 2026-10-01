@@ -149,6 +149,7 @@ set(CPPSRC
   kanji_stroke_widget.cc
   kanji_stroke_draw.cc
   card_pitch.cc
+  card_body.cc
   word_card_model.cc
   word_relationships.cc
   flashcard_save.cc
@@ -290,6 +291,7 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   kanji_stroke_widget.cc
   kanji_stroke_draw.cc
   card_pitch.cc
+  card_body.cc
   kaiwa_snippet.cc
   jtext/jtext_layout.cc
   jtext/font_tables.cc

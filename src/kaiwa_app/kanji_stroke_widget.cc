@@ -82,6 +82,11 @@ const std::vector<Nihongo::KanjiStroke> &strokesFor(uint32_t codepoint)
 
 } // namespace
 
+const std::vector<Nihongo::KanjiStroke> &kanjiStrokesFor(uint32_t codepoint)
+{
+    return strokesFor(codepoint);
+}
+
 bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder)
 {
     return drawKanjiStrokes(strokesFor(codepoint), size, showOrder);

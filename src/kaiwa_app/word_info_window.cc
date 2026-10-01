@@ -23,7 +23,7 @@
 #include "speech.hh"
 #include <nihongo/voice_setup.hh>
 #include "kanji_stroke_widget.hh"
-#include "card_pitch.hh"
+#include "card_body.hh"
 #include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/constructions.hh"
 #include "nihongo/grammar/word_analyzer.hh"
@@ -113,107 +113,6 @@ static void ensureKanjiRows(const std::string &snippet, const SnippetInfo &info)
     }
 }
 
-/// Draw one word as ruby over its base text (#289, section 3), through the one
-/// Japanese text widget (spec 025 US1). @p id scopes the word's item.
-void drawFuriganaSegments(const std::vector<Nihongo::FuriganaSegment> &segments, const char *id)
-{
-    if (segments.empty())
-    {
-        return;
-    }
-    // Through the one widget (spec 025 US1): a single word whose ruby is
-    // already aligned. The alignment is decided in core; this only draws.
-    JText::Token token;
-    for (const auto &segment : segments)
-    {
-        token.text += segment.text;
-    }
-    token.rubySegments = segments;
-    JText::Request request;
-    request.tokens.push_back(std::move(token));
-    request.fontSize = ImGui::GetFontSize();
-    request.rubyScale = 0.5f;
-    request.lineGap = 1.0f;
-    const JText::Layout layout = JText::layout(request, JText::measureWithCurrentFont());
-    JText::draw(id, layout, request.tokens);
-}
-
-/// Ruby for the dictionary form: 食べる over たべる.
-void drawFuriganaRun(const std::string &surface, const std::string &reading)
-{
-    drawFuriganaSegments(Nihongo::distributeFurigana(surface, reading), "head");
-}
-
-/// One example sentence: its words coloured, each a way into its own card -
-/// the treatment the popups give a captured line, asked for on the card
-/// (field report, 2026-09-25). Words the dictionary could not place stay
-/// in ink and do nothing. Wrapping is by word, since each word is its own
-/// item. @p openWord receives the word clicked, if any.
-void drawExampleSentence(const ExampleSentence &example, std::size_t exampleIndex, std::string &openWord)
-{
-    RECORD_CALL();
-    const std::string number =
-        ui::fill("card.numbered", {{"index", ui::number(static_cast<long long>(exampleIndex))}, {"text", ""}});
-    if (example.tokens.empty())
-    {
-        ImGui::TextWrapped("%s", (number + example.japanese).c_str());
-    }
-    else
-    {
-        ImGui::TextUnformatted(number.c_str());
-        ImGui::SameLine(0.0f, 0.0f);
-        // The widget (spec 025 US1): every placed word an item, in five
-        // cycled hues so neighbours differ, wrapped between words.
-        JText::Request request;
-        std::vector<std::size_t> source; // widget token -> example token
-        int hue = 0;
-        for (std::size_t i = 0; i < example.tokens.size(); ++i)
-        {
-            const auto &token = example.tokens[i];
-            if (token.text.find('\n') != std::string::npos)
-            {
-                // The corpus's own line break; the card wraps for itself.
-                continue;
-            }
-            JText::Token word;
-            word.text = token.text;
-            word.actionable = token.lookup;
-            word.role = token.lookup
-                            ? static_cast<JText::ColourRole>(static_cast<int>(JText::ColourRole::ExampleWord0) +
-                                                             (hue++ % KaiwaPalette::kExampleWords))
-                            : JText::ColourRole::Ink;
-            request.tokens.push_back(std::move(word));
-            source.push_back(i);
-        }
-        request.fontSize = ImGui::GetFontSize();
-        request.wrap = ImGui::GetContentRegionAvail().x;
-        const JText::Layout layout = JText::layout(request, JText::measureWithCurrentFont());
-        ImGui::PushID(static_cast<int>(exampleIndex));
-        const JText::Interaction seen = JText::draw("ex", layout, request.tokens);
-        ImGui::PopID();
-        if (seen.hovered >= 0 && static_cast<std::size_t>(seen.hovered) < source.size())
-        {
-            const auto &token = example.tokens[source[static_cast<std::size_t>(seen.hovered)]];
-            const bool kana = token.reading.empty() || token.reading == token.word;
-            ImGui::SetTooltip(
-                "%s",
-                kana ? ui::fill("card.example.kana_word", {{"word", token.word}, {"meaning", token.meaning}}).c_str()
-                     : ui::fill("card.example.word",
-                                {{"word", token.word}, {"reading", token.reading}, {"meaning", token.meaning}})
-                           .c_str());
-        }
-        if (seen.clicked >= 0 && static_cast<std::size_t>(seen.clicked) < source.size())
-        {
-            openWord = example.tokens[source[static_cast<std::size_t>(seen.clicked)]].text;
-        }
-    }
-    if (!example.translation.empty())
-    {
-        ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextDisabled("%s", example.translation.c_str());
-        ImGui::PopTextWrapPos();
-    }
-}
 } // namespace
 
 /* ── The Japanese-voice popup (spec 022, US5) ────────────────────────────
@@ -605,961 +504,214 @@ void drawKaiwa_wordInfoWindow()
         }
     }
 
-    // 食べる
-    // What to display:
-    // 1. The word info (kanji, reading, meaning)
-    // 2. The snippet (the text that was selected)
+    // What to display: gathered from the live lookup into the card's view,
+    // and drawn by Card::drawBody (spec 031 T016), which the tour's pretend
+    // card draws with too.
     const auto infoPtr = snippetProcessor.snapshot(); // shared_ptr copy, no deep copy
     const SnippetInfo &info = *infoPtr;
     const bool hasWordInfo = info.ok && !info.getWords().empty();
 
-    // Measure the header's actual content and reuse that height on the next
-    // frame.  A fixed 58% split left a conspicuous empty slab beneath short
-    // words and stole most of a small window from the meanings.  The floor
-    // avoids the clipped-auto-size trap; the ceiling leaves a useful content
-    // pane and gives unusually long headers their own scrollbar.
-    static float measuredHeaderHeight = 150.0f;
-    const float availableHeight = ImGui::GetContentRegionAvail().y;
-    const float headerCeiling = (std::max)(96.0f, availableHeight - 128.0f);
-    const float headerHeight = (std::max)(96.0f, (std::min)(measuredHeaderHeight, headerCeiling));
-    ImGui::BeginChild("##card_header", ImVec2(0.0f, headerHeight));
-
-    // Card-wide state the tabs share: the Word tab's entry pager (#338 Q3
-    // — one entry at a time, not 32 stacked) and the dictionary form's
-    // parsed accent types. Reset together when the snippet changes.
-    static int s_entryPage = 0;
+    static KaiwaUI::Card::State s_cardState;
     static std::vector<int> s_cardAccents;
     static Notes::LookupStats s_lookupStats;
 
-    // ── The card, per the #338 mockup ──────────────────────────────────────
-    // Header: the scanned word, large, with its grammar traced ON the word —
-    // over-bracket on the stem, under-bracket labelling the construction —
-    // and the reading of the form actually on screen beside it. Then the
-    // dictionary form with its first gloss, then Word | Kanji | Examples
-    // tabs. Span arithmetic lives in word_card_model.cc (unit-tested); this
-    // function only measures pixels and draws lines.
+    // Construction matching is Lua-backed; per-frame would re-enter the
+    // interpreter sixty times a second for an answer that only changes with
+    // the snippet. Cached on the snippet text, like the strokes (#337).
+    static std::string cachedFor;
+    static KaiwaUI::WordCardModel cardModel;
+    const bool lookupSettled = hasWordInfo || (info.ok && !isLoading);
+    if (cachedFor != snippet || !lookupSettled)
     {
-        // Construction matching is Lua-backed; per-frame would re-enter the
-        // interpreter sixty times a second for an answer that only changes
-        // with the snippet. Cached on the snippet text, like the strokes (#337).
-        static std::string cachedFor;
-        static KaiwaUI::WordCardModel cardModel;
-        const bool lookupSettled = hasWordInfo || (info.ok && !isLoading);
-        if (cachedFor != snippet || !lookupSettled)
+        std::string dictForm;
+        std::string dictReading;
+        std::string gloss;
+        if (hasWordInfo)
         {
-            s_entryPage = 0; // a new word starts at its top-ranked entry
-            std::string dictForm;
-            std::string dictReading;
-            std::string gloss;
-            if (hasWordInfo)
-            {
-                const auto &top = info.getWords().front();
-                dictForm = !top.getKanji().empty() ? top.getKanji().front()
-                                                   : (!top.getReadings().empty() ? top.getReadings().front() : "");
-                if (!top.getReadings().empty())
-                {
-                    dictReading = top.getReadings().front();
-                }
-                if (!top.getMeanings().empty())
-                {
-                    gloss = top.getMeanings().front();
-                }
-            }
-            static Grammar::ConstructionFinder constructionFinder; // Lua-locked (#329)
-
-            // ません is inflection, not a catalogue construction; its label
-            // comes from the analyzer's own vocabulary ("polite negative").
-            std::string inflectionLabel;
-            if (hasWordInfo && snippet != dictForm)
-            {
-                try
-                {
-                    static Grammar::WordAnalyzer analyzer; // Lua-locked (#329)
-                    const auto analysis = analyzer.analyze(snippet);
-                    if (analysis.conjugation)
-                    {
-                        const auto &c = *analysis.conjugation;
-                        // Which grammar goes into the bracket, and in which
-                        // order, is inflection/conjugation_tables.lua's
-                        // (AGENTS.md). The key names the combination as one
-                        // phrase, ordered as each language orders it (spec
-                        // 024, research R17 F9); the card only translates it.
-                        const auto label =
-                            Grammar::ConjugationTables::cardLabel(c.tense, c.polarity, c.formality, c.form_type);
-                        if (label.family == "combination")
-                        {
-                            inflectionLabel = ui::term("card.inflection.", label.key);
-                        }
-                        else if (label.family == "form")
-                        {
-                            inflectionLabel = ui::term("grammar.term.", label.key);
-                        }
-                    }
-                }
-                catch (const std::exception &e)
-                {
-                    // No analysis, no bracket — the header still stands.
-                    LOG_DEBUG("Word card: no inflection label for {}: {}\n", snippet, e.what());
-                }
-            }
-
-            cardModel = KaiwaUI::buildWordCardModel(snippet, dictForm, dictReading, gloss,
-                                                    constructionFinder.find(snippet), inflectionLabel);
-            // Pitch accent for the dictionary form (#341): one query per new
-            // word, only once the entry is in — while the lookup is still in
-            // flight this block runs per frame and must not touch the lock.
-            s_cardAccents.clear();
-            if (hasWordInfo && !dictForm.empty())
-            {
-                auto search = SnippetProcessor::get().lockSearch();
-                if (search && search->unidict)
-                {
-                    s_cardAccents =
-                        Nihongo::parseAccentTypes(search->unidict->accent_type_by_surface(dictForm, dictReading));
-                }
-            }
-            // The forget counter (#368): how many times this word has been
-            // looked up. One indexed read per new word; the worker records
-            // this very lookup just before the card publishes, so the count
-            // shown includes today's meeting.
-            if (hasWordInfo)
-            {
-                static Notes::LookupLog lookupLog;
-                s_lookupStats = lookupLog.stats(snippet);
-                cachedFor = snippet; // only pin the cache once the entry is in
-            }
-            else if (info.ok && !isLoading)
-            {
-                // Finished with no entry (a construction on its own): pin it
-                // too, or this block re-enters Lua every frame.
-                cachedFor = snippet;
-            }
-        }
-
-        constexpr float kHeaderScale = 2.0f;
-        // Keep the full word visible at the minimum window width.  Resizing
-        // wider restores the intended 2x headline; resizing narrower scales
-        // only the headline, never the meanings or navigation.
-        const float unscaledHeadlineWidth = ImGui::CalcTextSize(cardModel.surface.c_str()).x;
-        const float headlineRoom = ImGui::GetContentRegionAvail().x - 4.0f;
-        const float headlineScale =
-            unscaledHeadlineWidth > 0.0f
-                ? (std::max)(0.35f, (std::min)(kHeaderScale, headlineRoom / unscaledHeadlineWidth))
-                : kHeaderScale;
-        const float labelSize = ImGui::GetFontSize() * 0.75f;
-        ImDrawList *draw = ImGui::GetWindowDrawList();
-        const ImU32 bracketColour = ImGui::GetColorU32(ImGuiCol_Text);
-        const ImU32 labelColour = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-
-        // Room for the over-bracket above the headline.
-        const bool hasStem = cardModel.stem.to > cardModel.stem.from;
-        if (hasStem)
-        {
-            ImGui::Dummy(ImVec2(0.0f, 6.0f));
-        }
-
-        ImGui::SetWindowFontScale(headlineScale);
-        const ImVec2 headPos = ImGui::GetCursorScreenPos();
-        ImGui::TextUnformatted(cardModel.surface.c_str());
-        const float headBottom = ImGui::GetItemRectMax().y;
-        const bool headHovered = ImGui::IsItemHovered();
-
-        // X position of a codepoint boundary, measured with the header font
-        // still active so the metrics match what was just drawn.
-        const auto xAt = [&](std::size_t cp)
-        {
-            const std::string prefix = KaiwaUI::cardUtf8Prefix(cardModel.surface, cp);
-            return headPos.x + ImGui::CalcTextSize(prefix.c_str()).x;
-        };
-
-        // Which bracket the mouse is on. Resolved here, where the geometry
-        // is, and drawn further down once the header font scale is back to
-        // normal: a bracket and its one-word label are annotations like the
-        // pitch mark, and were the only ones on the card that could not say
-        // what they meant (field report, 2026-09-13).
-        bool stemHovered = false;
-        const KaiwaUI::CardSpan *hoveredSpan = nullptr;
-
-        // Over-bracket on the stem.
-        if (hasStem)
-        {
-            const float x1 = xAt(cardModel.stem.from) + 1.0f;
-            const float x2 = xAt(cardModel.stem.to) - 1.0f;
-            const float y = headPos.y - 3.0f;
-            draw->AddLine(ImVec2(x1, y), ImVec2(x2, y), bracketColour, 1.5f);
-            draw->AddLine(ImVec2(x1, y), ImVec2(x1, y + 5.0f), bracketColour, 1.5f);
-            draw->AddLine(ImVec2(x2, y), ImVec2(x2, y + 5.0f), bracketColour, 1.5f);
-            stemHovered = ImGui::IsMouseHoveringRect(ImVec2(x1, y - 4.0f), ImVec2(x2, y + 6.0f), false);
-        }
-
-        // Under-brackets with the construction name beneath.
-        float labelBottom = headBottom;
-        for (const auto &span : cardModel.constructions)
-        {
-            const float x1 = xAt(span.from) + 1.0f;
-            const float x2 = xAt(span.to) - 1.0f;
-            const float y = headBottom + 2.0f;
-            draw->AddLine(ImVec2(x1, y), ImVec2(x2, y), bracketColour, 1.5f);
-            draw->AddLine(ImVec2(x1, y), ImVec2(x1, y - 5.0f), bracketColour, 1.5f);
-            draw->AddLine(ImVec2(x2, y), ImVec2(x2, y - 5.0f), bracketColour, 1.5f);
-            float spanBottom = y;
-            if (!span.label.empty())
-            {
-                const ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(labelSize, FLT_MAX, 0.0f, span.label.c_str());
-                draw->AddText(nullptr, labelSize, ImVec2((x1 + x2 - textSize.x) * 0.5f, y + 2.0f), labelColour,
-                              span.label.c_str());
-                spanBottom = y + 2.0f + textSize.y;
-                labelBottom = (std::max)(labelBottom, spanBottom);
-            }
-            // The bracket and the label under it are one target: the label is
-            // what the reader is reading, the bracket is what it points at.
-            if (ImGui::IsMouseHoveringRect(ImVec2(x1, y - 6.0f), ImVec2(x2, spanBottom), false))
-            {
-                hoveredSpan = &span;
-            }
-        }
-        // Which headline kanji the mouse is on — resolved while the header
-        // metrics are still active, so the codepoint boundaries match the
-        // pixels just drawn (#338: hover a kanji for its readings).
-        uint32_t hoveredKanjiCp = 0;
-        // A bracket wins over the character behind it: the stem's over-bracket
-        // sits on top of the glyphs, and two tooltips in one frame stack on
-        // top of each other.
-        if (headHovered && hasWordInfo && !stemHovered && hoveredSpan == nullptr)
-        {
-            const float mouseX = ImGui::GetMousePos().x;
-            const auto surface32 = UnicodeConvert::detail::utf8ToUtf32(cardModel.surface);
-            for (std::size_t i = 0; i < surface32.size(); ++i)
-            {
-                if (surface32[i] >= 0x4E00 && mouseX >= xAt(i) && mouseX < xAt(i + 1))
-                {
-                    hoveredKanjiCp = static_cast<uint32_t>(surface32[i]);
-                    break;
-                }
-            }
-        }
-        ImGui::SetWindowFontScale(1.0f);
-
-        // No NewLine() here, and that is the point. TextUnformatted has
-        // already ended the line; a NewLine() after it bought a whole blank
-        // line of the UNSCALED font plus its spacing, on every card. At a
-        // 42px font it put 50px between the word and its reading where 4px
-        // is the spacing between any two lines - it read as a gap someone
-        // had chosen, and it was reported as one.
-        //
-        // Nothing under the headline needed it. A plain noun has no stem
-        // bracket and no construction label, and a conjugated one reserves
-        // its own space below: with the NewLine gone, 食べた's reading still
-        // clears its construction label by 9.5px, because that clearance
-        // comes from the Dummy and never came from here.
-        //
-        // What DOES need clearing is the draw list's work. The brackets and
-        // their labels are painted straight onto the window, so layout knows
-        // nothing about them and the next widget would sit on top. That is
-        // reserved below, and only when something was actually drawn.
-        if (labelBottom > headBottom)
-        {
-            ImGui::Dummy(ImVec2(0.0f, labelBottom - headBottom + 2.0f));
-        }
-
-        // What the brackets mean, for whoever did not already know.
-        if (stemHovered || hoveredSpan != nullptr)
-        {
-            ImGui::BeginTooltip();
-            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 18.0f);
-            if (stemHovered)
-            {
-                ImGui::TextUnformatted(ui::tr("card.stem"));
-                ImGui::TextWrapped("%s", ui::tr("card.stem.explained"));
-                if (!cardModel.dictionaryForm.empty())
-                {
-                    ImGui::TextWrapped("%s",
-                                       ui::fill("card.dictionary_form", {{"form", cardModel.dictionaryForm}}).c_str());
-                }
-            }
-            else
-            {
-                ImGui::TextUnformatted(hoveredSpan->label.c_str()); //-V1004
-                ImGui::Separator();
-                if (!hoveredSpan->fullName.empty())
-                {
-                    ImGui::TextWrapped("%s", hoveredSpan->fullName.c_str());
-                }
-                if (!hoveredSpan->meaning.empty())
-                {
-                    ImGui::TextWrapped("%s", hoveredSpan->meaning.c_str());
-                }
-                // The plain inflections carry no catalogue entry — they are
-                // the deinflection engine's answer, not a construction — so
-                // what they have to say is which form this is and what it
-                // came from.
-                if (hoveredSpan->fullName.empty() && hoveredSpan->meaning.empty())
-                {
-                    ImGui::TextWrapped("%s", ui::tr("card.ending.explained"));
-                    if (!cardModel.dictionaryForm.empty())
-                    {
-                        ImGui::TextWrapped(
-                            "%s", ui::fill("card.dictionary_form", {{"form", cardModel.dictionaryForm}}).c_str());
-                    }
-                }
-            }
-            ImGui::PopTextWrapPos();
-            ImGui::EndTooltip();
-        }
-
-        // Reading of the inflected form, on its own line BELOW the word —
-        // beside it, a long word pushed the kana off the card (#338 review).
-        if (!cardModel.inflectedReading.empty() && cardModel.inflectedReading != cardModel.surface)
-        {
-            ImGui::TextDisabled("%s", cardModel.inflectedReading.c_str());
-            // Two kana lines can be identical (災害 → さいがい twice, once
-            // here and once under the pitch contour). Saying which is which
-            // is the difference between a duplicate and two facts.
-            ImGui::SetItemTooltip("%s", ui::tr("card.inflected_reading.tip"));
-        }
-
-        // The hover card: the character with its KANJIDIC basics.
-        if (hoveredKanjiCp != 0)
-        {
-            ensureKanjiRows(snippet, info);
-            for (const auto &row : s_kanjiRows)
-            {
-                if (row.cp != hoveredKanjiCp)
-                {
-                    continue;
-                }
-                ImGui::BeginTooltip();
-                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 14.0f);
-                if (!row.kun.empty())
-                {
-                    ImGui::TextUnformatted(row.kun.c_str());
-                }
-                if (!row.on.empty())
-                {
-                    ImGui::TextDisabled("%s", row.on.c_str());
-                }
-                if (!row.meanings.empty())
-                {
-                    ImGui::TextWrapped("%s", row.meanings.c_str());
-                }
-                if (row.strokes > 0)
-                {
-                    ImGui::TextDisabled("%s",
-                                        ui::plural("card.kanji.strokes", static_cast<long long>(row.strokes)).c_str());
-                }
-                if (row.kun.empty() && row.on.empty() && row.meanings.empty())
-                {
-                    ImGui::TextDisabled("%s", ui::tr("card.kanji.no_entry"));
-                }
-                ImGui::PopTextWrapPos();
-                ImGui::EndTooltip();
-                break;
-            }
-        }
-
-        if (isLoading)
-        {
-            ImGui::TextDisabled("%s", ui::tr("card.looking_up"));
-        }
-        else if (!hasWordInfo && !cardModel.constructions.empty())
-        {
-            // A construction on its own (～てからでなければ): no dictionary
-            // has it, and its pieces are not what was asked about. What it
-            // means is the answer, as the Grammar panel would say it.
-            for (const auto &span : cardModel.constructions)
-            {
-                ImGui::TextUnformatted((span.fullName.empty() ? span.label : span.fullName).c_str());
-                if (!span.meaning.empty())
-                {
-                    ImGui::TextWrapped("%s", span.meaning.c_str());
-                }
-            }
-        }
-        else if (!hasWordInfo)
-        {
-            ImGui::TextDisabled("%s", ui::tr("card.no_entry"));
-        }
-        else
-        {
-            // Dictionary form + gloss, compact.
-            if (!cardModel.dictionaryForm.empty() && cardModel.dictionaryForm != cardModel.surface)
-            {
-                ImGui::Spacing();
-                ImGui::SetWindowFontScale(1.2f);
-                ImGui::TextUnformatted(cardModel.dictionaryForm.c_str());
-                ImGui::SetWindowFontScale(1.0f);
-                ImGui::SetItemTooltip("%s", ui::tr("card.dictionary_form.tip"));
-            }
-            // Pitch accent on the dictionary reading (#338 Q2/#341): the
-            // contour belongs to the lexeme, so it renders here and not on
-            // the conjugated headline. Absent data (pre-#342 install, or a
-            // word UniDic has no accent for) simply draws nothing.
-            if (!s_cardAccents.empty() && !cardModel.dictionaryReading.empty())
-            {
-                KaiwaUI::Card::drawPitchReading(cardModel.dictionaryReading, s_cardAccents);
-            }
-            if (!cardModel.gloss.empty())
-            {
-                ImGui::TextWrapped("%s", cardModel.gloss.c_str());
-            }
-            // "5th lookup since Aug 2" — every lookup after the first is a
-            // moment the word was met and not remembered. Silent on a first
-            // meeting; a counter of 1 would just be noise.
-            if (s_lookupStats.count > 1)
-            {
-                // A count, not an ordinal made in code ("5th"), and the date
-                // from Windows in the interface language, not strftime's
-                // English month (spec 024, research R10, R11).
-                const std::string firstSeen = ui::shortDate(s_lookupStats.firstSeen);
-                const long long n = s_lookupStats.count;
-                ImGui::TextDisabled("%s", ui::plural("card.lookups", n, {{"date", firstSeen}}).c_str());
-                ImGui::SetItemTooltip("%s", ui::fill("card.lookups.tip", {{"date", firstSeen}}).c_str());
-            }
-
-            // ── The action row (spec 022, US3) ───────────────────────────
-            //
-            // Save, Grammar, Relationships, Hear. An action that cannot run
-            // here is not drawn; why is one hover away on the (?) that ends
-            // the row. What an action found shows under the row, and stays
-            // until the card moves to another word.
             const auto &top = info.getWords().front();
-            const std::string &word = cardModel.dictionaryForm.empty() ? cardModel.surface : cardModel.dictionaryForm;
-            static std::string s_actionsFor;
-            enum class ActionPanel
+            dictForm = !top.getKanji().empty() ? top.getKanji().front()
+                                               : (!top.getReadings().empty() ? top.getReadings().front() : "");
+            if (!top.getReadings().empty())
             {
-                None,
-                Grammar,
-                Relationships
-            };
-            static ActionPanel s_panel = ActionPanel::None;
-            static KaiwaUI::RelationshipsView s_relations;
-            static std::string s_saveMessage;
-            static bool s_saved = false;
-            if (s_actionsFor != snippet)
-            {
-                s_actionsFor = snippet;
-                s_panel = ActionPanel::None;
-                s_relations = {};
-                s_saveMessage.clear();
-                s_saved = KaiwaUI::Flashcards::isSaved(word);
+                dictReading = top.getReadings().front();
             }
-            if (auto saved = KaiwaUI::Flashcards::takeResult(); saved && saved->word == word)
+            if (!top.getMeanings().empty())
             {
-                s_saveMessage = ui::fill(
-                    KaiwaUI::Flashcards::outcomeKey(saved->outcome),
-                    {{"word", saved->word}, {"deck", saved->deck}, {"model", saved->model}, {"error", saved->error}});
-                s_saved = KaiwaUI::Flashcards::isInFlashcards(saved->outcome);
+                gloss = top.getMeanings().front();
             }
+        }
+        static Grammar::ConstructionFinder constructionFinder; // Lua-locked (#329)
 
-            // Read, never computed here. Asking SAPI costs COM apartment
-            // setup and a walk of every installed voice; doing that inside a
-            // frame froze the first card into a black window (field report,
-            // 2026-09-06). Startup primes it off the UI thread.
-            const auto voices = KaiwaUI::Speech::japaneseVoiceAvailability();
-            const auto actions = KaiwaUI::cardActions(
-                {top.getId(), cardModel.constructions.size(), voices == KaiwaUI::Speech::VoiceAvailability::Present});
-            std::string hiddenReasons;
-            bool firstInRow = true;
-            const auto nextInRow = [&firstInRow]
+        // ません is inflection, not a catalogue construction; its label comes
+        // from the analyzer's own vocabulary ("polite negative").
+        std::string inflectionLabel;
+        if (hasWordInfo && snippet != dictForm)
+        {
+            try
             {
-                if (!firstInRow)
+                static Grammar::WordAnalyzer analyzer; // Lua-locked (#329)
+                const auto analysis = analyzer.analyze(snippet);
+                if (analysis.conjugation)
                 {
-                    ImGui::SameLine();
-                }
-                firstInRow = false;
-            };
-            ImGui::Spacing();
-            for (const auto &action : actions)
-            {
-                if (!action.available && action.kind != KaiwaUI::CardAction::Kind::Hear)
-                {
-                    hiddenReasons +=
-                        (hiddenReasons.empty() ? "" : "\n") + std::string(ui::tr(action.unavailableReason));
-                    continue;
-                }
-                switch (action.kind)
-                {
-                case KaiwaUI::CardAction::Kind::Save:
-                    nextInRow();
-                    if (KaiwaUI::Flashcards::saving())
+                    const auto &c = *analysis.conjugation;
+                    // Which grammar goes into the bracket, and in which order,
+                    // is inflection/conjugation_tables.lua's (AGENTS.md). The
+                    // key names the combination as one phrase, ordered as
+                    // each language orders it (spec 024, research R17 F9);
+                    // the card only translates it.
+                    const auto label =
+                        Grammar::ConjugationTables::cardLabel(c.tense, c.polarity, c.formality, c.form_type);
+                    if (label.family == "combination")
                     {
-                        ImGui::TextDisabled("%s", ui::tr("card.action.saving"));
+                        inflectionLabel = ui::term("card.inflection.", label.key);
                     }
-                    else if (s_saved)
+                    else if (label.family == "form")
                     {
-                        ImGui::TextDisabled("%s", ui::tr("card.action.saved"));
-                        ImGui::SetItemTooltip("%s", ui::tr("card.action.saved.tip"));
+                        inflectionLabel = ui::term("grammar.term.", label.key);
                     }
-                    else
-                    {
-                        if (ImGui::SmallButton(ui::label("card.action.save")))
-                        {
-                            const std::string reading =
-                                !cardModel.dictionaryReading.empty() && cardModel.dictionaryReading != word
-                                    ? cardModel.dictionaryReading
-                                    : std::string();
-                            if (KaiwaUI::Flashcards::save({word, reading, cardModel.gloss}))
-                            {
-                                s_saveMessage.clear();
-                            }
-                        }
-                        ImGui::SetItemTooltip("%s", ui::tr("card.action.save.tip"));
-                    }
-                    break;
-                case KaiwaUI::CardAction::Kind::Grammar:
-                    nextInRow();
-                    if (ImGui::SmallButton(ui::label("card.action.grammar")))
-                    {
-                        s_panel = s_panel == ActionPanel::Grammar ? ActionPanel::None : ActionPanel::Grammar;
-                    }
-                    break;
-                case KaiwaUI::CardAction::Kind::Relationships:
-                    nextInRow();
-                    if (ImGui::SmallButton(ui::label("card.action.relations")))
-                    {
-                        if (s_panel == ActionPanel::Relationships)
-                        {
-                            s_panel = ActionPanel::None;
-                        }
-                        else
-                        {
-                            // One query per press, from the search layer
-                            // (research R9) - never per frame.
-                            auto search = SnippetProcessor::get().lockSearch();
-                            s_relations = search ? KaiwaUI::relationshipsView(KaiwaUI::gatherRelationships(
-                                                       *search, top.getId(), cardModel.dictionaryReading, word))
-                                                 : KaiwaUI::relationshipsView({});
-                            s_panel = ActionPanel::Relationships;
-                        }
-                    }
-                    break;
-                case KaiwaUI::CardAction::Kind::Hear:
-                {
-                    // Windows' own synthesiser, not a recording. The audio
-                    // dictionary holds metadata for 6,332 of 248,888
-                    // sentences and no audio at all, so a recording is not
-                    // an answer this card could give; a voice can say any
-                    // word, with no download and no network (US5).
-                    if (voices == KaiwaUI::Speech::VoiceAvailability::Unknown)
-                    {
-                        // Not known yet. Saying nothing beats blocking to
-                        // find out, and beats claiming an answer we do not
-                        // have.
-                        break;
-                    }
-                    nextInRow();
-                    if (action.available)
-                    {
-                        if (ImGui::SmallButton(ui::label("card.hear_it")) && !word.empty())
-                        {
-                            KaiwaUI::Speech::speakJapanese(word);
-                        }
-                        ImGui::SetItemTooltip("%s", ui::tr("card.hear_it.tip"));
-                        ImGui::SameLine();
-                        ImGui::TextDisabled(
-                            "%s", ui::fill("card.voice.computer_note", {{"voice", KaiwaUI::Speech::synthesisedLabel()}})
-                                      .c_str());
-                    }
-                    else
-                    {
-                        // An explanation the reader cannot act on is where
-                        // this used to stop. The helper installs the voice
-                        // (Lua module SpeechVoice).
-                        if (ImGui::SmallButton(ui::label("card.hear_it.setup")))
-                        {
-                            s_voiceSetup = Kaiwa::Speech::japaneseVoiceSetup();
-                            s_voiceSetupResult.clear();
-                            ImGui::OpenPopup(ui::label("card.voice.title"));
-                        }
-                        drawVoiceSetupPopup();
-                    }
-                    break;
-                }
                 }
             }
-            if (!hiddenReasons.empty())
+            catch (const std::exception &e)
             {
-                nextInRow();
-                ImGui::TextDisabled("(?)");
-                ImGui::SetItemTooltip("%s", hiddenReasons.c_str());
+                // No analysis, no bracket - the header still stands.
+                LOG_DEBUG("Word card: no inflection label for {}: {}\n", snippet, e.what());
             }
+        }
 
-            if (!s_saveMessage.empty())
+        cardModel = KaiwaUI::buildWordCardModel(snippet, dictForm, dictReading, gloss, constructionFinder.find(snippet),
+                                                inflectionLabel);
+        // Pitch accent for the dictionary form (#341): one query per new word,
+        // only once the entry is in - while the lookup is still in flight this
+        // block runs per frame and must not touch the lock.
+        s_cardAccents.clear();
+        if (hasWordInfo && !dictForm.empty())
+        {
+            auto search = SnippetProcessor::get().lockSearch();
+            if (search && search->unidict)
             {
-                ImGui::TextWrapped("%s", s_saveMessage.c_str());
+                s_cardAccents =
+                    Nihongo::parseAccentTypes(search->unidict->accent_type_by_surface(dictForm, dictReading));
             }
-            if (s_panel == ActionPanel::Grammar)
-            {
-                // The constructions the header already brackets, said in
-                // full: the bracket's one-word label is a label, and this is
-                // the explanation it stands for.
-                for (const auto &span : cardModel.constructions)
-                {
-                    const std::string pattern =
-                        KaiwaUI::cardUtf8Prefix(cardModel.surface, span.to)
-                            .substr(KaiwaUI::cardUtf8Prefix(cardModel.surface, span.from).size());
-                    ImGui::TextUnformatted(pattern.c_str());
-                    ImGui::SameLine();
-                    ImGui::TextDisabled("%s", (span.fullName.empty() ? span.label : span.fullName).c_str());
-                    if (!span.meaning.empty())
-                    {
-                        ImGui::Indent();
-                        ImGui::TextWrapped("%s", span.meaning.c_str());
-                        ImGui::Unindent();
-                    }
-                }
-            }
-            if (s_panel == ActionPanel::Relationships)
-            {
-                if (s_relations.sections.empty())
-                {
-                    ImGui::TextDisabled("%s", ui::tr(s_relations.statementKey));
-                }
-                // Each word with its meaning: a list of homophones is only
-                // useful if it says which one is "nine". Pointing at a word
-                // shows its reading; clicking it opens its own card.
-                std::string openWord;
-                for (std::size_t s = 0; s < s_relations.sections.size(); ++s)
-                {
-                    const auto &section = s_relations.sections[s];
-                    ImGui::TextDisabled("%s", ui::tr(section.labelKey));
-                    ImGui::Indent();
-                    for (std::size_t w = 0; w < section.words.size(); ++w)
-                    {
-                        const auto &related = section.words[w];
-                        // A stable ID per place in the panel: the word is
-                        // the label, and the same spelling can appear in two
-                        // sections.
-                        const std::string id =
-                            related.word + "###related_" + std::to_string(s) + "_" + std::to_string(w);
-                        if (ImGui::Selectable(id.c_str(), false, ImGuiSelectableFlags_None,
-                                              ImGui::CalcTextSize(related.word.c_str())))
-                        {
-                            openWord = related.word;
-                        }
-                        if (ImGui::IsItemHovered())
-                        {
-                            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-                            ImGui::SetTooltip(
-                                "%s", related.reading.empty()
-                                          ? ui::tr("card.relations.open")
-                                          : ui::fill("card.relations.reading", {{"reading", related.reading}}).c_str());
-                        }
-                        if (!related.meaning.empty())
-                        {
-                            ImGui::SameLine();
-                            ImGui::TextDisabled("%s", related.meaning.c_str());
-                        }
-                    }
-                    ImGui::Unindent();
-                }
-                if (!openWord.empty())
-                {
-                    // The card moves to that word, as a lookup of it: the
-                    // snippet changes, so the row and its panels reset.
-                    SnippetProcessor::get().addSnippet(openWord);
-                }
-            }
+        }
+        // The forget counter (#368): how many times this word has been looked
+        // up. One indexed read per new word; the worker records this very
+        // lookup just before the card publishes, so the count shown includes
+        // today's meeting.
+        if (hasWordInfo)
+        {
+            static Notes::LookupLog lookupLog;
+            s_lookupStats = lookupLog.stats(snippet);
+            cachedFor = snippet; // only pin the cache once the entry is in
+        }
+        else if (info.ok && !isLoading)
+        {
+            // Finished with no entry (a construction on its own): pin it too,
+            // or this block re-enters Lua every frame.
+            cachedFor = snippet;
         }
     }
 
-    measuredHeaderHeight = (std::max)(96.0f, ImGui::GetCursorPosY() + ImGui::GetStyle().WindowPadding.y);
-    ImGui::EndChild(); // ##card_header
-
-    ImGui::Spacing();
-
-    enum class CardPage
-    {
-        Word,
-        Kanji,
-        Examples
-    };
-    static CardPage activePage = CardPage::Word;
-
-    // The navigation is a fixed right-hand rail.  It does not consume a row
-    // of the short window and remains visible while the content pane scrolls.
+    KaiwaUI::Card::View view;
+    view.snippet = snippet;
+    view.loading = isLoading;
+    view.hasEntry = hasWordInfo;
+    view.header = cardModel;
+    view.accents = s_cardAccents;
+    view.lookups = s_lookupStats.count;
+    view.firstSeen = s_lookupStats.firstSeen;
     if (hasWordInfo)
     {
-        const ImVec2 pageOrigin = ImGui::GetCursorPos();
-        const ImVec2 pageAvail = ImGui::GetContentRegionAvail();
-        const float railGap = ImGui::GetStyle().ItemSpacing.x;
-        const float tabWidth = (std::max)(104.0f, ImGui::GetStyle().FramePadding.x * 2.0f +
-                                                      (std::max)({ImGui::CalcTextSize(ui::tr("card.tab.word")).x,
-                                                                  ImGui::CalcTextSize(ui::tr("card.tab.kanji")).x,
-                                                                  ImGui::CalcTextSize(ui::tr("card.tab.examples")).x}));
-        const float contentWidth = (std::max)(1.0f, pageAvail.x - tabWidth - railGap);
-
-        ImGui::SetCursorPos(ImVec2(pageOrigin.x + contentWidth + railGap, pageOrigin.y));
-        ImGui::BeginGroup();
-        ImGui::PushID("##card_tabs");
-        if (ImGui::Selectable(ui::label("card.tab.word"), activePage == CardPage::Word, ImGuiSelectableFlags_None,
-                              ImVec2(tabWidth, 0.0f)))
+        for (const auto &wordInfo : info.getWords())
         {
-            activePage = CardPage::Word;
+            view.entries.push_back({wordInfo.getId(), wordInfo.getSurface(), wordInfo.getKanji(),
+                                    wordInfo.getReadings(), wordInfo.getMeanings(), wordInfo.getExamples()});
         }
-        if (ImGui::Selectable(ui::label("card.tab.kanji"), activePage == CardPage::Kanji, ImGuiSelectableFlags_None,
-                              ImVec2(tabWidth, 0.0f)))
+        ensureKanjiRows(snippet, info);
+        for (const auto &row : s_kanjiRows)
         {
-            activePage = CardPage::Kanji;
+            view.kanji.push_back(
+                {row.cp, row.kun, row.on, row.meanings, row.strokes, &KaiwaUI::kanjiStrokesFor(row.cp)});
         }
-        if (ImGui::Selectable(ui::label("card.tab.examples"), activePage == CardPage::Examples,
-                              ImGuiSelectableFlags_None, ImVec2(tabWidth, 0.0f)))
-        {
-            activePage = CardPage::Examples;
-        }
-        ImGui::PopID();
-        ImGui::EndGroup();
-
-        const ImVec2 windowPos = ImGui::GetWindowPos();
-        const ImVec2 separatorTop(windowPos.x + pageOrigin.x + contentWidth + railGap * 0.5f,
-                                  windowPos.y + pageOrigin.y);
-        ImGui::GetWindowDrawList()->AddLine(separatorTop, ImVec2(separatorTop.x, separatorTop.y + pageAvail.y),
-                                            ImGui::GetColorU32(ImGuiCol_Separator));
-
-        ImGui::SetCursorPos(pageOrigin);
-        ImGui::BeginChild("##card_page_content", ImVec2(contentWidth, pageAvail.y), ImGuiChildFlags_None);
-
-        if (activePage == CardPage::Word)
-        {
-            // ONE entry at a time (#338 Q3): ranked direct-hit first (#337),
-            // so page 1 is the entry the header summarised; the し-style
-            // pile-up of 30 homophones becomes a pager instead of a wall.
-            const auto &words = info.getWords();
-            const int entryCount = static_cast<int>(words.size());
-            if (s_entryPage >= entryCount)
-            {
-                s_entryPage = 0;
-            }
-            if (entryCount > 1)
-            {
-                if (ImGui::ArrowButton("##prev_entry", ImGuiDir_Left))
-                {
-                    s_entryPage = (s_entryPage + entryCount - 1) % entryCount;
-                }
-                ImGui::SameLine();
-                ImGui::TextUnformatted(
-                    ui::fill("card.entry_of", {{"index", ui::number(static_cast<long long>(s_entryPage) + 1)},
-                                               {"count", ui::number(static_cast<long long>(entryCount))}})
-                        .c_str());
-                ImGui::SameLine();
-                if (ImGui::ArrowButton("##next_entry", ImGuiDir_Right))
-                {
-                    s_entryPage = (s_entryPage + 1) % entryCount;
-                }
-                ImGui::Separator();
-            }
-
-            const auto &wordInfo = words[static_cast<std::size_t>(s_entryPage)];
-            const auto &kanjiForms = wordInfo.getKanji();
-            if (kanjiForms.empty())
-            {
-                std::unordered_set<std::string> seenReadings;
-                std::string plainReadings;
-                for (const auto &reading : wordInfo.getReadings())
-                {
-                    if (!seenReadings.insert(reading).second)
-                    {
-                        continue;
-                    }
-                    if (!plainReadings.empty())
-                    {
-                        plainReadings += "  ";
-                    }
-                    plainReadings += reading;
-                }
-                if (!plainReadings.empty())
-                {
-                    ImGui::TextDisabled("%s", plainReadings.c_str());
-                }
-            }
-            else
-            {
-                // One line per distinct RENDERING, not per reading: over the
-                // scanned form two readings can show the same ruby, and the
-                // card drew that line twice (field report, 2026-09-25).
-                int readingLine = 0;
-                for (const auto &line :
-                     KaiwaUI::cardReadingLines(wordInfo.getSurface(), kanjiForms.front(), wordInfo.getReadings()))
-                {
-                    ImGui::PushID(readingLine++);
-                    drawFuriganaSegments(line, "reading");
-                    ImGui::PopID();
-                }
-            }
-            ImGui::Separator();
-
-            bool hasMeaning = false;
-            std::unordered_set<std::string> seenMeanings;
-            size_t meaningIndex = 0;
-            for (const auto &meaning : wordInfo.getMeanings())
-            {
-                if (!seenMeanings.insert(meaning).second)
-                {
-                    continue;
-                }
-                hasMeaning = true;
-                ++meaningIndex;
-                ImGui::TextWrapped(
-                    "%s", ui::fill("card.numbered",
-                                   {{"index", ui::number(static_cast<long long>(meaningIndex))}, {"text", meaning}})
-                              .c_str());
-            }
-            if (!hasMeaning)
-            {
-                ImGui::TextDisabled("%s", ui::tr("card.no_meanings"));
-            }
-        }
-
-        if (activePage == CardPage::Kanji)
-        {
-            // Stroke-order diagrams (#194) plus each character's KANJIDIC
-            // facts (#338), from the shared per-word cache — the same rows
-            // back the headline hover tooltip.
-            ensureKanjiRows(snippet, info);
-
-            bool anyDrawn = false;
-            for (const auto &row : s_kanjiRows)
-            {
-                ImGui::PushID(static_cast<int>(row.cp));
-                if (KaiwaUI::drawKanjiStrokes(row.cp, 110.0f))
-                {
-                    if (ImGui::IsItemHovered())
-                    {
-                        KaiwaUI::drawKanjiZoom(row.cp, ImGui::GetItemRectMin());
-                    }
-                }
-                else
-                {
-                    // No stroke order for it: the character itself, large, so
-                    // the readings and meaning beside it say what they are of.
-                    // Without it the row was readings of nothing visible.
-                    std::string glyph;
-                    const uint32_t cp = row.cp;
-                    if (cp < 0x10000)
-                    {
-                        glyph += static_cast<char>(0xE0 | (cp >> 12));
-                        glyph += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-                        glyph += static_cast<char>(0x80 | (cp & 0x3F));
-                    }
-                    else
-                    {
-                        glyph += static_cast<char>(0xF0 | (cp >> 18));
-                        glyph += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
-                        glyph += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-                        glyph += static_cast<char>(0x80 | (cp & 0x3F));
-                    }
-                    ImGui::PushFont(nullptr, 64.0f);
-                    ImGui::TextUnformatted(glyph.c_str());
-                    ImGui::PopFont();
-                }
-                // Strokes or the glyph: either way the row now shows its character.
-                anyDrawn = true;
-                const bool hasFacts = !row.kun.empty() || !row.on.empty() || !row.meanings.empty();
-                if (hasFacts)
-                {
-                    ImGui::SameLine();
-                    ImGui::BeginGroup();
-                    // Kun readings plain, on readings grey (in katakana, as
-                    // KANJIDIC writes them). No hover text: the owner wants
-                    // the readings shown, not explained (2026-09-29).
-                    if (!row.kun.empty())
-                    {
-                        ImGui::TextUnformatted(row.kun.c_str());
-                    }
-                    if (!row.on.empty())
-                    {
-                        ImGui::TextDisabled("%s", row.on.c_str());
-                    }
-                    if (!row.meanings.empty())
-                    {
-                        ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + ImGui::GetContentRegionAvail().x);
-                        ImGui::TextWrapped("%s", row.meanings.c_str());
-                        ImGui::PopTextWrapPos();
-                    }
-                    if (row.strokes > 0)
-                    {
-                        ImGui::TextDisabled(
-                            "%s", ui::plural("card.kanji.strokes", static_cast<long long>(row.strokes)).c_str());
-                        ImGui::SetItemTooltip("%s", ui::tr("card.kanji.strokes.tip"));
-                    }
-                    ImGui::EndGroup();
-                }
-                ImGui::Separator();
-                ImGui::PopID();
-            }
-            if (!anyDrawn)
-            {
-                ImGui::TextDisabled("%s", ui::tr("card.kanji.no_strokes"));
-            }
-        }
-
-        if (activePage == CardPage::Examples)
-        {
-            bool hasExamples = false;
-            bool needsSeparator = false;
-            std::string openExampleWord;
-            for (const auto &wordInfo : info.getWords())
-            {
-                const auto &examples = wordInfo.getExamples();
-                if (examples.empty())
-                {
-                    continue;
-                }
-                hasExamples = true;
-                if (info.getWords().size() > 1)
-                {
-                    if (needsSeparator)
-                    {
-                        ImGui::Separator();
-                    }
-                    // The entry's own headword with its reading and first
-                    // meaning, not its number: "Entry 1869690" told the
-                    // reader nothing (field report, 2026-09-25).
-                    const auto &forms = wordInfo.getKanji();
-                    const auto &readings = wordInfo.getReadings();
-                    if (!forms.empty() && !readings.empty())
-                    {
-                        drawFuriganaRun(forms.front(), readings.front());
-                    }
-                    else if (!forms.empty() || !readings.empty())
-                    {
-                        ImGui::TextUnformatted((forms.empty() ? readings.front() : forms.front()).c_str());
-                    }
-                    if (!wordInfo.getMeanings().empty())
-                    {
-                        ImGui::SameLine();
-                        ImGui::TextDisabled("%s", wordInfo.getMeanings().front().c_str());
-                    }
-                    needsSeparator = true;
-                }
-                ImGui::PushID(static_cast<int>(wordInfo.getId()));
-                size_t exampleIndex = 0;
-                for (const auto &example : examples)
-                {
-                    ++exampleIndex;
-                    drawExampleSentence(example, exampleIndex, openExampleWord);
-                    if (exampleIndex < examples.size())
-                    {
-                        ImGui::Separator();
-                    }
-                }
-                ImGui::PopID();
-            }
-            if (!hasExamples)
-            {
-                // The examples pass runs in the background after the fast card.
-                ImGui::TextDisabled("%s", ui::tr("card.no_examples"));
-            }
-            if (!openExampleWord.empty())
-            {
-                // As with a related word: the card moves to it, as a
-                // lookup of it, so the row and its panels reset.
-                SnippetProcessor::get().addSnippet(openExampleWord);
-            }
-        }
-
-        ImGui::EndChild();
     }
+
+    // The action row's live half (spec 022, US3): what Anki said, whether a
+    // voice is installed. Asked only when the row is drawn, as before.
+    const std::string &word = cardModel.dictionaryForm.empty() ? cardModel.surface : cardModel.dictionaryForm;
+    static std::string s_actionsFor;
+    static std::string s_saveMessage;
+    static bool s_saved = false;
+    KaiwaUI::Card::Sink sink;
+    if (hasWordInfo && !isLoading)
+    {
+        if (s_actionsFor != snippet)
+        {
+            s_actionsFor = snippet;
+            s_saveMessage.clear();
+            s_saved = KaiwaUI::Flashcards::isSaved(word);
+        }
+        if (auto saved = KaiwaUI::Flashcards::takeResult(); saved && saved->word == word)
+        {
+            s_saveMessage = ui::fill(
+                KaiwaUI::Flashcards::outcomeKey(saved->outcome),
+                {{"word", saved->word}, {"deck", saved->deck}, {"model", saved->model}, {"error", saved->error}});
+            s_saved = KaiwaUI::Flashcards::isInFlashcards(saved->outcome);
+        }
+        // Read, never computed here. Asking SAPI costs COM apartment setup
+        // and a walk of every installed voice; doing that inside a frame
+        // froze the first card into a black window (field report,
+        // 2026-09-06). Startup primes it off the UI thread.
+        const auto voices = KaiwaUI::Speech::japaneseVoiceAvailability();
+        const auto &top = info.getWords().front();
+        view.actions = KaiwaUI::cardActions(
+            {top.getId(), cardModel.constructions.size(), voices == KaiwaUI::Speech::VoiceAvailability::Present});
+        view.voices = voices == KaiwaUI::Speech::VoiceAvailability::Unknown   ? KaiwaUI::Card::Voices::Unknown
+                      : voices == KaiwaUI::Speech::VoiceAvailability::Present ? KaiwaUI::Card::Voices::Present
+                                                                              : KaiwaUI::Card::Voices::Absent;
+        view.voiceLabel = KaiwaUI::Speech::synthesisedLabel();
+        view.saving = KaiwaUI::Flashcards::saving();
+        view.saved = s_saved;
+        view.saveMessage = s_saveMessage;
+
+        const uint32_t topId = top.getId();
+        sink.save = [&word]
+        {
+            const std::string reading = !cardModel.dictionaryReading.empty() && cardModel.dictionaryReading != word
+                                            ? cardModel.dictionaryReading
+                                            : std::string();
+            if (KaiwaUI::Flashcards::save({word, reading, cardModel.gloss}))
+            {
+                s_saveMessage.clear();
+            }
+        };
+        sink.hear = [&word]
+        {
+            // The system's own synthesiser, not a recording (US5).
+            if (!word.empty())
+            {
+                KaiwaUI::Speech::speakJapanese(word);
+            }
+        };
+        sink.setupVoice = []
+        {
+            s_voiceSetup = Kaiwa::Speech::japaneseVoiceSetup();
+            s_voiceSetupResult.clear();
+            ImGui::OpenPopup(ui::label("card.voice.title"));
+        };
+        sink.voicePopup = [] { drawVoiceSetupPopup(); };
+        sink.relationships = [topId, &word]
+        {
+            // One query per press, from the search layer (research R9).
+            auto search = SnippetProcessor::get().lockSearch();
+            return search ? KaiwaUI::relationshipsView(
+                                KaiwaUI::gatherRelationships(*search, topId, cardModel.dictionaryReading, word))
+                          : KaiwaUI::relationshipsView({});
+        };
+    }
+    // A related word or an example's word: the card moves to it, as a lookup
+    // of it, so the row and its panels reset.
+    sink.openWord = [](const std::string &other) { SnippetProcessor::get().addSnippet(other); };
+
+    KaiwaUI::Card::drawBody(view, s_cardState, sink);
 
     ImGui::End();
 
