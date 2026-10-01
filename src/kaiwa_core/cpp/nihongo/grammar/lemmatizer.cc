@@ -103,7 +103,6 @@ std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
     std::vector<std::int64_t> best(n + 1, kInf);
     std::vector<std::int32_t> nodes(n + 1, 0); // #morphemes on the best path (tiebreak)
     std::vector<std::size_t> prev(n + 1, 0);
-    std::vector<MorphCandidate> chosen(n + 1); // morpheme ending at index
     std::vector<bool> chosenUnknown(n + 1, false);
     best[0] = 0;
 
@@ -115,9 +114,12 @@ std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
         }
 
         const std::string remaining = UnicodeConvert::detail::utf32ToUtf8(cp.substr(i));
-        const std::vector<MorphCandidate> cands = source_.commonPrefixes(remaining);
+        // The path is chosen by costs alone; the rows of the morphemes it
+        // keeps are read after (2026-10-01: the rows of every prefix at
+        // every position were most of what a line cost the scan).
+        const auto costs = source_.commonPrefixCosts(remaining);
 
-        auto relax = [&](std::size_t j, std::int64_t addCost, const MorphCandidate &cand, bool unknown)
+        auto relax = [&](std::size_t j, std::int64_t addCost, bool unknown)
         {
             const std::int64_t candCost = best[i] + addCost;
             const std::int32_t candNodes = nodes[i] + 1;
@@ -127,23 +129,21 @@ std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
                 best[j] = candCost;
                 nodes[j] = candNodes;
                 prev[j] = i;
-                chosen[j] = cand;
                 chosenUnknown[j] = unknown;
             }
         };
 
-        for (const MorphCandidate &c : cands)
+        for (const auto &[clen, cost] : costs)
         {
-            const std::size_t clen = UnicodeConvert::detail::utf8ToUtf32(c.surface).size();
             if (clen == 0 || i + clen > n)
             {
                 continue;
             }
-            relax(i + clen, static_cast<std::int64_t>(c.cost), c, false);
+            relax(i + clen, static_cast<std::int64_t>(cost), false);
         }
 
         // Unknown fallback node: consume exactly one codepoint.
-        relax(i + 1, kUnknownPenalty, MorphCandidate{}, true);
+        relax(i + 1, kUnknownPenalty, true);
     }
 
     // Backtrack from n to 0.
@@ -152,14 +152,14 @@ std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
     while (pos > 0)
     {
         const std::size_t p = prev[pos];
+        const std::string surface = UnicodeConvert::detail::utf32ToUtf8(cp.substr(p, pos - p));
         if (chosenUnknown[pos])
         {
-            const std::string one = UnicodeConvert::detail::utf32ToUtf8(cp.substr(p, pos - p));
-            out.push_back(lemmatize(one)); // routes OOV fallback (hiragana → stemmer)
+            out.push_back(lemmatize(surface)); // routes OOV fallback (hiragana → stemmer)
         }
         else
         {
-            const MorphCandidate &c = chosen[pos];
+            const MorphCandidate c = source_.morpheme(surface);
             LemmaResult r;
             r.surface = c.surface;
             r.lemma = c.lemma.empty() ? c.surface : c.lemma;

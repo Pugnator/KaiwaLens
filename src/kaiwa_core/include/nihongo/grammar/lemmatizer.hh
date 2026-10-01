@@ -25,6 +25,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace Grammar
@@ -89,6 +90,43 @@ class IUniDicSource
      * @return Candidates (any order); empty when nothing matches.
      */
     virtual std::vector<MorphCandidate> commonPrefixes(std::string_view text) const = 0;
+
+    /**
+     * @brief What commonPrefixes gives, as (length in codepoints, cost) only:
+     * all a lattice needs to choose its path. The UniDic source answers it
+     * from memory; this default derives it from commonPrefixes.
+     */
+    virtual std::vector<std::pair<std::size_t, std::int32_t>> commonPrefixCosts(std::string_view text) const
+    {
+        std::vector<std::pair<std::size_t, std::int32_t>> out;
+        for (const MorphCandidate &c : commonPrefixes(text))
+        {
+            std::size_t codepoints = 0;
+            for (const char ch : c.surface)
+            {
+                codepoints += (static_cast<unsigned char>(ch) & 0xC0) != 0x80 ? 1 : 0;
+            }
+            out.emplace_back(codepoints, c.cost);
+        }
+        return out;
+    }
+
+    /**
+     * @brief The candidate commonPrefixes gives for exactly @p surface; one
+     * with an empty surface when there is none. For the morphemes a lattice
+     * kept.
+     */
+    virtual MorphCandidate morpheme(std::string_view surface) const
+    {
+        for (MorphCandidate &c : commonPrefixes(surface))
+        {
+            if (c.surface == surface)
+            {
+                return std::move(c);
+            }
+        }
+        return {};
+    }
 };
 
 /**

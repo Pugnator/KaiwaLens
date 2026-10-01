@@ -19,6 +19,7 @@
 #include "popup_host_window.hh"
 #include "lookup_log.hh"
 #include "nihongo/grammar/constructions.hh"
+#include "nihongo/grammar/stemmer_base.hh"
 #include "nihongo/grammar/word_analyzer.hh"
 #include "speech.hh"
 #include "kaiwa_app.hh"
@@ -589,6 +590,10 @@ static int runKaiwaLens(int argc, char **argv)
                 Grammar::ConstructionFinder().find("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x81\xa6"); // 食べて
                 Grammar::WordAnalyzer().analyze("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");    // 食べる
                 Notes::LookupLog().stats("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
+                // A line as words (Segmenter): builds the UniDic lattice's
+                // in-memory index, about 0.8 s, before the first capture. Not
+                // one word, so the scan asks for its boundaries.
+                (void)Grammar::scanSegments("\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e\xe3\x82\x92\xe8\xaa\xad\xe3\x82\x80"); // 日本語を読む
                 // COM + SAPI enumeration, which used to happen in the card's
                 // first frame.
                 KaiwaUI::Speech::primeJapaneseVoiceAvailability();

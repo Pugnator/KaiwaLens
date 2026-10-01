@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Search
@@ -256,6 +257,26 @@ class UniDicSearch
     std::vector<UniDicMorpheme> common_prefix_morphemes(const std::string &text);
 
     /**
+     * @brief The lowest cost of every UniDic surface that is a codepoint
+     * prefix of @p text, as (length in codepoints, cost): what a
+     * segmentation lattice needs to choose its path, without the rows.
+     *
+     * Answered from an in-memory index of every surface's lowest cost, built
+     * once per corpus file on first use (half a second; about 15 MB). The
+     * lattice asked common_prefix_morphemes at every position, and SQLite
+     * spent 48 us there gathering every row of every surface to take the
+     * minimum (2026-10-01). Same costs, same bound on the prefix length.
+     * Falls back to common_prefix_morphemes when the index cannot be built.
+     */
+    std::vector<std::pair<std::size_t, std::int32_t>> common_prefix_costs(const std::string &text);
+
+    /**
+     * @brief The row common_prefix_morphemes gives for @p surface: its
+     * lowest-cost one, by the same query. For the morphemes a lattice kept.
+     */
+    std::optional<UniDicMorpheme> min_cost_morpheme(const std::string &surface);
+
+    /**
      * @brief Lowest UniDic emission cost for an exact surface (issue #322).
      *
      * The cost is a corpus-frequency proxy: lower means more likely. Exposed
@@ -295,6 +316,9 @@ class UniDicSearch
     /// Forget the cached answer so the next call re-probes. For a caller
     /// that knows the corpus changed under it and cannot wait 30 seconds.
     void invalidateAvailability();
+
+    /// The process-wide index behind common_prefix_costs, per corpus file.
+    struct SurfaceCosts;
 
   private:
     Nihongo::CorpusBase *base_; ///< Database connection

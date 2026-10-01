@@ -5,7 +5,13 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
 
+#include <algorithm>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <numeric>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Search
@@ -738,9 +744,211 @@ bool UniDicSearch::available()
     return present;
 }
 
+// ========================================================================
+// The lattice's index: every surface's lowest cost, in memory
+// ========================================================================
+
+/// Every UniDic surface with its lowest cost, packed into one buffer and
+/// sorted by bytes, which is the order a prefix walk needs: a surface that
+/// starts with P sorts right after P.
+struct UniDicSearch::SurfaceCosts
+{
+    std::string chars;
+    std::vector<std::uint32_t> starts; ///< Entry i is chars[starts[i], starts[i + 1]).
+    std::vector<std::int32_t> costs;
+
+    std::size_t size() const
+    {
+        return costs.size();
+    }
+    std::string_view at(std::size_t i) const
+    {
+        return std::string_view(chars).substr(starts[i], starts[i + 1] - starts[i]);
+    }
+};
+
+namespace
+{
+/// The indexes by corpus file: one per file a process opens, shared by
+/// every UniDicSearch on it (the app has two DictSearch objects).
+std::mutex g_surfaceCostsMutex;
+std::map<std::string, std::shared_ptr<const UniDicSearch::SurfaceCosts>> g_surfaceCosts;
+
+std::shared_ptr<const UniDicSearch::SurfaceCosts> buildSurfaceCosts(SQLite::Database &db)
+{
+    const auto t0 = std::chrono::steady_clock::now();
+    std::vector<std::pair<std::string, std::int32_t>> rows;
+    // The same MIN as common_prefix_morphemes takes, per surface.
+    SQLite::Statement stmt(db, "SELECT surface, MIN(CAST(cost AS INTEGER)) FROM UniDic GROUP BY surface;");
+    while (stmt.executeStep())
+    {
+        std::string surface = stmt.getColumn(0).getString();
+        if (!surface.empty())
+        {
+            rows.emplace_back(std::move(surface), stmt.getColumn(1).getInt());
+        }
+    }
+    if (rows.empty())
+    {
+        return nullptr;
+    }
+    std::sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    auto index = std::make_shared<UniDicSearch::SurfaceCosts>();
+    const std::size_t bytes = std::accumulate(rows.begin(), rows.end(), std::size_t{0},
+                                              [](std::size_t n, const auto &row) { return n + row.first.size(); });
+    index->chars.reserve(bytes);
+    index->starts.reserve(rows.size() + 1);
+    index->costs.reserve(rows.size());
+    for (const auto &[surface, cost] : rows)
+    {
+        index->starts.push_back(static_cast<std::uint32_t>(index->chars.size()));
+        index->chars += surface;
+        index->costs.push_back(cost);
+    }
+    index->starts.push_back(static_cast<std::uint32_t>(index->chars.size()));
+    LOG_INFO("UniDic surface costs: {} surfaces, {} KB, in {} ms\n", index->size(),
+             (index->chars.size() + index->starts.size() * 4 + index->costs.size() * 4) / 1024,
+             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
+    return index;
+}
+
+/// The byte length of the first @p codepoints codepoints of @p text, or 0
+/// when it has fewer.
+std::size_t utf8PrefixBytes(std::string_view text, std::size_t codepoints)
+{
+    std::size_t at = 0;
+    for (std::size_t n = 0; n < codepoints; ++n)
+    {
+        if (at >= text.size())
+        {
+            return 0;
+        }
+        const auto lead = static_cast<unsigned char>(text[at]);
+        at += lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+    }
+    return at <= text.size() ? at : 0;
+}
+} // namespace
+
+std::vector<std::pair<std::size_t, std::int32_t>> UniDicSearch::common_prefix_costs(const std::string &text)
+{
+    RECORD_CALL();
+    std::vector<std::pair<std::size_t, std::int32_t>> result;
+    if (!available() || text.empty())
+    {
+        return result;
+    }
+
+    std::shared_ptr<const SurfaceCosts> index;
+    {
+        std::lock_guard<std::mutex> lock(g_surfaceCostsMutex);
+        const std::string file = base_->getDatabase()->getFilename();
+        auto &slot = g_surfaceCosts[file];
+        if (!slot)
+        {
+            try
+            {
+                slot = buildSurfaceCosts(*base_->getDatabase());
+            }
+            catch (const SQLite::Exception &e)
+            {
+                LOG_EXCEPTION("UniDicSearch::common_prefix_costs", e);
+            }
+        }
+        index = slot;
+    }
+    if (!index)
+    {
+        for (const UniDicMorpheme &m : common_prefix_morphemes(text))
+        {
+            result.emplace_back(UnicodeConvert::detail::utf8ToUtf32(m.surface).size(), m.cost);
+        }
+        return result;
+    }
+
+    // Longer prefixes sort after shorter ones, so each search starts where
+    // the last ended; and when nothing starts with a prefix, nothing starts
+    // with a longer one.
+    constexpr std::size_t kMaxMorphemeLen = 20; // as common_prefix_morphemes
+    std::size_t from = 0;
+    for (std::size_t length = 1; length <= kMaxMorphemeLen; ++length)
+    {
+        const std::size_t bytes = utf8PrefixBytes(text, length);
+        if (bytes == 0)
+        {
+            break;
+        }
+        const std::string_view prefix = std::string_view(text).substr(0, bytes);
+        std::size_t lo = from;
+        std::size_t hi = index->size();
+        while (lo < hi)
+        {
+            const std::size_t mid = lo + (hi - lo) / 2;
+            if (index->at(mid) < prefix)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+        if (lo == index->size() || index->at(lo).substr(0, prefix.size()) != prefix)
+        {
+            break;
+        }
+        if (index->at(lo) == prefix)
+        {
+            result.emplace_back(length, index->costs[lo]);
+        }
+        from = lo;
+    }
+    return result;
+}
+
+std::optional<UniDicMorpheme> UniDicSearch::min_cost_morpheme(const std::string &surface)
+{
+    RECORD_CALL();
+    if (!available() || surface.empty())
+    {
+        return std::nullopt;
+    }
+    try
+    {
+        // common_prefix_morphemes' query with one surface, so the row is the
+        // one it would have chosen.
+        static constexpr const char SQL[] =
+            "SELECT surface, lemma, lemma_reading, POS1, conjugation_type, conjugation_form, "
+            "MIN(CAST(cost AS INTEGER)) AS mcost FROM UniDic WHERE surface IN (?) GROUP BY surface;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, surface);
+        if (!stmt.executeStep())
+        {
+            return std::nullopt;
+        }
+        UniDicMorpheme m;
+        m.surface = stmt.getColumn("surface").getString();
+        m.lemma = stmt.getColumn("lemma").getString();
+        m.lemma_reading = stmt.getColumn("lemma_reading").getString();
+        m.pos1 = stmt.getColumn("POS1").getString();
+        m.conjugation_type = stmt.getColumn("conjugation_type").getString();
+        m.conjugation_form = stmt.getColumn("conjugation_form").getString();
+        m.cost = stmt.getColumn("mcost").getInt();
+        return m;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("UniDicSearch::min_cost_morpheme", e);
+        return std::nullopt;
+    }
+}
+
 void UniDicSearch::invalidateAvailability()
 {
     availability_ = Availability::Unknown;
+    // The corpus changed under us: its index is rebuilt when next asked.
+    std::lock_guard<std::mutex> lock(g_surfaceCostsMutex);
+    g_surfaceCosts.erase(base_->getDatabase()->getFilename());
 }
 
 } // namespace Search

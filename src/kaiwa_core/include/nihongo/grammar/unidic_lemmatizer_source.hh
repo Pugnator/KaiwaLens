@@ -82,6 +82,35 @@ class UniDicLemmatizerSource : public IUniDicSource
         return out;
     }
 
+    std::vector<std::pair<std::size_t, std::int32_t>> commonPrefixCosts(std::string_view text) const override
+    {
+        if (!unidict_ || text.empty())
+        {
+            return {};
+        }
+        return unidict_->common_prefix_costs(std::string(text));
+    }
+
+    MorphCandidate morpheme(std::string_view surface) const override
+    {
+        MorphCandidate c;
+        if (!unidict_ || surface.empty())
+        {
+            return c;
+        }
+        if (const auto m = unidict_->min_cost_morpheme(std::string(surface)))
+        {
+            c.surface = m->surface;
+            c.lemma = m->lemma;
+            c.reading = m->lemma_reading;
+            c.pos = m->pos1;
+            c.conjugation_type = m->conjugation_type;
+            c.conjugation_form = m->conjugation_form;
+            c.cost = m->cost;
+        }
+        return c;
+    }
+
   private:
     Search::DictSearch::UNIDICT *unidict_; // non-owning
 };

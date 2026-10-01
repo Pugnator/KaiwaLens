@@ -121,6 +121,18 @@ std::vector<UniDicMorpheme> DictSearch::UNIDICT::common_prefix_morphemes(const s
     return unidict_->common_prefix_morphemes(text);
 }
 
+std::vector<std::pair<std::size_t, std::int32_t>> DictSearch::UNIDICT::common_prefix_costs(const std::string &text)
+{
+    RECORD_CALL();
+    return unidict_->common_prefix_costs(text);
+}
+
+std::optional<UniDicMorpheme> DictSearch::UNIDICT::min_cost_morpheme(const std::string &surface)
+{
+    RECORD_CALL();
+    return unidict_->min_cost_morpheme(surface);
+}
+
 std::optional<int32_t> DictSearch::UNIDICT::surface_cost(const std::string &surface)
 {
     RECORD_CALL();

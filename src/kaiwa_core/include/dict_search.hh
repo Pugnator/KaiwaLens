@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -334,6 +335,11 @@ class KAIWA_API DictSearch
         /// absent - also on a pre-accent schema (#342).
         std::string accent_type_by_surface(const std::string &word, const std::string &reading = {});
         std::vector<Search::UniDicMorpheme> common_prefix_morphemes(const std::string &text);
+        /// (length in codepoints, lowest cost) of each surface prefixing
+        /// @p text, from memory: what the lattice chooses its path by.
+        std::vector<std::pair<std::size_t, std::int32_t>> common_prefix_costs(const std::string &text);
+        /// The row common_prefix_morphemes gives for @p surface.
+        std::optional<Search::UniDicMorpheme> min_cost_morpheme(const std::string &surface);
         /// Lowest emission cost for an exact surface — a frequency proxy,
         /// lower being more likely. Empty when UniDic does not know it (#322).
         std::optional<int32_t> surface_cost(const std::string &surface);
