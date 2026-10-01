@@ -23,9 +23,11 @@
                   match (noun attachment, e.g. 学生らしい).
       not_after   string of codepoints that must NOT follow the match
                   (たら followed by し is らしい arriving, not a conditional).
-      confirm     rule-name fragment for Stemmer.endsWithGrammar: the text
+      confirm     a rule group's id for Stemmer.endsWithGrammar: the text
                   ending at the match must deinflect to a dictionary-validated
-                  word through a chain using this rule. This is the morpheme-
+                  word through a chain using that group. It was a fragment of
+                  the group's display name, and renaming a group would have
+                  turned the guard off without a word (review, 2026-10-01). This is the morpheme-
                   aware check — the deinflection engine plus JMdict acting as
                   the morphology oracle. あたらしい fails it; 食べたら passes.
       not_lexical reject when a strictly longer JMdict word ends exactly
@@ -81,8 +83,18 @@ local catalogue = {{
     id = "permission",
     name = "～てもいい (permission)",
     meaning = "may do; it is okay to do",
-    variants = {"てもいい", "てもいいです", "てもよろしい", "でもいい", "でもいいです", "ても構わない",
-                "てもかまわない", "たっていい", "だっていい"}
+    variants = {"てもいい", "てもいいです", "てもよろしい", "ても構わない", "てもかまわない", "たっていい",
+                "だっていい"}
+}, {
+    id = "permission",
+    name = "～てもいい (permission)",
+    meaning = "may do; it is okay to do",
+    -- でも is the te-form only after ん or い (読んでもいい, 泳いでもいい):
+    -- どうでもいい, 何でもいい and いつでもいい are "any ... will do".
+    variants = {"でもいい", "でもいいです", "でも構わない", "でもかまわない"},
+    guard = {
+        before = "んい"
+    }
 }, {
     id = "no-obligation",
     name = "～なくてもいい (no obligation)",
@@ -110,7 +122,17 @@ local catalogue = {{
     id = "resultative",
     name = "～てある (resulting state)",
     meaning = "has been done (state remains)",
-    variants = {"てある", "てあります", "てあった", "であります"}
+    variants = {"てある", "てあります", "てあった"}
+}, {
+    id = "resultative",
+    name = "～てある (resulting state)",
+    meaning = "has been done (state remains)",
+    -- であります is the formal copula (軍人であります) unless a te-form ends
+    -- in で there: after ん or い (読んであります, 泳いであります).
+    variants = {"である", "であります", "であった"},
+    guard = {
+        before = "んい"
+    }
 }, {
     id = "ability",
     name = "～ことができる (ability)",
@@ -230,20 +252,22 @@ local catalogue = {{
     -- Hearsay attaches to the plain form (行くそうだ, 高いそうだ);
     -- appearance attaches to the stem (おいしそうだ). Requiring a plain
     -- ending before the match is what separates the two readings.
+    -- The ending alone took かわいそうだ (an adjective, "pitiful"); the text
+    -- must also deinflect through the hearsay group to a word.
     variants = {"そうだ", "そうです"},
     guard = {
-        before = "うくぐすつぬぶむるいただ"
+        before = "うくぐすつぬぶむるいただ",
+        confirm = "souda_hearsay"
     }
 }, {
     id = "appearance",
     name = "～そう (looks like)",
     meaning = "looks like; appears about to",
-    variants = {"そうな", "そうに", "なさそう", "よさそう"}
-}, {
-    id = "evidential",
-    name = "～らしい (apparently)",
-    meaning = "apparently; seems (from indirect evidence)",
-    variants = {"らしいです", "らしくない"}
+    -- Not そうなんだ, そうなの ("is that so"), the commonest そうな of all.
+    variants = {"そうな", "そうに", "なさそう", "よさそう"},
+    guard = {
+        not_after = "んの"
+    }
 }, {
     id = "evidential",
     name = "～らしい (apparently)",
@@ -253,7 +277,10 @@ local catalogue = {{
     -- dictionary card already explains them — so a match contained in a
     -- longer dictionary word is rejected and only genuine hearsay/typicality
     -- attachment (plain form or noun) is annotated.
-    variants = {"らしい"},
+    -- らしいです and らしくない were an entry of their own with no guard,
+    -- and being longer they won: すばらしいです and めずらしくない were
+    -- annotated "apparently" (review, 2026-10-01).
+    variants = {"らしい", "らしいです", "らしくない"},
     guard = {
         before = "うくぐすつぬぶむるいただん",
         before_kanji = true,
@@ -313,7 +340,7 @@ local catalogue = {{
     -- to deinflect through the ～たら rule to a real verb.
     variants = {"たら", "だら"},
     guard = {
-        confirm = "たら",
+        confirm = "tara",
         not_after = "し" -- ...たらしい is らしい arriving
     }
 }, {
@@ -339,7 +366,7 @@ local catalogue = {{
     variants = {"ている", "ています", "ていた", "ていました", "ていて", "でいる", "でいます", "でいた", "てる",
                 "でる", "てた", "でた"},
     guard = {
-        confirm = "ている"
+        confirm = "teiru"
     }
 }, {
     id = "obligation-soft",
@@ -406,7 +433,14 @@ local catalogue = {{
     name = "～かねる (cannot bring oneself to)",
     meaning = "is unable to; cannot quite",
     -- Business/formal register: 分かりかねます is a refusal, not ignorance.
-    variants = {"かねる", "かねます", "かねません"}
+    variants = {"かねる", "かねます"}
+}, {
+    id = "may-well",
+    name = "～かねない (might well)",
+    meaning = "might well (happen); could easily (something bad)",
+    -- かねません is this, politely: not "cannot bring oneself to" (review,
+    -- 2026-10-01).
+    variants = {"かねない", "かねません", "かねなかった"}
 }, {
     id = "immediately-after",
     name = "～次第 (as soon as)",

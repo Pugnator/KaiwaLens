@@ -1436,8 +1436,7 @@ end
 -- as ichidan, which JMdict refutes; 食べたら passes through 食べる.
 
 --- True when some suffix of @p text deinflects to a dictionary-validated
---- base through a chain in which some applied rule's display name contains
---- @p needle.
+--- base through a chain that applies the rule group @p groupId.
 ---
 --- The needle is checked against the whole trace, not just the outermost
 --- rule: in 住んでいます the outermost strip is ～ます and ～ている appears
@@ -1446,8 +1445,8 @@ end
 --- Conservative on missing infrastructure: without the deinflector or the
 --- dictionary nothing validates, so this returns false and the caller drops
 --- the match — no annotation rather than a wrong one.
-function Stemmer.endsWithGrammar(text, needle)
-    if not deinflector or type(text) ~= "string" or text == "" or type(needle) ~= "string" or needle == "" then
+function Stemmer.endsWithGrammar(text, groupId)
+    if not deinflector or type(text) ~= "string" or text == "" or type(groupId) ~= "string" or groupId == "" then
         return false
     end
 
@@ -1466,9 +1465,11 @@ function Stemmer.endsWithGrammar(text, needle)
         if ok and type(results) == "table" then
             for _, result in ipairs(results) do
                 if result.text ~= suffix and #result.trace > 0 then
+                    -- By id: matching the group's display name meant a
+                    -- rename could turn a construction's guard off.
                     local named = false
-                    for _, ruleName in ipairs(result.trace) do
-                        if ruleName:find(needle, 1, true) then
+                    for _, id in ipairs(result.ids) do
+                        if id == groupId then
                             named = true
                             break
                         end

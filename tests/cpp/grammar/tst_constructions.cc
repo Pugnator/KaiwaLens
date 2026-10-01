@@ -385,6 +385,17 @@ TEST_F(ConstructionsTest, MorphologyConfirmsRealGrammar)
         {"明日は雨らしい", "evidential"}, // noun + らしい
         {"来るらしい", "evidential"},     // plain form + らしい
         {"音楽を聞きながら走る", "while-doing"},
+        // The review of 2026-10-01 tightened these; the grammar must stay.
+        {"明日行くそうだ", "hearsay"},          // confirmed through the hearsay group
+        {"あの店は高いそうです", "hearsay"},
+        {"本を読んでもいい", "permission"},     // でも after ん is the te-form
+        {"ここで泳いでもいいです", "permission"},
+        {"本が読んであります", "resultative"},
+        {"学生らしくない", "evidential"},
+        {"おいしそうなケーキ", "appearance"},
+        {"誤解されかねない", "may-well"},
+        {"誤解されかねません", "may-well"},
+        {"分かりかねます", "inability"},
     };
     for (const auto &testCase : cases)
     {
@@ -409,6 +420,16 @@ TEST_F(ConstructionsTest, MorphologyRefutesLookalikes)
         {"家をでた", "progressive"},          // でた is plain past of 出る
         {"かわいらしい人", "evidential"},     // lexicalized らしい adjective
         {"残念ながら", "while-doing"},        // set phrase, its own JMdict entry
+        // Ordinary text the patterns took (review, 2026-10-01).
+        {"すばらしいです", "evidential"},   // らしいです had no guard
+        {"めずらしくない", "evidential"},   // nor らしくない
+        {"そうなんだ", "appearance"},       // "is that so"
+        {"本当にそうなの", "appearance"},
+        {"どうでもいい", "permission"},     // "any way is fine"
+        {"何でもいいです", "permission"},
+        {"かわいそうだ", "hearsay"},        // an adjective, "pitiful"
+        {"軍人であります", "resultative"},  // the formal copula
+        {"誤解されかねません", "inability"}, // かねません is "might well"
     };
     for (const auto &testCase : cases)
     {
