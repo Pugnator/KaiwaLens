@@ -458,7 +458,12 @@ void drawKaiwa_watchWindow()
     }
 
     const double now = glfwGetTime();
-    if (now - g_watch.lastCaptureTime >= g_watch.intervalSec && g_watch.w >= 1.0 && g_watch.h >= 1.0)
+    if (takeWatchLookNow())
+    {
+        g_watch.lastCaptureTime = 0.0; // unlocked (spec 032 T020): look at once
+    }
+    if (!watchPausedForLock() && now - g_watch.lastCaptureTime >= g_watch.intervalSec && g_watch.w >= 1.0 &&
+        g_watch.h >= 1.0)
     {
         g_watch.lastCaptureTime = now;
 

@@ -162,11 +162,11 @@ void handlePlatformEvent(const Kaiwa::Platform::Event &event)
     }
     else if (std::holds_alternative<SessionLocked>(event))
     {
-        LOG_DEBUG("Session locked\n");
+        onSessionLock(true); // Watch waits for the learner (spec 032 T020)
     }
     else if (std::holds_alternative<SessionUnlocked>(event))
     {
-        LOG_DEBUG("Session unlocked\n");
+        onSessionLock(false);
     }
     else if (std::holds_alternative<QuitRequested>(event))
     {

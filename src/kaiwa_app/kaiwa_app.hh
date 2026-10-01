@@ -301,6 +301,17 @@ void presentOcrResult(bool takeFocus);
 void setWatchRegion(double x, double y, double w, double h);
 void drawKaiwa_watchWindow();
 
+/// The session locked (@p locked) or unlocked (spec 032 T020, FR-008): Watch
+/// stops capturing while the screen is locked and, on unlock, captures at
+/// once. The same on every system; logged.
+void onSessionLock(bool locked);
+
+/// Whether Watch is held by a locked session.
+bool watchPausedForLock();
+
+/// True once after an unlock: Watch should capture at once (watch_lock.cc).
+bool takeWatchLookNow();
+
 /// Give the overlay back after Watch ends (spec 022, T017).
 ///
 /// The reading strip resizes the shared overlay window down to one line and

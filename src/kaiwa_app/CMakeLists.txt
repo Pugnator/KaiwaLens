@@ -158,6 +158,7 @@ set(CPPSRC
   # draws. They carry no ImGui, so tests/cpp/ui can compile them directly.
   release_notes.cc
   refusals.cc
+  watch_lock.cc
   welcome_window.cc
   # The tour's step machine and the setting keys its captions name.
   tour_model.cc
@@ -319,6 +320,7 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   welcome_window.cc
   release_notes.cc
   refusals.cc
+  watch_lock.cc
   host_window.cc
   capture_toast.cc
   tour_model.cc

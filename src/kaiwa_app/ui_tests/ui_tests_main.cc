@@ -1558,6 +1558,22 @@ void registerTests(ImGuiTestEngine *engine)
      * call that returns nothing visible when it goes wrong.
      */
 
+    // Spec 032 T020 (FR-008): a locked session holds Watch, and unlocking it
+    // lets Watch look again at once; the same on every system. The event
+    // loop calls onSessionLock for SessionLocked/Unlocked; so does this test.
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch", "locking_pauses_watch");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        IM_CHECK(!watchPausedForLock());
+        onSessionLock(true);
+        IM_CHECK(watchPausedForLock());
+        onSessionLock(true); // a second report of the same lock changes nothing
+        IM_CHECK(watchPausedForLock());
+        ctx->Yield(2);
+        onSessionLock(false);
+        IM_CHECK(!watchPausedForLock());
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_strip", "a_line_measures_and_draws");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
