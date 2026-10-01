@@ -1,13 +1,10 @@
 luaunit/luaunit.lua
-dictionary/manager.lua
-dictionary/requests.lua
 morphology/utf_chars.lua
 morphology/text_normalize.lua
 inflection/main.lua
 inflection/ichidan.lua
 inflection/godan.lua
 inflection/stemmer.lua
-inflection/vowels.lua
 inflection/irregular.lua
 inflection/adjective_i.lua
 inflection/adjective_na.lua
@@ -17,11 +14,9 @@ inflection/adverb.lua
 inflection/forms.lua
 inflection/conjugation_tables.lua
 deinflection/main.lua
-deinflection/maybe_pos.lua
 deinflection/transforms_ja.lua
 grammar/constructions.lua
 speech/voice.lua
 lexicon/main.lua
-lexicon/word_pos.lua
 lexicon/numerals.lua
 lexicon/particles.lua

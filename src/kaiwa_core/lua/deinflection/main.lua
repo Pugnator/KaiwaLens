@@ -509,14 +509,4 @@ function Deinflector.transformSources()
     return sources
 end
 
---- Human-readable description for a transform display name (for UI cards).
-function Deinflector.describe(transformName)
-    for _, transform in ipairs(compiledTransforms) do
-        if transform.name == transformName then
-            return transform.description
-        end
-    end
-    return nil
-end
-
 return Deinflector

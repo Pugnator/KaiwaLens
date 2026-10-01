@@ -1,7 +1,6 @@
 --[[
     keiyō-dōshi (形容動詞) inflection module for Lua.
 ]] local utf = require("UtfChars")
-local vowels = require("Vowels")
 
 -- Local on purpose: adjective_i.lua names its table the same (see the note
 -- there); as globals the two modules overwrote each other.

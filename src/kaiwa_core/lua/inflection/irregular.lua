@@ -1,5 +1,4 @@
 local utf = require("UtfChars")
-local vowels = require("Vowels")
 
 IrregularInflector = {}
 IrregularInflector.__index = IrregularInflector

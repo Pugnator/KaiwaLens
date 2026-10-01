@@ -1,7 +1,6 @@
 --[[
 keiyoushi (adjective) inflection
 ]] local utf = require("UtfChars")
-local vowels = require("Vowels")
 
 -- Local on purpose: adjective_na.lua names its table the same, and while
 -- both were globals the later-loaded module's methods replaced this one's

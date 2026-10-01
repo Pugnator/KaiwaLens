@@ -293,44 +293,6 @@ function GodanInflector:new(inputWord)
     return self
 end
 
-function GodanInflector:isGodanInDictionary(inputWord)
-    local ids = JmdictSearch:IDbyKanji(inputWord)
-    if ids == nil then
-        return false
-    end
-
-    if type(ids) ~= "table" then
-        return false
-    end
-
-    local prefix = "Godan"
-    for _, id in ipairs(ids) do
-        local posList = JmdictSearch:posByID(id)
-        if type(posList) == "table" then
-            for __, pos in ipairs(posList) do
-                if type(pos) == "string" and pos:sub(1, #prefix) == prefix then
-                    return true
-                end
-            end
-        elseif type(posList) == "string" and posList:sub(1, #prefix) == prefix then
-            return true
-        end
-    end
-    return false
-end
-
-function GodanInflector:isIrregularGodan(inputWord)
-    return irregularGodanMap[inputWord] or false
-end
-
-function GodanInflector:getStem(vowel)
-    local target = self.rules and self.rules[vowel]
-    if not target then
-        return self.baseForm
-    end
-    return self.stem .. target
-end
-
 function GodanInflector:getTeForm()
     local suffix = self.inflectionSuffixes.conjunctiveForm
     return self.current .. suffix

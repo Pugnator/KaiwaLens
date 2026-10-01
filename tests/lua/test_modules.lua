@@ -17,12 +17,14 @@
 local lu = require('LuaUnit')
 
 -- Every module that must be requireable at runtime.
-local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "Inflector", "IchidanInflector",
-                         "GodanInflector", "IrregularInflector", "IAdjectiveInflector", "NaAdjectiveInflector",
-                         "AdjectiveInflector", "CopulaInflector", "AdverbInflector", "Stemmer", "Deinflector",
-                         "MayBePosDeinflector", "JapaneseTransforms", "Constructions", "InflectionForms", "ConjugationTables",
-                         "Lexicon", "LexiconPOS", "LexiconNumerals", "LexiconParticles",
+local requiredModules = {"UtfChars", "Inflector", "IchidanInflector", "GodanInflector", "IrregularInflector",
+                         "IAdjectiveInflector", "NaAdjectiveInflector", "AdjectiveInflector", "CopulaInflector",
+                         "AdverbInflector", "Stemmer", "Deinflector", "JapaneseTransforms", "Constructions",
+                         "InflectionForms", "ConjugationTables", "Lexicon", "LexiconNumerals", "LexiconParticles",
                          "TextNormalize", "SpeechVoice"}
+-- Removed 2026-10-01 (review of the in-house Lua): Vowels, DictManager,
+-- SearchRequest, MayBePosDeinflector and LexiconPOS - nothing required or
+-- called them.
 -- Removed 2026-09-06: JlptTraining and the five Training* modules. They were
 -- deleted in #298 - "nothing outside the Lua wrapper ever called it" - and
 -- this list was never updated, so the test that exists to catch registry
@@ -33,11 +35,10 @@ local requiredModules = {"UtfChars", "Vowels", "DictManager", "SearchRequest", "
 -- otherwise only surfaces as a LuaException when a user triggers the feature.
 local entryPoints = {
     Stemmer = {"getPlainForms", "getBestPlainForm", "scanPrefix", "segment", "inflectionForms", "stemIfInflected"},
-    Deinflector = {"deinflect", "conditionNames", "describe"},
+    Deinflector = {"deinflect", "candidates", "conditionNames", "features"},
     Constructions = {"find"},
     -- AGENTS.md: the analyzer's classes, rows and card labels (conjugation_tables.cc).
     ConjugationTables = {"classOf", "rows", "cardLabel"},
-    Inflector = {"getInflectionDescription"},
     TextNormalize = {"variants", "collapseEmphatic", "composeVoicedMarks", "narrowAlphanumerics"},
     -- spec 022 US5: voice_setup.cc calls every one of these.
     SpeechVoice = {"status", "message", "actionLabel", "ensure", "openSettings", "describe"}

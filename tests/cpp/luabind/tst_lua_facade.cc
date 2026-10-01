@@ -31,8 +31,8 @@ namespace
 using LuaScripting::LuaException;
 using LuaScripting::LuaTableFacade;
 
-// Deinflector.deinflect returns an array of tables; Deinflector.describe
-// returns a string or nil. Both are pure Lua — no corpus required.
+// Deinflector.deinflect returns an array of tables; TextNormalize's
+// normalisers return a string or nil. Both are pure Lua — no corpus required.
 constexpr const char *kDeinflector = "Deinflector";
 constexpr const char *kStemmer = "Stemmer";
 
@@ -50,10 +50,10 @@ TEST(LuaFacadeTest, ConvertsMatchingTypes)
 
 TEST(LuaFacadeTest, NilBecomesDefaultNotAnError)
 {
-    // Documented behaviour: nil is a value, not a type error. describe()
-    // returns nil for a name it does not know.
-    LuaTableFacade deinflector(kDeinflector);
-    EXPECT_TRUE(deinflector.callFunction<std::string>("describe", std::string("no such transform")).empty());
+    // Documented behaviour: nil is a value, not a type error. A normaliser
+    // returns nil when it changed nothing.
+    LuaTableFacade normalize("TextNormalize");
+    EXPECT_TRUE(normalize.callFunction<std::string>("composeVoicedMarks", std::string("abc")).empty());
 }
 
 TEST(LuaFacadeTest, TableWhereStringExpectedThrowsInsteadOfCrashing)
@@ -87,7 +87,8 @@ TEST(LuaFacadeTest, SurvivesAndKeepsWorkingAfterATypeError)
 
     // And the same facade instance still works after its own failure.
     EXPECT_THROW((void)deinflector.callFunction<std::string>("deinflect", std::string("読んだ")), LuaException);
-    EXPECT_TRUE(deinflector.callFunction<std::string>("describe", std::string("nope")).empty());
+    // conditionNames(0): the empty list, through the same facade.
+    EXPECT_TRUE(deinflector.callFunction<std::vector<std::string>>("conditionNames", 0).empty());
 }
 
 TEST(LuaFacadeTest, RepeatedTypeErrorsDoNotAccumulateState)
@@ -100,6 +101,7 @@ TEST(LuaFacadeTest, RepeatedTypeErrorsDoNotAccumulateState)
     {
         EXPECT_THROW((void)deinflector.callFunction<std::string>("deinflect", std::string("食べた")), LuaException);
     }
-    EXPECT_TRUE(deinflector.callFunction<std::string>("describe", std::string("nope")).empty());
+    // conditionNames(0): the empty list, through the same facade.
+    EXPECT_TRUE(deinflector.callFunction<std::vector<std::string>>("conditionNames", 0).empty());
 }
 } // anonymous namespace

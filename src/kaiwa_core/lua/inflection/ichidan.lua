@@ -1,5 +1,4 @@
 local utf = require("UtfChars")
-local vowels = require("Vowels")
 
 IchidanInflector = {}
 IchidanInflector.__index = IchidanInflector
@@ -101,33 +100,17 @@ function IchidanInflector:new(inputWord)
     return self
 end
 
--- NOMINALIZATION FORM
-
-function nominalizationForm(self)
-    return self.current .. "の"
-end
-
-function nominalizationForm2(self)
-    return self.current .. "こと"
-end
-
 -- CONJUGATION FORMS
 
-function IchidanInflector:reset()
-
-end
-
+-- negativeForm and pastForm are the analyzer's other names for the plain
+-- negative and past (inflection/forms.lua). pastForm applied the adjective
+-- rule to a stem ending in い: 用いる gave 用かった (review, 2026-10-01).
 function IchidanInflector:negativeForm()
-    return self.current .. "ない"
+    return self:presentSimpleNegativeForm()
 end
 
 function IchidanInflector:pastForm()
-    local lastChar = utf.getPostfix(self.current)
-    if lastChar == "い" then
-        local verb = self.current:sub(1, utf8.offset(self.current, -1) - 1)
-        return verb .. "かった"
-    end
-    return self.current .. "た"
+    return self:pastSimpleForm()
 end
 
 function IchidanInflector:imperativeForm() -- "Eat!"

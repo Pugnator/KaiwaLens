@@ -163,11 +163,8 @@ local verbsUnderTest = {"書く", "泳ぐ", "遊ぶ", "読む", "話す", "行�
 local ignoredMethods = {
     new = true,
     getSuffixes = true,
-    getStem = true,
     getTeForm = true,
-    getTaForm = true,
-    isGodanInDictionary = true,
-    isIrregularGodan = true
+    getTaForm = true
 }
 
 local function collectTestedMethods()

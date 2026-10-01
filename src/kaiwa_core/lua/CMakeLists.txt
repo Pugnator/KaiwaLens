@@ -12,6 +12,9 @@ set(LUA_BIN_DIR ${CMAKE_BINARY_DIR}/kaiwa_core/lua)
 set(LUA_EXECUTABLE $<TARGET_FILE:luac>)
 
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/lua_sources.lst LUA_FILES_LIST)
+# Read when CMake configures: a file added to or removed from the list must
+# configure again, or the build still asks for the old files.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lua_sources.lst)
 string(REPLACE "\n" ";" LUA_FILES_LIST ${LUA_FILES_LIST})
 set(LUA_SINGLE_FILES "")
 

@@ -55,18 +55,6 @@ local function create_collection()
     }
 end
 
-local function contains_kana(text)
-    if type(text) ~= "string" or text == "" then
-        return false
-    end
-    for _, codepoint in utf8.codes(text) do
-        if (codepoint >= 0x3040 and codepoint <= 0x309F) or (codepoint >= 0x30A0 and codepoint <= 0x30FF) then
-            return true
-        end
-    end
-    return false
-end
-
 local function collection_add(collection, base, matchedForm)
     if not base or base == "" then
         return
@@ -368,20 +356,12 @@ local function collect_godan(word, collection)
         end
     end
 
+    -- Every stem here is the word less a suffix it ends with, so each
+    -- descriptor's form is the word: an inflector built to confirm it only
+    -- ever agreed (review, 2026-10-01).
     for stem, descriptors in pairs(stemCandidates) do
         for _, descriptor in ipairs(descriptors) do
-            local base = stem .. descriptor.ending
-            local instance = get_inflector_instance("godan", base)
-            local matched = false
-            if instance then
-                matched = method_matches(instance, descriptor.method, word)
-            end
-            if not matched then
-                matched = word == (stem .. descriptor.suffix)
-            end
-            if matched then
-                collection_add(collection, base, descriptor.method)
-            end
+            collection_add(collection, stem .. descriptor.ending, descriptor.method)
         end
     end
 end
@@ -428,13 +408,8 @@ end
 
 local function collect_irregular(word, collection)
     for base, forms in pairs(irregular_catalog) do
-        local entries = forms[word]
-        if type(entries) == "table" then
-            for _, methodName in ipairs(entries) do
-                collection_add(collection, base, methodName)
-            end
-        elseif type(entries) == "string" then
-            collection_add(collection, base, entries)
+        for _, methodName in ipairs(forms[word] or {}) do
+            collection_add(collection, base, methodName)
         end
     end
 end
