@@ -1,0 +1,24 @@
+# refusal: translated from lang/en/refusal.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: Screen sharing stopped
+refusal.screen_revoked.title = Показ экрана остановлен
+# en: The desktop stopped sharing the screen.
+refusal.screen_revoked.body = Рабочий стол перестал показывать экран.
+# en: Capture again or start Watch again to be asked.
+refusal.screen_revoked.do = Прочитайте текст снова или снова включите просмотр, чтобы получить запрос.
+
+# en: KaiwaLens: no keyboard shortcuts on this desktop
+refusal.no_shortcut_service.title = KaiwaLens: на этом рабочем столе нет сочетаний клавиш
+# en: This desktop can't give KaiwaLens a shortcut.
+refusal.no_shortcut_service.body = Этот рабочий стол не может назначить KaiwaLens сочетание клавиш.
+# en: Bind “{command}” in the desktop's keyboard settings, or capture from the tray menu.
+refusal.no_shortcut_service.do = Назначьте команду «{command}» в настройках клавиатуры рабочего стола или читайте текст из меню значка в области уведомлений.
+
+# en: KaiwaLens cannot run in this session
+refusal.no_xwayland.title = KaiwaLens не может работать в этом сеансе
+# en: This Wayland session has no XWayland, which KaiwaLens needs to show its windows over other applications.
+refusal.no_xwayland.body = В этом сеансе Wayland нет XWayland, а он нужен KaiwaLens, чтобы показывать окна поверх других приложений.
+# en: Turn XWayland on in the desktop's settings or install the xwayland package, then log in again.
+refusal.no_xwayland.do = Включите XWayland в настройках рабочего стола или установите пакет xwayland, затем войдите в систему снова.

@@ -1,0 +1,21 @@
+# What KaiwaLens says when the desktop refuses or lacks something it needs
+# (spec 032, contracts/refusal-codes.md). Each is shown once per run.
+# Keys in this file begin with "refusal.". Each ".do" phrase is the one
+# sentence that says what to do about it.
+
+# The desktop stopped sharing the screen while KaiwaLens was reading it.
+refusal.screen_revoked.title = Screen sharing stopped
+refusal.screen_revoked.body = The desktop stopped sharing the screen.
+refusal.screen_revoked.do = Capture again or start Watch again to be asked.
+
+# The desktop has no service that gives applications keyboard shortcuts
+# (GNOME before version 48). {command}: the command to bind instead.
+refusal.no_shortcut_service.title = KaiwaLens: no keyboard shortcuts on this desktop
+refusal.no_shortcut_service.body = This desktop can't give KaiwaLens a shortcut.
+refusal.no_shortcut_service.do = Bind “{command}” in the desktop's keyboard settings, or capture from the tray menu.
+
+# Shown before any window, after which KaiwaLens closes: a Wayland session
+# without XWayland, which KaiwaLens needs to place windows over others.
+refusal.no_xwayland.title = KaiwaLens cannot run in this session
+refusal.no_xwayland.body = This Wayland session has no XWayland, which KaiwaLens needs to show its windows over other applications.
+refusal.no_xwayland.do = Turn XWayland on in the desktop's settings or install the xwayland package, then log in again.

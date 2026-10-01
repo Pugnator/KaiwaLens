@@ -36,6 +36,8 @@ tray.hotkey_unavailable.title = KaiwaLens: сочетание клавиш не�
 tray.hotkey_unavailable.body = Уже занято другим приложением:
 # en: {shortcut} ({action})
 tray.hotkey_unavailable.item = {shortcut} ({action})
+# en: Choose other shortcuts in Settings.
+tray.hotkey_unavailable.do = Выберите другие сочетания в настройках.
 # en: KaiwaLens: your files have moved
 tray.migration.done.title = KaiwaLens: ваши файлы перенесены
 # en: Settings shows the new folders, under “Where your files are”.

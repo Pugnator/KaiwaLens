@@ -179,6 +179,8 @@ set(TESTCASE_UI
     # Renderer-free like the rest of cpp/ui: the version arithmetic and the
     # changelog parser are where this feature can actually be wrong.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_release_notes.cc
+    # Spec 032: every refusal code has its phrases in every language.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_refusals.cc
     # Spec 023, the focus tour: which step is current, what moves it on,
     # what the record says - and where the caption goes so that it never
     # covers what it points at. Both modules are window-free.
@@ -208,6 +210,7 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_chapters.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_demos.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/release_notes.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/refusals.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/kaiwa_snippet.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/reading_strip.cc
