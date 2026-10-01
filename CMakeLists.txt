@@ -163,6 +163,19 @@ function(kaiwa_embed_release_notes target)
                               PROPERTIES OBJECT_DEPENDS "${CMAKE_BINARY_DIR}/RELEASE-NOTES.md")
 endfunction()
 
+# The tour's mock set (spec 031 T002) the same way: compiled in, so the tour
+# has its words before any download; copied to the build root, where the
+# assembler resolves `.incbin`, and named as the loader's dependency so an
+# edit to the words rebuilds it.
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_app/tour/tour_mock.yml ${CMAKE_BINARY_DIR}/tour_mock.yml COPYONLY)
+function(kaiwa_embed_tour_mock target)
+  set_source_files_properties("${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_mock.cc" TARGET_DIRECTORY ${target}
+                              PROPERTIES OBJECT_DEPENDS "${CMAKE_BINARY_DIR}/tour_mock.yml")
+  # yaml-cpp is the core's private library; the tour links its own copy (it
+  # keeps no state, so two copies in one process are harmless).
+  target_link_libraries(${target} PUBLIC yaml-cpp)
+endfunction()
+
 # The same blind spot for the fonts app_fonts.cc embeds: a rebuilt
 # fonts/KaiwaFallback-Regular.ttf (tools/build_fallback_font.py) would
 # otherwise link yesterday's font. The copies INCBIN reads are the Fonts

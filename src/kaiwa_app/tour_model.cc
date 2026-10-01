@@ -35,6 +35,8 @@ const char *outcomeName(Outcome outcome)
     {
     case Outcome::Completed:
         return "completed";
+    case Outcome::CompletedNext:
+        return "completed_next";
     case Outcome::Skipped:
         return "skipped";
     case Outcome::AutoSkipped:
@@ -43,6 +45,20 @@ const char *outcomeName(Outcome outcome)
         return "left";
     }
     return "completed";
+}
+
+const char *demoName(DemoSeen demo)
+{
+    switch (demo)
+    {
+    case DemoSeen::None:
+        return "-";
+    case DemoSeen::Watched:
+        return "watched";
+    case DemoSeen::Interrupted:
+        return "interrupted";
+    }
+    return "-";
 }
 
 Model::Model(std::vector<Chapter> script, ChapterStates states) : script_(std::move(script)), states_(std::move(states))
@@ -84,6 +100,8 @@ void Model::start(ChapterId id, Clock::time_point now)
     state.status = ChapterStatus::InProgress;
     active_ = id;
     shownAt_ = now;
+    demo_ = DemoSeen::None;
+    replays_ = 0;
     if (count == 0)
     {
         state.status = ChapterStatus::Done;
@@ -149,6 +167,8 @@ void Model::record(Outcome outcome, std::string reason, Clock::time_point now)
         entry.seconds = 0.0; // a clock that stepped backwards is not a negative wait
     }
     entry.reason = std::move(reason);
+    entry.demo = demo_;
+    entry.replays = replays_;
     pending_.push_back(std::move(entry));
 }
 
@@ -168,6 +188,8 @@ void Model::advance(Clock::time_point now)
         return;
     }
     shownAt_ = now;
+    demo_ = DemoSeen::None;
+    replays_ = 0;
 }
 
 bool Model::event(Event event, std::string_view detail, Clock::time_point now)
@@ -177,7 +199,9 @@ bool Model::event(Event event, std::string_view detail, Clock::time_point now)
     {
         return false;
     }
-    if (event == Event::SettingChanged && !step->settingKey.empty() && step->settingKey != detail)
+    // The detail the step names, for any event: the setting's key, which
+    // shortcut, which word (spec 031: capture's step is not Watch's).
+    if (!step->settingKey.empty() && step->settingKey != detail)
     {
         return false;
     }
@@ -195,7 +219,7 @@ bool Model::next(Clock::time_point now)
     {
         return false;
     }
-    record(Outcome::Completed, {}, now);
+    record(Outcome::CompletedNext, {}, now);
     advance(now);
     return true;
 }
@@ -232,6 +256,30 @@ bool Model::autoSkip(std::string reason, Clock::time_point now)
     record(Outcome::AutoSkipped, std::move(reason), now);
     advance(now);
     return true;
+}
+
+void Model::demoWatched()
+{
+    if (current() != nullptr && demo_ == DemoSeen::None)
+    {
+        demo_ = DemoSeen::Watched;
+    }
+}
+
+void Model::demoInterrupted()
+{
+    if (current() != nullptr)
+    {
+        demo_ = DemoSeen::Interrupted;
+    }
+}
+
+void Model::replayed()
+{
+    if (current() != nullptr)
+    {
+        ++replays_;
+    }
 }
 
 std::vector<StepRecord> Model::takeRecords()
@@ -306,9 +354,138 @@ std::string formatRecord(const StepRecord &record)
             c = ' ';
         }
     }
-    return std::format("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z\t{}\t{}\t{}\t{:.1f}\t{}", utc.tm_year + 1900,
+    return std::format("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z\t{}\t{}\t{}\t{:.1f}\t{}\t{}\t{}", utc.tm_year + 1900,
                        utc.tm_mon + 1, utc.tm_mday, utc.tm_hour, utc.tm_min, utc.tm_sec, record.chapter, record.step,
-                       outcomeName(record.outcome), record.seconds, reason);
+                       outcomeName(record.outcome), record.seconds, reason, demoName(record.demo), record.replays);
+}
+
+namespace
+{
+std::vector<std::string_view> splitTabs(std::string_view line)
+{
+    std::vector<std::string_view> columns;
+    std::size_t from = 0;
+    while (true)
+    {
+        const std::size_t tab = line.find('\t', from);
+        columns.push_back(line.substr(from, tab == std::string_view::npos ? std::string_view::npos : tab - from));
+        if (tab == std::string_view::npos)
+        {
+            return columns;
+        }
+        from = tab + 1;
+    }
+}
+
+template <typename Number> bool readNumber(std::string_view text, Number &out)
+{
+    const auto [ptr, err] = std::from_chars(text.data(), text.data() + text.size(), out);
+    return err == std::errc() && ptr == text.data() + text.size();
+}
+
+/// "13.9", as formatRecord writes it. Not std::from_chars for double: the
+/// Mac's libc++ gained it late, and the column has one decimal.
+bool readSeconds(std::string_view text, double &out)
+{
+    const std::size_t dot = text.find('.');
+    long long whole = 0;
+    if (!readNumber(text.substr(0, dot), whole) || whole < 0)
+    {
+        return false;
+    }
+    double fraction = 0.0;
+    if (dot != std::string_view::npos)
+    {
+        const std::string_view digits = text.substr(dot + 1);
+        long long tenths = 0;
+        if (digits.empty() || !readNumber(digits, tenths) || tenths < 0)
+        {
+            return false;
+        }
+        fraction = static_cast<double>(tenths);
+        for (std::size_t i = 0; i < digits.size(); ++i)
+        {
+            fraction /= 10.0;
+        }
+    }
+    out = static_cast<double>(whole) + fraction;
+    return true;
+}
+
+/// 2026-09-30T12:01:05Z, as formatRecord writes it.
+std::optional<Clock::time_point> readUtc(std::string_view text)
+{
+    int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
+    if (text.size() != 20 || text[4] != '-' || text[7] != '-' || text[10] != 'T' || text[13] != ':' ||
+        text[16] != ':' || text[19] != 'Z' || !readNumber(text.substr(0, 4), year) ||
+        !readNumber(text.substr(5, 2), month) || !readNumber(text.substr(8, 2), day) ||
+        !readNumber(text.substr(11, 2), hour) || !readNumber(text.substr(14, 2), minute) ||
+        !readNumber(text.substr(17, 2), second))
+    {
+        return std::nullopt;
+    }
+    const std::chrono::year_month_day date{std::chrono::year{year}, std::chrono::month{static_cast<unsigned>(month)},
+                                           std::chrono::day{static_cast<unsigned>(day)}};
+    if (!date.ok())
+    {
+        return std::nullopt;
+    }
+    return std::chrono::sys_days{date} + std::chrono::hours{hour} + std::chrono::minutes{minute} +
+           std::chrono::seconds{second};
+}
+} // namespace
+
+std::optional<StepRecord> parseRecord(std::string_view line)
+{
+    const auto columns = splitTabs(line);
+    if (columns.size() != 6 && columns.size() != 8)
+    {
+        return std::nullopt;
+    }
+    StepRecord record;
+    const auto when = readUtc(columns[0]);
+    if (!when)
+    {
+        return std::nullopt;
+    }
+    record.at = *when;
+    record.chapter = std::string(columns[1]);
+    record.step = std::string(columns[2]);
+    bool known = false;
+    for (const Outcome outcome :
+         {Outcome::Completed, Outcome::CompletedNext, Outcome::Skipped, Outcome::AutoSkipped, Outcome::Left})
+    {
+        if (columns[3] == outcomeName(outcome))
+        {
+            record.outcome = outcome;
+            known = true;
+        }
+    }
+    if (!known || !readSeconds(columns[4], record.seconds))
+    {
+        return std::nullopt;
+    }
+    record.reason = std::string(columns[5]);
+    if (columns.size() == 8)
+    {
+        if (columns[6] == demoName(DemoSeen::Watched))
+        {
+            record.demo = DemoSeen::Watched;
+        }
+        else if (columns[6] == demoName(DemoSeen::Interrupted))
+        {
+            record.demo = DemoSeen::Interrupted;
+        }
+        else if (columns[6] != demoName(DemoSeen::None))
+        {
+            return std::nullopt;
+        }
+        if (!readNumber(columns[7], record.replays) || record.replays < 0)
+        {
+            return std::nullopt;
+        }
+    }
+    return record;
 }
 
 } // namespace Tour

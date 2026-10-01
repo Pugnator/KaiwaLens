@@ -184,6 +184,11 @@ set(TESTCASE_UI
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_model.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_layout.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_script.cc
+    # Spec 031, the tour on a pretend screen: its mock set and the
+    # demonstrations' timeline, which carry no window.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_mock.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_timeline.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_screen.cc
     # Spec 024, interface languages: the file format, plural rules, the
     # gate, and the lookup itself, against small languages built in the
     # tests and against the files actually compiled in.
@@ -194,6 +199,9 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_model.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_layout.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_script.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_mock.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_timeline.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_screen_state.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/release_notes.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/kaiwa_snippet.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc
@@ -309,6 +317,7 @@ add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${NIHON
 kaiwa_windows_manifest(KaiwaCPP_tests)
 kaiwa_embed_languages(KaiwaCPP_tests)
 kaiwa_embed_release_notes(KaiwaCPP_tests)
+kaiwa_embed_tour_mock(KaiwaCPP_tests)
 add_dependencies(KaiwaCPP_tests ac_c_contract)
 
 target_include_directories(KaiwaCPP_tests PUBLIC 

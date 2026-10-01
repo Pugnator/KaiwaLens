@@ -1,0 +1,263 @@
+# The tour's mock set (spec 031, contracts/tour-mock-format.md).
+#
+# First-party: written for KaiwaLens, MIT like the rest of the binary.
+# Nothing here is copied from JMdict, KanjiVG or any other CC BY-SA source:
+# the meanings, examples and subtitles are our own words, and the stroke
+# drawings were drawn for KaiwaLens in KanjiVG's path alphabet (M/C/S on a
+# 109 x 109 box), not traced from it. Readings, accents, stroke counts,
+# classes and kanji readings are facts, and TourMock.FactsMatchTheDictionaries
+# checks each one against JMdict, UniDic and KANJIDIC.
+#
+# Japanese text lives here and nowhere else in the tour (check_lang's
+# no-Japanese rule for lang files and C++ literals).
+version: 1
+
+# The reading chapter's pretend page. Tokens are the words the popups show,
+# in order; text between them (punctuation) belongs to no word.
+page:
+  - text: "日本の本を読みました。"
+    tokens:
+      - {surface: "日本", word: nihon}
+      - {surface: "の", word: "no"}
+      - {surface: "本", word: hon}
+      - {surface: "を", word: wo}
+      - {surface: "読みました", word: yomu}
+  - text: "ありがとう"
+    tokens:
+      - {surface: "ありがとう", word: arigatou}
+
+# The Watch chapter's pretend video, shown in turn.
+subtitles:
+  - text: "今日は雨です。"
+    tokens:
+      - {surface: "今日", word: kyou}
+      - {surface: "は", word: wa}
+      - {surface: "雨", word: ame}
+      - {surface: "です", word: desu}
+  - text: "傘がありません。"
+    tokens:
+      - {surface: "傘", word: kasa}
+      - {surface: "が", word: ga}
+      - {surface: "ありません", word: aru}
+  - text: "駅で買いました。"
+    tokens:
+      - {surface: "駅", word: eki}
+      - {surface: "で", word: de}
+      - {surface: "買いました", word: kau}
+
+# class: the word's JMdict class, a fact the facts test checks.
+# pos: how the card names it, per interface language, in our words.
+# accent: UniDic's accent type (0 flat, n = the last high mora).
+# kanji_page: the card's kanji page has every kanji of the dictionary form,
+# with its strokes, in `kanji` below.
+words:
+  nihon:
+    surface: "日本"
+    dictionary_form: "日本"
+    reading: "にほん"
+    class: n
+    pos: {en: "noun", ru: "существительное"}
+    accent: [2]
+    kanji_page: true
+    meanings:
+      en: ["Japan"]
+      ru: ["Япония"]
+    examples:
+      - japanese: "日本に行きたいです。"
+        translation: {en: "I want to go to Japan.", ru: "Я хочу поехать в Японию."}
+      - japanese: "日本の夏は暑いです。"
+        translation: {en: "Summer in Japan is hot.", ru: "Лето в Японии жаркое."}
+  "no":
+    surface: "の"
+    dictionary_form: "の"
+    reading: "の"
+    class: prt
+    pos: {en: "particle", ru: "частица"}
+    kana_only: true
+    meanings:
+      en: ["of; links a word to the one after it"]
+      ru: ["связывает слово со следующим: чей, какой"]
+  hon:
+    surface: "本"
+    dictionary_form: "本"
+    reading: "ほん"
+    class: n
+    pos: {en: "noun", ru: "существительное"}
+    accent: [1]
+    kanji_page: true
+    meanings:
+      en: ["book"]
+      ru: ["книга"]
+    examples:
+      - japanese: "この本は面白いです。"
+        translation: {en: "This book is interesting.", ru: "Эта книга интересная."}
+  wo:
+    surface: "を"
+    dictionary_form: "を"
+    reading: "を"
+    class: prt
+    pos: {en: "particle", ru: "частица"}
+    kana_only: true
+    meanings:
+      en: ["marks what an action is done to"]
+      ru: ["отмечает то, на что направлено действие"]
+  yomu:
+    surface: "読みました"
+    dictionary_form: "読む"
+    reading: "よむ"
+    class: v5
+    inflection: card.inflection.polite_past
+    pos: {en: "verb", ru: "глагол"}
+    accent: [1]
+    meanings:
+      en: ["to read"]
+      ru: ["читать"]
+    examples:
+      - japanese: "毎朝新聞を読みます。"
+        translation: {en: "I read the paper every morning.", ru: "Каждое утро я читаю газету."}
+  arigatou:
+    surface: "ありがとう"
+    dictionary_form: "ありがとう"
+    reading: "ありがとう"
+    class: int
+    pos: {en: "expression", ru: "выражение"}
+    accent: [2]
+    kana_only: true
+    meanings:
+      en: ["thank you"]
+      ru: ["спасибо"]
+  kyou:
+    surface: "今日"
+    dictionary_form: "今日"
+    reading: "きょう"
+    class: n
+    pos: {en: "noun", ru: "существительное"}
+    accent: [1]
+    meanings:
+      en: ["today"]
+      ru: ["сегодня"]
+  wa:
+    surface: "は"
+    dictionary_form: "は"
+    reading: "は"
+    class: prt
+    pos: {en: "particle", ru: "частица"}
+    kana_only: true
+    meanings:
+      en: ["marks what the sentence is about"]
+      ru: ["отмечает, о чём говорится в предложении"]
+  ame:
+    surface: "雨"
+    dictionary_form: "雨"
+    reading: "あめ"
+    class: n
+    pos: {en: "noun", ru: "существительное"}
+    accent: [1]
+    meanings:
+      en: ["rain"]
+      ru: ["дождь"]
+  desu:
+    surface: "です"
+    dictionary_form: "です"
+    reading: "です"
+    class: cop
+    pos: {en: "copula", ru: "связка"}
+    kana_only: true
+    meanings:
+      en: ["is, are (polite)"]
+      ru: ["есть, является (вежливо)"]
+  kasa:
+    surface: "傘"
+    dictionary_form: "傘"
+    reading: "かさ"
+    class: n
+    pos: {en: "noun", ru: "существительное"}
+    accent: [1]
+    meanings:
+      en: ["umbrella"]
+      ru: ["зонт"]
+  ga:
+    surface: "が"
+    dictionary_form: "が"
+    reading: "が"
+    class: prt
+    pos: {en: "particle", ru: "частица"}
+    kana_only: true
+    meanings:
+      en: ["marks who or what does or is"]
+      ru: ["отмечает, кто или что действует"]
+  aru:
+    surface: "ありません"
+    dictionary_form: "ある"
+    reading: "ある"
+    class: v5
+    inflection: card.inflection.polite_negative
+    pos: {en: "verb", ru: "глагол"}
+    accent: [1]
+    kana_only: true
+    meanings:
+      en: ["to be, to have (of things)"]
+      ru: ["быть, иметься (о вещах)"]
+  eki:
+    surface: "駅"
+    dictionary_form: "駅"
+    reading: "えき"
+    class: n
+    pos: {en: "noun", ru: "существительное"}
+    accent: [1]
+    meanings:
+      en: ["station"]
+      ru: ["станция, вокзал"]
+  de:
+    surface: "で"
+    dictionary_form: "で"
+    reading: "で"
+    class: prt
+    pos: {en: "particle", ru: "частица"}
+    kana_only: true
+    meanings:
+      en: ["at, in; by means of"]
+      ru: ["где происходит действие; чем"]
+  kau:
+    surface: "買いました"
+    dictionary_form: "買う"
+    reading: "かう"
+    class: v5
+    inflection: card.inflection.polite_past
+    pos: {en: "verb", ru: "глагол"}
+    accent: [0]
+    meanings:
+      en: ["to buy"]
+      ru: ["покупать"]
+
+# The kanji the card's kanji page shows. Strokes in writing order; each a
+# path in KanjiVG's alphabet on its 109 x 109 box, drawn for KaiwaLens.
+kanji:
+  "日":
+    stroke_count: 4
+    kun: ["ひ", "か"]
+    on: ["ニチ", "ジツ"]
+    meanings: {en: "day, sun", ru: "день, солнце"}
+    strokes:
+      - {type: "㇑", d: "M30,20C30,42 30,68 30,92"}
+      - {type: "㇕", d: "M30,20C48,20 64,20 79,20C79,44 79,68 79,92"}
+      - {type: "㇐", d: "M32,55C48,55 62,55 77,55"}
+      - {type: "㇐", d: "M32,90C48,90 62,90 77,90"}
+  "本":
+    stroke_count: 5
+    kun: ["もと"]
+    on: ["ホン"]
+    meanings: {en: "book; origin", ru: "книга; основа"}
+    strokes:
+      - {type: "㇐", d: "M15,36C40,36 68,36 94,36"}
+      - {type: "㇑", d: "M54,12C54,44 54,74 54,98"}
+      - {type: "㇒", d: "M53,38C45,56 31,72 14,83"}
+      - {type: "㇏", d: "M55,38C64,56 78,72 95,83"}
+      - {type: "㇐", d: "M38,71C47,71 61,71 70,71"}
+
+# The pretend dictionary search: what it finds for a query; anything else
+# finds nothing.
+searches:
+  "よむ": [yomu]
+  "日本": [nihon]
+  "ほん": [hon]

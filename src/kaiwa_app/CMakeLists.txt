@@ -160,6 +160,11 @@ set(CPPSRC
   tour_layout.cc
   tour_script.cc
   tour_anchors.cc
+  # Spec 031: the tour on a pretend screen. tour/ holds what it is made
+  # of; check_tour_isolation.py keeps it from reaching anything live.
+  tour/tour_mock.cc
+  tour/tour_timeline.cc
+  tour/tour_screen_state.cc
   # The tour's dim and caption, the practice page and the capture toast:
   # ImGui windows of their own on every system (spec 026 T079-T081, R9).
   host_window.cc
@@ -192,6 +197,7 @@ kaiwa_embed_languages(KAIWA_APP)
 # The window icon on Linux; Windows has it from the .rc (spec 026 T029).
 kaiwa_embed_icon(KAIWA_APP "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" kaiwa)
 kaiwa_embed_release_notes(KAIWA_APP)
+kaiwa_embed_tour_mock(KAIWA_APP)
 kaiwa_embed_fonts(KAIWA_APP)
 separate_release_and_debug(KAIWA_APP)
 # Linux: the .deb for the supported Ubuntu releases (spec 026 T106).
@@ -311,6 +317,9 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   tour_model.cc
   tour_layout.cc
   tour_script.cc
+  tour/tour_mock.cc
+  tour/tour_timeline.cc
+  tour/tour_screen_state.cc
   # The interface text, so every screen runs in any language (spec 024).
   lang_table.cc
   ui_text.cc
@@ -330,3 +339,4 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   tray.cc
   menu_window.cc
 )
+kaiwa_embed_tour_mock(KAIWA_UI_TESTS)

@@ -41,11 +41,15 @@ enum class ChapterId
 const char *chapterKey(ChapterId chapter);
 
 /**
- * @brief Real actions the tour can wait for (research R5).
+ * @brief What the tour can wait for.
  *
- * Each is reported from the code path where the action actually happens,
- * so a step completes because the learner did the thing - not because the
- * pointer passed over a rectangle.
+ * The first group is spec 023's: real actions, reported from the code path
+ * where each happens. It goes with the live tour (spec 031 T041).
+ *
+ * The second is spec 031's: actions on the pretend screen, raised alike by
+ * a step's demonstration and by the learner (data-model.md). The detail an
+ * event carries - which shortcut, which word, what was typed - is matched
+ * against the step's `settingKey` when the step names one.
  */
 enum class Event
 {
@@ -63,6 +67,27 @@ enum class Event
     SettingChanged,
     TrayMenuOpened,
     PracticeOpened,
+
+    /// detail: "capture" or "watch".
+    ShortcutPressed,
+    BoxOverText,
+    BoxMissedText,
+    /// detail: the mock word's id.
+    WordPointed,
+    /// detail: the mock word's id.
+    CardOpened,
+    PitchPointed,
+    StrokesPointed,
+    PretendKanjiPageOpened,
+    PretendExamplesOpened,
+    HearItClicked,
+    SubtitleBoxDrawn,
+    SubtitleAdvanced,
+    TrayIconClicked,
+    /// detail: the text typed.
+    SearchTyped,
+    SettingsOpened,
+    SettingsThemeSwitched,
 };
 
 /// Why a step can be skipped without the learner asking (FR-010): the
@@ -91,8 +116,16 @@ struct Step
     /// The event that completes the step. Unset: a show-only step,
     /// completed by pressing Next (FR-006's exceptions).
     std::optional<Event> completes;
-    /// For Event::SettingChanged: which key. Empty means any.
+    /// The detail the completing event must carry: for SettingChanged the
+    /// setting's key, for ShortcutPressed "capture" or "watch", for
+    /// WordPointed a word id. Empty means any.
     std::string settingKey;
+    /// Spec 031: the id of the demonstration played when the step is shown,
+    /// and the pretend screen it starts from (`page`, `video`, `desktop`,
+    /// with what it assumes: `page.card:nihon`), so a chapter can start on
+    /// its own. Empty on spec 023's steps.
+    std::string demo;
+    std::string scene;
     /// KaiwaLens's own capture view is the focus while this step is shown,
     /// so the layer shows its caption only (research R7).
     bool capture = false;
@@ -130,7 +163,10 @@ using ChapterStates = std::map<ChapterId, ChapterState>;
 
 enum class Outcome
 {
+    /// The learner did the step's action.
     Completed,
+    /// A show-only step's Next (spec 031: the record tells the two apart).
+    CompletedNext,
     Skipped,
     AutoSkipped,
     Left,
@@ -138,7 +174,20 @@ enum class Outcome
 
 const char *outcomeName(Outcome outcome);
 
-/// One line of `tour_record.txt` (FR-023).
+/// What became of a step's demonstration before its outcome (spec 031).
+enum class DemoSeen
+{
+    /// No demonstration: a spec 023 step, or one that has none.
+    None,
+    /// Played to the end at least once before the learner acted.
+    Watched,
+    /// The learner acted while it played (FR-008).
+    Interrupted,
+};
+
+const char *demoName(DemoSeen demo);
+
+/// One line of `tour_record.txt` (FR-022, contracts/tour-record.md).
 struct StepRecord
 {
     Clock::time_point at;
@@ -147,6 +196,9 @@ struct StepRecord
     Outcome outcome = Outcome::Completed;
     double seconds = 0.0;
     std::string reason;
+    DemoSeen demo = DemoSeen::None;
+    /// How many times Show again was pressed on the step.
+    int replays = 0;
 };
 
 /**
@@ -176,6 +228,13 @@ class Model
     bool leave(Clock::time_point now);
     bool autoSkip(std::string reason, Clock::time_point now);
 
+    /// The current step's demonstration played to its end. An interruption
+    /// recorded earlier on the step stands: the learner did act during one.
+    void demoWatched();
+    /// The learner acted while the current step's demonstration played.
+    void demoInterrupted();
+    /// Show again, on the current step.
+    void replayed();
     /// The step on screen, or null when no chapter is active.
     const Step *current() const;
     std::optional<ChapterId> active() const
@@ -203,6 +262,9 @@ class Model
     std::optional<ChapterId> active_;
     Clock::time_point shownAt_{};
     std::vector<StepRecord> pending_;
+    /// The current step's demonstration and replays, reset as a step is shown.
+    DemoSeen demo_ = DemoSeen::None;
+    int replays_ = 0;
 };
 
 // ── Persistence ─────────────────────────────────────────────────────────
@@ -221,8 +283,13 @@ ChapterState stateFromString(std::string_view text);
  */
 bool shouldAutoStart(const ChapterStates &states, bool oldTourDone);
 
-/// One tab-separated record line, UTC, no trailing newline.
+/// One tab-separated record line, UTC, no trailing newline: the eight
+/// columns of contracts/tour-record.md.
 std::string formatRecord(const StepRecord &record);
+
+/// A record line back, as written by formatRecord or by spec 023's six
+/// columns (demo `-`, replays 0). Nothing for a line that is neither.
+std::optional<StepRecord> parseRecord(std::string_view line);
 
 /// Replace every `{key:<setting>}` in @p caption with @p lookup(<setting>).
 /// An unknown placeholder is left as written, so a typo shows rather than

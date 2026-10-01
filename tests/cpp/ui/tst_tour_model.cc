@@ -104,14 +104,14 @@ TEST(TourModel, EveryOutcomeIsRecordedWithItsDuration)
 {
     Model model(script(), {});
     model.start(ChapterId::Reading, at(0));
-    model.next(at(2));                             // welcome: completed after 2 s
+    model.next(at(2));                             // welcome: Next after 2 s
     model.skip(at(7));                             // capture: skipped after 5 s
     model.autoSkip("nothing to recognise", at(7)); // words: auto-skipped at once
     model.leave(at(19));                           // look up: left after 12 s
 
     const auto records = model.takeRecords();
     ASSERT_EQ(records.size(), 4u);
-    EXPECT_EQ(records[0].outcome, Outcome::Completed);
+    EXPECT_EQ(records[0].outcome, Outcome::CompletedNext) << "Next is recorded apart from an action (spec 031)";
     EXPECT_DOUBLE_EQ(records[0].seconds, 2.0);
     EXPECT_EQ(records[1].outcome, Outcome::Skipped);
     EXPECT_DOUBLE_EQ(records[1].seconds, 5.0);
@@ -235,7 +235,109 @@ TEST(TourModel, RecordLinesAreOneLineOfFixedColumns)
     record.seconds = 0.04;
     record.reason = "word has\tno kanji\n";
 
-    EXPECT_EQ(formatRecord(record), "2026-09-23T10:00:00Z\tcard\tcard.kanji\tauto_skipped\t0.0\tword has no kanji ");
+    EXPECT_EQ(formatRecord(record),
+              "2026-09-23T10:00:00Z\tcard\tcard.kanji\tauto_skipped\t0.0\tword has no kanji \t-\t0");
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// Spec 031: the record says whether the demonstration was watched or
+// interrupted, and how often it was shown again (contracts/tour-record.md).
+// ──────────────────────────────────────────────────────────────────────
+TEST(TourModel, TheRecordHasDemoAndReplays)
+{
+    Model model(script(), {});
+    model.start(ChapterId::Reading, at(0));
+    model.demoWatched();
+    model.next(at(2));
+    model.replayed();
+    model.demoWatched();
+    model.event(Event::CaptureStarted, {}, at(9));
+
+    const auto records = model.takeRecords();
+    ASSERT_EQ(records.size(), 2u);
+    EXPECT_EQ(records[0].demo, DemoSeen::Watched);
+    EXPECT_EQ(records[1].demo, DemoSeen::Watched);
+    EXPECT_EQ(records[1].replays, 1);
+    EXPECT_EQ(formatRecord(records[1]), "2026-09-23T10:00:09Z\treading\treading.capture\tcompleted\t7.0\t\twatched\t1");
+}
+
+TEST(TourModel, ReplaysAreCounted)
+{
+    Model model(script(), {});
+    model.start(ChapterId::Reading, at(0));
+    model.replayed();
+    model.replayed();
+    model.replayed();
+    model.next(at(1));
+    model.skip(at(2)); // the next step starts from nothing
+    const auto records = model.takeRecords();
+    ASSERT_EQ(records.size(), 2u);
+    EXPECT_EQ(records[0].replays, 3);
+    EXPECT_EQ(records[1].replays, 0);
+    EXPECT_EQ(records[1].demo, DemoSeen::None);
+}
+
+TEST(TourModel, AnInterruptedDemonstrationIsRecorded)
+{
+    Model model(script(), {});
+    model.start(ChapterId::Reading, at(0));
+    model.next(at(1));
+    model.demoInterrupted();
+    model.demoWatched(); // a later replay played to its end: the learner still acted during one
+    model.event(Event::CaptureStarted, {}, at(4));
+    const auto records = model.takeRecords();
+    ASSERT_EQ(records.size(), 2u);
+    EXPECT_EQ(records[1].demo, DemoSeen::Interrupted);
+}
+
+TEST(TourModel, ASixColumnLineStillReads)
+{
+    const auto old = parseRecord("2026-09-23T10:00:00Z\tcard\tcard.kanji\tauto_skipped\t0.0\tword has no kanji");
+    ASSERT_TRUE(old.has_value());
+    EXPECT_EQ(old->chapter, "card");
+    EXPECT_EQ(old->outcome, Outcome::AutoSkipped);
+    EXPECT_EQ(old->reason, "word has no kanji");
+    EXPECT_EQ(old->demo, DemoSeen::None);
+    EXPECT_EQ(old->replays, 0);
+
+    StepRecord written;
+    written.at = at(65);
+    written.chapter = "reading";
+    written.step = "reading.draw";
+    written.outcome = Outcome::CompletedNext;
+    written.seconds = 13.9;
+    written.demo = DemoSeen::Interrupted;
+    written.replays = 2;
+    const auto back = parseRecord(formatRecord(written));
+    ASSERT_TRUE(back.has_value());
+    EXPECT_EQ(back->at, written.at);
+    EXPECT_EQ(back->outcome, Outcome::CompletedNext);
+    EXPECT_DOUBLE_EQ(back->seconds, 13.9);
+    EXPECT_EQ(back->demo, DemoSeen::Interrupted);
+    EXPECT_EQ(back->replays, 2);
+
+    EXPECT_FALSE(parseRecord("not a record").has_value());
+    EXPECT_FALSE(parseRecord("2026-09-23T10:00:00Z\tcard\tcard.kanji\tnonsense\t0.0\t").has_value());
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// Spec 031: a pretend-screen step waits for its own detail - the capture
+// shortcut is not the Watch shortcut.
+// ──────────────────────────────────────────────────────────────────────
+TEST(TourModel, APretendStepWaitsForItsOwnDetail)
+{
+    Chapter reading{ChapterId::Reading, "tour.reading.title", true, {}};
+    Step shortcut = waitFor("reading.shortcut", Event::ShortcutPressed);
+    shortcut.settingKey = "capture";
+    reading.steps.push_back(shortcut);
+    reading.steps.push_back(waitFor("reading.draw", Event::BoxOverText));
+    Model model({reading}, {});
+    model.start(ChapterId::Reading, at(0));
+    EXPECT_FALSE(model.event(Event::ShortcutPressed, "watch", at(1)));
+    EXPECT_FALSE(model.event(Event::BoxMissedText, {}, at(1)));
+    EXPECT_TRUE(model.event(Event::ShortcutPressed, "capture", at(2)));
+    EXPECT_FALSE(model.event(Event::BoxMissedText, {}, at(3))) << "a box that misses the text does not complete it";
+    EXPECT_TRUE(model.event(Event::BoxOverText, {}, at(4)));
 }
 
 // ──────────────────────────────────────────────────────────────────────

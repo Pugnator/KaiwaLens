@@ -116,6 +116,14 @@ jobs:
           python tools/check_platform_boundary.py --self-test
           python tools/check_platform_boundary.py --enforce
 
+      # The tour draws a pretend screen and must reach nothing live: no
+      # dictionary, capture, recognition, shortcut, speech or network
+      # (spec 031 FR-002). A forbidden include in its files fails the push.
+      - name: The tour uses nothing live
+        run: |
+          python tools/check_tour_isolation.py --self-test
+          python tools/check_tour_isolation.py
+
   interface:
     name: Interface checks
     runs-on: ubuntu-latest
