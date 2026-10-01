@@ -50,7 +50,6 @@
 #include "reading_strip.hh"
 #include "reading_strip_window.hh"
 #include "familiarity.hh"
-#include "focus_tour.hh"
 
 #include "imgui.h"
 #include "lookup_log.hh"
@@ -376,7 +375,6 @@ void openCardFor(const KaiwaUI::Strip::Token &token)
     {
         return; // not a Japanese word: no card, and the strip stays
     }
-    FocusTour::note(Tour::Event::WordLookedUp);
     lendHostToCard();
     g_strip.recolour = true;
     kaiwaLookupReturnMode.store(KaiwaMode::Watch, std::memory_order_relaxed);

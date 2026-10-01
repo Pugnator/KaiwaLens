@@ -50,11 +50,7 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include "welcome_window.hh"
 #include "menu_window.hh"
 #include "tray.hh"
-#include "focus_layer.hh"
-#include "focus_tour.hh"
-#include "practice_page.hh"
 #include "capture_toast.hh"
-#include "tour_anchors.hh"
 #include "tour_script.hh"
 #include "ui_text.hh"
 #include "window_identity.hh"
@@ -480,71 +476,6 @@ void registerTests(ImGuiTestEngine *engine)
      * The greeting records which version it greeted, in the real settings
      * file, so these tests put that key back the way they found it.
      */
-
-    // The focus tour (spec 023), on the real windows. The step machine,
-    // the caption placement and the script are covered renderer-free in
-    // cpp_tests; what only a desktop can show is checked here: the dim has
-    // a HOLE where the lit thing is (so input reaches it, FR-002), the
-    // caption is beside the lit thing and never on it (FR-001), neither
-    // window ever becomes the foreground (FR-004), and leaving removes
-    // both at once and keeps the place (FR-005, FR-015).
-    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_focus_tour_lights_the_practice_page");
-    test->TestFunc = [](ImGuiTestContext *ctx)
-    {
-        auto &settings = Settings::SettingsManager::get();
-        const std::string savedReading = settings.getString("tour.reading", "not_started");
-        settings.setString("tour.reading", "not_started");
-
-        // Show me around opens spec 031's tour now; the live tour is started
-        // directly until T041 removes it and this test with it.
-        FocusTour::start(Tour::ChapterId::Reading);
-        ctx->Yield(4);
-        IM_CHECK(FocusTour::running());
-
-        // The windows are the app's own now (spec 026 T079), so the app
-        // says what is on screen; the system is no longer asked.
-        FocusLayer::Snapshot shown = FocusLayer::snapshot();
-        IM_CHECK(shown.captionShown);
-        IM_CHECK(PracticePage::isOpen());
-        IM_CHECK(!shown.tookFocus);
-
-        // Step 1 welcomes: nothing lit, so nothing dimmed - a dim with no
-        // hole would leave nothing on screen that responds.
-        IM_CHECK(!shown.dimShown);
-
-        FocusTour::pressForTests(static_cast<int>(FocusLayer::Action::Next));
-        ctx->Yield(4);
-
-        // Step 2 lights the practice page.
-        shown = FocusLayer::snapshot();
-        IM_CHECK(shown.dimShown);
-        IM_CHECK(!shown.tookFocus);
-        const std::optional<Tour::Rect> page = TourAnchors::find(Tour::Anchor::PracticePage);
-        IM_CHECK(page.has_value());
-        if (page)
-        {
-            IM_CHECK(!page->intersects(shown.caption)); // beside it, never on it
-            const int pageX = (page->left + page->right) / 2;
-            const int pageY = (page->top + page->bottom) / 2;
-            IM_CHECK(!FocusLayer::dimTakesClickAt(pageX, pageY)); // the hole: input reaches the page
-            IM_CHECK(FocusLayer::dimTakesClickAt(shown.dim.left + 1, shown.dim.top + 1)); // the corner: dimmed, inert
-        }
-
-        FocusTour::pressForTests(static_cast<int>(FocusLayer::Action::Leave));
-        ctx->Yield(4);
-        IM_CHECK(!FocusTour::running());
-        shown = FocusLayer::snapshot();
-        IM_CHECK(!shown.captionShown);
-        IM_CHECK(!shown.dimShown);
-        // Left at the second step: that is where it resumes.
-        IM_CHECK(settings.getString("tour.reading", "") == "in_progress:1");
-
-        PracticePage::close();
-        settings.setString("tour.reading", savedReading);
-        settings.save();
-        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-        ctx->Yield(2);
-    };
 
     /* ── The tour on a pretend screen (spec 031) ─────────────────────
      *
@@ -2360,8 +2291,8 @@ int main(int argc, char **argv)
     // language, the pseudo-language included (spec 024); --corpus <file>
     // points the host at another dictionary database - an empty one shows
     // the no-corpus exit below, a test corpus serves a machine with none.
-    // --only <filter> runs the tests the filter names ("kaiwa_tour", or
-    // "kaiwa_tour/the_focus_tour_lights_the_practice_page") rather than all:
+    // --only <filter> runs the tests the filter names ("kaiwa_tour", or one
+    // test's name, "the_reading_chapter_is_done_by_the_learner") rather than all:
     // the suite runs before a version, and one test proves one change
     // (constitution 1.2.0).
     std::string language = "en";
@@ -2514,7 +2445,6 @@ int main(int argc, char **argv)
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
-        TourAnchors::beginFrame(); // as kaiwa_app's loop does
 
         // The capture popups, headless: in this host they are windows of
         // this context, whatever the mode (spec 025 R10).
@@ -2584,7 +2514,6 @@ int main(int argc, char **argv)
         // Mode-independent in the real shell too; drawn after the rest so
         // the prompt sits over it exactly as it does in kaiwa_app.
         drawKaiwa_appUpdatePrompt();
-        FocusTour::tick(); // after the draws, as in kaiwa_app
 
         ImGui::Render();
         glClear(GL_COLOR_BUFFER_BIT);
@@ -2593,10 +2522,8 @@ int main(int argc, char **argv)
 
         glfwSwapBuffers(overlayWindow);
         ImGuiTestEngine_PostSwap(engine);
-        // The tour's windows are ImGui windows of their own (spec 026
-        // T079-T080), drawn after this frame as kaiwa_app draws them.
-        FocusLayer::frame();
-        PracticePage::frame();
+        // The capture toast is an ImGui window of its own (spec 026 T081),
+        // drawn after this frame as kaiwa_app draws it.
         CaptureToast::frame();
         if (ImGuiTestEngine_IsTestQueueEmpty(engine))
         {
@@ -2645,9 +2572,7 @@ int main(int argc, char **argv)
     }
 
     ImGuiTestEngine_Stop(engine);
-    // The tour's windows have contexts of their own (spec 026 T079-T080).
-    FocusLayer::shutdown();
-    PracticePage::shutdown();
+    // The capture toast has a context of its own (spec 026 T081).
     CaptureToast::shutdown();
     if (SnippetProcessor::exists())
     {

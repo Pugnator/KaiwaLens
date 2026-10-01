@@ -14,10 +14,10 @@ namespace
 {
 /// A step the learner completes by doing @p event (with @p detail, when it
 /// names one) on the pretend screen, after @p demo shows how.
-Step act(std::string id, Event event, std::string detail, std::string demo, std::string scene)
+Step act(std::string id, std::string caption, Event event, std::string detail, std::string demo, std::string scene)
 {
     Step step;
-    step.caption = "tour." + id + ".caption";
+    step.caption = std::move(caption);
     step.id = std::move(id);
     step.completes = event;
     step.settingKey = std::move(detail);
@@ -27,10 +27,10 @@ Step act(std::string id, Event event, std::string detail, std::string demo, std:
 }
 
 /// A step that only shows something, completed by Next.
-Step show(std::string id, std::string scene)
+Step show(std::string id, std::string caption, std::string scene)
 {
     Step step;
-    step.caption = "tour." + id + ".caption";
+    step.caption = std::move(caption);
     step.id = std::move(id);
     step.scene = std::move(scene);
     return step;
@@ -39,12 +39,15 @@ Step show(std::string id, std::string scene)
 Chapter reading()
 {
     Chapter chapter{ChapterId::Reading, "tour.chapter.reading", true, {}};
-    chapter.steps.push_back(show("reading.welcome", "page"));
-    chapter.steps.push_back(act("reading.shortcut", Event::ShortcutPressed, "capture", "reading.shortcut", "page"));
-    chapter.steps.push_back(act("reading.draw", Event::BoxOverText, {}, "reading.draw", "page.armed"));
-    chapter.steps.push_back(act("reading.words", Event::WordPointed, {}, "reading.words", "page.popups"));
-    chapter.steps.push_back(show("reading.card", "page.card:nihon"));
-    chapter.steps.push_back(show("reading.done", "page"));
+    chapter.steps.push_back(show("reading.welcome", "tour.reading.welcome.caption", "page"));
+    chapter.steps.push_back(act("reading.shortcut", "tour.reading.shortcut.caption", Event::ShortcutPressed, "capture",
+                                "reading.shortcut", "page"));
+    chapter.steps.push_back(
+        act("reading.draw", "tour.reading.draw.caption", Event::BoxOverText, {}, "reading.draw", "page.armed"));
+    chapter.steps.push_back(
+        act("reading.words", "tour.reading.words.caption", Event::WordPointed, {}, "reading.words", "page.popups"));
+    chapter.steps.push_back(show("reading.card", "tour.reading.card.caption", "page.card:nihon"));
+    chapter.steps.push_back(show("reading.done", "tour.reading.done.caption", "page"));
     return chapter;
 }
 } // namespace

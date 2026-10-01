@@ -93,7 +93,7 @@ void PretendScreen::apply(Event event, std::string_view detail, const MockSet &s
     case Event::PitchPointed:
         pitchShown = cardWord.has_value();
         break;
-    case Event::PretendKanjiPageOpened:
+    case Event::KanjiPageOpened:
         if (cardWord)
         {
             cardPage = CardPage::Kanji;
@@ -102,7 +102,7 @@ void PretendScreen::apply(Event event, std::string_view detail, const MockSet &s
     case Event::StrokesPointed:
         strokesEnlarged = cardWord.has_value() && cardPage == CardPage::Kanji;
         break;
-    case Event::PretendExamplesOpened:
+    case Event::ExamplesOpened:
         if (cardWord)
         {
             cardPage = CardPage::Examples;
@@ -143,9 +143,6 @@ void PretendScreen::apply(Event event, std::string_view detail, const MockSet &s
         break;
     case Event::SettingsThemeSwitched:
         pretendDark = !pretendDark;
-        break;
-    default:
-        // Spec 023's live events mean nothing on the pretend screen.
         break;
     }
 }

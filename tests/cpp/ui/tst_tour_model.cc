@@ -1,6 +1,6 @@
 /**
  * @file tst_tour_model.cc
- * @brief The focus tour's step machine (spec 023): where the learner is,
+ * @brief The tour's step machine (spec 023, spec 031): where the learner is,
  *        what moves them on, and what the record says happened.
  *
  * The rule these tests guard above all is the old tour's best one: a step
@@ -47,13 +47,13 @@ std::vector<Chapter> script()
 {
     Chapter reading{ChapterId::Reading, "Reading on screen", true, {}};
     reading.steps.push_back(showOnly("reading.welcome"));
-    reading.steps.push_back(waitFor("reading.capture", Event::CaptureStarted));
-    reading.steps.push_back(waitFor("reading.words", Event::WordsRecognised));
-    reading.steps.push_back(waitFor("reading.lookup", Event::WordLookedUp));
+    reading.steps.push_back(waitFor("reading.capture", Event::ShortcutPressed));
+    reading.steps.push_back(waitFor("reading.words", Event::BoxOverText));
+    reading.steps.push_back(waitFor("reading.lookup", Event::WordPointed));
 
     Chapter card{ChapterId::Card, "The word card", false, {}};
-    card.steps.push_back(waitFor("card.pitch", Event::PitchDiagramShown));
-    Step theme = waitFor("card.theme", Event::SettingChanged);
+    card.steps.push_back(waitFor("card.pitch", Event::PitchPointed));
+    Step theme = waitFor("card.theme", Event::SearchTyped);
     theme.settingKey = "ui.theme";
     card.steps.push_back(theme);
     return {reading, card};
@@ -76,10 +76,10 @@ TEST(TourModel, TheCompletingEventAdvancesAndOthersDoNot)
     ASSERT_TRUE(model.next(at(2))); // welcome is show-only
     ASSERT_EQ(currentId(model), "reading.capture");
 
-    EXPECT_FALSE(model.event(Event::WordLookedUp, {}, at(3))) << "hovering a word does not start a capture";
+    EXPECT_FALSE(model.event(Event::WordPointed, {}, at(3))) << "pointing at a word is not the shortcut";
     EXPECT_EQ(currentId(model), "reading.capture");
 
-    EXPECT_TRUE(model.event(Event::CaptureStarted, {}, at(5)));
+    EXPECT_TRUE(model.event(Event::ShortcutPressed, {}, at(5)));
     EXPECT_EQ(currentId(model), "reading.words");
 }
 
@@ -132,7 +132,7 @@ TEST(TourModel, LeaveKeepsThePlaceAndStartResumesThere)
     Model model(script(), {});
     model.start(ChapterId::Reading, at(0));
     model.next(at(1));
-    model.event(Event::CaptureStarted, {}, at(2));
+    model.event(Event::ShortcutPressed, {}, at(2));
     ASSERT_EQ(currentId(model), "reading.words");
 
     model.leave(at(3));
@@ -152,9 +152,9 @@ TEST(TourModel, FinishingAChapterAndReplayingIt)
     Model model(script(), {{ChapterId::Card, {ChapterStatus::InProgress, 1}}});
     model.start(ChapterId::Reading, at(0));
     model.next(at(1));
-    model.event(Event::CaptureStarted, {}, at(2));
-    model.event(Event::WordsRecognised, {}, at(3));
-    model.event(Event::WordLookedUp, {}, at(4));
+    model.event(Event::ShortcutPressed, {}, at(2));
+    model.event(Event::BoxOverText, {}, at(3));
+    model.event(Event::WordPointed, {}, at(4));
     EXPECT_EQ(model.current(), nullptr);
     EXPECT_EQ(model.states().at(ChapterId::Reading).status, ChapterStatus::Done);
 
@@ -167,15 +167,15 @@ TEST(TourModel, FinishingAChapterAndReplayingIt)
 // ──────────────────────────────────────────────────────────────────────
 // A setting step completes on ITS setting, not on any change.
 // ──────────────────────────────────────────────────────────────────────
-TEST(TourModel, ASettingStepWaitsForItsOwnKey)
+TEST(TourModel, AStepWaitsForTheDetailItNames)
 {
     Model model(script(), {});
     model.start(ChapterId::Card, at(0));
-    model.event(Event::PitchDiagramShown, {}, at(1));
+    model.event(Event::PitchPointed, {}, at(1));
     ASSERT_EQ(currentId(model), "card.theme");
 
-    EXPECT_FALSE(model.event(Event::SettingChanged, "hotkeys.capture", at(2)));
-    EXPECT_TRUE(model.event(Event::SettingChanged, "ui.theme", at(3)));
+    EXPECT_FALSE(model.event(Event::SearchTyped, "hotkeys.capture", at(2)));
+    EXPECT_TRUE(model.event(Event::SearchTyped, "ui.theme", at(3)));
 }
 
 // ──────────────────────────────────────────────────────────────────────
@@ -251,7 +251,7 @@ TEST(TourModel, TheRecordHasDemoAndReplays)
     model.next(at(2));
     model.replayed();
     model.demoWatched();
-    model.event(Event::CaptureStarted, {}, at(9));
+    model.event(Event::ShortcutPressed, {}, at(9));
 
     const auto records = model.takeRecords();
     ASSERT_EQ(records.size(), 2u);
@@ -284,7 +284,7 @@ TEST(TourModel, AnInterruptedDemonstrationIsRecorded)
     model.next(at(1));
     model.demoInterrupted();
     model.demoWatched(); // a later replay played to its end: the learner still acted during one
-    model.event(Event::CaptureStarted, {}, at(4));
+    model.event(Event::ShortcutPressed, {}, at(4));
     const auto records = model.takeRecords();
     ASSERT_EQ(records.size(), 2u);
     EXPECT_EQ(records[1].demo, DemoSeen::Interrupted);

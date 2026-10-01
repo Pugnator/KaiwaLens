@@ -74,7 +74,7 @@ TEST(TourScreen, PointingAtAWordOpensItsCard)
     // The card's own parts.
     screen.apply(Event::StrokesPointed, {}, mock(), 0.0f);
     EXPECT_FALSE(screen.strokesEnlarged) << "the strokes are on the kanji page";
-    screen.apply(Event::PretendKanjiPageOpened, {}, mock(), 0.0f);
+    screen.apply(Event::KanjiPageOpened, {}, mock(), 0.0f);
     screen.apply(Event::StrokesPointed, {}, mock(), 0.0f);
     EXPECT_TRUE(screen.strokesEnlarged);
     screen.apply(Event::HearItClicked, {}, mock(), 10.0f);

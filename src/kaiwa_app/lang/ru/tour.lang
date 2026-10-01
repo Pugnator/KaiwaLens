@@ -4,58 +4,11 @@
 
 # en: Reading on screen
 tour.chapter.reading = Чтение с экрана
-# en: Welcome to KaiwaLens
-tour.reading.welcome.title = Добро пожаловать в KaiwaLens
-# en: KaiwaLens shows what the Japanese on your screen means. Try it here, on a practice page.\n\nDuring the tour, only the lit part of the screen responds.
-tour.reading.welcome.body = KaiwaLens показывает, что значит японский текст на экране. Попробуйте на учебной странице.\n\nВо время экскурсии откликается только подсвеченная часть экрана.
-# en: Your practice page
-tour.reading.practice.title = Ваша учебная страница
-# en: Japanese to practise on. Close it when the tour is over.
-tour.reading.practice.body = Японский текст для тренировки. Закройте страницу после экскурсии.
-# en: Opening your practice page…
-tour.reading.practice.waiting = Открывается учебная страница…
-# en: Start a capture
-tour.reading.shortcut.title = Начните чтение
-# en: Press {key:hotkeys.capture}. It works in any window.
-tour.reading.shortcut.body = Нажмите {key:hotkeys.capture}. Это работает в любом окне.
-# en: Draw a box
-tour.reading.draw.title = Нарисуйте рамку
-# en: Drag a box around the Japanese on the practice page.
-tour.reading.draw.body = Протяните рамку вокруг японского текста на учебной странице.
-# en: Press {key:hotkeys.capture}, then drag a box around the Japanese.
-tour.reading.draw.waiting = Нажмите {key:hotkeys.capture}, затем протяните рамку вокруг японского текста.
-# en: Words found
-tour.reading.words.title = Найденные слова
-# en: Point at a word.
-tour.reading.words.body = Наведите указатель на слово.
-# en: If the words have gone, press {key:hotkeys.capture} and draw the box again.
-tour.reading.words.waiting = Если слова исчезли, нажмите {key:hotkeys.capture} и нарисуйте рамку снова.
-# en: The word's card
-tour.reading.card.title = Карточка слова
-# en: Point at another word to see its card. Press Esc to close it.
-tour.reading.card.body = Наведите указатель на другое слово, чтобы увидеть его карточку. Нажмите Esc, чтобы закрыть её.
-# en: Hold the pointer on a word for a moment.
-tour.reading.card.waiting = Задержите указатель на слове на мгновение.
-# en: That is the basics
-tour.reading.done.title = Вот и всё главное
-# en: Press {key:hotkeys.capture}, draw a box, point at a word, in any window.\n\nTake the tour again with Show me around in Settings.
-tour.reading.done.body = Нажмите {key:hotkeys.capture}, нарисуйте рамку, наведите указатель на слово — в любом окне.\n\nПройти экскурсию снова можно кнопкой «Пройти экскурсию» в настройках.
-# en: No Japanese in that box.
-tour.no_japanese = В этой рамке нет японского текста.
 # en: Step {index} of {count}
 tour.step_of = Шаг {index} из {count}
-# en: Next
-tour.next = Далее
-# en: Finish
-tour.finish = Готово
-# en: Skip  {shortcut}
-tour.skip = Пропустить  {shortcut}
-# en: Leave  {shortcut}
-tour.leave = Выйти  {shortcut}
 # en: KaiwaLens tour
 tour.window_title = Экскурсия по KaiwaLens
 
-# == The tour on a pretend screen (spec 031) ==
 # en: KaiwaLens shows what the Japanese on your screen means.
 tour.reading.welcome.caption = KaiwaLens показывает, что значит японский текст на экране.
 # en: Press {key:hotkeys.capture}.

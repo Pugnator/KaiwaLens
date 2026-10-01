@@ -37,8 +37,6 @@ std::mutex g_failureMutex;
 std::vector<std::pair<std::string, std::string>> g_failures; ///< {combo, phrase key}
 std::atomic<bool> g_failuresPending{false};
 std::atomic<bool> g_dismissWanted{false};
-std::atomic<bool> g_tourWanted{false};
-std::atomic<int> g_tourPressed{0};
 
 struct HotkeyDef
 {
@@ -80,33 +78,6 @@ void applyDismiss(bool wanted)
     Platform::Hotkeys::setDismissActive(wanted, HOTKEY_DISMISS);
 }
 
-/// The tour's two keys, on only while a step is shown. Read from settings
-/// at each switch-on rather than once at start, so a shortcut rebound
-/// during the tour is the one the next step names and the one that works
-/// (FR-007).
-void applyTour(bool wanted)
-{
-    if (!wanted)
-    {
-        Platform::Hotkeys::unbind(HOTKEY_TOUR_SKIP);
-        Platform::Hotkeys::unbind(HOTKEY_TOUR_LEAVE);
-        return;
-    }
-    const auto &live = Settings::SettingsManager::get();
-    const std::pair<int, std::string> keys[] = {
-        {HOTKEY_TOUR_SKIP, live.getString("hotkeys.tour_skip", "Ctrl+Alt+N")},
-        {HOTKEY_TOUR_LEAVE, live.getString("hotkeys.tour_leave", "Ctrl+Alt+Q")},
-    };
-    for (const auto &[id, combo] : keys)
-    {
-        const auto parsed = Platform::parseCombo(combo);
-        if (!parsed || !Platform::Hotkeys::bind(id, *parsed))
-        {
-            // Not fatal: the caption's own buttons still skip and leave.
-            LOG_INFO("Focus tour: could not register '{}' - use the buttons on the tour instead\n", combo);
-        }
-    }
-}
 } // namespace
 
 std::vector<std::pair<std::string, std::string>> activeHotkeys()
@@ -156,21 +127,6 @@ void requestDismissHotkey(bool enable)
     applyDismiss(enable);
 }
 
-void requestTourHotkeys(bool enable)
-{
-    RECORD_CALL();
-    if (g_tourWanted.exchange(enable, std::memory_order_acq_rel) == enable || !listening())
-    {
-        return;
-    }
-    applyTour(enable);
-}
-
-TourHotkey takeTourHotkey()
-{
-    return static_cast<TourHotkey>(g_tourPressed.exchange(0, std::memory_order_acq_rel));
-}
-
 void stopHotkeyListener()
 {
     RECORD_CALL();
@@ -213,10 +169,6 @@ void startHotkeys()
     if (g_dismissWanted.load(std::memory_order_acquire))
     {
         applyDismiss(true);
-    }
-    if (g_tourWanted.load(std::memory_order_acquire))
-    {
-        applyTour(true);
     }
 }
 
@@ -264,12 +216,6 @@ void onHotkeyPressed(int id)
         }
         break;
     }
-    case HOTKEY_TOUR_SKIP:
-        g_tourPressed.store(static_cast<int>(TourHotkey::Skip), std::memory_order_release);
-        break;
-    case HOTKEY_TOUR_LEAVE:
-        g_tourPressed.store(static_cast<int>(TourHotkey::Leave), std::memory_order_release);
-        break;
     case HOTKEY_WATCH:
     {
         // Toggle: exit watch mode from anywhere in its flow (the only exit

@@ -1,46 +1,15 @@
-# The focus tour's captions and buttons.
+# The tour's captions and buttons (spec 031): the tour on a pretend screen.
 # Keys in this file begin with "tour.".
+#
+# Captions are the bare fact of what to do, twelve words at most. Shortcuts
+# are never written here: {key:hotkeys.capture} is replaced with the
+# shortcut the learner actually has.
 
-
-# == The reading chapter ==
-# Shortcuts are never written here: {key:hotkeys.capture} is replaced with
-# the shortcut the learner actually has.
 tour.chapter.reading = Reading on screen
-tour.reading.welcome.title = Welcome to KaiwaLens
-tour.reading.welcome.body = KaiwaLens shows what the Japanese on your screen means. Try it here, on a practice page.\n\nDuring the tour, only the lit part of the screen responds.
-tour.reading.practice.title = Your practice page
-tour.reading.practice.body = Japanese to practise on. Close it when the tour is over.
-tour.reading.practice.waiting = Opening your practice page…
-tour.reading.shortcut.title = Start a capture
-tour.reading.shortcut.body = Press {key:hotkeys.capture}. It works in any window.
-tour.reading.draw.title = Draw a box
-tour.reading.draw.body = Drag a box around the Japanese on the practice page.
-tour.reading.draw.waiting = Press {key:hotkeys.capture}, then drag a box around the Japanese.
-tour.reading.words.title = Words found
-tour.reading.words.body = Point at a word.
-tour.reading.words.waiting = If the words have gone, press {key:hotkeys.capture} and draw the box again.
-tour.reading.card.title = The word's card
-tour.reading.card.body = Point at another word to see its card. Press Esc to close it.
-tour.reading.card.waiting = Hold the pointer on a word for a moment.
-tour.reading.done.title = That is the basics
-tour.reading.done.body = Press {key:hotkeys.capture}, draw a box, point at a word, in any window.\n\nTake the tour again with Show me around in Settings.
-
-# == The caption's frame ==
-# Shown above the waiting line when the box the learner drew had no Japanese.
-tour.no_japanese = No Japanese in that box.
 tour.step_of = Step {index} of {count}
-tour.next = Next
-tour.finish = Finish
-# {shortcut} is the keyboard shortcut for the button, as the system writes it
-# (long on macOS, such as Control+Option+N): keep the label short.
-tour.skip = Skip  {shortcut}
-tour.leave = Leave  {shortcut}
-# The caption window's title; Windows may show it to assistive tools.
+# The window's title while the tour has it.
 tour.window_title = KaiwaLens tour
 
-# == The tour on a pretend screen (spec 031) ==
-# Captions are the bare fact of what to do, twelve words at most. Shortcuts
-# are never written here: {key:hotkeys.capture} is the learner's own.
 tour.reading.welcome.caption = KaiwaLens shows what the Japanese on your screen means.
 tour.reading.shortcut.caption = Press {key:hotkeys.capture}.
 tour.reading.draw.caption = Drag a box around the Japanese.

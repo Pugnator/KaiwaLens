@@ -1,6 +1,6 @@
 /// @file display_win32.cc
 /// @brief Monitors and the pointer on Windows - moved from kaiwa_app's
-/// window.cc (getMonitorAtCursor), tour_anchors.cc and word_info_window.cc
+/// window.cc (getMonitorAtCursor), spec 023's tour and word_info_window.cc
 /// (spec 026 T017).
 
 #include "kaiwa/platform/display.hh"

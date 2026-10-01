@@ -16,9 +16,6 @@
 #include "popup_text.hh"
 #include "ocr_popups.hh"
 #include "capture_toast.hh"
-#include "focus_tour.hh"
-#include "tour_anchors.hh"
-#include "tour_script.hh"
 #include "logger/log.hpp"
 
 #include <algorithm>
@@ -562,11 +559,6 @@ void presentOcrResult(bool takeFocus)
         // The popups are up; the user is about to point at a word in one.
         // Start building those cards now, so the hover finds them ready.
         SnippetProcessor::get().prefetch(KaiwaUI::Popups::prefetchLookups());
-
-        // The focus tour: where the words are. Every popup holds Japanese
-        // now, so there is something to go on with.
-        TourAnchors::provide(std::string(Tour::Anchor::OcrPopups), KaiwaUI::Popups::area);
-        FocusTour::note(Tour::Event::WordsRecognised);
     }
     else
     {
@@ -577,7 +569,6 @@ void presentOcrResult(bool takeFocus)
         g_awaitingResult = false;
         showStatus(KaiwaUI::Text::tr(readSomething ? "capture.status.no_japanese" : "capture.status.no_text"), true,
                    2.5);
-        FocusTour::noteNoJapanese();
     }
     (void)takeFocus;
 #else

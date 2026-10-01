@@ -5,7 +5,6 @@
 
 #include "ocr_popups.hh"
 
-#include "focus_tour.hh"
 #include "imgui_internal.h"
 #include "jtext/jtext_widget.hh"
 #include "kaiwa_app.hh"
@@ -15,7 +14,6 @@
 #include "metrics/profiler.hh"
 #include "nihongo/grammar/stemmer_base.hh"
 #include "settings/manager.hh"
-#include "tour_anchors.hh"
 
 #include <algorithm>
 #include <unordered_set>
@@ -115,9 +113,6 @@ void requestWordInfo(const std::string &word, const std::string &context = {})
     {
         return; // nothing queued, so the card would show the last word
     }
-    // Hover and click both arrive here, so this is the one place a real
-    // look-up can be seen by the tour, whichever way it was made.
-    FocusTour::note(Tour::Event::WordLookedUp);
     // Remember where to return on ESC: back to watching when the lookup was
     // opened from a watch-mode popup, otherwise to the static result view.
     const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
@@ -350,18 +345,6 @@ bool step(int step)
     LOG_INFO("Popup: step -> '{}' (popup {})\n", popup.model.words[static_cast<std::size_t>(next.token)].text,
              next.popup);
     return true;
-}
-
-std::optional<Tour::Rect> area()
-{
-    RECORD_CALL();
-    Tour::Rect area;
-    for (const Popup &popup : g_popups)
-    {
-        const auto &b = popup.model.box;
-        area = Tour::unite(area, Tour::Rect{b.left, b.top, b.right, b.bottom});
-    }
-    return area.empty() ? std::nullopt : std::optional<Tour::Rect>(area);
 }
 
 std::vector<std::string> prefetchLookups()

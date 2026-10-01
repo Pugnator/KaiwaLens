@@ -28,8 +28,6 @@
 #include "nihongo/grammar/constructions.hh"
 #include "nihongo/grammar/word_analyzer.hh"
 #include "nihongo/pitch_accent.hh"
-#include "tour_anchors.hh"
-#include "tour_script.hh"
 #include "lookup_log.hh"
 #include "logger/log.hpp"
 #include "nihongo/unicode_convert.hh"
@@ -354,9 +352,6 @@ void drawKaiwa_wordInfoWindow()
     {
         return;
     }
-    // Spec 023: the focus tour lights the card by where its window is.
-    TourAnchors::reportHostWindow(Tour::Anchor::CardWindow);
-
     // drawKaiwa_wordInfoWindow is called only in Lookup mode.  A gap in frame
     // numbers therefore means the shared overlay has just entered this mode,
     // even when the user looks up the same spelling twice in a row.

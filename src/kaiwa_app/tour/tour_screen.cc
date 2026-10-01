@@ -238,11 +238,11 @@ void drawCard(const PretendScreen &screen, const Canvas &canvas, const ScreenCon
     {
         if (page == KaiwaUI::Card::Page::Kanji)
         {
-            acts.push_back({Event::PretendKanjiPageOpened, {}});
+            acts.push_back({Event::KanjiPageOpened, {}});
         }
         else if (page == KaiwaUI::Card::Page::Examples)
         {
-            acts.push_back({Event::PretendExamplesOpened, {}});
+            acts.push_back({Event::ExamplesOpened, {}});
         }
     };
     sink.pitchPointed = [&acts] { acts.push_back({Event::PitchPointed, {}}); };

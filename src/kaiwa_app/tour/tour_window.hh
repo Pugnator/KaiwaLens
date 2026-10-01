@@ -27,6 +27,12 @@ void start(ChapterId chapter);
 /// Whether the tour is on screen.
 bool open();
 
+/// Open the reading chapter by itself, once a session, when the learner has
+/// never started it and did not finish spec 023's tour (contracts/
+/// tour-record.md, FR-015, FR-017). The caller checks that the first-run
+/// setup is answered and nothing else wants the screen.
+void maybeAutoStart();
+
 /// Leave the tour, keeping its place; the record says why (@p reason:
 /// "" for the learner's Leave, "closed", "other_screen").
 void leave(const std::string &reason = {});

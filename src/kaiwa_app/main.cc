@@ -29,11 +29,7 @@
 #include "settings/manager.hh"
 #include <filesystem>
 #include "dicts/published_corpus.hh"
-#include "focus_tour.hh"
-#include "tour_anchors.hh"
 #include "ui_text.hh"
-#include "focus_layer.hh"
-#include "practice_page.hh"
 #include "capture_toast.hh"
 #include "flashcard_save.hh"
 #include "translation_worker.hh"
@@ -122,16 +118,14 @@ void setTrayStatus(const char *key, const std::string &engine)
     setTrayTooltip(KaiwaUI::Text::fill(key, {{"engine", engine}}));
 }
 
-/// What Windows draws for us - the tray tooltip, the practice page's title
-/// and the tour caption's - worded again after a language switch. ImGui's
+/// What Windows draws for us - the tray tooltip - worded again after a
+/// language switch. ImGui's
 /// windows look their text up every frame; these keep what they were given.
 /// The tray menu is built when it opens, and balloons when shown.
 void refreshNativeText()
 {
     setTrayTooltip(g_trayStatusKey.empty() ? std::string()
                                            : KaiwaUI::Text::fill(g_trayStatusKey, {{"engine", g_trayStatusEngine}}));
-    PracticePage::refreshText();
-    FocusLayer::refreshText();
 }
 } // namespace
 
@@ -726,11 +720,6 @@ static int runKaiwaLens(int argc, char **argv)
 
         glfwPollEvents();
 
-        // The tour asks the user to press a real shortcut, and while they
-        // are doing it the tour is not the window being drawn. This is how
-        // it learns the step was completed.
-        FocusTour::noteMode(kaiwaCurrentMode.load(std::memory_order_relaxed));
-
         // First run: no usable corpus yet. Raise setup from Idle rather than
         // letting the user meet an overlay that silently finds nothing (#311).
         // Only from Idle, so it never steals a capture or a lookup in progress.
@@ -738,18 +727,16 @@ static int runKaiwaLens(int argc, char **argv)
         {
             kaiwaCurrentMode.store(KaiwaMode::FirstRun, std::memory_order_relaxed);
         }
-        // And only once there IS a corpus: a tour of a product that cannot
-        // look anything up yet would teach a shortcut that finds nothing.
         else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle && KaiwaUI::Welcome::active())
         {
             kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
         }
-        // The dictionaries are in and nothing else wants the screen: a
-        // newcomer's focus tour starts here (FR-017). Decided once per
-        // session inside, so this costs a flag test every other frame.
-        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle && !FocusTour::running())
+        // Setup answered (the download may still be running: the tour needs
+        // no dictionary) and nothing else wants the screen: a newcomer's tour
+        // opens here (spec 031 FR-015). Decided once per session inside.
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle && !Tour::Window::open())
         {
-            FocusTour::maybeAutoStart();
+            Tour::Window::maybeAutoStart();
         }
 
         // Handle OS close request (X button on decorated window, Alt+F4, etc.)
@@ -801,9 +788,6 @@ static int runKaiwaLens(int argc, char **argv)
         }
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
-        // What ImGui items reported last frame is forgotten: this frame's
-        // draws say where the focus tour's anchors are now.
-        TourAnchors::beginFrame();
 
         {
             const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
@@ -882,11 +866,6 @@ static int runKaiwaLens(int argc, char **argv)
         // Capture status toast lifetime (#278)
         updateCaptureStatus();
 
-        // After every window has drawn - and so reported where it is - the
-        // focus tour decides what to light (spec 023). Its windows are its
-        // own; it draws nothing into this ImGui frame.
-        FocusTour::tick();
-
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
         {
             destroyOcrPopups();
@@ -922,10 +901,7 @@ static int runKaiwaLens(int argc, char **argv)
         // their frame after this one, whatever mode the shell is in - the
         // card can be open beside them.
         KaiwaUI::Popups::frame();
-        // So do the tour's dim and caption, the practice page and the
-        // capture toast (spec 026 T079-T081), each drawing only while shown.
-        FocusLayer::frame();
-        PracticePage::frame();
+        // So does the capture toast (spec 026 T081), drawing only while shown.
         CaptureToast::frame();
     }
 
@@ -954,9 +930,8 @@ static int runKaiwaLens(int argc, char **argv)
     // Same hazard, same reason: the corpus download's worker outlives its
     // own completion until somebody joins it.
     shutdownPublishedCorpusFetch();
-    // The tour's windows, and its last record lines and progress, before
-    // the window system goes.
-    FocusTour::shutdown();
+    // The tour's last record line and progress, before the settings go.
+    Tour::Window::leave("quit");
 #ifdef KAIWA_HAS_PADDLEOCR
     Kaiwa::OCR::OCRManager::get().stop();
 #endif

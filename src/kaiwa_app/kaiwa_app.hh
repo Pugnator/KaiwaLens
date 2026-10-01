@@ -46,8 +46,6 @@ extern std::atomic<KaiwaMode> kaiwaLookupReturnMode;
 #define HOTKEY_GRAMMAR 4
 #define HOTKEY_WATCH 5
 #define HOTKEY_DISMISS 6
-#define HOTKEY_TOUR_SKIP 7
-#define HOTKEY_TOUR_LEAVE 8
 
 extern std::atomic<bool> isAppRunning;
 extern GLFWwindow *overlayWindow;
@@ -340,22 +338,6 @@ void showTrayBalloon(const std::string &title, const std::string &text);
 /// Enable/disable a global ESC hotkey. Lets result popups be dismissed
 /// without ever taking foreground focus from the video being read (#278).
 void requestDismissHotkey(bool enable);
-
-/// The focus tour's skip and leave keys (spec 023, research R6), registered
-/// only while a tour step is on screen so they cost nothing otherwise.
-/// Global, so they work without the tour ever taking focus (FR-004, FR-008).
-/// Re-reads `hotkeys.tour_skip` / `hotkeys.tour_leave` each time it turns
-/// on, so a rebinding made during the tour applies to the next step.
-void requestTourHotkeys(bool enable);
-
-enum class TourHotkey
-{
-    None,
-    Skip,
-    Leave,
-};
-/// The tour key pressed since the last call, if any.
-TourHotkey takeTourHotkey();
 
 /// Capture status toast (#278): shown from submit until popups appear, and
 /// used to surface failures that would otherwise be silent.

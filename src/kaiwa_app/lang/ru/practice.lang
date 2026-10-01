@@ -1,8 +1,0 @@
-# practice: translated from lang/en/practice.lang. Each phrase sits under the English it translates.
-# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
-# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
-
-# en: KaiwaLens practice page
-practice.title = Учебная страница KaiwaLens
-# en: Closing this page does not end the tour.
-practice.footnote = Если закрыть эту страницу, экскурсия не закончится.

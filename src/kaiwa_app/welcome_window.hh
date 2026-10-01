@@ -1,12 +1,11 @@
 /**
  * @file welcome_window.hh
- * @brief What an update shows, and the door into the focus tour.
+ * @brief What an update shows, and the door into the tour.
  *
  * Which greeting a launch has earned is `Release::decideGreeting`, a total
  * function with its own tests. For an update it is What's New, drawn here.
- * For a first run it is the focus tour (spec 023), which lives in
- * focus_tour and starts itself once the dictionaries are in; the five-page
- * tour this file used to draw is gone (FR-019).
+ * For a first run it is the tour on its pretend screen (spec 031), which
+ * lives in tour/tour_window and opens itself once setup is answered.
  */
 #pragma once
 

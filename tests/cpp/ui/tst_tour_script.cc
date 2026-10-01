@@ -1,18 +1,20 @@
 /**
  * @file tst_tour_script.cc
- * @brief Every word the focus tour shows is checked before a learner sees it
- *        (spec 023).
+ * @brief Every word the tour shows is checked before a learner sees it
+ *        (spec 023, spec 031).
  *
- * The script is data, and data is where a tour quietly breaks: a step that
- * names an anchor nobody reports waits for ever; a placeholder with a typo
- * prints `{key:hotkeys.captrue}` at the learner; a caption that says "OCR"
- * speaks the codebase's language, not theirs (FR-021, constitution IV).
+ * The chapters are data, and data is where a tour quietly breaks: a step
+ * whose demonstration does not exist shows nothing; a placeholder with a
+ * typo prints `{key:hotkeys.captrue}` at the learner; a caption that says
+ * "OCR" speaks the codebase's language, not theirs (FR-019, constitution IV).
  */
 
 #include <gtest/gtest.h>
 
 #include "lang_catalog.hh"
 #include "lang_table.hh"
+#include "tour/tour_chapters.hh"
+#include "tour/tour_demos.hh"
 #include "tour_script.hh"
 #include "ui_text.hh"
 
@@ -39,14 +41,10 @@ std::string lower(std::string text)
 std::vector<std::string> textsOf(const Step &step)
 {
     std::vector<std::string> texts;
-    for (const std::string *key : {&step.title, &step.caption, &step.waiting})
+    if (!step.caption.empty())
     {
-        if (!key->empty())
-        {
-            texts.emplace_back(KaiwaUI::Text::tr(*key));
-        }
+        texts.emplace_back(KaiwaUI::Text::tr(step.caption));
     }
-    texts.push_back(step.autoSkipReason);
     return texts;
 }
 
@@ -147,18 +145,12 @@ std::map<std::string, KaiwaUI::Lang::Language> shippedLanguages()
 // ──────────────────────────────────────────────────────────────────────
 TEST(TourScript, EveryTextIsAPhraseEnglishHas)
 {
-    for (const auto &chapter : script())
+    for (const auto &chapter : pretendScript())
     {
         EXPECT_TRUE(KaiwaUI::Text::has(chapter.title)) << chapter.title;
         for (const auto &step : chapter.steps)
         {
-            for (const std::string *key : {&step.title, &step.caption, &step.waiting})
-            {
-                if (!key->empty())
-                {
-                    EXPECT_TRUE(KaiwaUI::Text::has(*key)) << step.id << ": no English phrase " << *key;
-                }
-            }
+            EXPECT_TRUE(KaiwaUI::Text::has(step.caption)) << step.id << ": no English phrase " << step.caption;
         }
     }
 }
@@ -169,7 +161,7 @@ TEST(TourScript, EveryTextIsAPhraseEnglishHas)
 TEST(TourScript, NoCaptionSpeaksTheCodebasesLanguage)
 {
     const char *banned[] = {"ocr", "snippet", "corpus", "token", "tokens", "anchor", "mode"};
-    for (const auto &chapter : script())
+    for (const auto &chapter : pretendScript())
     {
         for (const auto &step : chapter.steps)
         {
@@ -197,7 +189,7 @@ TEST(TourScript, NoTranslationUsesItsLanguagesNeverTerms)
         EXPECT_FALSE(lang.neverTerms.empty()) << code << " has no terms table";
         for (const auto &[key, phrase] : lang.phrases)
         {
-            if (phrase.area != "tour" && phrase.area != "practice")
+            if (phrase.area != "tour")
             {
                 continue;
             }
@@ -218,20 +210,29 @@ TEST(TourScript, NoTranslationUsesItsLanguagesNeverTerms)
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// A step can only light something a surface actually reports.
+// A step that shows how plays a demonstration that exists (FR-006).
 // ──────────────────────────────────────────────────────────────────────
-TEST(TourScript, EveryAnchorIsOneASurfaceReports)
+TEST(TourScript, EveryDemonstrationExists)
 {
-    const auto &known = knownAnchors();
-    for (const auto &chapter : script())
+    SceneGeometry geometry;
+    geometry.known = true;
+    geometry.textLines.push_back({{100.0f, 100.0f}, {400.0f, 140.0f}});
+    geometry.words.push_back({"nihon", {{100.0f, 100.0f}, {160.0f, 140.0f}}});
+    for (const auto &chapter : pretendScript())
     {
         for (const auto &step : chapter.steps)
         {
-            if (!step.anchor.empty())
+            if (step.completes)
             {
-                EXPECT_NE(std::find(known.begin(), known.end(), step.anchor), known.end())
-                    << step.id << " lights an anchor nobody reports: " << step.anchor;
+                EXPECT_FALSE(step.demo.empty()) << step.id << " waits for an action it never shows";
             }
+            if (!step.demo.empty())
+            {
+                const Timeline demo = demoFor(step.demo, geometry);
+                EXPECT_GT(demo.length(), 1.0f) << step.id << ": no demonstration called " << step.demo;
+                EXPECT_LE(demo.length(), 12.0f) << step.id << ": longer than a learner will watch";
+            }
+            EXPECT_FALSE(step.scene.empty()) << step.id << " starts from no screen";
         }
     }
 }
@@ -246,7 +247,7 @@ TEST(TourScript, EveryShortcutPlaceholderNamesARealSetting)
     {
         settings.insert(std::string(key.setting));
     }
-    for (const auto &chapter : script())
+    for (const auto &chapter : pretendScript())
     {
         for (const auto &step : chapter.steps)
         {
@@ -269,7 +270,7 @@ TEST(TourScript, StepsAreWellFormed)
 {
     std::set<std::string> ids;
     bool sawRequired = false;
-    for (const auto &chapter : script())
+    for (const auto &chapter : pretendScript())
     {
         sawRequired = sawRequired || (chapter.id == ChapterId::Reading && chapter.required);
         const std::string prefix = std::string(chapterKey(chapter.id)) + ".";
@@ -278,31 +279,19 @@ TEST(TourScript, StepsAreWellFormed)
         {
             EXPECT_TRUE(ids.insert(step.id).second) << "duplicate step id " << step.id;
             EXPECT_EQ(step.id.rfind(prefix, 0), 0u) << step.id << " is not under " << prefix;
-            EXPECT_FALSE(step.title.empty()) << step.id;
             EXPECT_FALSE(step.caption.empty()) << step.id;
-            // A step that lights something must say what to expect while
-            // that thing is not on screen yet, or it shows nothing useful.
-            if (!step.anchor.empty())
-            {
-                EXPECT_FALSE(step.waiting.empty())
-                    << step.id << " lights " << step.anchor << " but has no waiting line";
-            }
-            if (step.capture)
-            {
-                EXPECT_TRUE(step.completes.has_value()) << step.id << ": a capture step waits for the capture";
-            }
         }
     }
     EXPECT_TRUE(sawRequired) << "the reading chapter must exist and be the required one (FR-009)";
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// The core path does the real thing at each point that has one (FR-006):
-// start a capture, get words back, point at one.
+// The core path waits for the learner at each point that has an action
+// (FR-007): the shortcut, a box over the text, a word pointed at.
 // ──────────────────────────────────────────────────────────────────────
-TEST(TourScript, TheReadingChapterWaitsForTheRealActions)
+TEST(TourScript, TheReadingChapterWaitsForTheLearnersActions)
 {
-    const auto chapters = script();
+    const auto chapters = pretendScript();
     const auto &reading = chapters.front();
     ASSERT_EQ(reading.id, ChapterId::Reading);
 
@@ -314,6 +303,6 @@ TEST(TourScript, TheReadingChapterWaitsForTheRealActions)
             awaited.push_back(*step.completes);
         }
     }
-    const std::vector<Event> expected = {Event::CaptureStarted, Event::WordsRecognised, Event::WordLookedUp};
+    const std::vector<Event> expected = {Event::ShortcutPressed, Event::BoxOverText, Event::WordPointed};
     EXPECT_EQ(awaited, expected);
 }

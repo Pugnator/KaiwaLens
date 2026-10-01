@@ -111,11 +111,6 @@ hotkeys:
   dictionary: "Ctrl+Alt+S"
   grammar: "Ctrl+Alt+G"
   watch: "Ctrl+Alt+W"
-  # Registered only while a focus-tour step is on screen (spec 023), so
-  # they cost nothing the rest of the time. Not Escape: that already
-  # dismisses the popups the tour is pointing at.
-  tour_skip: "Ctrl+Alt+N"
-  tour_leave: "Ctrl+Alt+Q"
 
 ui:
   # The interface language (spec 024): "" follows Windows' display

@@ -216,8 +216,8 @@ std::optional<std::pair<Event, std::string>> readDemoEvent(const std::string &te
         {"CardOpened", Event::CardOpened},
         {"PitchPointed", Event::PitchPointed},
         {"StrokesPointed", Event::StrokesPointed},
-        {"KanjiPageOpened", Event::PretendKanjiPageOpened},
-        {"ExamplesOpened", Event::PretendExamplesOpened},
+        {"KanjiPageOpened", Event::KanjiPageOpened},
+        {"ExamplesOpened", Event::ExamplesOpened},
         {"HearItClicked", Event::HearItClicked},
         {"SubtitleBoxDrawn", Event::SubtitleBoxDrawn},
         {"SubtitleAdvanced", Event::SubtitleAdvanced},
@@ -507,6 +507,22 @@ void start(ChapterId chapter)
 bool open()
 {
     return g_session != nullptr;
+}
+
+void maybeAutoStart()
+{
+    static bool checked = false;
+    if (checked)
+    {
+        return;
+    }
+    checked = true;
+    const bool oldTourDone = Settings::SettingsManager::get().getBool("app.tour_done", false);
+    if (shouldAutoStart(loadStates(), oldTourDone))
+    {
+        LOG_INFO("Tour: opening by itself for a newcomer\n");
+        start(ChapterId::Reading);
+    }
 }
 
 void leave(const std::string &reason)

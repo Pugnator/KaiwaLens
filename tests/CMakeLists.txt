@@ -182,7 +182,6 @@ set(TESTCASE_UI
     # what the record says - and where the caption goes so that it never
     # covers what it points at. Both modules are window-free.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_model.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_layout.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_script.cc
     # Spec 031, the tour on a pretend screen: its mock set and the
     # demonstrations' timeline, which carry no window.
@@ -199,13 +198,14 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/lang_table.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/ui_text.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_model.cc
-    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_layout.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour_script.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_mock.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_timeline.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_screen_state.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_keys.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_views.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_chapters.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_demos.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/release_notes.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/kaiwa_snippet.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc

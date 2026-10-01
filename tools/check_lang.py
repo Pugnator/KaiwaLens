@@ -64,8 +64,7 @@ TEXT_MODULES = {
     "translation_source.cc",
     "speech.cc",
     "hotkeys.cc",
-    "focus_tour.cc",
-    "tour_script.cc",
+    "tour/tour_chapters.cc",
     "update_window.cc",
     "ui_text.cc",
     "word_card_model.cc",
@@ -74,7 +73,7 @@ TEXT_MODULES = {
 DRAWS = re.compile(r"\bImGui::|\bDrawTextW\b|\bInsertMenu\w*\(|\bMessageBox\w*\(|\bshowStatus\(|->AddText\(")
 
 AREAS = ["common", "setup", "settings", "card", "dictionary", "anki", "grammar", "update", "welcome", "watch",
-         "capture", "tray", "hotkeys", "tour", "practice"]
+         "capture", "tray", "hotkeys", "tour"]
 RULES = {"en": ["one", "other"], "ru": ["one", "few", "many"]}
 CATEGORY_ORDER = ["one", "few", "many", "other"]
 
@@ -549,11 +548,14 @@ def scan_source(name: str, src: str) -> list[Finding]:
 
 
 def interface_sources(src_dir: Path = SRC_DIR) -> dict[str, str]:
+    """The app's sources that make interface text, by name under src_dir.
+    tour/ too (spec 031): the tour's screen is interface like any other."""
     out = {}
-    for f in sorted(src_dir.glob("*.cc")):
+    for f in sorted(src_dir.glob("*.cc")) + sorted(src_dir.glob("tour/*.cc")):
         src = f.read_text(encoding="utf-8", errors="replace")
-        if f.name in TEXT_MODULES or DRAWS.search(prepared(src)):
-            out[f.name] = src
+        name = f.relative_to(src_dir).as_posix()
+        if name in TEXT_MODULES or DRAWS.search(prepared(src)):
+            out[name] = src
     return out
 
 
@@ -569,9 +571,9 @@ def used_keys(sources: dict[str, str]) -> tuple[list[tuple[str, str, int]], set[
             prefixes.add(m.group(1))
         for m in TERM_PREFIX_RE.finditer(text):
             prefixes.add(m.group(1))
-        if name == "tour_script.cc":
+        if name == "tour/tour_chapters.cc":
             for lit in STRING_RE.finditer(text):
-                if re.match(r"^(tour|practice)\.[a-z0-9_.]+$", lit.group(1)):
+                if re.match(r"^tour\.[a-z0-9_.]+$", lit.group(1)):
                     uses.append((lit.group(1), name, line_of(text, lit.start())))
     return uses, prefixes
 

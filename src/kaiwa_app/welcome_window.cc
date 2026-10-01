@@ -1,16 +1,14 @@
 /// @file welcome_window.cc
-/// @brief What changed since last time - and the door into the focus tour.
+/// @brief What changed since last time - and the door into the tour.
 ///
 /// Until spec 023 this file also held the tour: five pages of text that
-/// described an interface appearing somewhere else. The focus tour replaced
-/// it (focus_tour.cc) and it is gone rather than kept beside the new one
-/// (FR-019). What remains is What's New, and `showTour`, which every "Show
-/// me around" button calls and which now opens the focus tour.
+/// described an interface appearing somewhere else. What remains is What's
+/// New, and `showTour`, which every "Show me around" button calls and which
+/// opens the tour on its pretend screen (spec 031; tour/tour_window).
 
 #include "tour/tour_window.hh"
 #include "welcome_window.hh"
 
-#include "focus_tour.hh"
 #include "kaiwa_theme.hh"
 #include "kaiwalens.hh"
 #include "logger/log.hpp"
@@ -184,13 +182,12 @@ void armAtStartup()
     switch (Release::decideGreeting(current, lastSeen, tourDone))
     {
     case Release::Greeting::Tour:
-        // Nothing drawn here any more. The focus tour starts itself once
-        // the dictionaries are in (FocusTour::maybeAutoStart, called from
-        // the main loop) - a tour of a product that cannot look anything up
-        // yet would teach a shortcut that finds nothing.
+        // Nothing drawn here. The tour opens by itself once the first-run
+        // setup is answered (Tour::Window::maybeAutoStart, called from the
+        // main loop) - before the dictionaries arrive: it needs none.
         g_state.screen = Screen::Hidden;
         markSeen();
-        LOG_INFO("Welcome: first run; the focus tour starts once the dictionaries are installed\n");
+        LOG_INFO("Welcome: first run; the tour opens once setup is answered\n");
         break;
     case Release::Greeting::WhatsNew:
         g_state.notes = Release::entriesSince(Release::embeddedNotes(), lastSeen, current);

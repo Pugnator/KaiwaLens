@@ -1,12 +1,11 @@
 /**
  * @file tour_model.hh
- * @brief The focus tour's step machine (spec 023). Pure: no window, no
+ * @brief The tour's step machine (spec 023, spec 031). Pure: no window, no
  *        settings, no clock of its own.
  *
  * Everything the tour decides about WHERE it is lives here: which step is
- * current, what completes it, what happened at each one. The layer that
- * draws it (focus_layer) and the controller that feeds it (focus_tour) are
- * built on top and decide nothing of this.
+ * current, what completes it, what happened at each one. The window that
+ * draws it (tour/tour_window) is built on top and decides nothing of this.
  *
  * Time is passed in, never read, so the record's seconds are testable; the
  * persisted state is plain strings, so a settings file can hold it without
@@ -41,33 +40,14 @@ enum class ChapterId
 const char *chapterKey(ChapterId chapter);
 
 /**
- * @brief What the tour can wait for.
- *
- * The first group is spec 023's: real actions, reported from the code path
- * where each happens. It goes with the live tour (spec 031 T041).
- *
- * The second is spec 031's: actions on the pretend screen, raised alike by
- * a step's demonstration and by the learner (data-model.md). The detail an
- * event carries - which shortcut, which word, what was typed - is matched
- * against the step's `settingKey` when the step names one.
+ * @brief What a step can wait for: actions on the pretend screen, raised
+ * alike by a step's demonstration and by the learner (spec 031
+ * data-model.md). The detail an event carries - which shortcut, which word,
+ * what was typed - is matched against the step's `settingKey` when the
+ * step names one.
  */
 enum class Event
 {
-    CaptureStarted,
-    WatchStarted,
-    WordsRecognised,
-    WordLookedUp,
-    CardShown,
-    PitchDiagramShown,
-    KanjiPageOpened,
-    ExamplesPageOpened,
-    HearItPressed,
-    StripShown,
-    DictionarySearched,
-    SettingChanged,
-    TrayMenuOpened,
-    PracticeOpened,
-
     /// detail: "capture" or "watch".
     ShortcutPressed,
     BoxOverText,
@@ -78,8 +58,8 @@ enum class Event
     CardOpened,
     PitchPointed,
     StrokesPointed,
-    PretendKanjiPageOpened,
-    PretendExamplesOpened,
+    KanjiPageOpened,
+    ExamplesOpened,
     HearItClicked,
     SubtitleBoxDrawn,
     SubtitleAdvanced,
@@ -104,31 +84,21 @@ struct Step
 {
     /// `chapter.name`. Stable: the record and the saved progress store it.
     std::string id;
-    /// title, caption and waiting are phrase keys (spec 024): the words are
-    /// looked up in the learner's language when the step is shown.
-    std::string title;
-    /// Its phrase may contain `{key:hotkeys.capture}`, replaced when shown (FR-007).
+    /// A phrase key (spec 024), looked up in the learner's language when the
+    /// step is shown. May contain `{key:hotkeys.capture}`, replaced with the
+    /// learner's binding (FR-010).
     std::string caption;
-    /// Anchor board name to light; empty for a caption-only step.
-    std::string anchor;
-    /// Shown instead of `caption` while the anchor is absent.
-    std::string waiting;
     /// The event that completes the step. Unset: a show-only step,
-    /// completed by pressing Next (FR-006's exceptions).
+    /// completed by pressing Next (FR-007's exceptions).
     std::optional<Event> completes;
-    /// The detail the completing event must carry: for SettingChanged the
-    /// setting's key, for ShortcutPressed "capture" or "watch", for
-    /// WordPointed a word id. Empty means any.
+    /// The detail the completing event must carry: "capture" or "watch" for
+    /// ShortcutPressed, a word id for WordPointed. Empty means any.
     std::string settingKey;
-    /// Spec 031: the id of the demonstration played when the step is shown,
-    /// and the pretend screen it starts from (`page`, `video`, `desktop`,
-    /// with what it assumes: `page.card:nihon`), so a chapter can start on
-    /// its own. Empty on spec 023's steps.
+    /// The id of the demonstration played when the step is shown, and the
+    /// pretend screen it starts from (`page`, `video`, `desktop`, with what
+    /// it assumes: `page.card:nihon`), so a chapter can start on its own.
     std::string demo;
     std::string scene;
-    /// KaiwaLens's own capture view is the focus while this step is shown,
-    /// so the layer shows its caption only (research R7).
-    bool capture = false;
     AutoSkip autoSkip = AutoSkip::None;
     std::string autoSkipReason;
 };

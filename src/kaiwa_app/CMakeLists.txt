@@ -158,12 +158,9 @@ set(CPPSRC
   # draws. They carry no ImGui, so tests/cpp/ui can compile them directly.
   release_notes.cc
   welcome_window.cc
-  # Spec 023: the focus tour. tour_model and tour_layout decide and carry no
-  # window, so tests/cpp/ui compiles them directly; the rest draws.
+  # The tour's step machine and the setting keys its captions name.
   tour_model.cc
-  tour_layout.cc
   tour_script.cc
-  tour_anchors.cc
   # Spec 031: the tour on a pretend screen. tour/ holds what it is made
   # of; check_tour_isolation.py keeps it from reaching anything live.
   tour/tour_mock.cc
@@ -175,13 +172,10 @@ set(CPPSRC
   tour/tour_demos.cc
   tour/tour_screen.cc
   tour/tour_window.cc
-  # The tour's dim and caption, the practice page and the capture toast:
-  # ImGui windows of their own on every system (spec 026 T079-T081, R9).
+  # The capture toast: an ImGui window of its own on every system (spec 026
+  # T081, R9).
   host_window.cc
-  focus_layer.cc
-  practice_page.cc
   capture_toast.cc
-  focus_tour.cc
   reading_strip.cc
   reading_strip_window.cc
   speech.cc
@@ -322,14 +316,9 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   app_update_window.cc
   welcome_window.cc
   release_notes.cc
-  focus_tour.cc
   host_window.cc
   capture_toast.cc
-  focus_layer.cc
-  practice_page.cc
-  tour_anchors.cc
   tour_model.cc
-  tour_layout.cc
   tour_script.cc
   tour/tour_mock.cc
   tour/tour_timeline.cc

@@ -26,11 +26,6 @@
 #include <string>
 #include <vector>
 
-namespace Tour
-{
-struct Rect;
-}
-
 namespace KaiwaUI::Popups
 {
 
@@ -56,9 +51,6 @@ void drawInCurrentWindow();
 
 /// Space and Shift+Space: the next or previous word, its card, its pin.
 bool step(int step);
-
-/// Where the popups are, for the focus tour.
-std::optional<Tour::Rect> area();
 
 /// What a hover or click would look up, for the card pool's prefetch
 /// (constructions, then every word), in reading order, deduplicated,
