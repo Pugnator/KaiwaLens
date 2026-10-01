@@ -103,4 +103,16 @@ KAIWA_API std::vector<KanjiStroke> buildKanjiStrokes(const std::vector<std::stri
  */
 KAIWA_API std::vector<StrokePoint> placeStrokeNumbers(const std::vector<KanjiStroke> &strokes, float labelRadius);
 
+/**
+ * @brief The drawing as it stands @p strokesDone strokes into its stroke
+ *        order (spec 032 T039, spec 010 D001-D003): the whole strokes before
+ *        it, then the next stroke drawn from its start as far as the
+ *        fraction says, measured along its length, the way a pen moves.
+ *
+ * 2.5 is two whole strokes and half the third. The value is clamped to
+ * 0..strokes.size(); a cut stroke ends on an interpolated point and keeps
+ * its type. Geometry only: which order the strokes come in is the data's.
+ */
+KAIWA_API std::vector<KanjiStroke> partialStrokes(const std::vector<KanjiStroke> &strokes, double strokesDone);
+
 } // namespace Nihongo

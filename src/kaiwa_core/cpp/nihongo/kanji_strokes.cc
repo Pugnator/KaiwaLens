@@ -397,4 +397,58 @@ std::vector<StrokePoint> placeStrokeNumbers(const std::vector<KanjiStroke> &stro
     return placed;
 }
 
+std::vector<KanjiStroke> partialStrokes(const std::vector<KanjiStroke> &strokes, double strokesDone)
+{
+    if (strokes.empty() || !(strokesDone > 0.0)) // NaN and 0 draw nothing
+    {
+        return {};
+    }
+    const double total = static_cast<double>(strokes.size());
+    const double done = strokesDone > total ? total : strokesDone;
+    const auto whole = static_cast<std::size_t>(done);
+    std::vector<KanjiStroke> out(strokes.begin(), strokes.begin() + static_cast<std::ptrdiff_t>(whole));
+    const double fraction = done - static_cast<double>(whole);
+    if (whole >= strokes.size() || fraction <= 0.0)
+    {
+        return out;
+    }
+
+    // The next stroke, cut at the fraction of its length.
+    const KanjiStroke &next = strokes[whole];
+    if (next.points.size() < 2)
+    {
+        return out;
+    }
+    double length = 0.0;
+    for (std::size_t i = 1; i < next.points.size(); ++i)
+    {
+        length += std::hypot(static_cast<double>(next.points[i].x) - static_cast<double>(next.points[i - 1].x),
+                             static_cast<double>(next.points[i].y) - static_cast<double>(next.points[i - 1].y));
+    }
+    KanjiStroke cut = next; // its type, and its points from the start
+    cut.points.resize(1);
+    double remaining = fraction * length;
+    for (std::size_t i = 1; i < next.points.size() && remaining > 0.0; ++i)
+    {
+        const StrokePoint a = next.points[i - 1];
+        const StrokePoint b = next.points[i];
+        const double ax = static_cast<double>(a.x);
+        const double ay = static_cast<double>(a.y);
+        const double bx = static_cast<double>(b.x);
+        const double by = static_cast<double>(b.y);
+        const double segment = std::hypot(bx - ax, by - ay);
+        if (segment <= remaining)
+        {
+            cut.points.push_back(b);
+            remaining -= segment;
+            continue;
+        }
+        const double t = remaining / segment;
+        cut.points.push_back({static_cast<float>(ax + (bx - ax) * t), static_cast<float>(ay + (by - ay) * t)});
+        remaining = 0.0;
+    }
+    out.push_back(std::move(cut));
+    return out;
+}
+
 } // namespace Nihongo

@@ -211,4 +211,54 @@ TEST(StrokeNumbers, NoStrokesNoLabels)
 {
     EXPECT_TRUE(Nihongo::placeStrokeNumbers({}, 5.0f).empty());
 }
+// Spec 032 T039: stroke playback cuts the drawing by arc length.
+std::vector<Nihongo::KanjiStroke> twoStrokes()
+{
+    // An L: down 30, then right 10 (length 40); and a short dash.
+    Nihongo::KanjiStroke el;
+    el.type = "L";
+    el.points = {{10.0f, 10.0f}, {10.0f, 40.0f}, {20.0f, 40.0f}};
+    Nihongo::KanjiStroke dash;
+    dash.type = "D";
+    dash.points = {{50.0f, 50.0f}, {60.0f, 50.0f}};
+    return {el, dash};
+}
+
+TEST(KanjiStrokes, PartialStrokeAtZeroIsNothing)
+{
+    EXPECT_TRUE(Nihongo::partialStrokes(twoStrokes(), 0.0).empty());
+    EXPECT_TRUE(Nihongo::partialStrokes({}, 1.0).empty());
+}
+
+TEST(KanjiStrokes, PartialStrokeKeepsWholeStrokes)
+{
+    const auto one = Nihongo::partialStrokes(twoStrokes(), 1.0);
+    ASSERT_EQ(one.size(), 1u);
+    EXPECT_EQ(one[0].points.size(), 3u);
+    EXPECT_EQ(Nihongo::partialStrokes(twoStrokes(), 2.0).size(), 2u);
+}
+
+TEST(KanjiStrokes, PartialStrokeCutsByArcLength)
+{
+    // Half the L is 20 of its 40: 20 down the first segment, not a point
+    // halfway between its ends.
+    const auto half = Nihongo::partialStrokes(twoStrokes(), 0.5);
+    ASSERT_EQ(half.size(), 1u);
+    ASSERT_EQ(half[0].points.size(), 2u);
+    EXPECT_FLOAT_EQ(half[0].points[1].x, 10.0f);
+    EXPECT_FLOAT_EQ(half[0].points[1].y, 30.0f);
+    EXPECT_EQ(half[0].type, "L");
+    // 35 of 40: past the corner, 5 along the second segment.
+    const auto most = Nihongo::partialStrokes(twoStrokes(), 0.875);
+    ASSERT_EQ(most[0].points.size(), 3u);
+    EXPECT_FLOAT_EQ(most[0].points[2].x, 15.0f);
+    EXPECT_FLOAT_EQ(most[0].points[2].y, 40.0f);
+}
+
+TEST(KanjiStrokes, PartialStrokePastTheEndIsTheWholeDrawing)
+{
+    const auto all = Nihongo::partialStrokes(twoStrokes(), 9.0);
+    ASSERT_EQ(all.size(), 2u);
+    EXPECT_EQ(all[1].points.size(), 2u);
+}
 } // anonymous namespace
