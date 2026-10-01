@@ -167,6 +167,31 @@ homographs (あつく as 厚い, 帰ろう as 返る), the short causatives JMdi
 UniDic both list as verbs (待たす), and the continuative stems the guard
 excludes on purpose.
 
+### The 22 partial families, by cause (spec 032 T025, 2026-10-01)
+
+Recorded after PRs #403 and #404: 37 covered, 22 partial. A family is
+partial when one of its examples fails one path; the path and what it
+answered are in `third_party/results/cpp-half.log` and `lua-half.log`.
+The corpus asks the analyzer about each surface alone, with no sentence
+around it, so a fix has to be right for the bare word.
+
+| Cause | Family: example -> what the path answered | Path |
+|---|---|---|
+| The surface is a dictionary word of its own, and the analyzer or the card leads with it (dictionary-first, as #290 decided) | adj_stem_noun: 高さ, あつさ -> the nouns; adj_garu: うれしがる -> its own verb; verbal_adjective_ta: 曲がった -> its own adjective; negative_zu: せずに -> the expression; negative_nu: せん -> 千, 線...; conditional_ba: すれば -> the expression; aspect_compound: 飛び出した -> 飛び出す; potential: できる -> its own verb; potential_uru: ありえない -> ありえる; passive: される (card); causative: させる (card) | analyzer, card, stemmer |
+| Short causatives that JMdict and UniDic both list as verbs | causative_short: 待たす, 歩かす; causative_passive: 待たされる -> 待たす, 飲まされた -> 飲ます, させられる -> させる | analyzer, card, stemmer |
+| The kanji in the surface not respected | volitional: 帰ろう -> 返る | analyzer |
+| A kana surface with several kanji spellings, one picked | adj_adverbial: あつく -> 厚い; adj_presumptive: あつかろう -> 厚い; volitional: つけよう -> 付く | analyzer |
+| 来 read as another verb than 来る | past: 来た -> 来た; te_form: 来て -> 来てる; representative_tari: 来たり -> 来たる; conditional_tara: 来たら -> 来たる; causative: 来させる -> 来す; causative_passive: 来させられる -> 来す | analyzer, stemmer |
+| UniDic takes the surface apart wrongly (T045) | past: 飛んだ; te_form: 飛んで | analyzer |
+| する forms read as another word | representative_tari: したり -> したる | analyzer, stemmer |
+| Continuative stems: the owner's decision (spec 030 T045) | continuative_stem: 話し, 読み, し, 来 | analyzer, card |
+| The bare stem is the only chain (T045) | imperative: くれ | analyzer, card |
+
+The first group is the dictionary-first policy working as decided, not a
+fault: those surfaces are words in their own right, and the book reads
+them as forms. Spec 032 works the next five groups (T026-T028); the
+continuative stems wait for the owner.
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py

@@ -330,7 +330,7 @@ return {
         {surface = "来ませんでした", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"masu", "mashita", "masen", "masen_deshita"}, generators = {"presentPoliteForm", "presentNegativePoliteForm", "pastPoliteForm", "pastNegativePoliteForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:mashita", "rule:masu"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masen", "rule:masen_deshita", "rule:mashita", "rule:masu"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -919,7 +919,7 @@ return {
         {surface = "来よう", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"volitional", "mashou"}, generators = {"volitionalSuggestiveForm"}, patterns = {"volitional-intent", "invitation"}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:mashita", "rule:masu", "rule:volitional"}, checked = "2026-10-01"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:mashou", "rule:masu", "rule:volitional"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -1058,7 +1058,7 @@ return {
         {surface = "食べさせられていませんでした", lemma = "食べる", class = "v1", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"passive", "causative", "short_causative"}, generators = {"causativePassiveForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:causative", "rule:mashita", "rule:masu", "rule:passive", "rule:potential", "rule:short_causative", "rule:ta", "rule:te", "rule:teiru"}, checked = "2026-10-01"},
+      coverage = {status = "partial", by = {"chain", "rule:causative", "rule:masen_deshita", "rule:masu", "rule:passive", "rule:potential", "rule:short_causative", "rule:ta", "rule:te", "rule:teiru"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
