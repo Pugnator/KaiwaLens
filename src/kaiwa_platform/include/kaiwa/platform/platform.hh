@@ -22,11 +22,27 @@ struct Options
     bool overlay = false; ///< needs windows placed over other applications (KaiwaLens)
 };
 
+/// What init() decided. Not ok: this application cannot run here. A
+/// refusal the learner must hear about carries its code (Refusal::*) and
+/// the English detail for the log; the application says it in the
+/// learner's language (spec 032 T012). No code: a failure the platform
+/// has only logged.
+struct InitResult
+{
+    bool ok = true;
+    std::string code;
+    std::string detail;
+
+    explicit operator bool() const
+    {
+        return ok;
+    }
+};
+
 /// Detect the session, log it and every service's choice, and choose
 /// implementations. Call BEFORE glfwInit: on Linux it selects GLFW's X11
-/// platform (research R2). False: this application cannot run here, and
-/// the learner has already been told why.
-bool init(const Options &options);
+/// platform (research R2).
+InitResult init(const Options &options);
 
 /// What init() found.
 const SessionProfile &session();

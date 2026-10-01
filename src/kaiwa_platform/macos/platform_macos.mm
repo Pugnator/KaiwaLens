@@ -34,7 +34,7 @@ void onQuitSignal(int)
 }
 } // namespace
 
-bool init(const Options &options)
+InitResult init(const Options &options)
 {
     g_appId = options.appId;
     g_profile = SessionProfile{};
@@ -68,7 +68,7 @@ bool init(const Options &options)
     {
         LOG_INFO("Platform: {}\n", describe(choice));
     }
-    return true;
+    return {};
 }
 
 const SessionProfile &session()

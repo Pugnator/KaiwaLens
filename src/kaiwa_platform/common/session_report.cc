@@ -56,7 +56,7 @@ void printReport(const Options &options)
 {
     // Printed even when init() says the application cannot run here: that
     // is exactly the report someone needs.
-    const bool ready = init(options);
+    const bool ready = static_cast<bool>(init(options));
     const bool glfw = glfwInit() == GLFW_TRUE;
     (void)std::fprintf(stderr, "%s session report%s\n", options.appId.c_str(), ready ? "" : " (it cannot run here)");
     for (const auto &line : report())

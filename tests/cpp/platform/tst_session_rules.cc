@@ -122,3 +122,41 @@ TEST(SessionRules, AMacProfileSaysSo)
     EXPECT_EQ(lines[0], "session=macos desktop=- xwayland=no");
     EXPECT_EQ(lines.back(), "speech=avspeech japanese voices=2");
 }
+
+// Spec 032 T002: a refusal travels as "<code>: <detail>" (contracts/
+// refusal-codes.md); the application keys on the code, never on the prose.
+TEST(PlatformRefusal, SplitReasonReadsACodeAndItsDetail)
+{
+    const auto [code, detail] = Refusal::splitReason("screen-denied: the portal answered 1 (cancelled)");
+    EXPECT_EQ(code, Refusal::ScreenDenied);
+    EXPECT_EQ(detail, "the portal answered 1 (cancelled)");
+}
+
+TEST(PlatformRefusal, SplitReasonReadsABareCode)
+{
+    const auto [code, detail] = Refusal::splitReason("no-tray");
+    EXPECT_EQ(code, Refusal::NoTray);
+    EXPECT_EQ(detail, "");
+}
+
+TEST(PlatformRefusal, SplitReasonLeavesProseWithoutACodeAlone)
+{
+    // English that contains ": " is not a code.
+    const auto [code, detail] = Refusal::splitReason("no tray on this desktop: no StatusNotifierWatcher");
+    EXPECT_EQ(code, "");
+    EXPECT_EQ(detail, "no tray on this desktop: no StatusNotifierWatcher");
+    // A code's prefix followed by more letters is not that code.
+    EXPECT_EQ(Refusal::splitReason("no-trayful").first, "");
+}
+
+TEST(PlatformRefusal, WithCodeRoundTrips)
+{
+    for (const std::string_view c : Refusal::all())
+    {
+        const std::string reason = Refusal::withCode(c, "detail: with a colon");
+        const auto [code, detail] = Refusal::splitReason(reason);
+        EXPECT_EQ(code, c);
+        EXPECT_EQ(detail, "detail: with a colon");
+    }
+    EXPECT_EQ(Refusal::all().size(), 9u);
+}

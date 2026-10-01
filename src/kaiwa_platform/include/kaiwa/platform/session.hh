@@ -8,6 +8,8 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace Kaiwa::Platform
@@ -87,6 +89,34 @@ SessionProfile profileFromEnvironment(const std::function<const char *(const cha
 /// XWayland is the one case (data-model.md "Rules"): KaiwaLens stops,
 /// Kotoba Battle runs.
 std::string cannotRunReason(const SessionProfile &profile, bool overlay);
+
+/// Why a service is refused or missing, as a stable code the application
+/// turns into the learner's language (spec 032, contracts/refusal-codes.md).
+/// The platform has no interface text: it reports "<code>: <detail>", the
+/// detail in English for the log, and the application keys on the code.
+namespace Refusal
+{
+inline constexpr std::string_view ScreenDenied = "screen-denied";
+inline constexpr std::string_view ScreenRevoked = "screen-revoked";
+inline constexpr std::string_view NoShortcutService = "no-shortcut-service";
+inline constexpr std::string_view ShortcutRefused = "shortcut-refused";
+inline constexpr std::string_view ShortcutTaken = "shortcut-taken";
+inline constexpr std::string_view NoTray = "no-tray";
+inline constexpr std::string_view NoSpeechService = "no-speech-service";
+inline constexpr std::string_view NoJapaneseVoice = "no-japanese-voice";
+inline constexpr std::string_view NoXWayland = "no-xwayland";
+
+/// Every code, in the order of the contract's table.
+const std::vector<std::string_view> &all();
+
+/// "<code>: <detail>" for a ServiceStateChanged reason.
+std::string withCode(std::string_view code, std::string_view detail);
+
+/// {code, detail}. A reason that does not start with a known code followed
+/// by ": " - or by nothing - comes back as {"", reason}, so English text that
+/// happens to contain ": " is never misread as a code.
+std::pair<std::string_view, std::string_view> splitReason(std::string_view reason);
+} // namespace Refusal
 
 /// One line per fact, for the start-up log and `--log-session`.
 std::vector<std::string> describe(const SessionProfile &profile);

@@ -91,7 +91,7 @@ void askTheBus(SessionProfile &profile, const std::string &appId)
 }
 } // namespace
 
-bool init(const Options &options)
+InitResult init(const Options &options)
 {
     g_appId = options.appId;
     g_profile = profileFromEnvironment(Linux::environment);
@@ -106,7 +106,7 @@ bool init(const Options &options)
     {
         LOG_ERROR("Platform: {} cannot run: {}\n", options.appId, reason);
         Prompt::tell(options.appId, options.appId + " cannot run here: " + reason, Prompt::Kind::Error);
-        return false;
+        return {false, {}, reason};
     }
     if (options.overlay || g_profile.session != SessionType::Wayland || g_profile.xwayland)
     {
@@ -122,7 +122,7 @@ bool init(const Options &options)
     {
         LOG_INFO("Platform: {}\n", describe(choice));
     }
-    return true;
+    return {};
 }
 
 const SessionProfile &session()

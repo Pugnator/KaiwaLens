@@ -21,6 +21,7 @@
 
 #include <atomic>
 #include <csignal>
+#include <format>
 
 #include "logger/log.hpp"
 
@@ -93,7 +94,7 @@ HWND messageWindow()
 
 } // namespace Win32
 
-bool init(const Options &options)
+InitResult init(const Options &options)
 {
     g_profile = SessionProfile{};
     g_profile.system = System::Windows;
@@ -113,21 +114,21 @@ bool init(const Options &options)
     if (!RegisterClassExW(&wcex))
     {
         LOG_INFO("Platform: the message window's class was refused (error {})\n", GetLastError());
-        return false;
+        return {false, {}, std::format("the message window's class was refused (error {})", GetLastError())};
     }
     g_window = CreateWindowExW(0, className, L"Hidden Window", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 300,
                                200, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (g_window == nullptr)
     {
         LOG_INFO("Platform: the message window was not created (error {})\n", GetLastError());
-        return false;
+        return {false, {}, std::format("the message window was not created (error {})", GetLastError())};
     }
     // Ctrl+C in the console a developer started it from, or a TERM from a
     // tool: a quit asked for, through the event queue like any other.
     (void)std::signal(SIGTERM, onQuitSignal);
     (void)std::signal(SIGINT, onQuitSignal);
     LOG_INFO("Platform: {} on Windows\n", options.appId);
-    return true;
+    return {};
 }
 
 const SessionProfile &session()

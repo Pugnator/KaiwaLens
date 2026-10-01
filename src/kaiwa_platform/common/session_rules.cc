@@ -56,6 +56,43 @@ SessionProfile profileFromEnvironment(const std::function<const char *(const cha
     return p;
 }
 
+namespace Refusal
+{
+const std::vector<std::string_view> &all()
+{
+    static const std::vector<std::string_view> codes{ScreenDenied,    ScreenRevoked,   NoShortcutService,
+                                                     ShortcutRefused, ShortcutTaken,   NoTray,
+                                                     NoSpeechService, NoJapaneseVoice, NoXWayland};
+    return codes;
+}
+
+std::string withCode(std::string_view code, std::string_view detail)
+{
+    return detail.empty() ? std::string(code) : std::format("{}: {}", code, detail);
+}
+
+std::pair<std::string_view, std::string_view> splitReason(std::string_view reason)
+{
+    for (const std::string_view code : all())
+    {
+        if (!reason.starts_with(code))
+        {
+            continue;
+        }
+        const std::string_view rest = reason.substr(code.size());
+        if (rest.empty())
+        {
+            return {code, {}};
+        }
+        if (rest.starts_with(": "))
+        {
+            return {code, rest.substr(2)};
+        }
+    }
+    return {{}, reason};
+}
+} // namespace Refusal
+
 std::string cannotRunReason(const SessionProfile &p, bool overlay)
 {
     if (overlay && p.system == System::Linux && p.session == SessionType::Wayland && !p.xwayland)
