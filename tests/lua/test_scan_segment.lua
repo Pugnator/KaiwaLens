@@ -53,7 +53,8 @@ local entries = {
     ["ある"] = "Godan verb with 'ru' ending (irregular verb)",
     ["ことがある"] = "expressions (phrases, clauses, etc.)",
     -- A サ変 compound: JMdict lists the noun, never 勉強する.
-    ["勉強"] = "noun or participle which takes the aux. verb suru"
+    ["勉強"] = "noun or participle which takes the aux. verb suru",
+    ["ながい"] = "adjective (keiyoushi)"
 }
 local ids, posById = {}, {}
 do
@@ -208,6 +209,16 @@ function test_KnownWordsCarryTheirDictionaryForm()
         table.insert(bases, word.base or "-")
     end
     lu.assertEquals(bases, {"柿", "を", "-", "個", "食べる"})
+end
+
+-- A word found only after a rewrite carries the dictionary's spelling,
+-- which is what has an entry: ながーい is found as ながい (review,
+-- 2026-10-01; it carried ながーい, and no entry).
+function test_ARewrittenWordCarriesTheDictionarysSpelling()
+    local segmented = stemmer.segment("ながーい")
+    lu.assertEquals(#segmented, 1)
+    lu.assertEquals(segmented[1].text, "ながーい")
+    lu.assertEquals(segmented[1].base, "ながい")
 end
 
 -- A サ変 compound's entry is the noun it is listed under.

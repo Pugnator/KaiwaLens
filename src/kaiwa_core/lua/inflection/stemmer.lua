@@ -706,9 +706,14 @@ local function ids_by_spelling_or_reading(text)
     end
     local ids = ids_by_spelling(text)
     if ids then
-        return ids
+        return ids, text
     end
-    return ids_by_spelling(katakana_to_hiragana(text))
+    local hiragana = katakana_to_hiragana(text)
+    ids = ids_by_spelling(hiragana)
+    if ids then
+        return ids, hiragana
+    end
+    return nil
 end
 
 -- The answers of jmdict_ids_for while one scan runs (see with_scan_memo):
@@ -720,10 +725,11 @@ local scan_memo = nil
 
 local jmdict_ids_uncached
 
---- @return ids, why — `why` is nil when the candidate matched as written,
---- and otherwise a short phrase naming what had to change for it to match.
---- The caller shows that to the user rather than presenting a rewritten hit
---- as a plain one (#290).
+--- @return ids, why, spelled — `why` is nil when the candidate matched as
+--- written, and otherwise a short phrase naming what had to change for it
+--- to match. The caller shows that to the user rather than presenting a
+--- rewritten hit as a plain one (#290). `spelled` is the spelling the
+--- dictionary has (ながい for ながーい, だめ for ダメ).
 local function jmdict_ids_for(candidate)
     if not scan_memo then
         return jmdict_ids_uncached(candidate)
@@ -733,7 +739,7 @@ local function jmdict_ids_for(candidate)
         hit = table.pack(jmdict_ids_uncached(candidate))
         scan_memo[candidate] = hit
     end
-    return hit[1], hit[2]
+    return hit[1], hit[2], hit[3]
 end
 
 -- Marked, not done (owner, 2026-10-01): the spellings below are also tried
@@ -742,15 +748,15 @@ end
 -- that is also inflected (ながーかった) would then find nothing. Dangerous
 -- for now; decide with cases in the grammar corpus.
 jmdict_ids_uncached = function(candidate)
-    local ids = ids_by_spelling_or_reading(candidate)
+    local ids, spelled = ids_by_spelling_or_reading(candidate)
     if ids then
-        return ids, nil
+        return ids, nil, spelled
     end
 
     -- Half-width kana from OCR (ｱｲｳ, ﾀﾞ) — retry as full-width.
-    ids = ids_by_spelling_or_reading(halfwidth_to_fullwidth(candidate))
+    ids, spelled = ids_by_spelling_or_reading(halfwidth_to_fullwidth(candidate))
     if ids then
-        return ids, "after converting half-width kana"
+        return ids, "after converting half-width kana", spelled
     end
 
     -- Screen-text spellings (#289): a decomposed voiced mark, full-width
@@ -758,12 +764,12 @@ jmdict_ids_uncached = function(candidate)
     -- Deliberately last: the candidate as written always wins, so a word that
     -- genuinely contains っ or a doubled vowel is never reinterpreted.
     for _, variant in ipairs(TextNormalize.variants(candidate)) do
-        ids = ids_by_spelling_or_reading(variant.text)
+        ids, spelled = ids_by_spelling_or_reading(variant.text)
         if ids then
-            return ids, variant.why
+            return ids, variant.why, spelled
         end
     end
-    return nil, nil
+    return nil, nil, nil
 end
 
 --- Why @p text matched the dictionary, when it only matched after a rewrite.
@@ -1191,8 +1197,12 @@ end
 --- that form in the class the rule chain says (食べたら → 食べる; 勉強した →
 --- 勉強, the noun a サ変 compound is listed under). False when neither.
 local function lookup_worthy(prefix)
-    if exists_in_jmdict(prefix) then
-        return prefix
+    -- The headword as the dictionary spells it: a word found only after a
+    -- rewrite (ながーい, found as ながい) has no entry under its own spelling,
+    -- and the entry is what the words carry (review, 2026-10-01).
+    local ids, _, spelled = jmdict_ids_for(prefix)
+    if ids then
+        return spelled or prefix
     end
     if deinflector then
         local ok, results = pcall(deinflector.candidates, prefix)
@@ -1203,10 +1213,11 @@ local function lookup_worthy(prefix)
                         if validates_with(chain_class_matchers[class], result.text) then
                             -- 勉強する validates as a サ変 compound, and its
                             -- entry is the noun's: JMdict has 勉強 only.
-                            if not exists_in_jmdict(result.text) and class == "vs" then
+                            local found, _, headword = jmdict_ids_for(result.text)
+                            if not found and class == "vs" then
                                 return result.text:sub(1, -#"する" - 1)
                             end
-                            return result.text
+                            return headword or result.text
                         end
                     end
                 end

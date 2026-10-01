@@ -198,6 +198,9 @@ end
 local COVERAGE = {
     {"masu", "食べます", "食べる", "v1"},
     {"mashita", "食べました", "食べる", "v1"},
+    {"masen", "食べません", "食べる", "v1"},
+    {"masen_deshita", "食べませんでした", "食べる", "v1"},
+    {"mashou", "食べましょう", "食べる", "v1"},
     {"te", "食べて", "食べる", "v1"},
     {"teiru", "食べている", "食べる", "v1"},
     {"teshimau", "食べてしまう", "食べる", "v1"},
@@ -253,7 +256,9 @@ local COVERAGE = {
     {"cha_ja", "食べちゃ", "食べる", "v1"},
     {"tatte", "食べたって", "食べる", "v1"},
     {"yagaru", "食べやがる", "食べる", "v1"},
-    {"kansai", "行きまへん", "行く", "v5"}, -- 行かへん also resolves through ～ん, so it proves nothing here
+    {"kansai", "行きはる", "行く", "v5"}, -- 行かはる does not resolve: はる goes to the ます stem
+    {"kansai_masen", "行きまへん", "行く", "v5"},
+    {"kansai_nakatta", "行かへんかった", "行く", "v5"},
     {"zaru_bare", "行かざる", "行く", "v5"},
     {"chimau", "行っちまう", "行く", "v5"},
     {"rya", "食べりゃ", "食べる", "v1"},
@@ -344,6 +349,19 @@ function test_CorpusCases()
     lu.assertEquals(misses, {})
 end
 
+-- Appearance そう after an adjective's stem (review, 2026-10-01): 高そう
+-- split as 高 | そう, the chain ending in a state no class takes.
+function test_AppearanceSouAfterAnAdjective()
+    assertResolves("高そう", "高い", "adj-i")
+    assertResolves("おいしそうな", "おいしい", "adj-i")
+    assertResolves("難しそうだ", "難しい", "adj-i")
+    assertResolves("静かそう", "静か", "adj-na")
+    assertResolves("元気そうに", "元気", "adj-na")
+    -- And the stem forms the group already had stay.
+    assertResolves("降りそう", "降りる", "v1")
+    assertResolves("よさそう", "いい", "adj-i")
+end
+
 function test_FeaturesComeFromTheGroups()
     local hit = assertResolves("読んでいました", "読む", "v5", 3)
     local features = deinflector.features(hit.ids)
@@ -352,6 +370,17 @@ function test_FeaturesComeFromTheGroups()
     lu.assertEquals(deinflector.features(plain.ids), {tense = "present", polarity = "positive", formality = "plain"})
     local negative = assertResolves("書かれなかった", "書く", "v5")
     lu.assertEquals(deinflector.features(negative.ids), {tense = "past", polarity = "negative", formality = "plain"})
+    -- One group held ました, ません, ませんでした and ましょう, and gave them
+    -- all its "past" and no polarity (review, 2026-10-01).
+    local function features(word, base, class)
+        return deinflector.features(assertResolves(word, base, class).ids)
+    end
+    lu.assertEquals(features("食べません", "食べる", "v1"), {tense = "present", polarity = "negative", formality = "polite"})
+    lu.assertEquals(features("食べませんでした", "食べる", "v1"),
+        {tense = "past", polarity = "negative", formality = "polite"})
+    lu.assertEquals(features("食べましょう", "食べる", "v1"), {tense = "present", polarity = "positive", formality = "polite"})
+    lu.assertEquals(features("行きまへん", "行く", "v5"), {tense = "present", polarity = "negative", formality = "polite"})
+    lu.assertEquals(features("行かへんかった", "行く", "v5"), {tense = "past", polarity = "negative", formality = "plain"})
 end
 
 -- The checker at load: a table with a fault is refused, naming the group

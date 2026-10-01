@@ -145,6 +145,19 @@ function TestVariantsCoverScreenText()
     assertVariantContains("９時", "9時")
 end
 
+-- ～ is stretched speech, not full-width ASCII: narrowed to ~ first, the
+-- collapse never saw it and そうね～ had no variant そうね (review,
+-- 2026-10-01).
+function TestVariantsDropTheWaveDash()
+    lu.assertNil(normalize.narrowAlphanumerics("そうね～"))
+    local texts = {}
+    for _, variant in ipairs(normalize.variants("そうね～")) do
+        texts[variant.text] = true
+    end
+    lu.assertTrue(texts["そうね"])
+    lu.assertNil(texts["そうね~"])
+end
+
 function TestVariantsAreBoundedAndClean()
     -- The caller pays a dictionary query per variant, so the list stays short,
     -- free of duplicates, and free of empty strings.

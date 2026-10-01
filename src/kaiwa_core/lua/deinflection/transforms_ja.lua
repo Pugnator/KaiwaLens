@@ -96,17 +96,36 @@ M.transforms = {
             r("来ます", "来る", {"masu"}, {"vk"})
         }
     }, {
+        -- One group per form: a group's tense and polarity are the grammar of
+        -- every rule in it, and ません, ませんでした and ましょう in this one
+        -- read as past and positive (review, 2026-10-01).
         id = "mashita",
-        source = {"lavrentiev:polite_masu", "lavrentiev:volitional"},
+        source = {"lavrentiev:polite_masu"},
         tense = "past",
         formality = "polite",
         name = "～ました (polite past)",
-        rules = {
-            r("ました", "ます", {}, {"masu"}),
-            r("ましょう", "ます", {}, {"masu"}),
-            r("ません", "ます", {}, {"masu"}),
-            r("ませんでした", "ます", {}, {"masu"})
-        }
+        rules = {r("ました", "ます", {}, {"masu"})}
+    }, {
+        id = "masen",
+        source = {"lavrentiev:polite_masu"},
+        polarity = "negative",
+        formality = "polite",
+        name = "～ません (polite negative)",
+        rules = {r("ません", "ます", {}, {"masu"})}
+    }, {
+        id = "masen_deshita",
+        source = {"lavrentiev:polite_masu"},
+        tense = "past",
+        polarity = "negative",
+        formality = "polite",
+        name = "～ませんでした (polite past negative)",
+        rules = {r("ませんでした", "ます", {}, {"masu"})}
+    }, {
+        id = "mashou",
+        source = {"lavrentiev:volitional"},
+        formality = "polite",
+        name = "～ましょう (polite volitional)",
+        rules = {r("ましょう", "ます", {}, {"masu"})}
     }, -- ── te-form and the auxiliary hub ───────────────────────────────────
     {
         id = "te",
@@ -555,7 +574,20 @@ M.transforms = {
             r("そうな", "", {"masu"}, {"masu"}),
             r("そうに", "", {"masu"}, {"masu"}),
             r("なさそう", "ない", {}, {"nai"}),
-            r("よさそう", "いい", {}, {"adj-i"})
+            r("よさそう", "いい", {}, {"adj-i"}),
+            -- After an adjective's stem: 高そう, おいしそうな, 静かそうに. The
+            -- description said so and no rule did; 高そう ended at 高 in the
+            -- masu state, which no class takes (review, 2026-10-01).
+            r("そう", "い", {}, {"adj-i"}),
+            r("そうな", "い", {}, {"adj-i"}),
+            r("そうに", "い", {}, {"adj-i"}),
+            r("そうだ", "い", {}, {"adj-i"}),
+            r("そうです", "い", {}, {"adj-i"}),
+            r("そう", "", {}, {"adj-na"}),
+            r("そうな", "", {}, {"adj-na"}),
+            r("そうに", "", {}, {"adj-na"}),
+            r("そうだ", "", {}, {"adj-na"}),
+            r("そうです", "", {}, {"adj-na"})
         }
     }, {
         id = "rashii",
@@ -846,12 +878,10 @@ M.transforms = {
         name = "関西弁 (Kansai forms)",
         description = "Regional forms common in speech and subtitles.",
         rules = {
-            r("まへん", "ます", {}, {"masu"}), -- 行きまへん
             r("まひょ", "ます", {}, {"masu"}),
             r("とる", "て", {"v5"}, {"te"}), -- 見とる < 見ておる
             r("どる", "で", {"v5"}, {"te"}),
             r("はる", "", {"v5"}, {"masu"}), -- 行かはる (honorific)
-            r("へんかった", "へん", {}, {"nai"}),
             -- U-onbin: where Tokyo geminates, the west lengthens. 買うて and
             -- 買うた for 買って / 買った; the same stem then takes たら and たり.
             r("うて", "う", {}, {"v5"}), -- 思うて, 言うて
@@ -859,6 +889,26 @@ M.transforms = {
             r("うたら", "う", {}, {"v5"}),
             r("うたり", "う", {}, {"v5"})
         }
+    }, {
+        -- Kansai's negatives, each its own group so the chain says negative.
+        id = "kansai_masen",
+        source = {},
+        source_note = "Kansai dialect: in none of the books.",
+        polarity = "negative",
+        formality = "polite",
+        name = "～まへん (Kansai polite negative)",
+        rules = {r("まへん", "ます", {}, {"masu"})} -- 行きまへん
+    }, {
+        id = "kansai_nakatta",
+        source = {},
+        source_note = "Kansai dialect: in none of the books.",
+        tense = "past",
+        polarity = "negative",
+        name = "～へんかった (Kansai past negative)",
+        -- To ない, where the ない rules go on (行かへんかった -> 行かない ->
+        -- 行く). It went to へん, a state no rule takes on from: the chain
+        -- ended there.
+        rules = {r("へんかった", "ない", {}, {"nai"})}
     }, -- ── Second pass on issue #289 ──────────────────────────────────────
     {
         id = "zaru_bare",

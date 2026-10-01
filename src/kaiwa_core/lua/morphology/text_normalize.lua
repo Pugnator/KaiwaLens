@@ -90,10 +90,10 @@ local SEMI_VOICED_MARK = {
 
 -- U+3099..U+309C, the voiced and semi-voiced marks: E3 82 99..9C.
 local HAS_VOICED_MARK = "\227\130[\153-\156]"
--- U+FF01..U+FF5E, full-width ASCII: EF BC 81..BF and EF BD 80..9E, and
+-- U+FF01..U+FF5D, full-width ASCII but ～: EF BC 81..BF and EF BD 80..9D, and
 -- nothing else, so half-width katakana (EF BD A1..) is not asked about.
 local HAS_FULLWIDTH_LOW = "\239\188[\129-\191]"
-local HAS_FULLWIDTH_HIGH = "\239\189[\128-\158]"
+local HAS_FULLWIDTH_HIGH = "\239\189[\128-\157]"
 -- U+3000, the ideographic space: E3 80 80.
 local HAS_IDEOGRAPHIC_SPACE = "\227\128\128"
 
@@ -171,7 +171,10 @@ function M.narrowAlphanumerics(text)
     local out = {}
     local changed = false
     for _, cp in utf8.codes(text) do
-        if cp >= 0xFF01 and cp <= 0xFF5E then
+        -- Not ～ (U+FF5E): it is the wave dash of stretched speech (そうね～),
+        -- which collapseEmphatic drops; as ASCII ~ it was dropped by nothing
+        -- and そうね～ never became そうね (review, 2026-10-01).
+        if cp >= 0xFF01 and cp <= 0xFF5D then
             cp = cp - 0xFEE0
             changed = true
         elseif cp == 0x3000 then
