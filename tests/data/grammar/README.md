@@ -192,6 +192,38 @@ fault: those surfaces are words in their own right, and the book reads
 them as forms. Spec 032 works the next five groups (T026-T028); the
 continuative stems wait for the owner.
 
+**What spec 032 moved (2026-10-02): 37 -> 43 covered, 16 partial, no
+REGRESSION, Yomitan 846.**
+
+- An inflected surface UniDic knows is not the word as written: 帰ろう,
+  あつく, あつかろう and 来たら had matched UniDic's inflected surface and
+  taken the as-written tier. adj_adverbial, adj_presumptive, volitional and
+  conditional_tara covered.
+- The book's word is always weighed by the analyzer, whatever the
+  stemmer's class hint (する for すれば). conditional_ba covered; ありえない's
+  analyzer path passes.
+- Short causatives by the book, by the rule group (待たす, 歩かす, 待たされる,
+  飲まされた). causative_short covered.
+
+**What is left, by cause.** Besides the dictionary-first group and the
+owner's continuative stems:
+
+- *The UniDic lattice takes kanji-and-kana verbs apart.* The in-house
+  lattice (`Morph.analyze`) reads 来た as 来[ライ] + た, 飛んだ as 飛[ヒ] +
+  ん + だ, 曲がった as 曲[キョク] + が + っ + た and 高さ as 高[コウ] + さ: a
+  one-kanji noun wins because the lattice weighs word costs only, without
+  MeCab's connection costs between morphemes. This one cause is under past,
+  te_form, representative_tari (来たり), causative and causative_passive
+  (来させる), and it feeds the book-lemma check. Giving the lattice
+  connection costs is its own piece of work, not a rule here.
+- *UniDic reads せずに and せん as せる* (せ + ず, せ + ん), so the book's word
+  for negative_zu and negative_nu follows UniDic, not the book.
+- *The lattice reads される and させる as さ + れる, さ + せる* with さ as
+  its own lemma, so passive and causative keep the card's する entry.
+- *The stemmer prefers ありえる* for ありえない (potential_uru's last path):
+  letting it follow the book's word everywhere cost negative_zu its
+  stemmer path, and was reverted.
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py
