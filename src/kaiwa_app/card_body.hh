@@ -84,6 +84,9 @@ struct View
     int lookups = 0;
     std::time_t firstSeen = 0;
     std::vector<Entry> entries;
+    /// The example sentences are still text: their words are made when the
+    /// Examples page is open (Sink::exampleWords), and arrive later.
+    bool exampleWordsPending = false;
     std::vector<KanjiRow> kanji;
 
     /// The action row (spec 022 US3), and what the last Save said.
@@ -121,6 +124,9 @@ struct Sink
     std::function<void()> voicePopup;
     /// The relationships panel was opened: its contents, one query a press.
     std::function<RelationshipsView()> relationships;
+    /// The Examples page is open and View::exampleWordsPending: make the
+    /// sentences' words. Asked every frame until they arrive.
+    std::function<void()> exampleWords;
 
     /// For the tour (spec 031 T026): a page was opened, the pitch line or a
     /// stroke diagram is pointed at.

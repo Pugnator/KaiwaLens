@@ -1767,22 +1767,27 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_NO_RET(withExamples);
         if (withExamples)
         {
-            const auto info = SnippetProcessor::get().snapshot();
+            // The sentences are cut into words once their page is open
+            // (SnippetProcessor::requestExampleWords), not before.
+            ctx->SetRef("//###KaiwaLensWordInfo");
+            ctx->ItemClick("**/###card.tab.examples");
             bool anyWord = false;
-            for (const auto &word : info->getWords())
+            for (int frame = 0; frame < 1800 && !anyWord; ++frame)
             {
-                for (const auto &example : word.getExamples())
+                ctx->Yield();
+                const auto info = SnippetProcessor::get().snapshot();
+                for (const auto &word : info->getWords())
                 {
-                    for (const auto &token : example.tokens)
+                    for (const auto &example : word.getExamples())
                     {
-                        anyWord = anyWord || (token.lookup && !token.word.empty() && !token.meaning.empty());
+                        for (const auto &token : example.tokens)
+                        {
+                            anyWord = anyWord || (token.lookup && !token.word.empty() && !token.meaning.empty());
+                        }
                     }
                 }
             }
             IM_CHECK_NO_RET(anyWord);
-
-            ctx->SetRef("//###KaiwaLensWordInfo");
-            ctx->ItemClick("**/###card.tab.examples");
             ctx->Yield(3);
             ImGuiID firstWord = 0;
             for (int t = 0; t < 8 && firstWord == 0; ++t)

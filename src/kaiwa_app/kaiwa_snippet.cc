@@ -95,7 +95,7 @@ void SnippetProcessor::workerThread()
             // can wait to start.
             if (!snipQ_->try_dequeue(request))
             {
-                if (runOnePrefetch())
+                if (runExampleWords() || runOnePrefetch())
                 {
                     continue;
                 }
@@ -117,6 +117,8 @@ void SnippetProcessor::workerThread()
 
             auto publish = [this, &snippetText](std::shared_ptr<const SnippetInfo> computed)
             {
+                served_ = computed;
+                servedLookup_ = snippetText;
                 std::string dropped;
                 while (resultsQ_->try_dequeue(dropped))
                 {
@@ -324,6 +326,49 @@ void SnippetProcessor::prefetch(std::vector<std::string> lookups)
     std::lock_guard<std::mutex> lock(prefetchMutex_);
     prefetch_.assign(std::make_move_iterator(lookups.begin()), std::make_move_iterator(lookups.end()));
     LOG_DEBUG("Prefetch: {} lookup(s) queued\n", prefetch_.size());
+}
+
+bool SnippetProcessor::runExampleWords()
+{
+    RECORD_CALL();
+    if (!exampleWordsWanted_.exchange(false, std::memory_order_acq_rel))
+    {
+        return false;
+    }
+    // Only the card the worker published last: anything else on screen is
+    // a card it no longer stands behind.
+    const std::shared_ptr<const SnippetInfo> shown = snapshot();
+    if (!shown || shown != served_ || !shown->exampleWordsPending())
+    {
+        return false;
+    }
+    const auto started = std::chrono::steady_clock::now();
+    auto described = std::make_shared<SnippetInfo>(*shown);
+    // A lookup waiting is a reader who moved on; the page asks again while
+    // it stays open.
+    const auto superseded = [this] { return shouldStop_ || snipQ_->peek() != nullptr; };
+    bool done = false;
+    {
+        std::lock_guard<std::mutex> lock(searchMutex_);
+        done = describeExampleWords(*search_, *described, superseded);
+    }
+    if (!done)
+    {
+        return true;
+    }
+    {
+        std::lock_guard<std::mutex> lock(infoMutex_);
+        if (info_ != shown)
+        {
+            return true;
+        }
+        info_ = described;
+    }
+    served_ = described;
+    poolStore(servedLookup_, described, true);
+    LOG_INFO("Card '{}': example words, {} ms\n", servedLookup_,
+             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
+    return true;
 }
 
 bool SnippetProcessor::runOnePrefetch()
@@ -858,7 +903,7 @@ static std::string utf8Between(const std::string &utf8, std::size_t fromCp, std:
 /// so the card can colour and explain it the way the popups do a captured
 /// line: in the same words (Segmenter::words). Text no word took is kept as
 /// plain runs, so the sentence on the card is the sentence in the corpus.
-static std::vector<ExampleToken> describeExampleWords(Search::DictSearch &search, const std::string &sentence)
+static std::vector<ExampleToken> describeSentenceWords(Search::DictSearch &search, const std::string &sentence)
 {
     RECORD_CALL();
     std::vector<ExampleToken> words;
@@ -904,6 +949,27 @@ static std::vector<ExampleToken> describeExampleWords(Search::DictSearch &search
         }
     }
     return words;
+}
+
+bool describeExampleWords(Search::DictSearch &search, SnippetInfo &info, const std::function<bool()> &abandon)
+{
+    RECORD_CALL();
+    for (auto &word : info.getWords())
+    {
+        for (auto &example : word.getExamples())
+        {
+            if (abandon && abandon())
+            {
+                return false;
+            }
+            if (example.tokens.empty())
+            {
+                example.tokens = describeSentenceWords(search, example.japanese);
+            }
+        }
+    }
+    info.setExampleWordsDone();
+    return true;
 }
 
 WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface)
@@ -973,7 +1039,6 @@ WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface)
         {
             example.translation = trimTrailingWhitespaceCopy(translations.front());
         }
-        example.tokens = describeExampleWords(*search, example.japanese);
         addExample(std::move(example));
         ++addedExamples;
     }

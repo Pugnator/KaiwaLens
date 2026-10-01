@@ -821,6 +821,10 @@ void drawKanjiPage(const View &view, const Sink &sink)
 
 void drawExamplesPage(const View &view, const Sink &sink)
 {
+    if (view.exampleWordsPending && sink.exampleWords)
+    {
+        sink.exampleWords();
+    }
     bool hasExamples = false;
     bool needsSeparator = false;
     std::string openExampleWord;

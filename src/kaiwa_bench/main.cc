@@ -482,6 +482,7 @@ int main(int argc, char **argv)
         const char *note = nullptr;
         Stage first{}; ///< The fast pass: what the hover shows first, no examples.
         Stage stage{};
+        Stage words{}; ///< The examples cut into words, when their page is opened.
         std::size_t entries = 0;
     };
     FixedWord fixedWords[] = {
@@ -491,7 +492,7 @@ int main(int argc, char **argv)
         {"\xE9\xA3\x9F\xE3\x81\xB9\xE3\x82\x8B", "a common verb"},
         {"\xE3\x81\x99\xE3\x82\x8B", "the commonest reading: 28,678 example rows"}, // é£ã¹ã
     };
-    std::printf("\ncard build, fixed words   %9s %9s %9s %8s\n", "first", "p50", "p95", "entries");
+    std::printf("\ncard build, fixed words   %9s %9s %9s %9s %8s\n", "first", "p50", "p95", "words", "entries");
     for (auto &fixed : fixedWords)
     {
         // The worker publishes the card without examples first and fills
@@ -505,8 +506,17 @@ int main(int argc, char **argv)
                                                 fixed.entries = info.getWords().size();
                                             });
         fixed.stage = summarise(samples);
-        std::printf("  %-24s %9.1f %9.1f %9.1f %8zu   (%s)\n", fixed.word, fixed.first.p50, fixed.stage.p50,
-                    fixed.stage.p95, fixed.entries, fixed.note);
+        // The examples' words are made when the card's Examples page is
+        // opened (SnippetProcessor::requestExampleWords), not with the card.
+        const SnippetInfo card = buildSnippetCard(*search, fixed.word, true);
+        fixed.words = summarise(timeIterations(iterations,
+                                               [&]
+                                               {
+                                                   SnippetInfo described = card;
+                                                   (void)describeExampleWords(*search, described);
+                                               }));
+        std::printf("  %-24s %9.1f %9.1f %9.1f %9.1f %8zu   (%s)\n", fixed.word, fixed.first.p50, fixed.stage.p50,
+                    fixed.stage.p95, fixed.words.p50, fixed.entries, fixed.note);
     }
     std::printf("\nCER is character error rate against the case's expected text: 0%% is perfect,\n"
                 "and it rises when the engine misreads OR drops text. Read it beside the timing:\n"
@@ -535,7 +545,8 @@ int main(int argc, char **argv)
                 const auto &f = fixedWords[i];
                 out << "    {\"word\": \"" << f.word << "\", \"first_p50_ms\": " << f.first.p50
                     << ", \"p50_ms\": " << f.stage.p50
-                    << ", \"p95_ms\": " << f.stage.p95 << ", \"entries\": " << f.entries << "}"
+                    << ", \"p95_ms\": " << f.stage.p95 << ", \"words_p50_ms\": " << f.words.p50
+                    << ", \"entries\": " << f.entries << "}"
                     << (i + 1 < std::size(fixedWords) ? "," : "") << "\n";
             }
             out << "  ]\n}\n";

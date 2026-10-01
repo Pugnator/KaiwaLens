@@ -43,7 +43,8 @@ class WordInfo
     ///        lookup came from a token. Kept so the card can put the reading
     ///        over the conjugated word the user is actually looking at
     ///        (#289 §3); empty when the entry was reached some other way.
-    /// The example sentences are cut into words by Segmenter::words.
+    /// The example sentences come as text; describeExampleWords cuts them
+    /// into words when the card's Examples page asks for them.
     explicit WordInfo(uint32_t id, bool includeExamples = true, std::string surface = {});
     void addReading(const std::string &reading)
     {
@@ -130,6 +131,10 @@ class WordInfo
     {
         return examples_;
     }
+    std::vector<ExampleSentence> &getExamples()
+    {
+        return examples_;
+    }
     const std::vector<std::string> &getKanji() const
     {
         return kanji_;
@@ -172,9 +177,37 @@ class SnippetInfo
     {
         return words_;
     }
+    std::vector<WordInfo> &getWords()
+    {
+        return words_;
+    }
+    /// Some entry has example sentences not yet cut into words. They are cut
+    /// when the card's Examples page is opened (describeExampleWords): a
+    /// sentence's words cost the scan a few milliseconds, a card holds up to
+    /// 160 sentences, and most cards never show that page.
+    bool exampleWordsPending() const
+    {
+        if (exampleWordsDone_)
+        {
+            return false;
+        }
+        for (const auto &word : words_)
+        {
+            if (!word.getExamples().empty())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+    void setExampleWordsDone()
+    {
+        exampleWordsDone_ = true;
+    }
 
   private:
     std::vector<WordInfo> words_;
+    bool exampleWordsDone_ = false;
 };
 
 namespace Notes
@@ -237,12 +270,22 @@ inline constexpr uint32_t kKanaWritingBonus = 12;
  *
  * @param includeExamples Fetch example sentences per entry. The card is
  *        published once without them and again with them, so it opens
- *        immediately and fills in.
+ *        immediately and fills in. They come as text: describeExampleWords
+ *        cuts them into words.
  * @param abandon Polled between entries; when it returns true the build stops
  *        early and the partial result must not be published.
  */
 SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snippetText, bool includeExamples,
                              const std::function<bool()> &abandon = {});
+
+/**
+ * @brief Cut every example sentence of @p info into words (Segmenter::words),
+ * each with what the dictionary says of it, and mark @p info done.
+ *
+ * @param abandon Polled between sentences; true stops the work, and the
+ *        function returns false with @p info only partly described.
+ */
+bool describeExampleWords(Search::DictSearch &search, SnippetInfo &info, const std::function<bool()> &abandon = {});
 
 class SnippetProcessor
 {
@@ -393,6 +436,13 @@ class SnippetProcessor
     {
         return isLoading_.load(std::memory_order_acquire);
     }
+    /// The card's Examples page is open on a card whose example sentences
+    /// are still text: the worker cuts them into words when no lookup is
+    /// waiting, and publishes the card again. Cheap; call it every frame.
+    void requestExampleWords()
+    {
+        exampleWordsWanted_.store(true, std::memory_order_release);
+    }
 
   private:
     SnippetInfo buildInfoForSnippet(const std::string &snippetText);
@@ -459,6 +509,16 @@ class SnippetProcessor
     /// Build the next waiting card, if any. False when there was nothing
     /// to do, so the worker can go back to blocking.
     bool runOnePrefetch();
+
+    /// Cut the shown card's example sentences into words, when asked
+    /// (requestExampleWords). False when there was nothing to do.
+    bool runExampleWords();
+    std::atomic<bool> exampleWordsWanted_{false};
+    /// What the worker last published and for which lookup, so a card it
+    /// fills in later goes back into the pool under its own key. Worker
+    /// thread only.
+    std::shared_ptr<const SnippetInfo> served_;
+    std::string servedLookup_;
 
     std::string processedSnippet_;
     /// The user's lookup history (#368). Constructed on the worker thread

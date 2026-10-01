@@ -621,6 +621,7 @@ void drawKaiwa_wordInfoWindow()
             view.entries.push_back({wordInfo.getId(), wordInfo.getSurface(), wordInfo.getKanji(),
                                     wordInfo.getReadings(), wordInfo.getMeanings(), wordInfo.getExamples()});
         }
+        view.exampleWordsPending = info.exampleWordsPending();
         ensureKanjiRows(snippet, info);
         for (const auto &row : s_kanjiRows)
         {
@@ -710,6 +711,7 @@ void drawKaiwa_wordInfoWindow()
     // A related word or an example's word: the card moves to it, as a lookup
     // of it, so the row and its panels reset.
     sink.openWord = [](const std::string &other) { SnippetProcessor::get().addSnippet(other); };
+    sink.exampleWords = [] { SnippetProcessor::get().requestExampleWords(); };
 
     KaiwaUI::Card::drawBody(view, s_cardState, sink);
 
