@@ -144,7 +144,7 @@ return {
         {surface = "高かった", lemma = "高い", class = "adj-i", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"ta"}, generators = {"pastSimpleForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ta"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -347,7 +347,7 @@ return {
         {surface = "買わない", lemma = "買う", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"nai"}, generators = {"presentSimpleNegativeForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "analyzer", "rule:nai"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -488,7 +488,7 @@ return {
         {surface = "来た", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"ta"}, generators = {"pastSimpleForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:ta"}, checked = "2026-10-01"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ta"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -508,7 +508,7 @@ return {
         {surface = "来て", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"te"}, generators = {"gerundForm", "conjunctiveForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:te"}, checked = "2026-10-01"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:te"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -527,7 +527,7 @@ return {
         {surface = "来ながら", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"nagara", "masu_stem"}, generators = {"simultaneousActionForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:masu_stem", "rule:nagara"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:masu_stem", "rule:nagara"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -614,7 +614,7 @@ return {
         {surface = "静かだったり", lemma = "静か", class = "adj-na", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tari", "ta", "na_adjective"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:na_adjective", "rule:ta", "rule:tari"}, checked = "2026-10-01"},
+      coverage = {status = "partial", by = {"chain", "card", "rule:na_adjective", "rule:ta", "rule:tari"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -664,7 +664,7 @@ return {
         {surface = "していく", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"teiku_tekuru", "te"}, generators = {}, patterns = {"direction-go"}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:ta", "rule:te", "rule:teiku_tekuru"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta", "rule:te", "rule:teiku_tekuru"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -752,7 +752,7 @@ return {
         {surface = "しよう", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"volitional"}, generators = {"volitionalSuggestiveForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "analyzer", "rule:volitional"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:volitional"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -791,7 +791,7 @@ return {
         {surface = "来たい", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tai"}, generators = {"desireForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:nai", "rule:ta", "rule:tai"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:nai", "rule:ta", "rule:tai"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -806,7 +806,7 @@ return {
         {surface = "したがる", lemma = "する", class = "vs", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tagaru", "tai", "adj_derivation", "teiru", "te"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:tagaru", "rule:tai", "rule:te", "rule:teiru"}, checked = "2026-10-01"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:tagaru", "rule:tai", "rule:te", "rule:teiru"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -919,7 +919,7 @@ return {
         {surface = "来よう", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"volitional", "mashita"}, generators = {"volitionalSuggestiveForm"}, patterns = {"volitional-intent", "invitation"}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:mashita", "rule:masu", "rule:volitional"}, checked = "2026-10-01"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:mashita", "rule:masu", "rule:volitional"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -939,7 +939,7 @@ return {
         {surface = "読まなければ", lemma = "読む", class = "v5", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"ba", "nakereba", "rya"}, generators = {"conditionalForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:ba", "rule:nai", "rule:nakereba"}, checked = "2026-10-01"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ba", "rule:nai", "rule:nakereba"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -1005,7 +1005,7 @@ return {
         {surface = "書かれていた", lemma = "書く", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"passive"}, generators = {"passiveForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "analyzer", "rule:passive", "rule:potential", "rule:ta", "rule:te", "rule:teiru"}, checked = "2026-10-01"},
+      coverage = {status = "partial", by = {"chain", "stemmer", "analyzer", "rule:passive", "rule:potential", "rule:ta", "rule:te", "rule:teiru"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
     {
@@ -1098,7 +1098,7 @@ return {
         {surface = "考えうる", lemma = "考える", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"uru", "masu_stem", "nai"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:masu_stem", "rule:nai", "rule:uru"}, checked = "2026-10-01"},
+      coverage = {status = "partial", by = {"chain", "card", "rule:masu_stem", "rule:nai", "rule:uru"}, checked = "2026-10-01"},
       confirmed = "2026-09-29",
     },
   },

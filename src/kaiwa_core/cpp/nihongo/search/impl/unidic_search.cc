@@ -649,6 +649,39 @@ std::optional<int32_t> UniDicSearch::surface_cost(const std::string &surface)
     return std::nullopt;
 }
 
+std::vector<UniDicMorpheme> UniDicSearch::lemma_costs(const std::string &surface)
+{
+    RECORD_CALL();
+    std::vector<UniDicMorpheme> lemmas;
+    if (surface.empty() || !available())
+    {
+        return lemmas;
+    }
+
+    try
+    {
+        static constexpr const char SQL[] =
+            "SELECT lemma, lemma_reading, MIN(CAST(cost AS INTEGER)) AS mcost FROM UniDic "
+            "WHERE surface = ? GROUP BY lemma, lemma_reading ORDER BY mcost;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, surface);
+        while (stmt.executeStep())
+        {
+            UniDicMorpheme lemma;
+            lemma.surface = surface;
+            lemma.lemma = stmt.getColumn("lemma").getString();
+            lemma.lemma_reading = stmt.getColumn("lemma_reading").getString();
+            lemma.cost = stmt.getColumn("mcost").getInt();
+            lemmas.push_back(std::move(lemma));
+        }
+    }
+    catch (const std::exception &e)
+    {
+        LOG_EXCEPTION("UniDicSearch::lemma_costs", e);
+    }
+    return lemmas;
+}
+
 // ========================================================================
 // Availability
 // ========================================================================

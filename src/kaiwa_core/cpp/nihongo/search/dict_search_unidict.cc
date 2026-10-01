@@ -126,4 +126,10 @@ std::optional<int32_t> DictSearch::UNIDICT::surface_cost(const std::string &surf
     RECORD_CALL();
     return unidict_->surface_cost(surface);
 }
+
+std::vector<UniDicMorpheme> DictSearch::UNIDICT::lemma_costs(const std::string &surface)
+{
+    RECORD_CALL();
+    return unidict_->lemma_costs(surface);
+}
 } // namespace Search

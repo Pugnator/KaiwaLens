@@ -887,6 +887,149 @@ local function first_validated(group, list)
     return nil
 end
 
+-- Chain candidates least-stripped first, the more frequent first at one
+-- depth (#322); see getBestPlainForm for why that order carries meaning.
+local function ranked_chains(chains)
+    local ranked = {}
+    for index, candidate in ipairs(chains or {}) do
+        ranked[index] = {
+            candidate = candidate,
+            depth = #(candidate.trace or {}),
+            cost = surface_cost(candidate.base),
+            order = index
+        }
+    end
+    table.sort(ranked, function(a, b)
+        if a.depth ~= b.depth then
+            return a.depth < b.depth
+        end
+        if (a.cost ~= nil) ~= (b.cost ~= nil) then
+            return a.cost ~= nil
+        end
+        if a.cost ~= nil and a.cost ~= b.cost then
+            return a.cost < b.cost
+        end
+        return a.order < b.order
+    end)
+    return ranked
+end
+
+local function chain_validates(candidate)
+    for _, class in ipairs(candidate.classes) do
+        if validates_with(chain_class_matchers[class], candidate.base) then
+            return true
+        end
+    end
+    return false
+end
+
+-- ── By the book (spec 030 T045) ─────────────────────────────────────────
+--
+-- 読める, 打たれる, すんな and 不思議がる are JMdict headwords, and the books
+-- teach each as a form of another word: the potential of 読む, the passive of
+-- 打つ, the prohibitive of する, がる on 不思議. Dictionary-first ranking
+-- (#290) answered the headword. The owner's decision, 2026-09-29: "by the
+-- book" - the word the form belongs to leads, the headword comes second.
+--
+-- #290 was right about the words it protected, and they stay protected:
+--   - は, に, で, と reach a verb only through masu_stem (で -> 出る), and a
+--     chain of masu_stem alone never counts: a bare stem is a noun as often
+--     as it is a verb (話, 帰り).
+--   - 開ける, 売れる, 割れる, 取れる are verbs in their own right that look
+--     like the potential of 開く, 売る, 割る, 取る. JMdict cannot tell them
+--     apart (取れる carries a cross-reference to 取る, 読める none). UniDic
+--     can: it files 読める under one lemma, 読む, and 開ける under two, 開ける
+--     and 開く, with 開ける the cheaper - the commoner reading. So where
+--     UniDic names the chain's lemma for the surface, that lemma leads only
+--     when it is UniDic's cheapest reading of it: くれ is 呉れる before it is
+--     来る, so the chain to くる does not lead.
+--   - Where UniDic has the surface only as itself (生まれる, 改めて, 決して),
+--     it stays itself: the adverb 改めて is not the te-form of 改める.
+--   - Otherwise UniDic takes the surface apart, or has it only as a
+--     homophone (した as 下), and its segmentation decides: 食べ|られる is
+--     食べる's, し|た is する's, に|つい|て is not につく's. Its segmentation
+--     misreads a few (飛|ん|だ, す|ん|な), and those stay headwords.
+-- Without UniDic there is no evidence either way, and #290 stands.
+
+local function hiragana_or_same(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    return katakana_to_hiragana(text) or text
+end
+
+local function names_lemma(lemma, reading, wanted)
+    return lemma == wanted or hiragana_or_same(reading) == wanted
+end
+
+local function only_masu_stem(candidate)
+    local ids = candidate.ids or {}
+    if #ids == 0 then
+        return false
+    end
+    for _, id in ipairs(ids) do
+        if id ~= "masu_stem" then
+            return false
+        end
+    end
+    return true
+end
+
+-- Whether UniDic reads @p word as a form of @p lemma rather than as itself;
+-- nil when UniDic cannot say.
+local function unidic_reads_as(word, lemma)
+    if type(UnidicSearch) ~= "table" or type(UnidicSearch.lemmaCosts) ~= "function" then
+        return nil
+    end
+    local ok, lemmas = pcall(UnidicSearch.lemmaCosts, word)
+    if not ok or type(lemmas) ~= "table" then
+        return nil
+    end
+    -- lemmaCosts answers cheapest first.
+    for index, row in ipairs(lemmas) do
+        if names_lemma(row.lemma, row.reading, lemma) then
+            return index == 1
+        end
+        if row.lemma == word then
+            return false
+        end
+    end
+    if type(Morph) ~= "table" or type(Morph.analyze) ~= "function" then
+        return nil
+    end
+    local analysed, morphemes = pcall(Morph.analyze, word)
+    if not analysed or type(morphemes) ~= "table" or #morphemes < 2 then
+        return nil
+    end
+    local first = morphemes[1]
+    return names_lemma(first.lemma, first.reading, lemma)
+end
+
+local function book_reading(word, chains)
+    if type(word) ~= "string" or word == "" or not exists_in_jmdict(word) then
+        return nil
+    end
+    for _, entry in ipairs(ranked_chains(chains)) do
+        local candidate = entry.candidate
+        if candidate.base ~= word and not only_masu_stem(candidate) and chain_validates(candidate)
+            and unidic_reads_as(word, candidate.base) then
+            return candidate
+        end
+    end
+    return nil
+end
+
+--- When @p word is a headword AND a form the books name of another verb or
+--- adjective, that word (読める -> 読む); "" otherwise. The analyzer and the
+--- card lead with it, the headword second (spec 030 T045).
+function Stemmer.bookLemma(word)
+    if type(word) ~= "string" or word == "" then
+        return ""
+    end
+    local book = book_reading(word, collect_chains(word))
+    return book and book.base or ""
+end
+
 function Stemmer.getBestPlainForm(word)
     local results = Stemmer.getPlainForms(word)
 
@@ -903,8 +1046,11 @@ function Stemmer.getBestPlainForm(word)
     end
     local catalog = first_validated("ichidan", results.ichidan) or first_validated("godan", results.godan)
     if catalog == word then
-        -- The word is a headword as it is (読める, 打たれる, 持っていく).
-        return catalog
+        -- The word is a headword as it is (読める, 打たれる, 持っていく), and
+        -- unless the books read it as a form of another word, that is the
+        -- answer (T045).
+        local book = book_reading(word, results.chains)
+        return book and book.base or catalog
     end
 
     -- Rule-chain candidates (#286): deep auxiliary stacks the catalogs cannot
@@ -926,38 +1072,10 @@ function Stemmer.getBestPlainForm(word)
     -- it knows, and at one strip depth the more frequent of the two wins;
     -- deeper chains still lose to a catalog word UniDic knows (来たり → 来たる).
     do
-        local chains = results.chains or {}
-        local ranked = {}
-        for index, candidate in ipairs(chains) do
-            ranked[index] = {
-                candidate = candidate,
-                depth = #(candidate.trace or {}),
-                cost = surface_cost(candidate.base),
-                order = index
-            }
-        end
-        table.sort(ranked, function(a, b)
-            if a.depth ~= b.depth then
-                return a.depth < b.depth
-            end
-            if (a.cost ~= nil) ~= (b.cost ~= nil) then
-                return a.cost ~= nil
-            end
-            if a.cost ~= nil and a.cost ~= b.cost then
-                return a.cost < b.cost
-            end
-            return a.order < b.order
-        end)
-
         local chain, chainDepth = nil, nil
-        for _, entry in ipairs(ranked) do
-            for _, class in ipairs(entry.candidate.classes) do
-                if validates_with(chain_class_matchers[class], entry.candidate.base) then
-                    chain, chainDepth = entry.candidate.base, entry.depth
-                    break
-                end
-            end
-            if chain then
+        for _, entry in ipairs(ranked_chains(results.chains)) do
+            if chain_validates(entry.candidate) then
+                chain, chainDepth = entry.candidate.base, entry.depth
                 break
             end
         end

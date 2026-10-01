@@ -500,10 +500,14 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
     // survive; and cap, so a common kana cannot cost unbounded work.
     enum class MatchRank
     {
+        /// The verb or adjective the books say the span is a form of, when
+        /// the span is also an entry of its own (読める -> 読む; spec 030
+        /// T045). The span's own entry follows it.
+        BookLemma = 0,
         /// The WHOLE hovered span is this entry, as written or through its
         /// own stem. Above everything found inside it: the reader pointed at
         /// 食べて, and 食 is a different word that happens to start it.
-        WholeSpan = 0,
+        WholeSpan,
         /// The stemmer's own pick among the span's plain forms: 行く for
         /// 行った, chosen by UniDic frequency (#322).
         WholeSpanBest,
@@ -600,17 +604,26 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
             }
         };
 
-        rememberWhole(MatchRank::WholeSpan, snippetText);
-
         // Its own dictionary form, which is what the scanner validated. The
         // stem is only asked for when the span is short enough to be a word:
         // a whole recognised line reaches this function too (Enter looks the
         // line up), and stemming a sentence would be a guess.
         constexpr std::size_t kMaxSpanCodepoints = 16; // matches the scanner's window
-        if (UnicodeConvert::detail::utf8ToUtf32(snippetText).size() <= kMaxSpanCodepoints)
+        const bool wordSized = UnicodeConvert::detail::utf8ToUtf32(snippetText).size() <= kMaxSpanCodepoints;
+        Grammar::Stemmer spanStemmer;
+        if (wordSized)
         {
-            Grammar::Stemmer spanStemmer;
             spanStemmer.setWord(snippetText);
+            if (const std::string book = spanStemmer.bookLemma(); !book.empty() && book != snippetText)
+            {
+                rememberWhole(MatchRank::BookLemma, book);
+            }
+        }
+
+        rememberWhole(MatchRank::WholeSpan, snippetText);
+
+        if (wordSized)
+        {
             // bestPlainForm() is the one that answers here, and the first
             // version of this fix used the wrong two: measured on 食べて,
             // getStemmed() and allPlainForms() give nothing (0 forms) while
@@ -737,17 +750,24 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
     // first tier, and frequency then put 行う over the stemmer's 行く for
     // 行った, and 向く over 向いている (GRAMMAR-CPP-SWEEP 2026-09-29, found by
     // tst_lemma_parity).
+    // The book's lemma is a tier of its own, ahead of them all (T045):
+    // sharing the first tier, frequency would let the span's own entry win
+    // it back.
     const auto tierOf = [](MatchRank r)
     {
-        if (r == MatchRank::WholeSpan || r == MatchRank::WholeSpanBest)
+        if (r == MatchRank::BookLemma)
         {
             return 0;
         }
-        if (r == MatchRank::WholeSpanStem)
+        if (r == MatchRank::WholeSpan || r == MatchRank::WholeSpanBest)
         {
             return 1;
         }
-        return r == MatchRank::StemDerived ? 3 : 2;
+        if (r == MatchRank::WholeSpanStem)
+        {
+            return 2;
+        }
+        return r == MatchRank::StemDerived ? 4 : 3;
     };
     // Frequency, with the kana-written entries favoured when the reader is
     // looking at kana. Added to the frequency rather than compared ahead of

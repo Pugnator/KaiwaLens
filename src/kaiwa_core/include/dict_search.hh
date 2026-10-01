@@ -337,6 +337,8 @@ class KAIWA_API DictSearch
         /// Lowest emission cost for an exact surface — a frequency proxy,
         /// lower being more likely. Empty when UniDic does not know it (#322).
         std::optional<int32_t> surface_cost(const std::string &surface);
+        /// Each lemma UniDic gives an exact surface, cheapest first (T045).
+        std::vector<Search::UniDicMorpheme> lemma_costs(const std::string &surface);
 
       private:
         std::unique_ptr<Search::UniDicSearch> unidict_;

@@ -145,6 +145,28 @@ answers すんな, not する; its example names the chain, stemmer and card
 paths, and 見んな holds the analyzer path. Leading with the book's lemma
 when a headword is also an inflection is T045.
 
+## By the book (T045)
+
+Since 2026-10-01 a headword that the books read as a form of another word
+leads with that word, in the stemmer, the analyzer and the card, with the
+headword second: 読める is 読む's, 打たれる 打つ's, しろ and した する's,
+いただきます いただく's. UniDic decides which headwords those are, because
+JMdict cannot (it cross-references 取れる to 取る and 読める to nothing):
+UniDic files 読める under 読む alone and 開ける under 開ける before 開く.
+Where it has the surface only as itself (生まれる, 改めて, 決して) the surface
+stays, and where it takes the surface apart its first piece decides (食べ|
+られる is 食べる's, に|つい|て is not につく's). A bare masu stem never
+counts, so は, で and 話 stay what they are; the cases are in
+`tests/lua/test_lemma_corpus.lua`.
+
+It moved seven families to covered (30 to 37) and lost no path. Three of
+its own cases stay headwords: すんな and 飛んだ, which UniDic takes apart
+wrongly (す|ん|な, 飛|ん|だ), and くれ, whose only chain to くれる is the bare
+stem. The 22 still partial are mostly the analyzer's own ranking on kana
+homographs (あつく as 厚い, 帰ろう as 返る), the short causatives JMdict and
+UniDic both list as verbs (待たす), and the continuative stems the guard
+excludes on purpose.
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py

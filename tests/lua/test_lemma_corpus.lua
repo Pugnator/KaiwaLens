@@ -173,4 +173,64 @@ function test_Noun_Nihon()          expectNoVerbLemma("日本") end
 function test_Noun_Gakusei()        expectNoVerbLemma("学生") end
 function test_Noun_Ocha()           expectNoVerbLemma("お茶") end
 
+-- ----------------------------------------------------------------------------
+-- By the book (spec 030 T045): a headword that is also a form the books name
+-- leads with the word it is a form of. Each guard #290 needed has its case.
+-- Decided by UniDic; without it the policy does not apply, and nor do these.
+-- ----------------------------------------------------------------------------
+local function unidicAvailable()
+    if type(UnidicSearch) ~= "table" or type(UnidicSearch.lemmaCosts) ~= "function" then
+        return false
+    end
+    local ok, rows = pcall(UnidicSearch.lemmaCosts, "読める")
+    return ok and type(rows) == "table" and #rows > 0
+end
+
+local function expectBook(word, lemma)
+    if not unidicAvailable() then
+        print("SKIP: UniDic not available — " .. word)
+        return
+    end
+    lu.assertEquals(stemmer.bookLemma(word), lemma, "book reading of " .. word)
+    lu.assertEquals(stemmer.getBestPlainForm(word), lemma, "best plain form of " .. word)
+end
+
+local function expectOwnWord(word)
+    if not unidicAvailable() then
+        print("SKIP: UniDic not available — " .. word)
+        return
+    end
+    lu.assertEquals(stemmer.bookLemma(word), "", word .. " is a word of its own")
+end
+
+-- The potential, the passive, the imperative, the past: the verb leads.
+function test_Book_Yomeru()         expectBook("読める",       "読む") end
+function test_Book_Ikeru()          expectBook("行ける",       "行く") end
+function test_Book_Utareru()        expectBook("打たれる",     "打つ") end
+function test_Book_Shiro()          expectBook("しろ",         "する") end
+function test_Book_Shita()          expectBook("した",         "する") end
+function test_Book_MotteIku()       expectBook("持っていく",   "持つ") end
+function test_Book_Itadakimasu()    expectBook("いただきます", "いただく") end
+function test_Book_FushigiGaru()    expectBook("不思議がる",   "不思議") end
+
+-- Particles reach a verb only through a bare masu stem (で -> 出る).
+function test_Book_ParticleWa()     expectOwnWord("は") end
+function test_Book_ParticleNi()     expectOwnWord("に") end
+function test_Book_ParticleDe()     expectOwnWord("で") end
+function test_Book_ParticleTo()     expectOwnWord("と") end
+-- Verbs of their own that look like a potential or a passive.
+function test_Book_Akeru()          expectOwnWord("開ける") end
+function test_Book_Ureru()          expectOwnWord("売れる") end
+function test_Book_Wareru()         expectOwnWord("割れる") end
+function test_Book_Toreru()         expectOwnWord("取れる") end
+function test_Book_Umareru()        expectOwnWord("生まれる") end
+-- Adverbs and expressions spelled like a te-form.
+function test_Book_Aratamete()      expectOwnWord("改めて") end
+function test_Book_Kesshite()       expectOwnWord("決して") end
+function test_Book_Nitsuite()       expectOwnWord("について") end
+-- くれ is くれる's before it is 来る's; the chain to くる does not lead.
+function test_Book_Kure()           expectOwnWord("くれ") end
+-- 下 written in kanji has no verb in it.
+function test_Book_Shita_Kanji()    expectOwnWord("下") end
+
 os.exit(lu.LuaUnit.run())

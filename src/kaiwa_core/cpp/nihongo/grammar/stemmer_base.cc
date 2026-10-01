@@ -294,6 +294,16 @@ class BaseStemmer::Impl
         return facade_->callFunction<std::string>("stemIfInflected", input_);
     }
 
+    std::string bookLemma() const
+    {
+        if (input_.empty())
+        {
+            return {};
+        }
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+        return facade_->callFunction<std::string>("bookLemma", input_);
+    }
+
     /// The whole of inflection/forms.lua, walked once; the caller keeps it.
     static std::vector<BaseStemmer::InflectionForm> inflectionForms()
     {
@@ -431,6 +441,11 @@ std::string BaseStemmer::bareStem() const
 std::string BaseStemmer::stemIfInflected() const
 {
     return pimpl_->stemIfInflected();
+}
+
+std::string BaseStemmer::bookLemma() const
+{
+    return pimpl_->bookLemma();
 }
 
 std::vector<BaseStemmer::InflectionForm> BaseStemmer::inflectionForms()

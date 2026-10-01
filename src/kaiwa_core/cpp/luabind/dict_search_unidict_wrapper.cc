@@ -131,6 +131,46 @@ static int DictSearch_UNIDICT_surface_cost(lua_State *L)
 }
 
 /**
+ * @brief Lua binding for UnidicSearch::lemma_costs() (spec 030 T045)
+ *
+ * Lua usage: local lemmas = UnidicSearch.lemmaCosts("読める")
+ *            -- {{lemma = "読む", reading = "ヨム", cost = 6134}}, cheapest first
+ *
+ * An empty table when the surface is not in UniDic; nil when UniDic is
+ * absent, so the caller can tell "UniDic splits this" from "no evidence".
+ *
+ * @param L Lua state with the surface string on the stack
+ * @return 1 (array of {lemma, reading, cost}, or nil)
+ */
+static int DictSearch_UNIDICT_lemma_costs(lua_State *L)
+{
+    RECORD_CALL();
+
+    const char *surface = luaL_checkstring(L, -1);
+    auto &unidict = getDictSearchInstance()->unidict;
+    if (!unidict || !unidict->available())
+    {
+        lua_pushnil(L);
+        return 1;
+    }
+    const auto lemmas = unidict->lemma_costs(surface);
+    lua_createtable(L, static_cast<int>(lemmas.size()), 0);
+    lua_Integer index = 1;
+    for (const auto &lemma : lemmas)
+    {
+        lua_createtable(L, 0, 3);
+        lua_pushstring(L, lemma.lemma.c_str());
+        lua_setfield(L, -2, "lemma");
+        lua_pushstring(L, lemma.lemma_reading.c_str());
+        lua_setfield(L, -2, "reading");
+        lua_pushinteger(L, static_cast<lua_Integer>(lemma.cost));
+        lua_setfield(L, -2, "cost");
+        lua_rawseti(L, -2, index++);
+    }
+    return 1;
+}
+
+/**
  * @brief Lua binding for UnidicSearch::lemma_by_id()
  *
  * Lua usage: local lemma = Kaiwa.Unidict_lemma_by_id(12345)
@@ -451,6 +491,7 @@ static const luaL_Reg UnidicSearchMethodsLib[] = {{"lookup", DictSearch_UNIDICT_
                                                   {"getEntry", DictSearch_UNIDICT_get_entry},
                                                   {"lookupFirst", DictSearch_UNIDICT_lookup_first},
                                                   {"surfaceCost", DictSearch_UNIDICT_surface_cost},
+                                                  {"lemmaCosts", DictSearch_UNIDICT_lemma_costs},
                                                   {nullptr, nullptr}};
 
 void registerUnidicSearch(lua_State *L)

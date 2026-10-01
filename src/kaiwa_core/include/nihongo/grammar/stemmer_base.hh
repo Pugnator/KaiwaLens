@@ -98,6 +98,11 @@ class KAIWA_API BaseStemmer
     std::vector<StemMatch> chainDetails() const;
     /** @brief Return the single best candidate dictionary form */
     std::string bestPlainForm() const;
+    /// When the word is a headword as written AND an inflection the books
+    /// name (読める, 打たれる, すんな), the verb or adjective it is an
+    /// inflection of; empty otherwise. Lua decides (Stemmer.bookLemma,
+    /// spec 030 T045); the analyzer and the card lead with it.
+    std::string bookLemma() const;
     /**
      * @brief What the engine makes of the word, as text for a person: the
      * best plain form, then every rule chain with its ids, the classes it

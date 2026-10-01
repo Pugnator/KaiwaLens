@@ -256,7 +256,34 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
         // Original candidate validates and the deinflected readings compete among
         // themselves exactly as before. Measured after the change: 4 of 22, with
         // inflected forms still 0 of 8 wrong.
-        auto candidateTier = [](CandidateType type) { return type == CandidateType::Original ? 1 : 0; };
+        //
+        // Except where the books say otherwise (spec 030 T045, owner's
+        // decision 2026-09-29: "by the book"). 読める, 打たれる and すんな are
+        // entries, and they are also the potential of 読む, the passive of 打つ
+        // and the prohibitive of する; a learner is taught the verb. Lua
+        // decides which surfaces those are (Stemmer.bookLemma, guarded so that
+        // は, で and 開ける stay what they are); here the verb it names is
+        // ranked above the entry, and the entry stays the runner-up.
+        //
+        // Among the derived readings the stemmer's own pick leads too, rather
+        // than only breaking ties (T045: the analyzer reads the stemmer's
+        // answer instead of ranking by its own scores). The scores preferred
+        // 返る for 帰ろう, あつかう for あつかった and 食べさす for 食べさせる,
+        // where the stemmer, ranking by the rule table and UniDic, had 帰る,
+        // あつい and 食べる.
+        const std::string bookLemma = stemmer.bookLemma();
+        auto candidateTier = [&bookLemma](const Candidate &candidate)
+        {
+            if (!bookLemma.empty() && candidate.type != CandidateType::Original && candidate.form == bookLemma)
+            {
+                return 3;
+            }
+            if (candidate.type == CandidateType::Original)
+            {
+                return 2;
+            }
+            return candidate.preferred ? 1 : 0;
+        };
         int bestCompatibleTier = std::numeric_limits<int>::min();
         int bestOverallTier = std::numeric_limits<int>::min();
         int bestCompatiblePreferred = std::numeric_limits<int>::min();
@@ -302,9 +329,9 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
             LOG_DEBUG("WordAnalyzer::analyze - candidate '{}' assigned score {}",
                       attempt.dictionary_form.empty() ? candidate.form : attempt.dictionary_form, score);
 
-            const int tier = candidateTier(candidate.type);
+            const int tier = candidateTier(candidate);
 
-            if (tier == 0 && score > bestDerivedScore)
+            if (tier < 2 && score > bestDerivedScore)
             {
                 bestDerivedScore = score;
                 bestDerived = attempt;

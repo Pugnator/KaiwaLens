@@ -268,6 +268,18 @@ class UniDicSearch
     std::optional<int32_t> surface_cost(const std::string &surface);
 
     /**
+     * @brief Every lemma UniDic gives an exact surface, each with its lowest
+     * cost (spec 030 T045).
+     *
+     * 読める has one, 読む: UniDic files it as the potential of 読む. 開ける
+     * has 開ける and 開く, and 開ける is the cheaper. The stemmer reads this
+     * to decide whether a headword is also an inflection the books name.
+     * Only surface, lemma, lemma_reading and cost are filled.
+     * @return Empty when the surface is not in UniDic or UniDic is absent.
+     */
+    std::vector<UniDicMorpheme> lemma_costs(const std::string &surface);
+
+    /**
      * @brief Whether this corpus holds a UniDic table at all.
      *
      * UniDic is optional and often absent, and every method here used to
