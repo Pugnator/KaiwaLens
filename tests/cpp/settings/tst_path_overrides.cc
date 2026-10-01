@@ -88,6 +88,29 @@ TEST_F(PathOverrides, ADownloadedModelWinsOverTheShippedOne)
     fs::remove_all(home);
 }
 
+// Spec 028 T037 (spec 032 T035): on the Mac the shipped files are inside
+// the application bundle, KaiwaLens.app/Contents/Resources, and are found
+// there when no download has replaced them.
+TEST_F(PathOverrides, AResourcesFolderInsideABundleResolvesShippedFiles)
+{
+    namespace fs = std::filesystem;
+    const fs::path home = fs::temp_directory_path() / "kaiwa-bundle";
+    fs::remove_all(home);
+    const fs::path resources = home / "KaiwaLens.app" / "Contents" / "Resources";
+    fs::create_directories(resources / "models" / "ppocr");
+    std::ofstream(resources / "models" / "ppocr" / "det.onnx") << "shipped";
+    fs::create_directories(home / "Library" / "Application Support" / "KaiwaLens" / "models");
+    Settings::PathOverrides places;
+    places.appDir = (home / "Library" / "Application Support" / "KaiwaLens").string();
+    places.modelsDir = (home / "Library" / "Application Support" / "KaiwaLens" / "models").string();
+    places.resourcesDir = resources.string();
+    Settings::setPathOverrides(places);
+
+    EXPECT_EQ(fs::path(Settings::resolveShippedFile("models/ppocr/det.onnx")),
+              resources / "models" / "ppocr" / "det.onnx");
+    fs::remove_all(home);
+}
+
 TEST_F(PathOverrides, WithoutPlacesShippedFilesStayAsGiven)
 {
     // Windows: relative to the working directory, as always - never made

@@ -162,6 +162,8 @@ settings.folders.data = Словари и ваши слова
 settings.folders.logs = Журналы
 # en: Crash reports
 settings.folders.crash_dumps = Отчёты о сбоях
+# en: macOS writes crash reports here, for every program; KaiwaLens writes none of its own.
+settings.folders.crash_dumps_macos_tip = Сюда macOS записывает отчёты о сбоях всех программ; KaiwaLens своих не пишет.
 # en: Open the logs folder
 settings.folders.open_logs = Открыть папку с журналами
 # en: Keyboard shortcuts

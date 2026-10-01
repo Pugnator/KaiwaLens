@@ -37,14 +37,21 @@ def main():
     parser.add_argument("-j", dest="jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--allow", action="append", default=[], help="a check that is reported but does not fail")
     parser.add_argument("--clang-tidy", default="clang-tidy")
+    parser.add_argument("--only", metavar="DIR", action="append", default=[],
+                        help="only files under this directory (repository-relative); repeatable")
     args = parser.parse_args()
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(args.build, "compile_commands.json"), encoding="utf-8") as db:
         entries = json.load(db)
+    def rel(path):
+        return os.path.relpath(path, root).replace(os.sep, "/")
+
+    # Objective-C++ too (.mm): the Mac's platform layer (spec 032 T036).
     files = sorted({e["file"] for e in entries
-                    if e["file"].endswith((".cc", ".cpp"))
-                    and in_house(os.path.relpath(e["file"], root).replace(os.sep, "/"))})
+                    if e["file"].endswith((".cc", ".cpp", ".mm"))
+                    and in_house(rel(e["file"]))
+                    and (not args.only or any(rel(e["file"]).startswith(d.rstrip("/") + "/") for d in args.only))})
     print(f"clang-tidy: {len(files)} in-house files, {args.jobs} at a time", flush=True)
 
     def run(path):

@@ -28,4 +28,11 @@ ServiceChoice locationsChoice();
 /// The application's ID as init() was given it ("KaiwaLens").
 const std::string &appId();
 
+/// Compare the pasteboard's change count and post ClipboardChanged for a
+/// copy (spec 032 T031): from pump(), on the main thread.
+void pumpClipboard();
+
+/// Let the next pumpClipboard() look at once (tests).
+void resetClipboardPollForTests();
+
 } // namespace Kaiwa::Platform::MacOS

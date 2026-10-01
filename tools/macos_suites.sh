@@ -63,6 +63,11 @@ grep "ending with [1-9]" "$logs/cpp_tests.log" && fail "cpp_tests"
 # A suite that passes by skipping everything is not evidence.
 [[ "${passed:-0}" -ge 100 ]] || fail "cpp_tests: only ${passed:-0} ran"
 
+step "Mac services (clipboard, screen lock, speech, languages)"
+./build/bin/platform_macos_tests >"$logs/platform_macos.log" 2>&1 || fail "platform_macos_tests"
+grep -E '^(Passed|Skipped|Failed) tests' "$logs/platform_macos.log"
+grep "ending with [1-9]" "$logs/platform_macos.log" && fail "platform_macos_tests"
+
 step "OCR suites"
 ./build/bin/ocr_unit_tests >"$logs/ocr_unit.log" 2>&1 || fail "ocr_unit_tests"
 ./build/bin/ocr_smoke_tests >"$logs/ocr_smoke.log" 2>&1 || fail "ocr_smoke_tests"
@@ -80,6 +85,16 @@ while read -r suite needs; do
 done < <(grep -E '^[a-z0-9_]+[[:space:]]+(none|corpus)[[:space:]]*$' tests/lua/suites.txt)
 echo "$ran ran"
 [[ $ran -gt 0 ]] || fail "no Lua suite ran"
+
+step "clang-tidy over the Mac's platform layer (spec 028 T047)"
+if command -v clang-tidy >/dev/null 2>&1 || [[ -x "$(brew --prefix llvm 2>/dev/null)/bin/clang-tidy" ]]; then
+    tidy=$(command -v clang-tidy || echo "$(brew --prefix llvm)/bin/clang-tidy")
+    python3 tools/run_clang_tidy.py -p build --clang-tidy "$tidy" --only src/kaiwa_platform/macos \
+        --allow bugprone-exception-escape >"$logs/clang-tidy.log" 2>&1 || fail "clang-tidy (see $logs/clang-tidy.log)"
+    tail -3 "$logs/clang-tidy.log"
+else
+    fail "clang-tidy is not installed: brew install llvm"
+fi
 
 step "platform boundary"
 python3 tools/check_platform_boundary.py --self-test || fail "boundary self-test"

@@ -44,7 +44,8 @@ else()
     # macOS (spec 028): the POSIX lock, channel and process spawning Linux
     # uses, with the Library folders and a bundle's install mode.
     list(APPEND KAIWA_PLATFORM_COMMON posix/instance_unix.cc posix/process_posix.cc macos/locations_macos.cc
-         common/locations.cc macos/install_macos.cc macos/migration_macos.cc macos/desktop_macos.cc)
+         common/locations.cc macos/install_macos.cc macos/migration_macos.cc macos/desktop_macos.cc
+         macos/locale_macos.cc)
   elseif(NOT ANDROID)
     list(APPEND KAIWA_PLATFORM_COMMON posix/instance_unix.cc linux/desktop_entry.cc posix/process_posix.cc
          linux/locations_xdg.cc common/locations.cc linux/install_linux.cc linux/migration_linux.cc)
@@ -53,6 +54,11 @@ endif()
 
 add_library(kaiwa_platform_core STATIC ${KAIWA_PLATFORM_COMMON})
 target_include_directories(kaiwa_platform_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(APPLE)
+  # The learner's preferred languages (macos/locale_macos.cc, spec 032 T034).
+  find_library(KAIWA_CORE_FOUNDATION CoreFoundation REQUIRED)
+  target_link_libraries(kaiwa_platform_core PUBLIC ${KAIWA_CORE_FOUNDATION})
+endif()
 if(UNIX)
   find_package(Threads REQUIRED)
   target_link_libraries(kaiwa_platform_core PUBLIC Threads::Threads)
@@ -156,9 +162,11 @@ if(KAIWA_LENS_WITH_APP)
     find_library(KAIWA_CARBON Carbon REQUIRED)
     find_library(KAIWA_SCREENCAPTUREKIT ScreenCaptureKit REQUIRED)
     find_library(KAIWA_COREGRAPHICS CoreGraphics REQUIRED)
+    # Speech (macos/speech_avfoundation.mm, spec 032 T033).
+    find_library(KAIWA_AVFOUNDATION AVFoundation REQUIRED)
     find_library(KAIWA_COREMEDIA CoreMedia REQUIRED)
     set(KAIWA_PLATFORM_OS_LIBS ${KAIWA_APPKIT} ${KAIWA_COREFOUNDATION} ${KAIWA_USERNOTIFICATIONS} ${KAIWA_CARBON}
-        ${KAIWA_SCREENCAPTUREKIT} ${KAIWA_COREGRAPHICS} ${KAIWA_COREMEDIA})
+        ${KAIWA_SCREENCAPTUREKIT} ${KAIWA_COREGRAPHICS} ${KAIWA_COREMEDIA} ${KAIWA_AVFOUNDATION})
   endif()
   if(UNIX AND NOT APPLE AND NOT ANDROID)
     find_package(X11 REQUIRED)

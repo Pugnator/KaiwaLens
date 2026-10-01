@@ -20,6 +20,7 @@
 #include "kaiwa_app.hh"
 #include "kaiwa/platform/locale.hh"
 #include "kaiwa/platform/locations.hh"
+#include "kaiwa/platform/platform.hh"
 #include "kaiwa/platform/process.hh"
 #include "kaiwa_theme.hh"
 #include "welcome_window.hh"
@@ -784,6 +785,12 @@ void drawKaiwa_settingsWindow()
                 kaiwaLabelValue(ui::tr("settings.folders.logs"), logs);
                 kaiwaLabelValue(ui::tr("settings.folders.crash_dumps"),
                                 Locations::get(LocationRole::CrashDumps).string());
+                // On the Mac that folder is the system's (spec 028 T037):
+                // macOS writes crash reports, KaiwaLens writes none.
+                if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::MacOS)
+                {
+                    ImGui::SetItemTooltip("%s", ui::tr("settings.folders.crash_dumps_macos_tip"));
+                }
                 ImGui::EndTable();
             }
             if (ImGui::Button(ui::label("settings.folders.open_logs")))

@@ -439,6 +439,19 @@ set_target_properties(KaiwaCPP_tests PROPERTIES OUTPUT_NAME "cpp_tests")
 
 #gtest_discover_tests(KaiwaCPP_tests)
 
+# Spec 032 T031-T034: the Mac's services against the real system, on the
+# owner's Mac through tools/macos_suites.sh (there is no macOS CI job).
+if(TARGET kaiwa_platform AND APPLE)
+    add_executable(platform_macos_tests main.cc ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_macos_services.cc)
+    target_include_directories(platform_macos_tests PRIVATE
+        ${CMAKE_SOURCE_DIR}/src/kaiwa_platform
+        ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include
+        ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp)
+    target_include_directories(platform_macos_tests SYSTEM PRIVATE ${GTestIncludes})
+    kaiwa_strict_warnings(platform_macos_tests)
+    target_link_libraries(platform_macos_tests PRIVATE kaiwa_gtest kaiwa_platform KAIWA_CORE tinyLog glfw)
+endif()
+
 # Spec 026 T055, T056: the Linux services against a real X server and a real
 # bus. A binary of its own, because it needs the platform's OS half (and so
 # GLFW and the application icon the tray shows); it runs only on a private

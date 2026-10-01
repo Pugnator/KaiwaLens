@@ -105,6 +105,7 @@ const std::string &MacOS::appId()
 
 void pump()
 {
+    MacOS::pumpClipboard();
     if (g_quitSignal.exchange(false))
     {
         LOG_INFO("Platform: asked to quit by a signal\n");

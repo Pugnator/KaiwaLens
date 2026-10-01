@@ -30,7 +30,13 @@ std::string_view base(std::string_view language)
 
 std::vector<std::string> uiLanguages()
 {
-    // The POSIX message-language variables, most preferred first, as "ru-RU".
+    // The system's own list first, where it keeps one (macOS: a program the
+    // Finder starts has no LANG); then the POSIX message-language variables,
+    // most preferred first, as "ru-RU".
+    if (auto preferred = Posix::systemPreferredLanguages(); !preferred.empty())
+    {
+        return preferred;
+    }
     std::vector<std::string> languages;
     const auto add = [&languages](std::string value)
     {
@@ -156,3 +162,13 @@ std::tm utcTime(std::time_t when)
 }
 
 } // namespace Kaiwa::Platform::Locale
+
+#if !defined(__APPLE__)
+namespace Kaiwa::Platform::Posix
+{
+std::vector<std::string> systemPreferredLanguages()
+{
+    return {}; // Linux keeps the learner's languages in the environment
+}
+} // namespace Kaiwa::Platform::Posix
+#endif

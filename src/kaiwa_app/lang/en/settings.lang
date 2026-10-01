@@ -123,6 +123,8 @@ settings.folders.settings = Settings
 settings.folders.data = Dictionaries and your words
 settings.folders.logs = Logs
 settings.folders.crash_dumps = Crash reports
+# A tooltip on the Mac only: the folder belongs to macOS.
+settings.folders.crash_dumps_macos_tip = macOS writes crash reports here, for every program; KaiwaLens writes none of its own.
 settings.folders.open_logs = Open the logs folder
 
 # == Shortcuts, getting started, licences ==
