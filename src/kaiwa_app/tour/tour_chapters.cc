@@ -83,11 +83,26 @@ Chapter watch()
         act("watch.point", "tour.watch.point.caption", Event::WordPointed, {}, "watch.point", "video.following"));
     return chapter;
 }
+Chapter everything()
+{
+    Chapter chapter{ChapterId::Everything, "tour.chapter.everything", false, {}};
+    chapter.steps.push_back(act("everything.tray", "tour.everything.tray.caption", Event::TrayIconClicked, {},
+                                "everything.tray", "desktop"));
+    // Completed when the pretend search finds something (tour_window.cc).
+    chapter.steps.push_back(act("everything.search", "tour.everything.search.caption", Event::SearchTyped, "found",
+                                "everything.search", "desktop.search"));
+    chapter.steps.push_back(act("everything.settings", "tour.everything.settings.caption", Event::SettingsOpened, {},
+                                "everything.settings", "desktop.menu"));
+    chapter.steps.push_back(act("everything.theme", "tour.everything.theme.caption", Event::SettingsThemeSwitched, {},
+                                "everything.theme", "desktop.settings"));
+    chapter.steps.push_back(show("everything.shortcuts", "tour.everything.shortcuts.caption", "desktop.settings"));
+    return chapter;
+}
 } // namespace
 
 std::vector<Chapter> pretendScript()
 {
-    return {reading(), card(), watch()};
+    return {reading(), card(), watch(), everything()};
 }
 
 } // namespace Tour

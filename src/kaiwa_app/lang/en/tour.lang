@@ -8,6 +8,7 @@
 tour.chapter.reading = Reading on screen
 tour.chapter.card = The word card
 tour.chapter.watch = Following a video
+tour.chapter.everything = Everything else
 tour.step_of = Step {index} of {count}
 # The window's title while the tour has it.
 tour.window_title = KaiwaLens tour
@@ -29,6 +30,12 @@ tour.watch.shortcut.caption = Press {key:hotkeys.watch} to read along with a vid
 tour.watch.box.caption = Drag a box around the subtitles.
 tour.watch.follows.caption = The line under the video follows each subtitle.
 tour.watch.point.caption = Point at a word in the line.
+tour.everything.tray.caption = KaiwaLens lives here. Click its icon.
+tour.everything.search.caption = Type a word to look it up, such as yomu.
+tour.everything.settings.caption = Open Settings from the menu.
+tour.everything.theme.caption = Switch the theme. Only this picture changes.
+tour.everything.shortcuts.caption = Your shortcuts are listed in Settings.
+tour.search.no_result = Nothing found for that.
 tour.window.next = Next
 tour.window.show_again = Show again
 tour.window.skip = Skip

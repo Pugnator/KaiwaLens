@@ -33,6 +33,8 @@ PretendScreen PretendScreen::fromScene(std::string_view scene, bool learnerDark)
     if (scene.starts_with("desktop"))
     {
         screen.scene = Scene::Desktop;
+        screen.trayMenuOpen = scene == "desktop.menu";
+        screen.searchOpen = scene == "desktop.search";
         screen.settingsOpen = scene == "desktop.settings";
         return screen;
     }

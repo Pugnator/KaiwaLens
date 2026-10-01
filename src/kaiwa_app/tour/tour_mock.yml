@@ -261,3 +261,7 @@ searches:
   "よむ": [yomu]
   "日本": [nihon]
   "ほん": [hon]
+  # As the real search takes them, without an input method.
+  "yomu": [yomu]
+  "nihon": [nihon]
+  "hon": [hon]

@@ -761,6 +761,55 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_everything_chapter_is_done_by_the_learner");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string saved = settings.getString("tour.everything", "not_started");
+        const std::string savedTheme = settings.getString("ui.theme", "");
+        const KaiwaThemeMode theme = kaiwaThemeMode();
+        settings.setString("tour.everything", "not_started");
+
+        Tour::Window::start(Tour::ChapterId::Everything);
+        ctx->Yield(4);
+        Tour::Window::Snapshot shot = Tour::Window::snapshot();
+        IM_CHECK(shot.step == "everything.tray");
+        g_captureName = "tour_everything_tray";
+        ctx->Yield(2);
+        ctx->ItemClick("**/##tour_tray_icon");
+        ctx->Yield(3);
+
+        // The pretend search finds what the mock knows.
+        IM_CHECK(Tour::Window::snapshot().step == "everything.search");
+        ctx->ItemInput("**/##tour_search_field");
+        ctx->KeyCharsAppend("yomu");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().step == "everything.settings");
+
+        ctx->ItemClick("**/###tray.settings");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().step == "everything.theme");
+
+        // The pretend theme: only the picture changes (US4 scenario 3).
+        ctx->ItemClick(theme == KaiwaThemeMode::Dark ? "**/###settings.theme.light" : "**/###settings.theme.dark");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().step == "everything.shortcuts");
+        IM_CHECK(kaiwaThemeMode() == theme);
+        IM_CHECK(settings.getString("ui.theme", "") == savedTheme);
+        g_captureName = "tour_everything_settings";
+        ctx->Yield(2);
+
+        ctx->ItemClick("**/###tour.window.next");
+        ctx->Yield(2);
+        IM_CHECK(!Tour::Window::open());
+        IM_CHECK(settings.getString("tour.everything", "") == "done");
+        IM_CHECK(kaiwaThemeMode() == theme);
+
+        settings.setString("tour.everything", saved);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_tour", "a_step_can_be_interrupted_replayed_skipped_and_left");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

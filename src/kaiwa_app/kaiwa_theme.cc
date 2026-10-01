@@ -243,6 +243,28 @@ void kaiwaSetPalette(KaiwaThemeMode mode)
     g_palette = (mode == KaiwaThemeMode::Dark) ? &kDark : &kLight;
 }
 
+KaiwaUI::ScopedPalette::ScopedPalette(KaiwaThemeMode mode) : previous_(kaiwaThemeMode())
+{
+    RECORD_CALL();
+    if (mode == previous_)
+    {
+        return;
+    }
+    style_ = ImGui::GetStyle();
+    changed_ = true;
+    applyKaiwaTheme(mode);
+}
+
+KaiwaUI::ScopedPalette::~ScopedPalette()
+{
+    if (!changed_)
+    {
+        return;
+    }
+    kaiwaSetPalette(previous_);
+    ImGui::GetStyle() = style_;
+}
+
 void applyKaiwaTheme(KaiwaThemeMode mode)
 {
     RECORD_CALL();

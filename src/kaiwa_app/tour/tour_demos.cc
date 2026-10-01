@@ -125,6 +125,22 @@ Timeline demoFor(std::string_view id, const SceneGeometry &geometry)
         keys.push_back(Keyframe::wait(2.6f));
         return Timeline(std::move(keys), rest);
     };
+    if (id == "everything.tray")
+    {
+        return pointAt(part("tray.icon"), demoEvent("TrayIconClicked"), true);
+    }
+    if (id == "everything.search")
+    {
+        return pointAt(part("search.field"), demoEvent("SearchTyped", "yomu"), true);
+    }
+    if (id == "everything.settings")
+    {
+        return pointAt(part("tray.settings"), demoEvent("SettingsOpened"), true);
+    }
+    if (id == "everything.theme")
+    {
+        return pointAt(part("settings.theme"), demoEvent("SettingsThemeSwitched"), true);
+    }
     if (id == "card.pitch")
     {
         return pointAt(part("pitch"), demoEvent("PitchPointed"), false);

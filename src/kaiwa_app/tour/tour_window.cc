@@ -12,6 +12,7 @@
 
 #include "tour_window.hh"
 
+#include "kaiwa/platform/platform.hh"
 #include "kaiwa_app.hh"
 #include "kaiwa_theme.hh"
 #include "logger/log.hpp"
@@ -187,13 +188,17 @@ void showStep()
     {
         return;
     }
+    const bool firstStep = s.shownStep.empty();
     s.shownStep = step->id;
     s.shownIndex = s.model->stepIndex();
     // The word the learner pointed at stays the card's word: the card step
     // shows their word, not the script's.
     const std::optional<std::string> learnersWord = s.screen.cardWord;
     const int subtitle = s.screen.subtitle;
-    s.screen = PretendScreen::fromScene(step->scene, kaiwaThemeMode() == KaiwaThemeMode::Dark);
+    // The pretend theme is the tour's for the whole visit: switched in the
+    // pretend Settings, it stays switched in the next step.
+    const bool pretendDark = firstStep ? kaiwaThemeMode() == KaiwaThemeMode::Dark : s.screen.pretendDark;
+    s.screen = PretendScreen::fromScene(step->scene, pretendDark);
     if (learnersWord && s.screen.cardWord)
     {
         s.screen.cardWord = learnersWord;
@@ -287,7 +292,10 @@ void learnerDid(Event event, const std::string &detail)
         s.screen = PretendScreen::fromScene(step != nullptr ? step->scene : "page", s.screen.pretendDark);
     }
     s.screen.apply(event, detail, *mockSet(), clockNow());
-    if (s.model->event(event, detail, wallNow()))
+    // The search step waits for a search that finds something, whatever
+    // was typed to find it.
+    const std::string said = event == Event::SearchTyped && !s.screen.searchResults.empty() ? "found" : detail;
+    if (s.model->event(event, said, wallNow()))
     {
         afterModelMoved();
     }
@@ -723,6 +731,19 @@ void draw()
         }
         context.demo = frame ? &*frame : nullptr;
         context.shortcutText = shownKey;
+        switch (Kaiwa::Platform::session().system)
+        {
+        case Kaiwa::Platform::System::Windows:
+            context.trayPlace = TrayPlace::TaskbarCorner;
+            break;
+        case Kaiwa::Platform::System::MacOS:
+            context.trayPlace = TrayPlace::MenuBar;
+            break;
+        case Kaiwa::Platform::System::Linux:
+            context.trayPlace = TrayPlace::TopBar;
+            break;
+        }
+        context.shortcuts = activeHotkeys();
         s.canvas = canvas;
         // The body font back to the window's own for the canvas's measures.
         ImGui::SetWindowFontScale(1.0f);

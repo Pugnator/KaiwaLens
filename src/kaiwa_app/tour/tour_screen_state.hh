@@ -71,6 +71,7 @@ struct PretendScreen
     int followed = 0;
 
     bool trayMenuOpen = false;
+    bool searchOpen = false;
     bool settingsOpen = false;
     std::string searchText;
     /// Mock word ids found for searchText; empty for a query it does not know.
@@ -81,7 +82,7 @@ struct PretendScreen
 
     /// A step's starting screen, from its `scene` (`page`, `page.armed`,
     /// `page.card:nihon`, `page.card:nihon.kanji`, `page.popups`, `video`, `video.armed`, `video.following`, `desktop`,
-    /// `desktop.settings`). An unknown scene is the page.
+    /// `desktop.menu`, `desktop.search`, `desktop.settings`). An unknown scene is the page.
     static PretendScreen fromScene(std::string_view scene, bool learnerDark);
 
     /// One event, from the demonstration or the learner. @p now is the

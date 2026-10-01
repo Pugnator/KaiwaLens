@@ -171,6 +171,7 @@ set(CPPSRC
   tour/tour_chapters.cc
   tour/tour_demos.cc
   tour/tour_screen.cc
+  tour/tour_panels.cc
   tour/tour_window.cc
   # The capture toast: an ImGui window of its own on every system (spec 026
   # T081, R9).
@@ -328,6 +329,7 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   tour/tour_chapters.cc
   tour/tour_demos.cc
   tour/tour_screen.cc
+  tour/tour_panels.cc
   tour/tour_window.cc
   # The interface text, so every screen runs in any language (spec 024).
   lang_table.cc

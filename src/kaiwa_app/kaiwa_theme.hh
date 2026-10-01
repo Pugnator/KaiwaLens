@@ -178,6 +178,27 @@ KaiwaThemeMode kaiwaThemeFromName(const std::string &name);
 /// like two different products.
 void kaiwaClearToGround();
 
+namespace KaiwaUI
+{
+/// The palette and the current context's style set to @p mode for as long
+/// as this lives, the previous ones put back after (spec 031 research R10):
+/// the tour's pretend Settings switch the pretend screen's theme and never
+/// the learner's. Nothing is saved; nothing else may draw meanwhile.
+class ScopedPalette
+{
+  public:
+    explicit ScopedPalette(KaiwaThemeMode mode);
+    ~ScopedPalette();
+    ScopedPalette(const ScopedPalette &) = delete;
+    ScopedPalette &operator=(const ScopedPalette &) = delete;
+
+  private:
+    KaiwaThemeMode previous_;
+    ImGuiStyle style_;
+    bool changed_ = false;
+};
+} // namespace KaiwaUI
+
 // ── Small painters, so the styled screens do not each reinvent them ──────
 
 /// A section heading: label in ink, hairline rule beneath in `line`.

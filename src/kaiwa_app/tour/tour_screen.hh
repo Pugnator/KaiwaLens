@@ -23,6 +23,7 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Tour
@@ -55,6 +56,17 @@ struct LearnerAct
     std::string detail;
 };
 
+/// Where the system keeps the notification area on the pretend desktop.
+enum class TrayPlace
+{
+    /// Windows: the taskbar corner, bottom right.
+    TaskbarCorner,
+    /// macOS: the menu bar, top right.
+    MenuBar,
+    /// GNOME and other Linux desktops: the top bar, right.
+    TopBar,
+};
+
 /// What the drawing keeps between frames.
 struct ScreenDrawState
 {
@@ -64,6 +76,9 @@ struct ScreenDrawState
     CanvasPoint demoDragFrom;
     KaiwaUI::Popups::SetState popups;
     KaiwaUI::Card::State card;
+    /// The pretend search's text, and the pretend reading-line switch.
+    std::string searchText;
+    bool stripSwitch = true;
 };
 
 /// What the drawing needs from the window around it.
@@ -78,6 +93,10 @@ struct ScreenContext
     const Frame *demo = nullptr;
     /// A setting's shortcut as the learner's system writes it (FR-010).
     std::function<std::string(const std::string &setting)> shortcutText;
+    TrayPlace trayPlace = TrayPlace::TaskbarCorner;
+    /// The learner's shortcuts as the real Settings list them: {shortcut as
+    /// shown, phrase key of what it does}.
+    std::vector<std::pair<std::string, std::string>> shortcuts;
 };
 
 /// Draw @p screen on @p canvas in the current window and return what the

@@ -9,11 +9,13 @@
 #include "kaiwa_theme.hh"
 #include "metrics/profiler.hh"
 #include "reading_strip_window.hh"
+#include "tour/tour_panels.hh"
 #include "tour/tour_views.hh"
 #include "ui_text.hh"
 
 #include <algorithm>
 #include <cfloat>
+#include <optional>
 
 namespace ui = KaiwaUI::Text;
 
@@ -378,11 +380,22 @@ std::vector<LearnerAct> drawScreen(const PretendScreen &screen, const Canvas &ca
     {
         return acts;
     }
+    // The pretend screen in its own theme, which its Settings may switch;
+    // the learner's own is back before anything else draws (research R10).
+    const bool learnerDark = kaiwaThemeMode() == KaiwaThemeMode::Dark;
+    std::optional<KaiwaUI::ScopedPalette> pretendTheme;
+    if (screen.pretendDark != learnerDark)
+    {
+        pretendTheme.emplace(screen.pretendDark ? KaiwaThemeMode::Dark : KaiwaThemeMode::Light);
+    }
     const KaiwaPalette &palette = kaiwaTheme();
     ImDrawList *draw = ImGui::GetWindowDrawList();
 
     // The canvas takes the learner's pointer: a press on it starts a box.
     ImGui::SetCursorScreenPos(canvas.origin);
+    // Under everything on the pretend screen: what is drawn over it (the
+    // icon, a menu, a field) takes the pointer first.
+    ImGui::SetNextItemAllowOverlap();
     ImGui::InvisibleButton("##tour_canvas", canvas.size());
     const bool canvasActive = ImGui::IsItemActive();
     const bool canvasReleased = ImGui::IsItemDeactivated();
@@ -398,6 +411,11 @@ std::vector<LearnerAct> drawScreen(const PretendScreen &screen, const Canvas &ca
     else if (screen.scene == Scene::Video)
     {
         drawVideo(draw, canvas, palette, screen, *context.set, geometry);
+    }
+    else
+    {
+        geometry.textLines.clear();
+        geometry.words.clear();
     }
     geometry.rest = {kCanvasWidth * 0.5f, kCanvasHeight * 0.92f};
     geometry.known = true;
@@ -469,6 +487,18 @@ std::vector<LearnerAct> drawScreen(const PretendScreen &screen, const Canvas &ca
     if (screen.stripFollowing && screen.scene == Scene::Video)
     {
         drawStrip(screen, canvas, context, geometry, acts);
+    }
+    if (screen.scene == Scene::Desktop)
+    {
+        if (screen.searchOpen)
+        {
+            drawSearch(screen, canvas, context, geometry, state, acts);
+        }
+        if (screen.settingsOpen)
+        {
+            drawSettings(screen, canvas, context, geometry, state, acts);
+        }
+        drawTrayArea(screen, canvas, context.trayPlace, geometry, acts);
     }
     if (screen.cardWord)
     {

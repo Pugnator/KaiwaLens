@@ -8,6 +8,8 @@ tour.chapter.reading = Чтение с экрана
 tour.chapter.card = Карточка слова
 # en: Following a video
 tour.chapter.watch = Чтение субтитров
+# en: Everything else
+tour.chapter.everything = Всё остальное
 # en: Step {index} of {count}
 tour.step_of = Шаг {index} из {count}
 # en: KaiwaLens tour
@@ -47,6 +49,18 @@ tour.watch.box.caption = Обведите субтитры рамкой.
 tour.watch.follows.caption = Строка под видео следует за каждым субтитром.
 # en: Point at a word in the line.
 tour.watch.point.caption = Наведите указатель на слово в строке.
+# en: KaiwaLens lives here. Click its icon.
+tour.everything.tray.caption = KaiwaLens живёт здесь. Нажмите на значок.
+# en: Type a word to look it up, such as yomu.
+tour.everything.search.caption = Введите слово, например yomu, чтобы найти его.
+# en: Open Settings from the menu.
+tour.everything.settings.caption = Откройте настройки из меню.
+# en: Switch the theme. Only this picture changes.
+tour.everything.theme.caption = Переключите тему. Изменится только эта картинка.
+# en: Your shortcuts are listed in Settings.
+tour.everything.shortcuts.caption = Ваши сочетания клавиш перечислены в настройках.
+# en: Nothing found for that.
+tour.search.no_result = Ничего не найдено.
 # en: Next
 tour.window.next = Дальше
 # en: Show again
