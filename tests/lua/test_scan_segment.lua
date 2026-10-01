@@ -54,7 +54,10 @@ local entries = {
     ["ことがある"] = "expressions (phrases, clauses, etc.)",
     -- A サ変 compound: JMdict lists the noun, never 勉強する.
     ["勉強"] = "noun or participle which takes the aux. verb suru",
-    ["ながい"] = "adjective (keiyoushi)"
+    ["ながい"] = "adjective (keiyoushi)",
+    ["すごい"] = "adjective (keiyoushi)",
+    ["だめ"] = "adjectival nouns or quasi-adjectives (keiyodoshi)",
+    ["𠮟る"] = "Godan verb with 'ru' ending"
 }
 local ids, posById = {}, {}
 do
@@ -219,6 +222,22 @@ function test_ARewrittenWordCarriesTheDictionarysSpelling()
     lu.assertEquals(#segmented, 1)
     lu.assertEquals(segmented[1].text, "ながーい")
     lu.assertEquals(segmented[1].base, "ながい")
+end
+
+-- What the spelling cascade reads is inside a word (review, 2026-10-01):
+-- half-width katakana from OCR, the wave dash of stretched speech, kanji
+-- beyond the main block. The scan ended its runs at them, so the cascade
+-- never saw them. Digits around ～ are still text no word takes.
+function test_TheScanSeesWhatTheCascadeReads()
+    local stretched = stemmer.segment("すご～い")
+    lu.assertEquals(#stretched, 1)
+    lu.assertEquals(stretched[1].text, "すご～い")
+    lu.assertEquals(stretched[1].base, "すごい")
+    local halfwidth = stemmer.segment("ﾀﾞﾒ")
+    lu.assertEquals(#halfwidth, 1)
+    lu.assertEquals(halfwidth[1].base, "だめ")
+    lu.assertEquals((words("𠮟る")), {"𠮟る"})
+    lu.assertEquals((words("3～4")), {"3～4"})
 end
 
 -- A サ変 compound's entry is the noun it is listed under.

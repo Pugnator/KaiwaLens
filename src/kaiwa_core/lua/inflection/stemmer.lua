@@ -1159,11 +1159,22 @@ end
 
 local SCAN_MAX_CODEPOINTS = 16
 
+--- The characters a word can be made of. What the spelling cascade reads
+--- must be here, or the scan never hands it a word containing it: half-width
+--- katakana (ｶﾀｶﾅ from OCR) and the wave dash stretching speech (すご～い)
+--- were outside, and so were 〇 and the kanji beyond the main blocks (𠮟る)
+--- (review, 2026-10-01). Digits and punctuation stay out: 3～4 is still
+--- text no word takes.
 local function is_japanese_cp(cp)
     return (cp >= 0x3040 and cp <= 0x30FF) -- kana
         or (cp >= 0x4E00 and cp <= 0x9FFF) -- kanji
         or (cp >= 0x3400 and cp <= 0x4DBF) -- kanji ext A
+        or (cp >= 0x20000 and cp <= 0x3134F) -- kanji ext B-G (𠮟)
+        or (cp >= 0xF900 and cp <= 0xFAFF) -- compatibility ideographs
         or cp == 0x3005 -- 々
+        or cp == 0x3007 -- 〇
+        or (cp >= 0xFF66 and cp <= 0xFF9F) -- half-width katakana, ﾞ and ﾟ
+        or cp == 0x301C or cp == 0xFF5E -- 〜 ～, stretched speech
 end
 
 --- The dictionary headword that makes @p prefix worth looking up: @p
