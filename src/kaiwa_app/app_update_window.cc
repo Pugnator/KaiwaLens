@@ -65,6 +65,7 @@
 #include "kaiwa/platform/process.hh"
 #include "metrics/profiler.hh"
 #include "window_show.hh"
+#include "update_policy.hh"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Shared state between background thread and UI
@@ -390,7 +391,7 @@ bool takeFailedInstallNote()
 
 bool appUpdatesOffered()
 {
-    return Kaiwa::Platform::session().system == Kaiwa::Platform::System::Windows;
+    return KaiwaUI::appUpdatesOfferedOn(Kaiwa::Platform::session().system);
 }
 
 void startBackgroundUpdateCheck()

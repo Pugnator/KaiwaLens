@@ -8,6 +8,8 @@
 
 #include <update/update_checker.hh>
 
+#include "update_policy.hh"
+
 using Update::CheckOutcome;
 using Update::InstallLogVerdict;
 
@@ -85,4 +87,15 @@ TEST(InstallLog, AnOldOpenLogIsAnInstallerThatDied)
 {
     EXPECT_EQ(Update::judgeInstallLog(kMidway, false), InstallLogVerdict::Failed);
     EXPECT_EQ(Update::judgeInstallLog("", false), InstallLogVerdict::Failed);
+}
+
+// Spec 032 T005 (FR-013): only Windows checks for a newer KaiwaLens. Linux
+// gets new versions from kaiwalens.org (no update route for now, owner,
+// 2026-10-01); the Mac developer build is built from the source.
+TEST(AppUpdates, OfferedOnlyOnWindows)
+{
+    using Kaiwa::Platform::System;
+    EXPECT_TRUE(KaiwaUI::appUpdatesOfferedOn(System::Windows));
+    EXPECT_FALSE(KaiwaUI::appUpdatesOfferedOn(System::Linux));
+    EXPECT_FALSE(KaiwaUI::appUpdatesOfferedOn(System::MacOS));
 }
