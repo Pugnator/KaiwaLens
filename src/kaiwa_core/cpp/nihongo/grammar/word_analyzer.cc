@@ -8,6 +8,7 @@
 #include "nihongo/grammar/inflector_base.hh"
 #include "nihongo/grammar/adjective.hh"
 #include "nihongo/grammar/conjugation_tables.hh"
+#include "nihongo/grammar/parts_of_speech.hh"
 #include "nihongo/grammar/constructions.hh"
 #include "nihongo/grammar/godan.hh"
 #include "nihongo/grammar/ichidan.hh"
@@ -914,145 +915,15 @@ bool WordAnalyzer::Impl::isPosCompatible(CandidateType type, const std::string &
     }
 }
 
+// The classes are grammar/parts_of_speech.lua's (spec 032 T049).
 std::string WordAnalyzer::Impl::normalizePosFromJmdict(const std::string &raw) const
 {
-    if (raw.empty())
-    {
-        return "Unknown";
-    }
-
-    const auto lower = toLowerAscii(raw);
-
-    if (lower.contains("ichidan"))
-    {
-        return "Ichidan verb";
-    }
-    if (lower.contains("godan"))
-    {
-        return "Godan verb";
-    }
-    if (lower.contains("irregular nu verb"))
-    {
-        return "Godan verb";
-    }
-    if (lower.contains("irregular") || lower.contains("suru verb") || lower.contains("kuru verb"))
-    {
-        return "Irregular verb";
-    }
-    if (lower.contains("vs-") || lower == "vs" || lower == "vs-i" || lower == "vs-s" || lower == "vs-c")
-    {
-        return "Irregular verb";
-    }
-    if (lower.contains("keiyodoshi") || lower.contains("na-adjective") || lower.contains("adjectival nouns") ||
-        lower.contains("quasi-adjective") || lower.contains("adj-na"))
-    {
-        return "Na-adjective";
-    }
-    if (lower.contains("keiyoushi") || lower.contains("i-adjective") || lower.contains("adj-i"))
-    {
-        return "I-adjective";
-    }
-    if (lower.contains("adverb"))
-    {
-        return "Adverb";
-    }
-    if (lower == "adv" || lower == "adv-to")
-    {
-        return "Adverb";
-    }
-    if (lower.contains("particle"))
-    {
-        return "Particle";
-    }
-    if (lower == "prt" || lower == "pt")
-    {
-        return "Particle";
-    }
-    if (lower.contains("noun") || lower.contains("counter"))
-    {
-        return "Noun";
-    }
-    if (lower == "n" || lower == "n-suf" || lower == "n-pref" || lower == "n-t" || lower == "n-adv" || lower == "pn")
-    {
-        return "Noun";
-    }
-
-    return raw;
+    return Grammar::PartsOfSpeech::fromJmdict(raw);
 }
 
 std::string WordAnalyzer::Impl::normalizePosFromUniDic(const Search::UniDicEntry &entry) const
 {
-    const auto &pos1 = entry.pos1;
-    const auto &conjugationType = entry.conjugation_type;
-
-    auto contains = [](std::string_view value, const char *needle) { return needle && value.contains(needle); };
-
-    if (contains(pos1, "動詞"))
-    {
-        if (contains(conjugationType, "一段") || contains(conjugationType, "二段"))
-        {
-            return "Ichidan verb";
-        }
-
-        if (contains(conjugationType, "サ変") || contains(conjugationType, "カ変") ||
-            contains(conjugationType, "ザ変") || contains(conjugationType, "不変化"))
-        {
-            return "Irregular verb";
-        }
-
-        if (contains(conjugationType, "五段") || contains(conjugationType, "四段") || contains(conjugationType, "子音"))
-        {
-            return "Godan verb";
-        }
-
-        return "Verb";
-    }
-
-    if (contains(pos1, "名詞"))
-    {
-        return "Noun";
-    }
-
-    if (contains(pos1, "形容詞"))
-    {
-        return "I-adjective";
-    }
-
-    if (contains(pos1, "形容動詞") || contains(pos1, "形状詞"))
-    {
-        return "Na-adjective";
-    }
-
-    if (contains(pos1, "助詞"))
-    {
-        return "Particle";
-    }
-
-    if (contains(pos1, "副詞"))
-    {
-        return "Adverb";
-    }
-
-    if (contains(pos1, "連体詞"))
-    {
-        return "Prenominal";
-    }
-
-    if (contains(pos1, "感動詞"))
-    {
-        return "Interjection";
-    }
-
-    if (contains(pos1, "助動詞"))
-    {
-        if (!entry.lemma.empty() && entry.lemma.contains("する"))
-        {
-            return "Irregular verb";
-        }
-        return "Auxiliary verb";
-    }
-
-    return pos1;
+    return Grammar::PartsOfSpeech::fromUnidic(entry.pos1, entry.conjugation_type, entry.lemma);
 }
 
 std::string WordAnalyzer::Impl::toLowerAscii(const std::string &value) const

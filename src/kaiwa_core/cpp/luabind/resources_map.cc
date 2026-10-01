@@ -23,6 +23,7 @@ INCBIN(Stemmer, "kaiwa_core/lua/inflection/stemmer.luac");
 INCBIN(Deinflector, "kaiwa_core/lua/deinflection/main.luac");
 INCBIN(JapaneseTransforms, "kaiwa_core/lua/deinflection/transforms_ja.luac");
 INCBIN(Constructions, "kaiwa_core/lua/grammar/constructions.luac");
+INCBIN(PartsOfSpeech, "kaiwa_core/lua/grammar/parts_of_speech.luac");
 INCBIN(SpeechVoice, "kaiwa_core/lua/speech/voice.luac");
 
 INCBIN(Lexicon, "kaiwa_core/lua/lexicon/main.luac");
@@ -48,6 +49,7 @@ const std::vector<std::string> modulesToPreload = {
     "InflectionForms",
     "ConjugationTables",
     "Constructions",
+    "PartsOfSpeech",
     "SpeechVoice",
     "Lexicon",
     "LexiconNumerals",
@@ -74,6 +76,7 @@ const std::map<std::string, Resource, std::less<>> resourceMap = {
     {"InflectionForms", {reinterpret_cast<const char *>(lua_InflectionFormsData), lua_InflectionFormsSize}},
     {"ConjugationTables", {reinterpret_cast<const char *>(lua_ConjugationTablesData), lua_ConjugationTablesSize}},
     {"Constructions", {reinterpret_cast<const char *>(lua_ConstructionsData), lua_ConstructionsSize}},
+    {"PartsOfSpeech", {reinterpret_cast<const char *>(lua_PartsOfSpeechData), lua_PartsOfSpeechSize}},
     {"SpeechVoice", {reinterpret_cast<const char *>(lua_SpeechVoiceData), lua_SpeechVoiceSize}},
     {"Lexicon", {reinterpret_cast<const char *>(lua_LexiconData), lua_LexiconSize}},
     {"LexiconNumerals", {reinterpret_cast<const char *>(lua_LexiconNumeralsData), lua_LexiconNumeralsSize}},

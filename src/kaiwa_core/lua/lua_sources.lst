@@ -16,6 +16,7 @@ inflection/conjugation_tables.lua
 deinflection/main.lua
 deinflection/transforms_ja.lua
 grammar/constructions.lua
+grammar/parts_of_speech.lua
 speech/voice.lua
 lexicon/main.lua
 lexicon/numerals.lua

@@ -1,0 +1,42 @@
+/**
+ * @file parts_of_speech.hh
+ * @brief What class of word JMdict and UniDic say an entry is, from
+ *        `grammar/parts_of_speech.lua`, read for C++ (spec 015 C003).
+ *
+ * Every language rule lives in Lua (AGENTS.md). This bridge carries the
+ * answers across and holds no list of its own.
+ *
+ * Same threading contract as the stemmer: each call takes the Lua lock for
+ * itself. A Lua error is logged and answers as if no rule matched.
+ */
+
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "kaiwa_api.hh"
+
+namespace Grammar::PartsOfSpeech
+{
+/// A JMdict POS, as text ("Godan verb with 'ku' ending") or a bare code
+/// ("adj-na"), to its class label ("Godan verb"); "Unknown" for nothing, the
+/// text itself when no rule names it.
+KAIWA_API std::string fromJmdict(const std::string &posText);
+
+/// A UniDic morpheme's 品詞, 活用型 and lemma to the same labels; the 品詞
+/// itself when no rule names it.
+KAIWA_API std::string fromUnidic(const std::string &pos1, const std::string &conjugationType, const std::string &lemma);
+
+/// Whether the two dictionaries agree on what an entry is.
+struct Comparison
+{
+    bool agree = true;  ///< false only when both name a class, and different ones
+    std::string jmdict; ///< the first of the entry's JMdict POS that names a class
+    std::string unidic; ///< UniDic's class
+};
+
+/// All of an entry's JMdict POS texts against one UniDic morpheme.
+KAIWA_API Comparison compare(const std::vector<std::string> &jmdictTexts, const std::string &pos1,
+                             const std::string &conjugationType, const std::string &lemma);
+} // namespace Grammar::PartsOfSpeech
