@@ -99,6 +99,12 @@ card.voice.status.ready = A Japanese voice is installed.
 card.voice.status.hidden = Windows has a Japanese voice, but KaiwaLens cannot use it until it is made visible. This needs administrator rights.
 card.voice.status.missing = No Japanese voice is installed. Installing one is free, needs administrator rights and an internet connection, and takes a few minutes.
 card.voice.status.unknown = Could not check this PC for a Japanese voice.
+# Linux and the Mac: nothing can be installed from inside KaiwaLens, so the
+# learner is told what to install (spec 032). {packages}: package names, as
+# the package manager wants them; {url}: where the manual route is written.
+card.voice.status.missing_linux = No Japanese voice is installed. Install these packages, then restart KaiwaLens: {packages}
+card.voice.status.missing_linux_manual = No Japanese voice is installed, and this distribution packages none. How to add one: {url}
+card.voice.status.missing_macos = No Japanese voice is installed. Add one in System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, then restart KaiwaLens.
 card.voice.action.hidden = Make it visible
 card.voice.action.missing = Install the Japanese voice
 card.voice.outcome.ready = "Hear it" now reads words aloud.

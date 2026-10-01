@@ -110,6 +110,83 @@ function SpeechVoice.refusedMessage()
         .. "you can also do it in Settings > Time & language > Language & region."
 end
 
+--[[ ── Linux and the Mac (spec 026 T083, spec 028 T041; spec 032 T017) ──
+
+    On Linux the card speaks through speech-dispatcher and on the Mac through
+    AVSpeechSynthesizer. Neither can be given a voice from inside KaiwaLens:
+    the learner installs one. What to install is data, by distribution and
+    release; the platform only reports whether a voice is there
+    ("no-speech-service", "no-japanese-voice" or "" when one is).
+]]
+
+--- What to install for a Japanese voice, by distribution id and release.
+--- Ubuntu 24.04 ships the Open JTalk module inside speech-dispatcher, so
+--- the first package is only needed from 26.04 on. A distribution not
+--- listed gets the manual route.
+SpeechVoice.LINUX_PACKAGES = {
+    ubuntu = {
+        ["26.04"] = "speech-dispatcher-openjtalk open-jtalk open-jtalk-mecab-naist-jdic hts-voice-nitech-jp-atr503-m001",
+        ["24.04"] = "open-jtalk open-jtalk-mecab-naist-jdic hts-voice-nitech-jp-atr503-m001",
+    },
+}
+
+--- Where the manual route is written down (docs/LINUX.md, "Japanese voices").
+SpeechVoice.MANUAL_URL = "https://github.com/Pugnator/KaiwaLens/blob/develop/docs/LINUX.md#japanese-voices"
+
+--- The manual route's address, for the card.
+function SpeechVoice.manualUrl()
+    return SpeechVoice.MANUAL_URL
+end
+
+--- {id=, version=} from the text of /etc/os-release; missing fields are "".
+function SpeechVoice.parseOsRelease(text)
+    local out = { id = "", version = "" }
+    for line in (text or ""):gmatch("[^\r\n]+") do
+        local key, value = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+        if key then
+            value = value:gsub('^"(.*)"$', "%1"):gsub("^'(.*)'$", "%1")
+            if key == "ID" then
+                out.id = value:lower()
+            elseif key == "VERSION_ID" then
+                out.version = value
+            end
+        end
+    end
+    return out
+end
+
+--- The packages to install on Linux, as one line, or "" for the manual
+--- route. Without speech-dispatcher at all, it comes first.
+function SpeechVoice.linuxPackages(osRelease, platformReason)
+    local release = SpeechVoice.parseOsRelease(osRelease)
+    local byRelease = SpeechVoice.LINUX_PACKAGES[release.id]
+    local packages = byRelease and byRelease[release.version]
+    if not packages then
+        return ""
+    end
+    if platformReason == "no-speech-service" then
+        return "speech-dispatcher " .. packages
+    end
+    return packages
+end
+
+--- The card's status on @p system ("linux", "macos") from the platform's
+--- reason: "ready", "missing_linux" (with packages to name),
+--- "missing_linux_manual" (a distribution without packages) or
+--- "missing_macos".
+function SpeechVoice.platformStatus(system, platformReason, osRelease)
+    if platformReason == nil or platformReason == "" then
+        return "ready"
+    end
+    if system == "macos" then
+        return "missing_macos"
+    end
+    if SpeechVoice.linuxPackages(osRelease, platformReason) == "" then
+        return "missing_linux_manual"
+    end
+    return "missing_linux"
+end
+
 --[[ ── The half that touches the system ─────────────────────────────────
 
     Everything below goes through SpeechHost, the C++ table. On a build

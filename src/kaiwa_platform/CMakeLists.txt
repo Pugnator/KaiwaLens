@@ -122,7 +122,7 @@ if(KAIWA_LENS_WITH_APP)
         linux/sni_tray.cc
         linux/unavailable_clipboard.cc
         linux/unavailable_session_lock.cc
-        linux/unavailable_speech.cc
+        linux/speechd.cc
         linux/prompt_linux.cc
         posix/crashdump_posix.cc
         common/session_report.cc

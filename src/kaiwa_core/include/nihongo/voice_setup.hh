@@ -31,6 +31,9 @@ struct VoiceSetup
     std::string message;
     /// Its English button label; empty when there is nothing to do.
     std::string actionLabel;
+    /// On Linux and the Mac: the packages to install ("missing_linux") or
+    /// where the manual route is ("missing_linux_manual"); else empty.
+    std::string guidance;
 
     bool ready() const
     {
@@ -44,6 +47,14 @@ struct VoiceSetup
 
 /// Ask the system. Cheap enough to call when a screen opens, not per frame.
 KAIWA_API VoiceSetup japaneseVoiceSetup();
+
+/// The same on Linux and the Mac (spec 032 T017), from facts the caller
+/// has: @p system "linux" or "macos", the platform's speech reason ("" when
+/// a Japanese voice is there) and, on Linux, the text of /etc/os-release.
+/// SpeechVoice decides the status and what to install; nothing here can be
+/// done from inside KaiwaLens, so there is no action.
+KAIWA_API VoiceSetup platformVoiceSetup(const std::string &system, const std::string &platformReason,
+                                        const std::string &osRelease);
 
 /// Do whatever this PC needs: install the voice, or make an installed one
 /// visible. Both raise a Windows administrator prompt the user may refuse.

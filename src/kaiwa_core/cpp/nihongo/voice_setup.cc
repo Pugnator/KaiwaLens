@@ -45,6 +45,32 @@ VoiceSetup japaneseVoiceSetup()
     return out;
 }
 
+VoiceSetup platformVoiceSetup(const std::string &system, const std::string &platformReason,
+                              const std::string &osRelease)
+{
+    VoiceSetup out;
+    try
+    {
+        out.status = facade().callFunction<std::string>("platformStatus", system, platformReason, osRelease);
+        if (out.status == "missing_linux")
+        {
+            out.guidance = facade().callFunction<std::string>("linuxPackages", osRelease, platformReason);
+        }
+        else if (out.status == "missing_linux_manual")
+        {
+            out.guidance = facade().callFunction<std::string>("manualUrl");
+        }
+        out.message = "voice status " + out.status + (out.guidance.empty() ? "" : ": " + out.guidance);
+    }
+    catch (const std::exception &e)
+    {
+        LOG_INFO("Speech: voice setup query failed: {}\n", e.what());
+        out.status = "unknown";
+        out.message = "Could not check this computer for a Japanese voice.";
+    }
+    return out;
+}
+
 std::string runJapaneseVoiceSetup()
 {
     try

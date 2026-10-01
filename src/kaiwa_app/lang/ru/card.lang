@@ -150,6 +150,12 @@ card.voice.status.hidden = В Windows есть японский голос, но
 card.voice.status.missing = Японский голос не установлен. Установка бесплатна, требует прав администратора и подключения к интернету и занимает несколько минут.
 # en: Could not check this PC for a Japanese voice.
 card.voice.status.unknown = Не удалось проверить, есть ли на этом компьютере японский голос.
+# en: No Japanese voice is installed. Install these packages, then restart KaiwaLens: {packages}
+card.voice.status.missing_linux = Японский голос не установлен. Установите эти пакеты и перезапустите KaiwaLens: {packages}
+# en: No Japanese voice is installed, and this distribution packages none. How to add one: {url}
+card.voice.status.missing_linux_manual = Японский голос не установлен, а в этом дистрибутиве нет готового пакета. Как добавить голос: {url}
+# en: No Japanese voice is installed. Add one in System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, then restart KaiwaLens.
+card.voice.status.missing_macos = Японский голос не установлен. Добавьте его в Системных настройках > Универсальный доступ > Устная речь > Системный голос > Управлять голосами и перезапустите KaiwaLens.
 # en: Make it visible
 card.voice.action.hidden = Сделать видимым
 # en: Install the Japanese voice

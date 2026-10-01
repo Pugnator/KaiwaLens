@@ -115,4 +115,43 @@ function TestHostAbsent:testStatusWithoutTheHostIsMissingNotACrash()
     lu.assertEquals(SpeechVoice.statusFrom(nil, nil), "missing")
 end
 
+-- Spec 032 T017: Linux and the Mac, where the learner installs the voice.
+TestOtherSystems = {}
+
+local UBUNTU_2604 = 'PRETTY_NAME="Ubuntu 26.04 LTS"\nNAME="Ubuntu"\nVERSION_ID="26.04"\nID=ubuntu\nID_LIKE=debian\n'
+local UBUNTU_2404 = 'NAME="Ubuntu"\nVERSION_ID="24.04"\nID=ubuntu\n'
+local FEDORA = 'NAME="Fedora Linux"\nVERSION_ID=42\nID=fedora\n'
+
+function TestOtherSystems:testOsReleaseIsRead()
+    local r = SpeechVoice.parseOsRelease(UBUNTU_2604)
+    lu.assertEquals(r.id, "ubuntu")
+    lu.assertEquals(r.version, "26.04")
+    lu.assertEquals(SpeechVoice.parseOsRelease(nil).id, "")
+end
+
+function TestOtherSystems:testUbuntuNamesItsPackages()
+    lu.assertStrContains(SpeechVoice.linuxPackages(UBUNTU_2604, "no-japanese-voice"), "speech-dispatcher-openjtalk")
+    -- 24.04 has the module inside speech-dispatcher already.
+    lu.assertNotStrContains(SpeechVoice.linuxPackages(UBUNTU_2404, "no-japanese-voice"), "speech-dispatcher-openjtalk")
+    lu.assertStrContains(SpeechVoice.linuxPackages(UBUNTU_2404, "no-japanese-voice"), "open-jtalk")
+end
+
+function TestOtherSystems:testWithoutTheServiceItComesFirst()
+    local p = SpeechVoice.linuxPackages(UBUNTU_2604, "no-speech-service")
+    lu.assertEquals(p:sub(1, #"speech-dispatcher "), "speech-dispatcher ")
+end
+
+function TestOtherSystems:testAnUnlistedDistributionGetsTheManualRoute()
+    lu.assertEquals(SpeechVoice.linuxPackages(FEDORA, "no-japanese-voice"), "")
+    lu.assertEquals(SpeechVoice.platformStatus("linux", "no-japanese-voice", FEDORA), "missing_linux_manual")
+    lu.assertStrContains(SpeechVoice.MANUAL_URL, "LINUX.md")
+end
+
+function TestOtherSystems:testStatusPerSystem()
+    lu.assertEquals(SpeechVoice.platformStatus("linux", "", UBUNTU_2604), "ready")
+    lu.assertEquals(SpeechVoice.platformStatus("linux", "no-japanese-voice", UBUNTU_2604), "missing_linux")
+    lu.assertEquals(SpeechVoice.platformStatus("macos", "no-japanese-voice", ""), "missing_macos")
+    lu.assertEquals(SpeechVoice.platformStatus("macos", nil, ""), "ready")
+end
+
 os.exit(lu.LuaUnit.run())

@@ -6,9 +6,13 @@
 #include <GLFW/glfw3.h>
 #include <algorithm>
 #include <cfloat>
+#include <fstream>
+#include <iterator>
 #include <unordered_set>
 #include "kaiwa/platform/overlay.hh"
 #include "kaiwa/platform/display.hh"
+#include "kaiwa/platform/platform.hh"
+#include "kaiwa/platform/speech.hh"
 #include "kaiwa_app.hh"
 #include "kaiwa_theme.hh"
 #include "kaiwa_snippet.hh"
@@ -149,7 +153,41 @@ static const char *voiceStatusKey(const std::string &status)
     {
         return ui::key("card.voice.status.unknown");
     }
+    // Linux and the Mac: what to install, not a button (spec 032 T017).
+    if (status == "missing_linux")
+    {
+        return ui::key("card.voice.status.missing_linux");
+    }
+    if (status == "missing_linux_manual")
+    {
+        return ui::key("card.voice.status.missing_linux_manual");
+    }
+    if (status == "missing_macos")
+    {
+        return ui::key("card.voice.status.missing_macos");
+    }
     return ui::key("card.voice.status.missing");
+}
+
+/// The voice check for the system this runs on: Windows' own stores, or
+/// on Linux and the Mac the platform's answer and SpeechVoice's guidance
+/// (spec 032 T017). Only facts are gathered here; voice.lua decides.
+static Kaiwa::Speech::VoiceSetup voiceSetupForThisSystem()
+{
+    RECORD_CALL();
+    const Kaiwa::Platform::System system = Kaiwa::Platform::session().system;
+    if (system == Kaiwa::Platform::System::Windows)
+    {
+        return Kaiwa::Speech::japaneseVoiceSetup();
+    }
+    std::string osRelease;
+    if (system == Kaiwa::Platform::System::Linux)
+    {
+        std::ifstream in("/etc/os-release");
+        osRelease.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    return Kaiwa::Speech::platformVoiceSetup(system == Kaiwa::Platform::System::MacOS ? "macos" : "linux",
+                                             Kaiwa::Platform::Speech::reason(), osRelease);
 }
 
 static const char *voiceActionLabel(const std::string &status)
@@ -206,7 +244,9 @@ static void drawVoiceSetupPopup()
 
     // Wrap at the popup's own edge, whatever width it ended up with.
     ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextUnformatted(ui::tr(voiceStatusKey(s_voiceSetup.status)));
+    const std::string statusText = ui::fill(voiceStatusKey(s_voiceSetup.status),
+                                            {{"packages", s_voiceSetup.guidance}, {"url", s_voiceSetup.guidance}});
+    ImGui::TextUnformatted(statusText.c_str());
     if (!s_voiceSetupResult.empty())
     {
         ImGui::Spacing();
@@ -220,8 +260,10 @@ static void drawVoiceSetupPopup()
     // The buttons share a row when they fit and stack when they do not: a
     // narrow window must never push one of them out of reach.
     const bool offerAction = s_voiceSetup.actionable() && s_voiceSetupResult.empty();
+    // Windows' language settings exist only on Windows.
+    const bool windows = Kaiwa::Platform::session().system == Kaiwa::Platform::System::Windows;
     const char *labels[3] = {offerAction ? voiceActionLabel(s_voiceSetup.status) : nullptr,
-                             ui::label("card.voice.open_settings"), ui::label("card.voice.close")};
+                             windows ? ui::label("card.voice.open_settings") : nullptr, ui::label("card.voice.close")};
     const ImGuiStyle &style = ImGui::GetStyle();
     float rowWidth = 0.0f;
     int count = 0;
@@ -255,14 +297,17 @@ static void drawVoiceSetupPopup()
             // Blocks while the administrator prompt is up, which is the one
             // moment the user is not looking at this window anyway.
             s_voiceSetupResult = Kaiwa::Speech::runJapaneseVoiceSetup();
-            s_voiceSetup = Kaiwa::Speech::japaneseVoiceSetup();
+            s_voiceSetup = voiceSetupForThisSystem();
         }
     }
-    place();
-    if (ImGui::Button(ui::label("card.voice.open_settings"), ImVec2(stackedWidth, 0.0f)))
+    if (windows)
     {
-        // The route for someone who would rather not hand us a UAC prompt.
-        Kaiwa::Speech::openLanguageSettings();
+        place();
+        if (ImGui::Button(ui::label("card.voice.open_settings"), ImVec2(stackedWidth, 0.0f)))
+        {
+            // The route for someone who would rather not hand us a UAC prompt.
+            Kaiwa::Speech::openLanguageSettings();
+        }
     }
     place();
     if (ImGui::Button(ui::label("card.voice.close"), ImVec2(stackedWidth, 0.0f)))
@@ -694,7 +739,7 @@ void drawKaiwa_wordInfoWindow()
         };
         sink.setupVoice = []
         {
-            s_voiceSetup = Kaiwa::Speech::japaneseVoiceSetup();
+            s_voiceSetup = voiceSetupForThisSystem();
             s_voiceSetupResult.clear();
             ImGui::OpenPopup(ui::label("card.voice.title"));
         };

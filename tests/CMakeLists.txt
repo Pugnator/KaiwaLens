@@ -453,7 +453,9 @@ if(TARGET kaiwa_platform AND UNIX AND NOT APPLE AND NOT ANDROID)
     add_executable(platform_linux_tests main.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_x11_services.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_sni_tray.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_portals.cc)
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_portals.cc
+        # Spec 032 T016: speech-dispatcher against a stand-in library.
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_speechd.cc)
     kaiwa_embed_icon(platform_linux_tests "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" kaiwa)
     target_include_directories(platform_linux_tests PRIVATE
         ${CMAKE_SOURCE_DIR}/src/kaiwa_platform
