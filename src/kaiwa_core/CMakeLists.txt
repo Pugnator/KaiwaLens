@@ -102,6 +102,7 @@ set(LUABIND_SRCS
   ${SRCDIR}/luabind/user_notes_wrapper.cc
   ${SRCDIR}/luabind/notes_wrapper.cc
   ${SRCDIR}/luabind/speech_wrapper.cc
+  ${SRCDIR}/luabind/similar_kanji_wrapper.cc
   ${SRCDIR}/luabind/settings_wrapper.cc
   ${SRCDIR}/luabind/unicode_wrapper.cc
   ${SRCDIR}/luabind/grammar_wrapper.cc

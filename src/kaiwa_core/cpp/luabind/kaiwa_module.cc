@@ -74,6 +74,8 @@ extern "C" KAIWA_API int luaopen_kaiwa_core(lua_State *L)
     LuaScripting::registerScriptUtilities(L);
     LOG_DEBUG("Registering SpeechHost\n");
     LuaScripting::registerSpeechHost(L);
+    LOG_DEBUG("Registering SimilarKanji\n");
+    LuaScripting::registerSimilarKanji(L);
 
     for (const auto &moduleName : modulesToPreload)
     {

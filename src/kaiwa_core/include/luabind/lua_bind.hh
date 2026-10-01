@@ -78,4 +78,6 @@ void registerScriptUtilities(lua_State *L);
 /// Reads Windows' two voice stores and asks Windows to change them
 /// (spec 022 US5). Policy lives in the SpeechVoice Lua module.
 void registerSpeechHost(lua_State *L);
+/// SimilarKanji.find(kanji, limit): the card's look-alikes (spec 011 D001).
+void registerSimilarKanji(lua_State *L);
 } // namespace LuaScripting

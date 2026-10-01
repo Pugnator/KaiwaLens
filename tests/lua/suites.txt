@@ -37,3 +37,4 @@ test_word_info            corpus
 test_word_info_no_init    corpus
 test_yomitan_cases        none
 test_grammar_corpus       corpus
+test_similar_kanji        corpus

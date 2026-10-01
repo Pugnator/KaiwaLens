@@ -103,6 +103,9 @@ struct LookAlike
 class KAIWA_API LookAlikes
 {
   public:
+    /// The process's one pool: the card and SimilarKanji.find share it.
+    static LookAlikes &shared();
+
     /// Read the pool from @p corpusPath; false, with nothing loaded, when
     /// the corpus has no KanjiVG decompositions or cannot be opened.
     bool load(const std::string &corpusPath);

@@ -114,6 +114,12 @@ std::vector<std::string> multisetMinus(std::vector<std::string> a, const std::ve
 }
 } // namespace
 
+LookAlikes &LookAlikes::shared()
+{
+    static LookAlikes pool;
+    return pool;
+}
+
 bool LookAlikes::load(const std::string &corpusPath)
 {
     const auto started = std::chrono::steady_clock::now();
