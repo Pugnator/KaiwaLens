@@ -87,9 +87,9 @@ const std::vector<Nihongo::KanjiStroke> &kanjiStrokesFor(uint32_t codepoint)
     return strokesFor(codepoint);
 }
 
-bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder)
+bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder, double strokesDone)
 {
-    return drawKanjiStrokes(strokesFor(codepoint), size, showOrder);
+    return drawKanjiStrokes(strokesFor(codepoint), size, showOrder, strokesDone);
 }
 
 void drawKanjiZoom(uint32_t codepoint, ImVec2 cellMin)

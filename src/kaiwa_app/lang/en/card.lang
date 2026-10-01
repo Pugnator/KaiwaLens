@@ -64,6 +64,16 @@ card.kanji.no_strokes = This word is written without kanji.
 card.kanji.strokes[one] = {count} stroke
 card.kanji.strokes[other] = {count} strokes
 card.kanji.strokes.tip = The diagram draws the strokes in order
+# Stroke-order playback under each drawing (spec 032).
+card.kanji.play = Play
+card.kanji.pause = Pause
+card.kanji.step_back = Back
+card.kanji.step_back_tip = One stroke back
+card.kanji.step_forward = Next
+card.kanji.step_forward_tip = One stroke on
+card.kanji.restart = Again
+# Under a character the stroke dictionary has no drawing for.
+card.kanji.no_stroke_order = No stroke order for this character
 
 # == Pitch accent ==
 card.pitch.heading = Pitch accent

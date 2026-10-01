@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <ctime>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -146,9 +147,23 @@ enum class Panel
     Relationships,
 };
 
+/// A kanji's stroke-order playback on the Kanji page (spec 032 T041,
+/// data-model.md "Stroke playback state"). Not saved.
+struct StrokePlayback
+{
+    /// Below 0: the whole drawing, as before playback. Otherwise the whole
+    /// part is the strokes drawn, the fraction how far along the next one.
+    double strokesDone = -1.0;
+    bool playing = false;
+    /// Seconds left of the pause between two strokes.
+    double pause = 0.0;
+};
+
 /// One card's state between frames; the real card keeps one, the tour its own.
 struct State
 {
+    /// Stroke playback per character on the Kanji page (spec 032 T041).
+    std::map<uint32_t, StrokePlayback> playback;
     /// The snippet the per-word state belongs to.
     std::string stateFor;
     Page page = Page::Word;

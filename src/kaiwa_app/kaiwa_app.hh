@@ -309,6 +309,16 @@ void onSessionLock(bool locked);
 /// Whether Watch is held by a locked session.
 bool watchPausedForLock();
 
+#ifdef KAIWA_UI_TESTS
+namespace KaiwaUI::Card
+{
+struct State;
+}
+/// The word card's state between frames (word_info_window.cc), for the
+/// interface tests: stroke playback (spec 032 T041).
+const KaiwaUI::Card::State &cardStateForTests();
+#endif
+
 /// True once after an unlock: Watch should capture at once (watch_lock.cc).
 bool takeWatchLookNow();
 

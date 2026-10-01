@@ -42,6 +42,9 @@
 #include "jtext/jtext_widget.hh"
 #include "jtext/vertical_font.hh"
 #include "ocr_popups.hh"
+#include "card_body.hh"
+#include "kanji_stroke_draw.hh"
+#include "kanji_stroke_widget.hh"
 
 /// What the strip reported on its last draw in this host (spec 025 T015).
 static KaiwaUI::Strip::Hover g_lastStripHover;
@@ -530,6 +533,76 @@ std::string visibleLabel(const char *label)
 {
     const std::string_view full(label);
     return std::string(full.substr(0, full.find("##")));
+}
+
+// ── Stroke playback's render test (spec 032 T042) ──────────────────────
+//
+// Each playback step of four kanji is drawn into a window of the test's
+// own, and the vertices it adds are hashed - positions to an eighth of a
+// pixel from the drawing's corner, and colours - against
+// tests/data/strokes/playback_hashes.txt. Geometry, not pixels: two runs
+// of one build differ on edge pixels (spec 026 T050), the draw list does
+// not. The file holds hashes only, no stroke data (KanjiVG is CC BY-SA).
+bool g_recordStrokeHashes = false;
+
+struct StrokeCase
+{
+    uint32_t cp;
+    const char *name;
+};
+constexpr StrokeCase kStrokeCases[] = {
+    {0x4E00, "one"}, {0x5927, "big"}, {0x98DF, "eat"}, {0x9B31, "gloom"}}; // 一 大 食 鬱
+
+/// The steps a drawing of @p n strokes is checked at: none, half the first,
+/// the first, the middle, half the last, all - each once (for 一 several
+/// are the same step).
+std::vector<double> strokeSteps(std::size_t n)
+{
+    const double last = static_cast<double>(n);
+    const std::set<double> steps{0.0, 0.5, 1.0, std::floor(last / 2.0), last - 0.5, last};
+    return {steps.begin(), steps.end()};
+}
+
+/// Set once the test has opened the dictionary search: the window draws
+/// only then, so it never asks for strokes while the corpus opens.
+bool g_strokeHashDraw = false;
+
+std::map<std::string, std::string> g_strokeHashes; ///< "<cp hex> <step>" -> hash, from the last frame
+
+std::string strokeKey(uint32_t cp, double step)
+{
+    char key[48];
+    (void)std::snprintf(key, sizeof key, "%04X %.2f", cp, step);
+    return key;
+}
+
+/// FNV-1a 64 over the vertices from @p first on, relative to @p origin.
+std::string hashVertices(const ImDrawList *list, int first, ImVec2 origin)
+{
+    std::uint64_t h = 14695981039346656037ULL;
+    const auto mix = [&h](std::int64_t value)
+    {
+        for (int b = 0; b < 8; ++b)
+        {
+            h ^= static_cast<std::uint64_t>(value >> (b * 8)) & 0xFFU;
+            h *= 1099511628211ULL;
+        }
+    };
+    for (int i = first; i < list->VtxBuffer.Size; ++i)
+    {
+        const ImDrawVert &v = list->VtxBuffer[i];
+        mix(std::llround((v.pos.x - origin.x) * 8.0f));
+        mix(std::llround((v.pos.y - origin.y) * 8.0f));
+        mix(static_cast<std::int64_t>(v.col));
+    }
+    char text[24];
+    (void)std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(h));
+    return text;
+}
+
+std::filesystem::path strokeHashFile()
+{
+    return std::filesystem::path(KAIWA_JTEXT_DATA_DIR) / ".." / "strokes" / "playback_hashes.txt";
 }
 
 void registerTests(ImGuiTestEngine *engine)
@@ -1987,6 +2060,154 @@ void registerTests(ImGuiTestEngine *engine)
     // Stroke-order numbers on 大 (reported 2026-09-26: "1" off the canvas's
     // left edge, "3" on the crossing): captured for the eye; the placement
     // rule itself is StrokeNumbers.* in cpp_tests.
+    // Spec 032 T041 (spec 010 D001-D003): the Kanji page plays a character's
+    // strokes - play, then pause; step forward adds a stroke and step back
+    // takes one away; again starts over.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "stroke_playback_controls");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        constexpr uint32_t kBig = 0x5927; // 大, three strokes
+        showWordCardForTest("\xE5\xA4\xA7");
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->SetRef("//###KaiwaLensWordInfo");
+        ctx->ItemClick("**/###card.tab.kanji");
+        ctx->Yield(10); // the strokes arrive from the corpus a frame or two after the card
+        const auto playback = [](uint32_t cp)
+        {
+            const auto &all = cardStateForTests().playback;
+            const auto found = all.find(cp);
+            return found == all.end() ? KaiwaUI::Card::StrokePlayback{} : found->second;
+        };
+        IM_CHECK_LT_NO_RET(playback(kBig).strokesDone, 0.0); // the whole drawing at first
+
+        ctx->ItemClick("**/###card.kanji.step_back");
+        IM_CHECK_EQ_NO_RET(playback(kBig).strokesDone, 2.0); //-V550 one stroke taken away
+        ctx->ItemClick("**/###card.kanji.step_back");
+        IM_CHECK_EQ_NO_RET(playback(kBig).strokesDone, 1.0); //-V550
+        ctx->ItemClick("**/###card.kanji.step_forward");
+        IM_CHECK_EQ_NO_RET(playback(kBig).strokesDone, 2.0); //-V550 one stroke added
+
+        ctx->ItemClick("**/###card.kanji.restart");
+        IM_CHECK_NO_RET(playback(kBig).playing);
+        ctx->Yield(20);
+        const double played = playback(kBig).strokesDone;
+        IM_CHECK_GT_NO_RET(played, 0.0); // it moved
+        ctx->ItemClick("**/###card.kanji.pause");
+        const double paused = playback(kBig).strokesDone;
+        IM_CHECK_NO_RET(!playback(kBig).playing);
+        ctx->Yield(10);
+        IM_CHECK_EQ_NO_RET(playback(kBig).strokesDone, paused); //-V550 and stays where it was paused
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
+    // Spec 032 T042 (spec 010 E002): every playback step of four kanji is
+    // drawn and its geometry hashed against the recorded reference.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "stroke_playback_matches_its_reference");
+    test->GuiFunc = [](ImGuiTestContext *)
+    {
+        if (!g_strokeHashDraw)
+        {
+            return;
+        }
+        ImGui::SetNextWindowSize(ImVec2(900, 300), ImGuiCond_Always);
+        ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+        ImGui::Begin("StrokeHashes", nullptr, ImGuiWindowFlags_NoSavedSettings);
+        for (const StrokeCase &c : kStrokeCases)
+        {
+            const auto &strokes = KaiwaUI::kanjiStrokesFor(c.cp);
+            if (strokes.empty())
+            {
+                continue; // not loaded yet; the test waits
+            }
+            for (const double step : strokeSteps(strokes.size()))
+            {
+                ImDrawList *list = ImGui::GetWindowDrawList();
+                const int first = list->VtxBuffer.Size;
+                const ImVec2 origin = ImGui::GetCursorScreenPos();
+                (void)KaiwaUI::drawKanjiStrokes(strokes, 109.0f, true, step);
+                g_strokeHashes[strokeKey(c.cp, step)] = hashVertices(list, first, origin);
+                ImGui::SameLine();
+            }
+            ImGui::NewLine();
+        }
+        ImGui::End();
+    };
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // The strokes come from the corpus, through the search a looked-up
+        // word opens: look one up, and wait for its strokes - not for the
+        // card, which this test does not need - then for all four.
+        showWordCardForTest("å¤§"); // 大
+        // By the clock: a lookup that finds nothing retries a quarter second
+        // later, and fast frames pass sooner than that.
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (std::chrono::steady_clock::now() < deadline && KaiwaUI::kanjiStrokesFor(0x5927).empty())
+        {
+            ctx->Yield();
+        }
+        hideWordCardForTest();
+        g_strokeHashDraw = true;
+        std::size_t expected = 0;
+        bool loaded = false;
+        while (!loaded && std::chrono::steady_clock::now() < deadline)
+        {
+            expected = 0;
+            loaded = true;
+            for (const StrokeCase &c : kStrokeCases)
+            {
+                const auto &strokes = KaiwaUI::kanjiStrokesFor(c.cp);
+                loaded = loaded && !strokes.empty();
+                expected += strokeSteps(strokes.size()).size();
+            }
+            loaded = loaded && g_strokeHashes.size() >= expected;
+            ctx->Yield();
+        }
+        ctx->Yield(2);
+        g_strokeHashDraw = false;
+        IM_CHECK(loaded);
+        IM_CHECK_EQ(g_strokeHashes.size(), expected);
+
+        const std::filesystem::path file = strokeHashFile();
+        if (g_recordStrokeHashes)
+        {
+            std::ofstream out(file, std::ios::binary);
+            for (const auto &[key, hash] : g_strokeHashes)
+            {
+                out << key << ' ' << hash << '\n';
+            }
+            ctx->LogInfo("recorded %zu stroke hashes to %s", g_strokeHashes.size(), file.string().c_str());
+            return;
+        }
+        std::ifstream in(file, std::ios::binary);
+        IM_CHECK_NO_RET(in.good());
+        std::map<std::string, std::string> recorded;
+        std::string cp;
+        std::string step;
+        std::string hash;
+        while (in >> cp >> step >> hash)
+        {
+            recorded[cp + ' ' + step] = hash;
+        }
+        IM_CHECK_EQ_NO_RET(recorded.size(), g_strokeHashes.size());
+        int mismatches = 0;
+        for (const auto &[key, now] : g_strokeHashes)
+        {
+            const auto found = recorded.find(key);
+            if (found == recorded.end() || found->second != now)
+            {
+                ++mismatches;
+                ctx->LogError("stroke playback %s: %s, recorded %s", key.c_str(), now.c_str(),
+                              found == recorded.end() ? "nothing" : found->second.c_str());
+            }
+        }
+        if (mismatches > 0)
+        {
+            (void)captureHostWindow(ctx, "en", "stroke_playback_mismatch");
+        }
+        IM_CHECK_EQ(mismatches, 0);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_card", "stroke_numbers_capture");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
@@ -2615,6 +2836,13 @@ int main(int argc, char **argv)
     std::string language = "en";
     std::string corpus;
     std::string only = "all";
+    for (int i = 1; i < argc; ++i)
+    {
+        if (std::string_view(argv[i]) == "--record-hashes")
+        {
+            g_recordStrokeHashes = true; // spec 032 T042: rewrite the stroke playback references
+        }
+    }
     for (int i = 1; i + 1 < argc; ++i)
     {
         if (std::string_view(argv[i]) == "--language")

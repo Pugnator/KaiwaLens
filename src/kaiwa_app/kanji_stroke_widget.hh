@@ -35,7 +35,7 @@ const std::vector<Nihongo::KanjiStroke> &kanjiStrokesFor(uint32_t codepoint);
  * @param showOrder Colour strokes by writing order and number each pen-down.
  * @return true when something was drawn (space was consumed).
  */
-bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder = true);
+bool drawKanjiStrokes(uint32_t codepoint, float size, bool showOrder = true, double strokesDone = -1.0);
 
 /**
  * @brief The same diagram, large, over the small one while it is hovered:

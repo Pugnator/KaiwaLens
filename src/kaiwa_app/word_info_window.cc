@@ -131,6 +131,22 @@ static void ensureKanjiRows(const std::string &snippet, const SnippetInfo &info)
  * a finished installation.
  */
 static Kaiwa::Speech::VoiceSetup s_voiceSetup;
+
+/// The card's state between frames, at file scope so the interface tests
+/// can read it (spec 032 T041: stroke playback).
+static KaiwaUI::Card::State &cardState()
+{
+    RECORD_CALL();
+    static KaiwaUI::Card::State state;
+    return state;
+}
+
+#ifdef KAIWA_UI_TESTS
+const KaiwaUI::Card::State &cardStateForTests()
+{
+    return cardState();
+}
+#endif
 /// What the last setup run did, as the token runJapaneseVoiceSetup()
 /// returns; empty until one has run.
 static std::string s_voiceSetupResult;
@@ -551,7 +567,7 @@ void drawKaiwa_wordInfoWindow()
     const SnippetInfo &info = *infoPtr;
     const bool hasWordInfo = info.ok && !info.getWords().empty();
 
-    static KaiwaUI::Card::State s_cardState;
+    KaiwaUI::Card::State &s_cardState = cardState();
     static std::vector<int> s_cardAccents;
     static Notes::LookupStats s_lookupStats;
 

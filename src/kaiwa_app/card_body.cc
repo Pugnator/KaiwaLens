@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <cmath>
 #include <unordered_set>
 
 namespace ui = KaiwaUI::Text;
@@ -739,7 +740,87 @@ void drawWordPage(const View &view, State &state)
     }
 }
 
-void drawKanjiPage(const View &view, const Sink &sink)
+// [H] the pen's pace: 0.7 s along each stroke, a quarter second between
+// strokes. Reopened by the owner's look at the card (spec 032 T041).
+constexpr double kSecondsPerStroke = 0.7;
+constexpr double kPauseBetweenStrokes = 0.25;
+
+/// One frame of playback for @p count strokes (data-model.md transitions).
+void advancePlayback(StrokePlayback &p, std::size_t count, double dt)
+{
+    if (!p.playing || count == 0)
+    {
+        return;
+    }
+    const double last = static_cast<double>(count);
+    if (p.pause > 0.0)
+    {
+        p.pause -= dt;
+        return;
+    }
+    const double before = p.strokesDone;
+    p.strokesDone += dt / kSecondsPerStroke;
+    if (p.strokesDone >= last)
+    {
+        p.strokesDone = last;
+        p.playing = false;
+        return;
+    }
+    // Crossing into the next stroke: rest the pen first.
+    if (std::floor(p.strokesDone) > std::floor(before))
+    {
+        p.strokesDone = std::floor(p.strokesDone);
+        p.pause = kPauseBetweenStrokes;
+    }
+}
+
+/// Play/pause, back, forward and again, under a drawing of @p count strokes.
+void drawPlaybackControls(StrokePlayback &p, std::size_t count)
+{
+    const double last = static_cast<double>(count);
+    const bool finished = p.strokesDone < 0.0 || p.strokesDone >= last;
+    if (ImGui::SmallButton(p.playing ? ui::label("card.kanji.pause") : ui::label("card.kanji.play")))
+    {
+        if (p.playing)
+        {
+            p.playing = false;
+        }
+        else
+        {
+            if (finished)
+            {
+                p.strokesDone = 0.0; // from the first stroke again
+            }
+            p.playing = true;
+            p.pause = 0.0;
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton(ui::label("card.kanji.step_back")))
+    {
+        const double at = p.strokesDone < 0.0 ? last : p.strokesDone;
+        p.strokesDone = (std::max)(0.0, std::ceil(at) - 1.0);
+        p.playing = false;
+    }
+    ImGui::SetItemTooltip("%s", ui::tr("card.kanji.step_back_tip"));
+    ImGui::SameLine();
+    if (ImGui::SmallButton(ui::label("card.kanji.step_forward")))
+    {
+        const double at = p.strokesDone < 0.0 ? last : p.strokesDone;
+        p.strokesDone = (std::min)(last, std::floor(at) + 1.0);
+        p.playing = false;
+    }
+    ImGui::SetItemTooltip("%s", ui::tr("card.kanji.step_forward_tip"));
+    ImGui::SameLine();
+    if (ImGui::SmallButton(ui::label("card.kanji.restart")))
+    {
+        p.strokesDone = 0.0;
+        p.playing = true;
+        p.pause = 0.0;
+    }
+}
+
+void drawKanjiPage(const View &view, State &state, const Sink &sink)
 {
     // Stroke-order diagrams (#194) plus each character's KANJIDIC facts
     // (#338) - the same rows back the headline hover tooltip.
@@ -749,7 +830,17 @@ void drawKanjiPage(const View &view, const Sink &sink)
     {
         ++rowIndex;
         ImGui::PushID(static_cast<int>(row.cp));
-        if (row.strokes != nullptr && KaiwaUI::drawKanjiStrokes(*row.strokes, 110.0f))
+        // The drawing and, under it, its playback (spec 032 T041).
+        StrokePlayback *playback = nullptr;
+        if (row.strokes != nullptr && !row.strokes->empty())
+        {
+            playback = &state.playback[row.cp];
+            advancePlayback(*playback, row.strokes->size(), static_cast<double>(ImGui::GetIO().DeltaTime));
+        }
+        ImGui::BeginGroup();
+        const bool drewStrokes =
+            playback != nullptr && KaiwaUI::drawKanjiStrokes(*row.strokes, 110.0f, true, playback->strokesDone);
+        if (drewStrokes)
         {
             const std::string part = "strokes." + std::to_string(rowIndex);
             place(sink, part.c_str());
@@ -767,17 +858,21 @@ void drawKanjiPage(const View &view, const Sink &sink)
             {
                 call(sink.strokesPointed);
             }
+            drawPlaybackControls(*playback, row.strokes->size());
         }
         else
         {
             // No stroke order for it: the character itself, large, so the
             // readings and meaning beside it say what they are of. Without it
-            // the row was readings of nothing visible.
+            // the row was readings of nothing visible. Nothing to play, and
+            // the page says so, not that the data is broken.
             const std::string glyph = utf8Of(row.cp);
             ImGui::PushFont(nullptr, 64.0f);
             ImGui::TextUnformatted(glyph.c_str());
             ImGui::PopFont();
+            ImGui::TextDisabled("%s", ui::tr("card.kanji.no_stroke_order"));
         }
+        ImGui::EndGroup();
         // Strokes or the glyph: either way the row now shows its character.
         anyDrawn = true;
         const bool hasFacts = !row.kun.empty() || !row.on.empty() || !row.meanings.empty();
@@ -973,7 +1068,7 @@ void drawBody(const View &view, State &state, const Sink &sink)
         drawWordPage(view, state);
         break;
     case Page::Kanji:
-        drawKanjiPage(view, sink);
+        drawKanjiPage(view, state, sink);
         break;
     case Page::Examples:
         drawExamplesPage(view, sink);

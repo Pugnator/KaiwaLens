@@ -94,6 +94,22 @@ card.kanji.strokes[few] = {count} черты
 card.kanji.strokes[many] = {count} черт
 # en: The diagram draws the strokes in order
 card.kanji.strokes.tip = Схема рисует черты по порядку
+# en: Play
+card.kanji.play = Показать
+# en: Pause
+card.kanji.pause = Пауза
+# en: Back
+card.kanji.step_back = Назад
+# en: One stroke back
+card.kanji.step_back_tip = На одну черту назад
+# en: Next
+card.kanji.step_forward = Дальше
+# en: One stroke on
+card.kanji.step_forward_tip = На одну черту вперёд
+# en: Again
+card.kanji.restart = Заново
+# en: No stroke order for this character
+card.kanji.no_stroke_order = Для этого знака нет порядка черт
 # en: Pitch accent
 card.pitch.heading = Тональное ударение
 # en: [0]: the pitch does not fall inside the word.
