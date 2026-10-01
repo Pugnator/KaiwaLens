@@ -152,6 +152,16 @@ revision, so most lists in circulation are community reconstructions under
 varying and often unstated terms. These are not one of those. (Resolved
 in #292.)
 
+### The tour's mock set — first-party
+
+`src/kaiwa_app/tour/tour_mock.yml`, compiled into the application, holds the
+words, meanings, example sentences, subtitles and stroke drawings the tour
+shows on its pretend screen (spec 031). All of it was **written and drawn for
+KaiwaLens** and is covered by its MIT licence: nothing in it is copied from
+JMdict, KanjiVG or any other CC BY-SA source, so the installer still carries
+no BY-SA data. The readings, accents, stroke counts and parts of speech in it
+are facts, checked against the dictionaries by a test, not taken from them.
+
 ---
 
 ## 2. Bundled libraries

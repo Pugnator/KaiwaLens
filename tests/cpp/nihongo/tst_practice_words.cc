@@ -38,6 +38,9 @@ const std::string kHashiChopsticks = "\xE7\xAE\xB8";                            
 const std::string kHashiReading = "\xE3\x81\xAF\xE3\x81\x97";                                 // はし
 const std::string kNihongo = "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E";                          // 日本語
 const std::string kArigatou = "\xE3\x81\x82\xE3\x82\x8A\xE3\x81\x8C\xE3\x81\xA8\xE3\x81\x86"; // ありがとう
+const std::string kNihon = "\xE6\x97\xA5\xE6\x9C\xAC";                                        // 日本
+const std::string kNihonReading = "\xE3\x81\xAB\xE3\x81\xBB\xE3\x82\x93";                     // にほん
+const std::string kNipponReading = "\xE3\x81\xAB\xE3\x81\xA3\xE3\x81\xBD\xE3\x82\x93";        // にっぽん
 
 class PracticeWords : public ::testing::Test
 {
@@ -93,6 +96,21 @@ TEST_F(PracticeWords, AReadingTheWritingDoesNotHaveGetsNoAccent)
     ASSERT_TRUE(search->unidict);
 
     EXPECT_TRUE(search->unidict->accent_type_by_surface(kHashiBridge, kArigatou).empty());
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// A reading UniDic has as a pronunciation, not as its lemma's reading,
+// still finds its accent: 日本 is filed under ニッポン, read にほん [2] and
+// にっぽん [3].
+// ──────────────────────────────────────────────────────────────────────
+TEST_F(PracticeWords, AReadingThatIsAPronunciationFindsItsAccent)
+{
+    KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::UniDic);
+    search = std::make_unique<Search::DictSearch>();
+    ASSERT_TRUE(search->unidict);
+
+    EXPECT_EQ(search->unidict->accent_type_by_surface(kNihon, kNihonReading), "2");
+    EXPECT_EQ(search->unidict->accent_type_by_surface(kNihon, kNipponReading), "3");
 }
 
 // ──────────────────────────────────────────────────────────────────────

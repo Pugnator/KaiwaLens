@@ -71,11 +71,21 @@ std::string UniDicSearch::accent_type_by_surface(const std::string &word, const 
         // expected state (#342) answered with "" — not an error to log per
         // call, and not a statement worth caching a failure for.
         // cost is stored as TEXT: ordered as text, 10000 sorts before 2453.
-        const std::string byReading = reading.empty() ? std::string() : std::string(" AND lemma_reading = ?");
+        //
+        // The reading is matched against the pronunciation as well as the
+        // lemma's reading: UniDic files 日本 under the lemma ニッポン, and
+        // にほん is one of its pronunciations, accent 2 - matched on the lemma
+        // alone, 日本 read にほん had no pitch line on the card (found by the
+        // tour's TourMock.FactsMatchTheDictionaries, 2026-10-01). A row
+        // pronounced exactly as asked comes first.
+        const std::string byReading =
+            reading.empty() ? std::string() : std::string(" AND (lemma_reading = ?2 OR pronunciation_form = ?2)");
+        const std::string order =
+            reading.empty() ? std::string(" ORDER BY ") : std::string(" ORDER BY (pronunciation_form = ?2) DESC, ");
         SQLite::Statement stmt(*base_->getDatabase(),
-                               "SELECT accent_type FROM UniDic WHERE surface = ? AND accent_type IS NOT NULL "
+                               "SELECT accent_type FROM UniDic WHERE surface = ?1 AND accent_type IS NOT NULL "
                                "AND accent_type != '' AND accent_type != '*'" +
-                                   byReading + " ORDER BY CAST(cost AS INTEGER) ASC, ID ASC LIMIT 1;");
+                                   byReading + order + "CAST(cost AS INTEGER) ASC, ID ASC LIMIT 1;");
         stmt.bind(1, word);
         if (!reading.empty())
         {

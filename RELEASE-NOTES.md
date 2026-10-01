@@ -19,6 +19,16 @@ on screen.
 
 ---
 
+## 0.70.47 — A tour on a pretend screen
+
+- A new tour shows KaiwaLens on a pretend screen, from the first start,
+  before the dictionaries arrive: each step is shown, then you do it.
+- Four chapters: reading something on screen, the word card, following a
+  video, and where everything else is. Show me around opens them, in the
+  notification-area menu and in Settings, which lists where you are.
+- The word card shows the pitch of 日本 read にほん, and of other words
+  whose reading the accent dictionary files under another name.
+
 ## 0.70.46 — More forms recognised
 
 - More forms are recognised: 静かだったら, 大丈夫だろう, 高くありません,

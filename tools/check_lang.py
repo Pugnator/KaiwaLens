@@ -633,10 +633,22 @@ def load_font_cmaps() -> list[set[int]]:
     return cmaps
 
 
+# A tour caption is the bare fact of what to do (spec 031 FR-019): at most
+# this many words in English [H], a placeholder counting as one.
+CAPTION_WORDS = 12
+CAPTION_KEY_RE = re.compile(r"^tour\.[a-z0-9_.]+\.caption$")
+
+
 def check_languages(languages: dict[str, Language], cmaps: list[set[int]], allow: set[tuple[str, ...]]) \
         -> list[Finding]:
     findings: list[Finding] = []
     english = languages["en"]
+    for key, ph in english.phrases.items():
+        if CAPTION_KEY_RE.match(key):
+            words = len(PLACEHOLDER_RE.sub("X", ph.text).split())
+            if words > CAPTION_WORDS:
+                findings.append(Finding("caption-length", f"{ph.path}:{ph.line}",
+                                        f"{key} is {words} words; a tour caption is at most {CAPTION_WORDS}"))
     for lang in languages.values():
         for d in lang.diagnostics:
             findings.append(Finding("parse", f"{d.path}:{d.line}", d.message))
@@ -819,6 +831,14 @@ def self_test() -> int:
     expect("reviewed empty", bool(one("a", "reviewed = \n").diagnostics))
     src = one("a", "# en: Hello\na.b = Privet\n")
     expect("source line", src.phrases["a.b"].has_source and src.phrases["a.b"].source == "Hello")
+
+    # caption length (spec 031 FR-019)
+    captions = Language("en")
+    parse_into(captions, "tour", "tour.a.caption = one two three four five six seven eight nine ten {key:x.y} twelve\n"
+                                 "tour.b.caption = one two three four five six seven eight nine ten eleven twelve 13\n"
+                                 "tour.c.title = one two three four five six seven eight nine ten eleven twelve 13\n")
+    long_ones = [f.message for f in check_languages({"en": captions}, [], set()) if f.check == "caption-length"]
+    expect("caption length", len(long_ones) == 1 and long_ones[0].startswith("tour.b.caption"))
 
     # status
     en = Language("en")
