@@ -464,8 +464,14 @@ void drawActions(const View &view, State &state, const Sink &sink)
                     call(sink.hear);
                 }
                 ImGui::SetItemTooltip("%s", ui::tr("card.hear_it.tip"));
-                ImGui::SameLine();
-                ImGui::TextDisabled("%s", ui::fill("card.voice.computer_note", {{"voice", view.voiceLabel}}).c_str());
+                // Which voice speaks, when the owner knows (the tour's
+                // pretend card has none to name).
+                if (!view.voiceLabel.empty())
+                {
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("%s",
+                                        ui::fill("card.voice.computer_note", {{"voice", view.voiceLabel}}).c_str());
+                }
             }
             else
             {

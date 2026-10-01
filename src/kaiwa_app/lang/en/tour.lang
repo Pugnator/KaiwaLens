@@ -37,3 +37,19 @@ tour.skip = Skip  {shortcut}
 tour.leave = Leave  {shortcut}
 # The caption window's title; Windows may show it to assistive tools.
 tour.window_title = KaiwaLens tour
+
+# == The tour on a pretend screen (spec 031) ==
+# Captions are the bare fact of what to do, twelve words at most. Shortcuts
+# are never written here: {key:hotkeys.capture} is the learner's own.
+tour.reading.welcome.caption = KaiwaLens shows what the Japanese on your screen means.
+tour.reading.shortcut.caption = Press {key:hotkeys.capture}.
+tour.reading.draw.caption = Drag a box around the Japanese.
+tour.reading.words.caption = Point at a word.
+tour.reading.card.caption = Its card: reading, meaning, kanji and examples.
+tour.reading.done.caption = That is all: {key:hotkeys.capture}, a box, a word.
+tour.window.next = Next
+tour.window.show_again = Show again
+tour.window.skip = Skip
+tour.window.leave = Leave
+tour.window.too_small = Make the window larger to see the tour.
+tour.screen.nothing_found = No Japanese in that box.

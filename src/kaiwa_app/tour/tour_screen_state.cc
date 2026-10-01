@@ -36,6 +36,10 @@ PretendScreen PretendScreen::fromScene(std::string_view scene, bool learnerDark)
         return screen;
     }
     screen.scene = Scene::Page;
+    if (scene == "page.armed")
+    {
+        screen.captureArmed = true;
+    }
     if (scene == "page.popups")
     {
         screen.popupsShown = true;

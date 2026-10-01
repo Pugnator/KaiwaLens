@@ -43,6 +43,7 @@
 #endif
 
 #include "app_fonts.hh"
+#include "tour/tour_window.hh"
 #include "metrics/profiler.hh"
 #include "tray.hh"
 #include "menu_window.hh"
@@ -202,9 +203,14 @@ void handlePlatformEvent(const Kaiwa::Platform::Event &event)
         }
         else if (command->command == "activate")
         {
-            // Started again while running: the menu, where there is no tray
+            // Started again while running: the tour forward, when it is open
+            // (spec 031 FR-024); otherwise the menu, where there is no tray
             // to find it in.
-            if (Tray::state() != ServiceState::Ready)
+            if (Tour::Window::open())
+            {
+                Tour::Window::bringForward();
+            }
+            else if (Tray::state() != ServiceState::Ready)
             {
                 KaiwaMenu::open(true);
             }
@@ -855,6 +861,19 @@ static int runKaiwaLens(int argc, char **argv)
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Menu)
         {
             KaiwaMenu::draw();
+        }
+
+        // The tour holds the main window while it is open (spec 031 TD-1).
+        // Any other screen asked for in the meantime - Settings or the
+        // dictionary from the tray, What's New - leaves it first, its place
+        // kept, and then opens (FR-024). Its own Leave has closed it already.
+        if (Tour::Window::open() && kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Tour)
+        {
+            Tour::Window::leave("other_screen");
+        }
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Tour)
+        {
+            Tour::Window::draw();
         }
 
         // Always render update prompt overlay (mode-independent)

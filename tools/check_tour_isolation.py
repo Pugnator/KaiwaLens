@@ -71,6 +71,12 @@ FORBIDDEN = [
     (r"(^|/)ocr_popups\.hh$", "the live popups (draw with popup_draw.hh)"),
 ]
 
+# One include a file may make although its header is forbidden, with why.
+ALLOWED = {
+    ("src/kaiwa_app/tour/tour_keys.cc", "kaiwa/platform/hotkeys.hh"):
+        "parseCombo only: it reads the binding's text and registers nothing",
+}
+
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 SOURCE_EXT = {".cc", ".hh", ".h", ".cpp", ".hpp", ".inc"}
 
@@ -82,6 +88,8 @@ def findings_in(text: str, name: str) -> list[str]:
         if not m:
             continue
         path = m.group(1)
+        if (name, path) in ALLOWED:
+            continue
         for pattern, reason in FORBIDDEN:
             if re.search(pattern, path):
                 found.append(f"{name}:{number}: includes {path} - {reason}")

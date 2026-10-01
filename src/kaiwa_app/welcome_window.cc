@@ -7,6 +7,7 @@
 /// (FR-019). What remains is What's New, and `showTour`, which every "Show
 /// me around" button calls and which now opens the focus tour.
 
+#include "tour/tour_window.hh"
 #include "welcome_window.hh"
 
 #include "focus_tour.hh"
@@ -210,15 +211,14 @@ bool active()
 
 void showTour()
 {
-    // From What's New or Settings. The panel it was opened from closes: the
-    // tour dims the screen around what it points at, and a full-screen
-    // panel left open underneath would be all it could point at.
+    // From What's New or Settings: the tour on its pretend screen (spec 031
+    // T025; spec 023's live tour is no longer reached from here). The panel
+    // it was opened from closes; the tour takes the main window.
     if (g_state.screen != Screen::Hidden)
     {
         closeAndHide();
     }
-    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-    FocusTour::start(Tour::ChapterId::Reading);
+    Tour::Window::start(Tour::ChapterId::Reading);
 }
 
 void showWhatsNew()

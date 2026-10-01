@@ -189,6 +189,8 @@ set(TESTCASE_UI
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_mock.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_timeline.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_screen.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_keys.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_tour_views.cc
     # Spec 024, interface languages: the file format, plural rules, the
     # gate, and the lookup itself, against small languages built in the
     # tests and against the files actually compiled in.
@@ -202,6 +204,8 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_mock.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_timeline.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_screen_state.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_keys.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_views.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/release_notes.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/kaiwa_snippet.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc
@@ -333,6 +337,7 @@ target_include_directories(KaiwaCPP_tests SYSTEM PUBLIC
     ${CMAKE_SOURCE_DIR}/externals/curl/include  # For vendored libcurl
     ${CMAKE_SOURCE_DIR}/externals/picosha2  # SHA256 for model updater tests
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/readerwriterqueue  # kaiwa_snippet.hh's queue
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/imgui  # tour_keys.hh: ImGui's key constants only, nothing linked
 )
 kaiwa_strict_warnings(KaiwaCPP_tests)
 

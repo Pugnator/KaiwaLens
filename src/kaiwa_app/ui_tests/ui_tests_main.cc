@@ -17,6 +17,8 @@
  * under $2M turnover; see src/kaiwa_app/imgui_test_engine/LICENSE.txt.
  */
 
+#include "tour/tour_keys.hh"
+#include "tour/tour_window.hh"
 #include "imgui.h"
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
@@ -493,7 +495,9 @@ void registerTests(ImGuiTestEngine *engine)
         const std::string savedReading = settings.getString("tour.reading", "not_started");
         settings.setString("tour.reading", "not_started");
 
-        KaiwaUI::Welcome::showTour(); // what every "Show me around" does
+        // Show me around opens spec 031's tour now; the live tour is started
+        // directly until T041 removes it and this test with it.
+        FocusTour::start(Tour::ChapterId::Reading);
         ctx->Yield(4);
         IM_CHECK(FocusTour::running());
 
@@ -539,6 +543,261 @@ void registerTests(ImGuiTestEngine *engine)
         settings.setString("tour.reading", savedReading);
         settings.save();
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    /* ── The tour on a pretend screen (spec 031) ─────────────────────
+     *
+     * Every step done here the way a learner does it: the learner's own
+     * shortcut pressed, a box dragged over the pretend page, the pointer
+     * moved onto a pretend popup. Nothing is captured, looked up or
+     * registered; the record and the progress are what is checked.
+     *
+     * The tests save and restore tour.reading; the host never saves the
+     * settings file. The record is appended to the real tour_record.txt, as
+     * the live tour's test did, and read back from its end.
+     */
+    static const auto tourRecordTail = [](std::size_t lines)
+    {
+        const auto path = std::filesystem::path(Settings::getUserDatabasePath()).parent_path() / "tour_record.txt";
+        std::ifstream in(path, std::ios::binary);
+        std::vector<std::string> all;
+        for (std::string line; std::getline(in, line);)
+        {
+            all.push_back(line);
+        }
+        if (all.size() > lines)
+        {
+            all.erase(all.begin(), all.end() - static_cast<std::ptrdiff_t>(lines));
+        }
+        return all;
+    };
+    static const auto recordSays = [](const std::string &line, const std::string &step, const std::string &outcome)
+    {
+        const auto record = Tour::parseRecord(line);
+        return record && record->step == step && Tour::outcomeName(record->outcome) == outcome;
+    };
+    static const auto pressCapture = [](ImGuiTestContext *ctx)
+    {
+        const ImGuiKeyChord chord =
+            Tour::chordOf(Settings::SettingsManager::get().getString("hotkeys.capture", "Ctrl+Alt+X"),
+                          ImGui::GetIO().ConfigMacOSXBehaviors);
+        ctx->KeyPress(chord);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_tour_window_opens_and_leaves");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string saved = settings.getString("tour.reading", "not_started");
+        settings.setString("tour.reading", "not_started");
+
+        Tour::Window::start(Tour::ChapterId::Reading);
+        ctx->Yield(4);
+        IM_CHECK(Tour::Window::open());
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Tour);
+        Tour::Window::Snapshot shot = Tour::Window::snapshot();
+        IM_CHECK(shot.canvasShown);
+        IM_CHECK(shot.step == "reading.welcome");
+        IM_CHECK(shot.stepCount == 6);
+        // SC-004: open within a second of being asked.
+        IM_CHECK(shot.openedMs.has_value() && *shot.openedMs < 1000.0);
+        IM_CHECK(ctx->ItemInfo("**/##tour_canvas", ImGuiTestOpFlags_NoError).ID != 0);
+        IM_CHECK(ctx->ItemInfo("**/###tour.window.leave", ImGuiTestOpFlags_NoError).ID != 0);
+
+        // The language and the theme change under it: it follows at once.
+        const std::string before(KaiwaUI::Text::currentCode());
+        const std::string other = before == "ru" ? "en" : "ru";
+        IM_CHECK_NO_RET(KaiwaUI::Text::setLanguage(other));
+        ctx->Yield(2);
+        const std::string next = ctx->ItemInfo("**/###tour.window.next").DebugLabel;
+        IM_CHECK(next.rfind(KaiwaUI::Text::tr("tour.window.next"), 0) == 0);
+        KaiwaUI::Text::setLanguage(before);
+        const KaiwaThemeMode theme = kaiwaThemeMode();
+        kaiwaSetPalette(theme == KaiwaThemeMode::Dark ? KaiwaThemeMode::Light : KaiwaThemeMode::Dark);
+        ctx->Yield(2);
+        IM_CHECK(Tour::Window::snapshot().canvasShown);
+        kaiwaSetPalette(theme);
+        ctx->Yield(1);
+
+        // Escape leaves, the place kept.
+        ctx->KeyPress(ImGuiKey_Escape);
+        ctx->Yield(2);
+        IM_CHECK(!Tour::Window::open());
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle);
+        IM_CHECK(settings.getString("tour.reading", "") == "in_progress:0");
+
+        settings.setString("tour.reading", saved);
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_reading_chapter_is_done_by_the_learner");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string saved = settings.getString("tour.reading", "not_started");
+        const std::string savedCapture = settings.getString("hotkeys.capture", "Ctrl+Alt+X");
+        settings.setString("tour.reading", "not_started");
+
+        Tour::Window::start(Tour::ChapterId::Reading);
+        ctx->Yield(4);
+        g_captureName = "tour_reading_welcome"; // for a person to look at
+        ctx->Yield(2);
+        ctx->ItemClick("**/###tour.window.next");
+        ctx->Yield(2);
+        IM_CHECK(Tour::Window::snapshot().step == "reading.shortcut");
+        ctx->SleepNoSkip(1.2f, 0.1f);                 // the demonstration holds the shortcut
+        g_captureName = "tour_reading_shortcut_demo"; // for a person to look at
+        ctx->Yield(2);
+
+        // A rebinding before the step is acted on: the step checks the new one.
+        settings.setString("hotkeys.capture", "Ctrl+Shift+J");
+        ctx->Yield(1);
+        pressCapture(ctx);
+        ctx->Yield(2);
+        Tour::Window::Snapshot shot = Tour::Window::snapshot();
+        IM_CHECK(shot.step == "reading.draw");
+        IM_CHECK(shot.captureArmed);
+        settings.setString("hotkeys.capture", savedCapture);
+        g_captureName = "tour_reading_draw"; // for a person to look at
+        ctx->Yield(2);
+
+        // A box over the pretend page's first line.
+        ctx->Yield(2);
+        shot = Tour::Window::snapshot();
+        ctx->MouseMoveToPos(ImVec2(shot.lineMinX - 20.0f, shot.lineMinY - 14.0f));
+        ctx->MouseDown(ImGuiMouseButton_Left);
+        ctx->MouseMoveToPos(ImVec2(shot.lineMaxX + 20.0f, shot.lineMaxY + 14.0f));
+        ctx->MouseUp(ImGuiMouseButton_Left);
+        ctx->Yield(2);
+        shot = Tour::Window::snapshot();
+        IM_CHECK(shot.step == "reading.words");
+        IM_CHECK(shot.popupsShown);
+        g_captureName = "tour_reading_words"; // for a person to look at
+        ctx->Yield(2);
+
+        // Onto a word of the popup: its card opens.
+        ctx->MouseMoveToPos(ImVec2(shot.wordX - 4.0f, shot.wordY));
+        ctx->MouseMoveToPos(ImVec2(shot.wordX, shot.wordY));
+        ctx->Yield(3);
+        shot = Tour::Window::snapshot();
+        IM_CHECK(shot.step == "reading.card");
+        IM_CHECK(shot.cardOpen);
+        g_captureName = "tour_reading_card"; // for a person to look at
+        ctx->Yield(2);
+
+        ctx->ItemClick("**/###tour.window.next");
+        ctx->Yield(2);
+        IM_CHECK(Tour::Window::snapshot().step == "reading.done");
+        ctx->ItemClick("**/###tour.window.next");
+        ctx->Yield(2);
+        IM_CHECK(!Tour::Window::open());
+        IM_CHECK(settings.getString("tour.reading", "") == "done");
+
+        // One line per step, each saying what the learner did there.
+        const auto lines = tourRecordTail(6);
+        IM_CHECK(lines.size() == 6);
+        if (lines.size() == 6)
+        {
+            IM_CHECK(recordSays(lines[0], "reading.welcome", "completed_next"));
+            IM_CHECK(recordSays(lines[1], "reading.shortcut", "completed"));
+            IM_CHECK(recordSays(lines[2], "reading.draw", "completed"));
+            IM_CHECK(recordSays(lines[3], "reading.words", "completed"));
+            IM_CHECK(recordSays(lines[4], "reading.card", "completed_next"));
+            IM_CHECK(recordSays(lines[5], "reading.done", "completed_next"));
+        }
+
+        settings.setString("tour.reading", saved);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "a_step_can_be_interrupted_replayed_skipped_and_left");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string saved = settings.getString("tour.reading", "not_started");
+        settings.setString("tour.reading", "not_started");
+
+        Tour::Window::start(Tour::ChapterId::Reading);
+        ctx->Yield(4);
+        ctx->ItemClick("**/###tour.window.next");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().demoPlaying);
+        ctx->ItemClick("**/###tour.window.show_again");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().demoPlaying);
+        pressCapture(ctx); // during the demonstration: it stops, and counts
+        ctx->Yield(2);
+        IM_CHECK(Tour::Window::snapshot().step == "reading.draw");
+        ctx->ItemClick("**/###tour.window.skip");
+        ctx->Yield(2);
+        IM_CHECK(Tour::Window::snapshot().step == "reading.words");
+        ctx->ItemClick("**/###tour.window.leave");
+        ctx->Yield(2);
+        IM_CHECK(!Tour::Window::open());
+        IM_CHECK(settings.getString("tour.reading", "") == "in_progress:3");
+
+        const auto lines = tourRecordTail(3);
+        IM_CHECK(lines.size() == 3);
+        if (lines.size() == 3)
+        {
+            const auto shortcut = Tour::parseRecord(lines[0]);
+            IM_CHECK(shortcut && shortcut->step == "reading.shortcut");
+            IM_CHECK(shortcut && shortcut->demo == Tour::DemoSeen::Interrupted);
+            IM_CHECK(shortcut && shortcut->replays == 1);
+            const auto draw = Tour::parseRecord(lines[1]);
+            IM_CHECK(draw && draw->outcome == Tour::Outcome::Skipped);
+            const auto words = Tour::parseRecord(lines[2]);
+            IM_CHECK(words && words->outcome == Tour::Outcome::Left);
+        }
+
+        settings.setString("tour.reading", saved);
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "a_global_shortcut_acts_on_the_tour");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string saved = settings.getString("tour.reading", "not_started");
+        settings.setString("tour.reading", "in_progress:1");
+        Tour::Window::start(Tour::ChapterId::Reading);
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().step == "reading.shortcut");
+        // As the system delivers it, through the one dispatch (FR-011).
+        onHotkeyPressed(HOTKEY_CAPTURE_SCREEN);
+        ctx->Yield(2);
+        IM_CHECK(Tour::Window::snapshot().step == "reading.draw");
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Tour); // no real capture behind it
+        Tour::Window::leave();
+        ctx->Yield(2);
+        settings.setString("tour.reading", saved);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "opening_settings_leaves_the_tour");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string saved = settings.getString("tour.reading", "not_started");
+        settings.setString("tour.reading", "in_progress:1");
+        Tour::Window::start(Tour::ChapterId::Reading);
+        ctx->Yield(3);
+        // A second start brings it forward and keeps it.
+        Tour::Window::bringForward();
+        ctx->Yield(1);
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Tour);
+        // The tray's Settings, while the tour is open (FR-024).
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(3);
+        IM_CHECK(!Tour::Window::open());
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Settings);
+        IM_CHECK(settings.getString("tour.reading", "") == "in_progress:1");
+        const auto lines = tourRecordTail(1);
+        const auto left = lines.empty() ? std::nullopt : Tour::parseRecord(lines.back());
+        IM_CHECK(left && left->outcome == Tour::Outcome::Left && left->reason == "other_screen");
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        settings.setString("tour.reading", saved);
         ctx->Yield(2);
     };
 
@@ -2309,9 +2568,18 @@ int main(int argc, char **argv)
         {
             KaiwaMenu::draw();
         }
+        else if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Tour)
+        {
+            Tour::Window::draw();
+        }
         else
         {
             restHost(); // Idle, and the modes with nothing to draw here
+        }
+        // As kaiwa_app's loop: another screen leaves the tour (FR-024).
+        if (Tour::Window::open() && kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Tour)
+        {
+            Tour::Window::leave("other_screen");
         }
         // Mode-independent in the real shell too; drawn after the rest so
         // the prompt sits over it exactly as it does in kaiwa_app.
@@ -2346,7 +2614,7 @@ int main(int argc, char **argv)
         if (mode != KaiwaMode::Lookup && mode != KaiwaMode::OCR_result && mode != KaiwaMode::Watch &&
             mode != KaiwaMode::Welcome && mode != KaiwaMode::Settings && mode != KaiwaMode::Dictionary &&
             mode != KaiwaMode::GrammarAnalysis && mode != KaiwaMode::AnkiDeckBrowser && mode != KaiwaMode::FirstRun &&
-            mode != KaiwaMode::Menu && mode != KaiwaMode::Idle)
+            mode != KaiwaMode::Menu && mode != KaiwaMode::Tour && mode != KaiwaMode::Idle)
         {
             kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         }

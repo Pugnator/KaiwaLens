@@ -169,6 +169,12 @@ set(CPPSRC
   tour/tour_mock.cc
   tour/tour_timeline.cc
   tour/tour_screen_state.cc
+  tour/tour_keys.cc
+  tour/tour_views.cc
+  tour/tour_chapters.cc
+  tour/tour_demos.cc
+  tour/tour_screen.cc
+  tour/tour_window.cc
   # The tour's dim and caption, the practice page and the capture toast:
   # ImGui windows of their own on every system (spec 026 T079-T081, R9).
   host_window.cc
@@ -328,6 +334,12 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   tour/tour_mock.cc
   tour/tour_timeline.cc
   tour/tour_screen_state.cc
+  tour/tour_keys.cc
+  tour/tour_views.cc
+  tour/tour_chapters.cc
+  tour/tour_demos.cc
+  tour/tour_screen.cc
+  tour/tour_window.cc
   # The interface text, so every screen runs in any language (spec 024).
   lang_table.cc
   ui_text.cc

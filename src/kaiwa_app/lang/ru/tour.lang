@@ -54,3 +54,29 @@ tour.skip = Пропустить  {shortcut}
 tour.leave = Выйти  {shortcut}
 # en: KaiwaLens tour
 tour.window_title = Экскурсия по KaiwaLens
+
+# == The tour on a pretend screen (spec 031) ==
+# en: KaiwaLens shows what the Japanese on your screen means.
+tour.reading.welcome.caption = KaiwaLens показывает, что значит японский текст на экране.
+# en: Press {key:hotkeys.capture}.
+tour.reading.shortcut.caption = Нажмите {key:hotkeys.capture}.
+# en: Drag a box around the Japanese.
+tour.reading.draw.caption = Обведите японский текст рамкой.
+# en: Point at a word.
+tour.reading.words.caption = Наведите указатель на слово.
+# en: Its card: reading, meaning, kanji and examples.
+tour.reading.card.caption = Карточка слова: чтение, значение, иероглифы и примеры.
+# en: That is all: {key:hotkeys.capture}, a box, a word.
+tour.reading.done.caption = Вот и всё: {key:hotkeys.capture}, рамка, слово.
+# en: Next
+tour.window.next = Дальше
+# en: Show again
+tour.window.show_again = Показать ещё раз
+# en: Skip
+tour.window.skip = Пропустить
+# en: Leave
+tour.window.leave = Выйти
+# en: Make the window larger to see the tour.
+tour.window.too_small = Увеличьте окно, чтобы увидеть экскурсию.
+# en: No Japanese in that box.
+tour.screen.nothing_found = В рамке нет японского текста.

@@ -1,3 +1,4 @@
+#include "tour/tour_window.hh"
 #include "kaiwa_app.hh"
 #include "ui_text.hh"
 #include "logger/log.hpp"
@@ -222,6 +223,14 @@ void startHotkeys()
 void onHotkeyPressed(int id)
 {
     RECORD_CALL();
+    // While the tour is open the learner's capture and Watch shortcuts act
+    // on its pretend screen: no real capture starts behind it (spec 031
+    // FR-011).
+    if (Tour::Window::open() && (id == HOTKEY_CAPTURE_SCREEN || id == HOTKEY_WATCH))
+    {
+        Tour::Window::onShortcut(id);
+        return;
+    }
     switch (id)
     {
     case HOTKEY_CAPTURE_SCREEN:

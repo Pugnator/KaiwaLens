@@ -129,6 +129,11 @@ ui:
   word_lookup:
     width: 680
     height: 560
+  # The tour's window (spec 031), in logical pixels; remembered when the
+  # learner resizes it.
+  tour:
+    width: 960
+    height: 640
 
 # The reading strip (spec 022): Watch mode's one-line presentation.
 strip:
