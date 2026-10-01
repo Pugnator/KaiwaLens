@@ -201,7 +201,7 @@ void drawPitchTooltip(const std::vector<std::string> &morae, const std::vector<N
  *  drawing a wrong contour teaches something false (pitch_accent.hh's own
  *  rule).
  */
-bool drawPitchReading(const std::string &kana, const std::vector<int> &accents)
+bool drawPitchReading(const std::string &kana, const std::vector<int> &accents, bool explain)
 {
     const auto morae = Nihongo::getKanaMorae(kana);
     const auto pitches = Nihongo::getMoraPitches(accents.front(), morae.size());
@@ -263,6 +263,12 @@ bool drawPitchReading(const std::string &kana, const std::vector<int> &accents)
     const bool hovered = ImGui::IsItemHovered();
     if (hovered)
     {
+        drawPitchTooltip(morae, pitches, accents);
+    }
+    else if (explain)
+    {
+        // Under the line, where a hover's would open near the pointer.
+        ImGui::SetNextWindowPos(ImVec2(ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y + 4.0f));
         drawPitchTooltip(morae, pitches, accents);
     }
     return hovered;

@@ -218,6 +218,10 @@ TEST(TourScript, EveryDemonstrationExists)
     geometry.known = true;
     geometry.textLines.push_back({{100.0f, 100.0f}, {400.0f, 140.0f}});
     geometry.words.push_back({"nihon", {{100.0f, 100.0f}, {160.0f, 140.0f}}});
+    for (const char *part : {"pitch", "tab.word", "tab.kanji", "tab.examples", "hear", "strokes.0"})
+    {
+        geometry.parts[part] = {{800.0f, 200.0f}, {900.0f, 230.0f}};
+    }
     for (const auto &chapter : pretendScript())
     {
         for (const auto &step : chapter.steps)

@@ -196,6 +196,9 @@ void showStep()
         s.screen.cardWord = learnersWord;
     }
     s.draw = ScreenDrawState{};
+    // The last frame's geometry is the last scene's: the demonstration waits
+    // for this one to be drawn.
+    s.geometry = SceneGeometry{};
     s.demo.reset();
     s.demoPending = !step->demo.empty();
     s.demoDone = step->demo.empty();
@@ -742,6 +745,12 @@ Snapshot snapshot()
         out.wordX = word.x;
         out.wordY = word.y;
     }
+    for (const auto &[name, rect] : s.geometry.parts)
+    {
+        const ImVec2 centre = s.canvas.toScreen(rect.centre());
+        out.parts[name] = {centre.x, centre.y};
+    }
+    out.cardPage = static_cast<int>(s.screen.cardPage);
     return out;
 }
 

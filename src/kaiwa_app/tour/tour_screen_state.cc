@@ -44,8 +44,19 @@ PretendScreen PretendScreen::fromScene(std::string_view scene, bool learnerDark)
     {
         screen.popupsShown = true;
     }
-    if (const std::string_view word = after(scene, "page.card:"); !word.empty())
+    if (std::string_view word = after(scene, "page.card:"); !word.empty())
     {
+        // page.card:<word>, or page.card:<word>.kanji / .examples for a
+        // chapter step that starts on that page.
+        const std::size_t dot = word.find('.');
+        if (dot != std::string_view::npos)
+        {
+            const std::string_view page = word.substr(dot + 1);
+            screen.cardPage = page == "kanji"      ? CardPage::Kanji
+                              : page == "examples" ? CardPage::Examples
+                                                   : CardPage::Word;
+            word = word.substr(0, dot);
+        }
         screen.popupsShown = true;
         screen.cardWord = std::string(word);
     }

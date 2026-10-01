@@ -29,9 +29,10 @@ void drawPitchTooltip(const std::vector<std::string> &morae, const std::vector<N
                       const std::vector<int> &accents);
 
 /// @p kana with the contour of the first of @p accents, its number and its
-/// shape's name, and the explanation on hover. Draws nothing when the
-/// contour cannot describe this reading.
+/// shape's name, and the explanation on hover - or, with @p explain, beside
+/// the line without one (the tour's demonstration points with a pretend
+/// pointer). Draws nothing when the contour cannot describe this reading.
 /// @return whether the pointer is over it this frame.
-bool drawPitchReading(const std::string &kana, const std::vector<int> &accents);
+bool drawPitchReading(const std::string &kana, const std::vector<int> &accents, bool explain = false);
 
 } // namespace KaiwaUI::Card

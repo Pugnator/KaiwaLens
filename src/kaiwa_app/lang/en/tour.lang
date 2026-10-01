@@ -6,6 +6,7 @@
 # shortcut the learner actually has.
 
 tour.chapter.reading = Reading on screen
+tour.chapter.card = The word card
 tour.step_of = Step {index} of {count}
 # The window's title while the tour has it.
 tour.window_title = KaiwaLens tour
@@ -16,6 +17,13 @@ tour.reading.draw.caption = Drag a box around the Japanese.
 tour.reading.words.caption = Point at a word.
 tour.reading.card.caption = Its card: reading, meaning, kanji and examples.
 tour.reading.done.caption = That is all: {key:hotkeys.capture}, a box, a word.
+tour.card.meanings.caption = The word, how it is read, and what it means.
+tour.card.pitch.caption = The line over the reading is its pitch. Point at it.
+tour.card.kanji.caption = Open Kanji.
+tour.card.strokes.caption = Point at a diagram to see its strokes large.
+tour.card.examples.caption = Open Examples.
+tour.card.hear.caption = Click Hear it to hear the word.
+tour.card.size.caption = The card keeps the size and place you give it.
 tour.window.next = Next
 tour.window.show_again = Show again
 tour.window.skip = Skip

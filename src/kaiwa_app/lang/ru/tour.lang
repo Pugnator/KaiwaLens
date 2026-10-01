@@ -4,6 +4,8 @@
 
 # en: Reading on screen
 tour.chapter.reading = Чтение с экрана
+# en: The word card
+tour.chapter.card = Карточка слова
 # en: Step {index} of {count}
 tour.step_of = Шаг {index} из {count}
 # en: KaiwaLens tour
@@ -21,6 +23,20 @@ tour.reading.words.caption = Наведите указатель на слово
 tour.reading.card.caption = Карточка слова: чтение, значение, иероглифы и примеры.
 # en: That is all: {key:hotkeys.capture}, a box, a word.
 tour.reading.done.caption = Вот и всё: {key:hotkeys.capture}, рамка, слово.
+# en: The word, how it is read, and what it means.
+tour.card.meanings.caption = Слово, его чтение и значение.
+# en: The line over the reading is its pitch. Point at it.
+tour.card.pitch.caption = Линия над чтением — высота тона. Наведите на неё указатель.
+# en: Open Kanji.
+tour.card.kanji.caption = Откройте «Иероглифы».
+# en: Point at a diagram to see its strokes large.
+tour.card.strokes.caption = Наведите на схему, чтобы увидеть черты крупно.
+# en: Open Examples.
+tour.card.examples.caption = Откройте «Примеры».
+# en: Click Hear it to hear the word.
+tour.card.hear.caption = Нажмите «Послушать», чтобы услышать слово.
+# en: The card keeps the size and place you give it.
+tour.card.size.caption = Карточка запоминает свой размер и место.
 # en: Next
 tour.window.next = Дальше
 # en: Show again

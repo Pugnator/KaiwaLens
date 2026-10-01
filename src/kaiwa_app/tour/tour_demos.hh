@@ -13,6 +13,7 @@
 
 #include "tour/tour_timeline.hh"
 
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,6 +57,9 @@ struct SceneGeometry
         CanvasRect at;
     };
     std::vector<Spot> words;
+    /// The pretend card's parts as its drawing reported them ("pitch",
+    /// "tab.kanji", "hear", "strokes.0"; card_body's Sink::placed).
+    std::map<std::string, CanvasRect> parts;
     /// Where the pointer rests, away from everything.
     CanvasPoint rest{kCanvasWidth * 0.5f, kCanvasHeight * 0.92f};
 };

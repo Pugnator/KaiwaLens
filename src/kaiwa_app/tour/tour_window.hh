@@ -14,8 +14,10 @@
 
 #include "tour_model.hh"
 
+#include <map>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace Tour::Window
 {
@@ -69,6 +71,11 @@ struct Snapshot
     /// to draw over and point at.
     float lineMinX = 0, lineMinY = 0, lineMaxX = 0, lineMaxY = 0;
     float wordX = 0, wordY = 0;
+    /// The pretend card's parts ("pitch", "tab.kanji", "strokes.0", "hear"):
+    /// their centres in screen pixels.
+    std::map<std::string, std::pair<float, float>> parts;
+    /// The pretend card's page: 0 word, 1 kanji, 2 examples.
+    int cardPage = 0;
 };
 Snapshot snapshot();
 

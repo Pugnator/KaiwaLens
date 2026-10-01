@@ -643,6 +643,68 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_card_chapter_is_done_by_the_learner");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string saved = settings.getString("tour.card", "not_started");
+        settings.setString("tour.card", "not_started");
+        const auto pointAt = [ctx](const char *part)
+        {
+            const auto parts = Tour::Window::snapshot().parts;
+            const auto it = parts.find(part);
+            IM_CHECK_RETV(it != parts.end(), false);
+            ctx->MouseMoveToPos(ImVec2(it->second.first - 3.0f, it->second.second));
+            ctx->MouseMoveToPos(ImVec2(it->second.first, it->second.second));
+            return true;
+        };
+
+        Tour::Window::start(Tour::ChapterId::Card);
+        ctx->Yield(4);
+        IM_CHECK(Tour::Window::snapshot().step == "card.meanings");
+        IM_CHECK(Tour::Window::snapshot().cardOpen);
+        g_captureName = "tour_card_meanings";
+        ctx->Yield(2);
+        ctx->ItemClick("**/###tour.window.next");
+        ctx->Yield(3);
+
+        // The pitch line: pointing at it explains it.
+        IM_CHECK(Tour::Window::snapshot().step == "card.pitch");
+        pointAt("pitch");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().step == "card.kanji");
+
+        // The kanji page, then a stroke diagram, enlarged.
+        ctx->ItemClick("**/###card.tab.kanji");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().step == "card.strokes");
+        IM_CHECK(Tour::Window::snapshot().cardPage == 1);
+        ctx->SleepNoSkip(2.2f, 0.1f);        // the demonstration enlarges the first diagram
+        g_captureName = "tour_card_strokes"; // the stroke drawings, for the owner to look at (T005)
+        ctx->Yield(2);
+        pointAt("strokes.0");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().step == "card.examples");
+
+        ctx->ItemClick("**/###card.tab.examples");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().step == "card.hear");
+        IM_CHECK(Tour::Window::snapshot().cardPage == 0); // the hear step starts on the word page
+
+        // Hear it: no sound (FR-002); the button says it speaks.
+        ctx->ItemClick("**/###card.hear_it");
+        ctx->Yield(3);
+        IM_CHECK(Tour::Window::snapshot().step == "card.size");
+        ctx->ItemClick("**/###tour.window.next");
+        ctx->Yield(2);
+        IM_CHECK(!Tour::Window::open());
+        IM_CHECK(settings.getString("tour.card", "") == "done");
+
+        settings.setString("tour.card", saved);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_tour", "a_step_can_be_interrupted_replayed_skipped_and_left");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

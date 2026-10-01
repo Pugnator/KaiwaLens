@@ -77,7 +77,7 @@ struct PretendScreen
     bool pretendDark = false;
 
     /// A step's starting screen, from its `scene` (`page`, `page.armed`,
-    /// `page.card:nihon`, `page.popups`, `video`, `video.following`, `desktop`,
+    /// `page.card:nihon`, `page.card:nihon.kanji`, `page.popups`, `video`, `video.following`, `desktop`,
     /// `desktop.settings`). An unknown scene is the page.
     static PretendScreen fromScene(std::string_view scene, bool learnerDark);
 

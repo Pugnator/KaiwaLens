@@ -50,11 +50,29 @@ Chapter reading()
     chapter.steps.push_back(show("reading.done", "tour.reading.done.caption", "page"));
     return chapter;
 }
+Chapter card()
+{
+    Chapter chapter{ChapterId::Card, "tour.chapter.card", false, {}};
+    chapter.steps.push_back(show("card.meanings", "tour.card.meanings.caption", "page.card:nihon"));
+    chapter.steps.push_back(
+        act("card.pitch", "tour.card.pitch.caption", Event::PitchPointed, {}, "card.pitch", "page.card:nihon"));
+    chapter.steps.push_back(
+        act("card.kanji", "tour.card.kanji.caption", Event::KanjiPageOpened, {}, "card.kanji", "page.card:nihon"));
+    chapter.steps.push_back(act("card.strokes", "tour.card.strokes.caption", Event::StrokesPointed, {}, "card.strokes",
+                                "page.card:nihon.kanji"));
+    chapter.steps.push_back(act("card.examples", "tour.card.examples.caption", Event::ExamplesOpened, {},
+                                "card.examples", "page.card:nihon"));
+    // No sound: speech is a system service the tour must not need (FR-002).
+    chapter.steps.push_back(
+        act("card.hear", "tour.card.hear.caption", Event::HearItClicked, {}, "card.hear", "page.card:nihon"));
+    chapter.steps.push_back(show("card.size", "tour.card.size.caption", "page.card:nihon"));
+    return chapter;
+}
 } // namespace
 
 std::vector<Chapter> pretendScript()
 {
-    return {reading()};
+    return {reading(), card()};
 }
 
 } // namespace Tour

@@ -76,6 +76,50 @@ Timeline demoFor(std::string_view id, const SceneGeometry &geometry)
                          Keyframe::emit(demoEvent("WordPointed", first.word)), Keyframe::wait(2.2f)},
                         rest);
     }
+    // The card chapter: each one points at the part of the real card it is
+    // about, where the card's drawing said that part is.
+    const auto part = [&geometry](const char *name) -> const CanvasRect *
+    {
+        const auto it = geometry.parts.find(name);
+        return it == geometry.parts.end() ? nullptr : &it->second;
+    };
+    const auto pointAt = [&rest](const CanvasRect *target, std::string_view event, bool click)
+    {
+        if (target == nullptr)
+        {
+            return Timeline({Keyframe::wait(1.0f)}, rest);
+        }
+        std::vector<Keyframe> keys{Keyframe::move(target->centre(), 1.6f), Keyframe::wait(0.4f)};
+        if (click)
+        {
+            keys.push_back(Keyframe::press());
+            keys.push_back(Keyframe::wait(0.15f));
+            keys.push_back(Keyframe::release());
+        }
+        keys.push_back(Keyframe::emit(std::string(event)));
+        keys.push_back(Keyframe::wait(2.6f));
+        return Timeline(std::move(keys), rest);
+    };
+    if (id == "card.pitch")
+    {
+        return pointAt(part("pitch"), demoEvent("PitchPointed"), false);
+    }
+    if (id == "card.kanji")
+    {
+        return pointAt(part("tab.kanji"), demoEvent("KanjiPageOpened"), true);
+    }
+    if (id == "card.strokes")
+    {
+        return pointAt(part("strokes.0"), demoEvent("StrokesPointed"), false);
+    }
+    if (id == "card.examples")
+    {
+        return pointAt(part("tab.examples"), demoEvent("ExamplesOpened"), true);
+    }
+    if (id == "card.hear")
+    {
+        return pointAt(part("hear"), demoEvent("HearItClicked"), true);
+    }
     return Timeline({}, rest);
 }
 

@@ -22,13 +22,13 @@ namespace Tour
 namespace
 {
 // The pretend document's place on the canvas, and its text [H].
-constexpr CanvasRect kDocument{{90.0f, 80.0f}, {760.0f, 640.0f}};
+constexpr CanvasRect kDocument{{60.0f, 80.0f}, {690.0f, 640.0f}};
 constexpr float kTitleBar = 40.0f;
-constexpr CanvasPoint kFirstLine{140.0f, 190.0f};
+constexpr CanvasPoint kFirstLine{110.0f, 190.0f};
 constexpr float kLineStep = 96.0f;
 constexpr float kTextSize = 42.0f;
 // The pretend card, beside the text as the real one opens beside a capture.
-constexpr CanvasRect kCard{{790.0f, 70.0f}, {1230.0f, 730.0f}};
+constexpr CanvasRect kCard{{720.0f, 60.0f}, {1250.0f, 740.0f}};
 
 ImU32 colour(const ImVec4 &c, float alpha = 1.0f)
 {
@@ -221,7 +221,7 @@ KaiwaUI::Card::Page pageOf(CardPage page)
 
 /// The real card's body, for the mock word, in a pretend card window.
 void drawCard(const PretendScreen &screen, const Canvas &canvas, const ScreenContext &context, ScreenDrawState &state,
-              std::vector<LearnerAct> &acts)
+              SceneGeometry &geometry, std::vector<LearnerAct> &acts)
 {
     const MockSet &set = *context.set;
     const MockWord *word = set.word(*screen.cardWord);
@@ -234,9 +234,14 @@ void drawCard(const PretendScreen &screen, const Canvas &canvas, const ScreenCon
     view.speaking = screen.speaking(context.now);
 
     KaiwaUI::Card::Sink sink;
-    sink.pageOpened = [&acts](KaiwaUI::Card::Page page)
+    const std::string wordId = word->id;
+    sink.pageOpened = [&acts, wordId](KaiwaUI::Card::Page page)
     {
-        if (page == KaiwaUI::Card::Page::Kanji)
+        if (page == KaiwaUI::Card::Page::Word)
+        {
+            acts.push_back({Event::CardOpened, wordId}); // back to the word's own page
+        }
+        else if (page == KaiwaUI::Card::Page::Kanji)
         {
             acts.push_back({Event::KanjiPageOpened, {}});
         }
@@ -254,6 +259,16 @@ void drawCard(const PretendScreen &screen, const Canvas &canvas, const ScreenCon
 
     const ImVec2 min = canvas.toScreen(kCard.min);
     const ImVec2 max = canvas.toScreen(kCard.max);
+    // What a demonstration shows by pointing: the explanation, the enlarged
+    // diagram - kept inside the pretend card, as the real one is kept
+    // inside the window.
+    view.explainPitch = screen.pitchShown;
+    view.zoomKanji = screen.strokesEnlarged ? 0 : -1;
+    view.zoomWithinSet = true;
+    view.zoomWithinMin = min;
+    view.zoomWithinMax = max;
+    sink.placed = [&canvas, &geometry](const char *part, ImVec2 partMin, ImVec2 partMax)
+    { geometry.parts[part] = {canvas.toCanvas(partMin), canvas.toCanvas(partMax)}; };
     ImGui::SetCursorScreenPos(min);
     const KaiwaPalette &palette = kaiwaTheme();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, palette.ground);
@@ -355,9 +370,10 @@ std::vector<LearnerAct> drawScreen(const PretendScreen &screen, const Canvas &ca
     {
         drawPopups(canvas, context, geometry, state, acts);
     }
+    geometry.parts.clear();
     if (screen.cardWord)
     {
-        drawCard(screen, canvas, context, state, acts);
+        drawCard(screen, canvas, context, state, geometry, acts);
     }
 
     // On top of everything: the demonstration's hand and keys.

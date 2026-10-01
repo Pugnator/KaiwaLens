@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "imgui.h"
 #include "nihongo/kanji_strokes.hh"
 #include "word_card_model.hh"
 #include "word_examples.hh"
@@ -95,6 +96,15 @@ struct View
     std::string voiceLabel;
     /// Hear it is speaking now: the button says so.
     bool speaking = false;
+
+    /// For a demonstration (spec 031 T026): the pitch explanation shown
+    /// without a hover, and the kanji row @c zoomKanji enlarged without one.
+    bool explainPitch = false;
+    int zoomKanji = -1;
+    /// Where an enlarged diagram must stay; unset, the window's work area.
+    bool zoomWithinSet = false;
+    ImVec2 zoomWithinMin;
+    ImVec2 zoomWithinMax;
 };
 
 /// What the card asks its owner to do. Any may be empty.
@@ -117,6 +127,10 @@ struct Sink
     std::function<void(Page)> pageOpened;
     std::function<void()> pitchPointed;
     std::function<void()> strokesPointed;
+    /// Where a part was drawn this frame, in screen pixels: "pitch",
+    /// "tab.word", "tab.kanji", "tab.examples", "hear", "strokes.<n>" - for
+    /// a demonstration to point at.
+    std::function<void(const char *part, ImVec2 min, ImVec2 max)> placed;
 };
 
 enum class Panel

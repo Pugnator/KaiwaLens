@@ -635,6 +635,11 @@ void drawKaiwa_wordInfoWindow()
     static std::string s_actionsFor;
     static std::string s_saveMessage;
     static bool s_saved = false;
+    // Hear it says it is speaking for a moment after it is pressed [H]:
+    // the press is otherwise silent on screen until the voice starts.
+    constexpr double kSpeakingSeconds = 1.5;
+    static double s_speakingUntil = 0.0;
+    view.speaking = ImGui::GetTime() < s_speakingUntil;
     KaiwaUI::Card::Sink sink;
     if (hasWordInfo && !isLoading)
     {
@@ -681,9 +686,9 @@ void drawKaiwa_wordInfoWindow()
         sink.hear = [&word]
         {
             // The system's own synthesiser, not a recording (US5).
-            if (!word.empty())
+            if (!word.empty() && KaiwaUI::Speech::speakJapanese(word))
             {
-                KaiwaUI::Speech::speakJapanese(word);
+                s_speakingUntil = ImGui::GetTime() + kSpeakingSeconds;
             }
         };
         sink.setupVoice = []

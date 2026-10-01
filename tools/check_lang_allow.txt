@@ -33,3 +33,4 @@ card.pitch.particle_low	# names the particles が and は: Japanese the learner 
 card.pitch.source	# きょ and きよ show what a mora is: Japanese the learner is being taught
 card.pitch.source	unidic	# the accent data's attribution names its source
 main.cc	--test-fatal: a background task failed on purpose	# the error --test-fatal throws to prove the last resort; only the tester who passed the switch sees it
+card_body.cc	strokes.	# the name of a part the card reports to the tour (Sink::placed), not interface text

@@ -158,6 +158,15 @@ template <typename F, typename... Args> void call(const F &f, Args &&...args)
     }
 }
 
+/// The item just drawn is @p part.
+void place(const Sink &sink, const char *part)
+{
+    if (sink.placed)
+    {
+        sink.placed(part, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+    }
+}
+
 /// The scanned word with its grammar traced on it, and its tooltips.
 void drawHeadline(const View &view)
 {
@@ -463,6 +472,7 @@ void drawActions(const View &view, State &state, const Sink &sink)
                 {
                     call(sink.hear);
                 }
+                place(sink, "hear");
                 ImGui::SetItemTooltip("%s", ui::tr("card.hear_it.tip"));
                 // Which voice speaks, when the owner knows (the tour's
                 // pretend card has none to name).
@@ -613,7 +623,9 @@ void drawSummary(const View &view, State &state, const Sink &sink)
     // headline. Absent data simply draws nothing.
     if (!view.accents.empty() && !cardModel.dictionaryReading.empty())
     {
-        if (drawPitchReading(cardModel.dictionaryReading, view.accents))
+        const bool pointed = drawPitchReading(cardModel.dictionaryReading, view.accents, view.explainPitch);
+        place(sink, "pitch");
+        if (pointed)
         {
             call(sink.pitchPointed);
         }
@@ -732,17 +744,27 @@ void drawKanjiPage(const View &view, const Sink &sink)
     // Stroke-order diagrams (#194) plus each character's KANJIDIC facts
     // (#338) - the same rows back the headline hover tooltip.
     bool anyDrawn = false;
+    int rowIndex = -1;
     for (const auto &row : view.kanji)
     {
+        ++rowIndex;
         ImGui::PushID(static_cast<int>(row.cp));
         if (row.strokes != nullptr && KaiwaUI::drawKanjiStrokes(*row.strokes, 110.0f))
         {
-            if (ImGui::IsItemHovered())
+            const std::string part = "strokes." + std::to_string(rowIndex);
+            place(sink, part.c_str());
+            const bool hovered = ImGui::IsItemHovered();
+            if (hovered || view.zoomKanji == rowIndex)
             {
                 const ImGuiViewport *viewport = ImGui::GetMainViewport();
-                KaiwaUI::drawKanjiZoom(
-                    *row.strokes, ImGui::GetItemRectMin(), viewport->WorkPos,
-                    ImVec2(viewport->WorkPos.x + viewport->WorkSize.x, viewport->WorkPos.y + viewport->WorkSize.y));
+                const ImVec2 withinMin = view.zoomWithinSet ? view.zoomWithinMin : viewport->WorkPos;
+                const ImVec2 withinMax = view.zoomWithinSet ? view.zoomWithinMax
+                                                            : ImVec2(viewport->WorkPos.x + viewport->WorkSize.x,
+                                                                     viewport->WorkPos.y + viewport->WorkSize.y);
+                KaiwaUI::drawKanjiZoom(*row.strokes, ImGui::GetItemRectMin(), withinMin, withinMax);
+            }
+            if (hovered)
+            {
                 call(sink.strokesPointed);
             }
         }
@@ -919,17 +941,18 @@ void drawBody(const View &view, State &state, const Sink &sink)
     ImGui::SetCursorPos(ImVec2(pageOrigin.x + contentWidth + railGap, pageOrigin.y));
     ImGui::BeginGroup();
     ImGui::PushID("##card_tabs");
-    const auto tab = [&state, &sink, tabWidth](const char *key, Page page)
+    const auto tab = [&state, &sink, tabWidth](const char *key, Page page, const char *part)
     {
         if (ImGui::Selectable(ui::label(key), state.page == page, ImGuiSelectableFlags_None, ImVec2(tabWidth, 0.0f)))
         {
             state.page = page;
             call(sink.pageOpened, page);
         }
+        place(sink, part);
     };
-    tab("card.tab.word", Page::Word);
-    tab("card.tab.kanji", Page::Kanji);
-    tab("card.tab.examples", Page::Examples);
+    tab("card.tab.word", Page::Word, "tab.word");
+    tab("card.tab.kanji", Page::Kanji, "tab.kanji");
+    tab("card.tab.examples", Page::Examples, "tab.examples");
     ImGui::PopID();
     ImGui::EndGroup();
 
