@@ -43,6 +43,7 @@
 #include "jtext/vertical_font.hh"
 #include "ocr_popups.hh"
 #include "card_body.hh"
+#include "nihongo/kanji_similarity.hh"
 #include "kanji_stroke_draw.hh"
 #include "kanji_stroke_widget.hh"
 
@@ -2097,6 +2098,60 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_NO_RET(!playback(kBig).playing);
         ctx->Yield(10);
         IM_CHECK_EQ_NO_RET(playback(kBig).strokesDone, paused); //-V550 and stays where it was paused
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
+    // Spec 032 T046 (spec 011 D002-D003): under 待つ's 待 the Kanji page
+    // lists 持, which differs only in the radical; pressing it opens 持's card.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "look_alikes_open_their_card");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        showWordCardForTest("\xE5\xBE\x85\xE3\x81\xA4"); // 待つ: 待 alone is no word
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->SetRef("//###KaiwaLensWordInfo");
+        ctx->ItemClick("**/###card.tab.kanji");
+        // The pool is read on a worker the first time a card has kanji.
+        const auto start = std::chrono::steady_clock::now();
+        while (!Nihongo::LookAlikes::shared().loaded() &&
+               std::chrono::steady_clock::now() - start < std::chrono::seconds(30))
+        {
+            ctx->Yield();
+        }
+        IM_CHECK_NO_RET(Nihongo::LookAlikes::shared().loaded());
+        // The list is under the drawing and its facts, below the page's fold:
+        // a clipped item has no label for the engine to find it by.
+        ctx->Yield(2);
+        ImGuiWindow *page = ctx->WindowInfo("//###KaiwaLensWordInfo/##card_page_content").Window;
+        IM_CHECK_NO_RET(page != nullptr);
+        if (page != nullptr)
+        {
+            ctx->ScrollToBottom(page->ID);
+        }
+        const ImGuiID item = ctx->ItemInfo("**/###card.kanji.look_alike.\xE6\x8C\x81", ImGuiTestOpFlags_NoError).ID;
+        IM_CHECK_NO_RET(item != 0);
+        if (item != 0)
+        {
+            const auto before = SnippetProcessor::get().snapshot();
+            ctx->ItemClick(item);
+            bool opened = false;
+            for (int frame = 0; frame < 1800 && !opened; ++frame)
+            {
+                ctx->Yield();
+                const auto now = SnippetProcessor::get().snapshot();
+                if (now && now->ok && now != before)
+                {
+                    for (const auto &word : now->getWords())
+                    {
+                        for (const auto &kanji : word.getKanji())
+                        {
+                            opened = opened || kanji.starts_with("\xE6\x8C\x81");
+                        }
+                    }
+                }
+            }
+            IM_CHECK_NO_RET(opened);
+        }
         hideWordCardForTest();
         ctx->Yield(2);
     };

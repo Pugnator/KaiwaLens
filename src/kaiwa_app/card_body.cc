@@ -820,6 +820,80 @@ void drawPlaybackControls(StrokePlayback &p, std::size_t count)
     }
 }
 
+/// The row's look-alikes, each a small drawing with the components that
+/// tell them apart; pressing one opens its card (spec 032 T046). Nothing,
+/// not even a heading, when there are none.
+void drawLookAlikes(const KanjiRow &row, const Sink &sink)
+{
+    if (row.lookAlikes.empty())
+    {
+        return;
+    }
+    ImGui::TextDisabled("%s", ui::tr("card.kanji.look_alikes"));
+    ImGui::SetItemTooltip("%s", ui::tr("card.kanji.look_alike_tip"));
+    // [H] A drawing small enough for four or five in a row, in a cell wide
+    // enough for its label, so the drawings line up whatever the labels say.
+    constexpr float kSize = 40.0f;
+    const float cell = kSize * 1.8f;
+    const ImGuiStyle &style = ImGui::GetStyle();
+    // PushFont scales what it is given; GetFontSize() is already scaled.
+    const float labelBase = style.FontSizeBase * 0.8f;
+    const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    bool first = true;
+    for (const LookAlikeView &look : row.lookAlikes)
+    {
+        if (!first && ImGui::GetItemRectMax().x + style.ItemSpacing.x + cell <= right)
+        {
+            ImGui::SameLine();
+        }
+        first = false;
+        ImGui::BeginGroup();
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const ImVec2 drawingAt(at.x + (cell - kSize) * 0.5f, at.y);
+        ImGui::SetCursorScreenPos(drawingAt);
+        if (look.strokes == nullptr || !KaiwaUI::drawKanjiStrokes(*look.strokes, kSize, /*showOrder=*/false))
+        {
+            ImGui::PushFont(nullptr, kSize * 0.8f);
+            ImGui::TextUnformatted(look.literal.c_str());
+            ImGui::PopFont();
+        }
+        ImGui::SetCursorScreenPos(drawingAt);
+        const std::string id = "###card.kanji.look_alike." + look.literal;
+        if (ImGui::InvisibleButton(id.c_str(), ImVec2(kSize, kSize)))
+        {
+            call(sink.openWord, look.literal);
+        }
+        ImGui::SetItemTooltip("%s", look.literal.c_str());
+        // What tells them apart, the row's part first ("彳 → 扌").
+        std::string parts;
+        if (!look.onlyInRow.empty() && !look.onlyInThis.empty())
+        {
+            parts = ui::fill("card.kanji.look_alike_parts", {{"here", look.onlyInRow}, {"there", look.onlyInThis}});
+        }
+        else if (!look.onlyInThis.empty())
+        {
+            parts = ui::fill("card.kanji.look_alike_adds", {{"there", look.onlyInThis}});
+        }
+        else if (!look.onlyInRow.empty())
+        {
+            parts = ui::fill("card.kanji.look_alike_lacks", {{"here", look.onlyInRow}});
+        }
+        const float labelY = at.y + kSize + style.ItemInnerSpacing.y;
+        if (!parts.empty())
+        {
+            ImGui::PushFont(nullptr, labelBase);
+            const float width = ImGui::CalcTextSize(parts.c_str()).x;
+            ImGui::SetCursorScreenPos(ImVec2(at.x + std::max(0.0f, (cell - width) * 0.5f), labelY));
+            ImGui::TextDisabled("%s", parts.c_str());
+            ImGui::PopFont();
+        }
+        // The cell's own extent, whatever was drawn in it.
+        ImGui::SetCursorScreenPos(ImVec2(at.x, labelY + ImGui::GetTextLineHeight() * 0.8f));
+        ImGui::Dummy(ImVec2(cell, 0.0f));
+        ImGui::EndGroup();
+    }
+}
+
 void drawKanjiPage(const View &view, State &state, const Sink &sink)
 {
     // Stroke-order diagrams (#194) plus each character's KANJIDIC facts
@@ -905,6 +979,7 @@ void drawKanjiPage(const View &view, State &state, const Sink &sink)
             }
             ImGui::EndGroup();
         }
+        drawLookAlikes(row, sink);
         ImGui::Separator();
         ImGui::PopID();
     }

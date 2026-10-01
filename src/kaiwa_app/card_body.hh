@@ -38,6 +38,19 @@ enum class Page
     Examples,
 };
 
+/// A kanji easy to confuse with a row's (spec 032 US7, spec 011 D002-D003).
+struct LookAlikeView
+{
+    uint32_t cp = 0;
+    std::string literal;
+    /// The outermost component each side has alone: the row's ("彳") and
+    /// this one's ("扌"); either may be empty.
+    std::string onlyInRow;
+    std::string onlyInThis;
+    /// Its stroke paths, valid for the frame; null or empty draws the glyph.
+    const std::vector<Nihongo::KanjiStroke> *strokes = nullptr;
+};
+
 /// One character of the word with its KANJIDIC facts (#338).
 struct KanjiRow
 {
@@ -49,6 +62,9 @@ struct KanjiRow
     /// Its stroke paths, valid for the frame; null or empty draws the
     /// character large instead.
     const std::vector<Nihongo::KanjiStroke> *strokes = nullptr;
+    /// Up to eight look-alikes, most similar first; empty when it has none
+    /// or the look-alike pool is still loading.
+    std::vector<LookAlikeView> lookAlikes;
 };
 
 /// One dictionary entry, as the Word and Examples pages show it.

@@ -110,6 +110,16 @@ card.kanji.step_forward_tip = На одну черту вперёд
 card.kanji.restart = Заново
 # en: No stroke order for this character
 card.kanji.no_stroke_order = Для этого знака нет порядка черт
+# en: Looks like
+card.kanji.look_alikes = Похожие
+# en: Kanji built from the same parts. Press one to open it.
+card.kanji.look_alike_tip = Кандзи из тех же частей. Нажмите, чтобы открыть.
+# en: {here} → {there}
+card.kanji.look_alike_parts = {here} → {there}
+# en: + {there}
+card.kanji.look_alike_adds = + {there}
+# en: − {here}
+card.kanji.look_alike_lacks = − {here}
 # en: Pitch accent
 card.pitch.heading = Тональное ударение
 # en: [0]: the pitch does not fall inside the word.

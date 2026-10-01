@@ -74,6 +74,13 @@ card.kanji.step_forward_tip = One stroke on
 card.kanji.restart = Again
 # Under a character the stroke dictionary has no drawing for.
 card.kanji.no_stroke_order = No stroke order for this character
+# Kanji easy to confuse with this one (spec 032), and what tells them apart:
+# {here} is the part this kanji has, {there} the part the look-alike has.
+card.kanji.look_alikes = Looks like
+card.kanji.look_alike_tip = Kanji built from the same parts. Press one to open it.
+card.kanji.look_alike_parts = {here} → {there}
+card.kanji.look_alike_adds = + {there}
+card.kanji.look_alike_lacks = − {here}
 
 # == Pitch accent ==
 card.pitch.heading = Pitch accent

@@ -5,9 +5,11 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
 #include <fstream>
 #include <iterator>
+#include <thread>
 #include <unordered_set>
 #include "kaiwa/platform/overlay.hh"
 #include "kaiwa/platform/display.hh"
@@ -27,6 +29,7 @@
 #include "speech.hh"
 #include <nihongo/voice_setup.hh>
 #include "kanji_stroke_widget.hh"
+#include "nihongo/kanji_similarity.hh"
 #include "card_body.hh"
 #include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/constructions.hh"
@@ -684,10 +687,30 @@ void drawKaiwa_wordInfoWindow()
         }
         view.exampleWordsPending = info.exampleWordsPending();
         ensureKanjiRows(snippet, info);
+        // The look-alike pool (spec 032 T046): read from the corpus once, on
+        // a worker, the first time a card has kanji; until then no list.
+        Nihongo::LookAlikes &lookAlikes = Nihongo::LookAlikes::shared();
+        static std::atomic<bool> s_lookAlikesStarted{false};
+        const bool lookAlikesReady = lookAlikes.loaded();
+        if (!lookAlikesReady && !s_kanjiRows.empty() && !s_lookAlikesStarted.exchange(true))
+        {
+            std::thread([path = Settings::getMainDatabasePath()] { (void)Nihongo::LookAlikes::shared().load(path); })
+                .detach();
+        }
         for (const auto &row : s_kanjiRows)
         {
             view.kanji.push_back(
-                {row.cp, row.kun, row.on, row.meanings, row.strokes, &KaiwaUI::kanjiStrokesFor(row.cp)});
+                {row.cp, row.kun, row.on, row.meanings, row.strokes, &KaiwaUI::kanjiStrokesFor(row.cp), {}});
+            if (lookAlikesReady)
+            {
+                for (const auto &look : lookAlikes.find(row.cp))
+                {
+                    view.kanji.back().lookAlikes.push_back({look.codepoint, look.literal,
+                                                            look.onlyInTarget.empty() ? "" : look.onlyInTarget.front(),
+                                                            look.onlyInThis.empty() ? "" : look.onlyInThis.front(),
+                                                            &KaiwaUI::kanjiStrokesFor(look.codepoint)});
+                }
+            }
         }
     }
 
