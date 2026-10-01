@@ -31,6 +31,14 @@ on screen.
 - A captured line, the reading strip and the card's example sentences
   show a sentence in the same words, and pointing at one looks up that
   word: なる in になることがある, not 鳴子.
+- Conjugation tables are right for ある (ない), くださる (くださいます),
+  出て行く (出て行って), 分かる and かっこいい (かっこよかった).
+- 食べません is named as negative, not past; 高そう and 行かへんかった
+  are read as one word.
+- Grammar notes no longer appear on すばらしいです, そうなんだ,
+  どうでもいい or かわいそうだ, and ～かねません means "might well".
+- Half-width katakana and stretched words such as すご～い can be looked
+  up.
 
 ## 0.70.46 — More forms recognised
 
