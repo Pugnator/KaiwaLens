@@ -3,13 +3,6 @@ local vowels = require("Vowels")
 
 IchidanInflector = {}
 IchidanInflector.__index = IchidanInflector
-local irregularIchidanRi = {"也", "然り", "爾り", "在り", "有り", "侍り", "在すがり", "坐すがり",
-                            "在すかり", "坐すかり", "在そがり", "坐そがり", "在そかり",
-                            "坐そかり"}
-
--- shimo-nidan
-local irregularIchidanNu = {"死ぬ", "往ぬ", "去ぬ", "干死ぬ", "乾死ぬ"}
-
 local inflectionSuffixes = {
     accidentalForm = "ちゃう", -- Accidental.
     attemptForm = "みる", -- Attempt.
@@ -51,92 +44,61 @@ local inflectionSuffixes = {
     presentSimpleForm = "る" -- Basic form.
 }
 
+--- JMdict's parts of speech for @p word: the entries spelled so, else the
+--- entries read so. Empty without a dictionary.
+local function dictionaryPos(word)
+    local list = {}
+    if type(JmdictSearch) ~= "table" then
+        return list
+    end
+    for _, lookup in ipairs({"IDbyKanji", "IDbyReading"}) do
+        local ok, ids = pcall(JmdictSearch[lookup], word)
+        if ok and type(ids) == "table" and #ids > 0 then
+            for _, id in ipairs(ids) do
+                local okPos, posList = pcall(JmdictSearch.posByID, id)
+                if okPos and type(posList) == "table" then
+                    for _, pos in ipairs(posList) do
+                        if type(pos) == "string" then
+                            table.insert(list, pos)
+                        end
+                    end
+                end
+            end
+            return list
+        end
+    end
+    return list
+end
+
 function IchidanInflector:new(inputWord)
     if not inputWord then
         return nil, "No input word provided."
     end
+    if utf.getPostfix(inputWord) ~= "る" then
+        return nil, "The provided verb is not an ichidan verb."
+    end
+
+    -- The dictionary decides when every verb class it gives the word is
+    -- godan: 分かる, which the ending alone took for ichidan (分かない;
+    -- review, 2026-10-01). 来る is also きたる, a godan verb, and its くる
+    -- (Kuru verb) is written like an ichidan verb, so it stays. A word the
+    -- dictionary does not know is guessed from its る.
+    local pos = dictionaryPos(inputWord)
+    local godan, other = false, false
+    for _, entry in ipairs(pos) do
+        godan = godan or entry:sub(1, #"Godan") == "Godan"
+        other = other or entry:sub(1, #"Ichidan") == "Ichidan" or entry:sub(1, #"Kuru verb") == "Kuru verb"
+    end
+    if godan and not other then
+        return nil, "The dictionary lists the verb as godan."
+    end
+
     local self = setmetatable({}, IchidanInflector)
-    self.bareStem = nil
+    self.originalForm = inputWord
+    self.bareStem = inputWord:sub(1, utf8.offset(inputWord, -1) - 1)
+    self.current = self.bareStem
     self.conjugatedForm = nil
-    self.current = nil
-
-    -- Step 0. Check if the verb is irregular.
-    if self:isIrregularIchidan(inputWord) then
-        self.originalForm = inputWord
-        self.bareStem = inputWord:sub(1, utf8.offset(inputWord, -1) - 1)
-        self.current = self.bareStem
-        return self
-    end
-
-    -- Step 1. Try to find the word in the dictionary.
-    -- I assume the verb is given in a plain form.
-    if self:isIchidanInDictionary(inputWord) then
-        self.originalForm = inputWord
-        self.bareStem = inputWord:sub(1, utf8.offset(inputWord, -1) - 1)
-        self.current = self.bareStem
-        return self
-    end
-
-    -- Step 2. Dictionary is not available, try to guess the type of the verb by ending.
-
-    local lastChar = utf.getPostfix(inputWord)
-    if lastChar and lastChar == "る" then
-        self.originalForm = inputWord
-        self.bareStem = inputWord:sub(1, utf8.offset(inputWord, -1) - 1)
-        self.current = self.bareStem
-        -- at least it looks like an ichidan verb
-        return self
-    end
-
-    -- it's definitely not an ichidan verb
-    return nil, "The provided verb is not an ichidan verb."
-end
-
-function IchidanInflector:isIrregularIchidan(inputWord)
-    return self:isIrregularRi(inputWord) or self:isIrregularNu(inputWord)
-end
-
-function IchidanInflector:isIrregularRi(inputWord)
-    for _, v in ipairs(irregularIchidanRi) do
-        if inputWord == v then
-            return true
-        end
-    end
-    return false
-end
-
-function IchidanInflector:isIrregularNu(inputWord)
-    for _, v in ipairs(irregularIchidanNu) do
-        if inputWord == v then
-            return true
-        end
-    end
-    return false
-end
-
-function IchidanInflector:isIchidanInDictionary(inputWord)
-    local ids = JmdictSearch:IDbyKanji(inputWord)
-
-    if type(ids) ~= "table" then
-        return false
-    end
-
-    local prefix = "Ichidan"
-    for _, id in ipairs(ids) do
-        local posList = JmdictSearch:posByID(id)
-        if type(posList) == "table" then
-            for __, pos in ipairs(posList) do
-                if type(pos) == "string" and pos:sub(1, #prefix) == prefix then
-                    return true
-                end
-            end
-        elseif type(posList) == "string" then
-            if posList:sub(1, #prefix) == prefix then
-                return true
-            end
-        end
-    end
-    return false
+    return self
 end
 
 -- NOMINALIZATION FORM

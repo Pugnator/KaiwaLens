@@ -118,24 +118,68 @@ local godanEndings = {
     }
 }
 
-local specialTeTa = {
-    ["行く"] = {
-        te = "って",
-        ta = "った"
-    },
-    ["いく"] = {
-        te = "って",
-        ta = "った"
-    },
-    ["逝く"] = {
-        te = "って",
-        ta = "った"
-    },
-    ["往く"] = {
-        te = "って",
-        ta = "った"
-    }
+-- The Iku/Yuku class takes って/った where く verbs take いて/いた: 行く and
+-- every compound ending in it (出て行く, 持っていく). It was an exact match on
+-- four spellings, so 出て行く conjugated as 出て行いて (review, 2026-10-01).
+local IKU_TE_TA = {
+    te = "って",
+    ta = "った"
 }
+local ikuEndings = {"行く", "逝く", "往く", "ていく", "でいく"}
+
+-- The -aru class (くださる, いらっしゃる, なさる, おっしゃる, ござる) takes い
+-- where other る verbs take り: before ます, and as the imperative
+-- (くださいます, ください). Its other forms are regular (なさりたい, くだされば).
+local aruEndings = {"くださる", "下さる", "いらっしゃる", "なさる", "為さる", "おっしゃる", "仰る", "仰有る",
+                    "ござる", "御座る"}
+
+-- ある's plain negative is ない, not あらない: ある, 有る, 在る, and the
+-- expressions ending in them (事がある -> 事がない).
+local negativeAruEndings = {"ある", "有る", "在る"}
+
+local function endsWithAny(word, endings)
+    for _, ending in ipairs(endings) do
+        if #word >= #ending and word:sub(-#ending) == ending then
+            return ending
+        end
+    end
+    return nil
+end
+
+--- JMdict's parts of speech for @p word: the entries spelled so, else the
+--- entries read so. Empty without a dictionary.
+local function dictionaryPos(word)
+    local list = {}
+    if type(JmdictSearch) ~= "table" then
+        return list
+    end
+    for _, lookup in ipairs({"IDbyKanji", "IDbyReading"}) do
+        local ok, ids = pcall(JmdictSearch[lookup], word)
+        if ok and type(ids) == "table" and #ids > 0 then
+            for _, id in ipairs(ids) do
+                local okPos, posList = pcall(JmdictSearch.posByID, id)
+                if okPos and type(posList) == "table" then
+                    for _, pos in ipairs(posList) do
+                        if type(pos) == "string" then
+                            table.insert(list, pos)
+                        end
+                    end
+                end
+            end
+            return list
+        end
+    end
+    return list
+end
+
+local function hasPos(posList, marker)
+    for _, pos in ipairs(posList) do
+        if pos:find(marker, 1, true) then
+            return true
+        end
+    end
+    return false
+end
 
 local function splitLastCharacter(str)
     local lastOffset = utf8.offset(str, -1)
@@ -155,20 +199,22 @@ local function buildAccidentalSuffix(teSuffix)
     return teSuffix .. "ちゃう"
 end
 
-local function buildSuffixes(baseForm, rules)
-    local overrides = specialTeTa[baseForm]
+local function buildSuffixes(rules, class)
+    local overrides = class.iku and IKU_TE_TA
     local teSuffix = overrides and overrides.te or rules.te
     local taSuffix = overrides and overrides.ta or rules.ta
+    -- The -aru class: い before ます and as the imperative.
+    local masuStem = class.aru and "い" or rules.i
 
     return {
         presentSimpleForm = rules.u,
         presentSimpleNegativeForm = rules.a .. "ない",
         pastSimpleForm = taSuffix,
         pastSimpleNegativeForm = rules.a .. "なかった",
-        presentPoliteForm = rules.i .. "ます",
-        presentNegativePoliteForm = rules.i .. "ません",
-        pastPoliteForm = rules.i .. "ました",
-        pastNegativePoliteForm = rules.i .. "ませんでした",
+        presentPoliteForm = masuStem .. "ます",
+        presentNegativePoliteForm = masuStem .. "ません",
+        pastPoliteForm = masuStem .. "ました",
+        pastNegativePoliteForm = masuStem .. "ませんでした",
         potentialForm = rules.e .. "る",
         passiveForm = rules.a .. "れる",
         causativeForm = rules.a .. "せる",
@@ -181,7 +227,7 @@ local function buildSuffixes(baseForm, rules)
         difficultyOfActionForm = rules.i .. "難い",
         excessiveActionForm = rules.i .. "過ぎる",
         simultaneousActionForm = rules.i .. "ながら",
-        imperativeForm = rules.e,
+        imperativeForm = class.aru and "い" or rules.e,
         politeImperativeForm = rules.i .. "なさい",
         volitionalSuggestiveForm = rules.o .. "う",
         preparednessForm = teSuffix .. "おく",
@@ -214,14 +260,17 @@ function GodanInflector:new(inputWord)
         return nil, "The provided verb is not a godan verb."
     end
 
-    local dictionaryConfirmed = false
-    local ok, result = pcall(function()
-        return self:isGodanInDictionary(inputWord)
-    end)
-    if ok then
-        dictionaryConfirmed = result and true or false
-    end
-    local isIrregular = irregularGodanMap[inputWord] or false
+    -- The special classes, by JMdict's name for each, or by the spellings
+    -- above when there is no dictionary.
+    local pos = dictionaryPos(inputWord)
+    local class = {
+        iku = lastChar == "く" and (hasPos(pos, "Iku/Yuku special class") or inputWord == "いく" or
+                  endsWithAny(inputWord, ikuEndings) ~= nil),
+        aru = lastChar == "る" and (hasPos(pos, "-aru special class") or endsWithAny(inputWord, aruEndings) ~= nil)
+    }
+    local isIrregular = irregularGodanMap[inputWord] or inputWord == "ある" or
+                            (lastChar == "る" and hasPos(pos, "(irregular verb)")) or false
+    local aruEnding = isIrregular and endsWithAny(inputWord, negativeAruEndings)
 
     local prefixEnd = utf8.offset(inputWord, -1)
     if not prefixEnd then
@@ -235,10 +284,11 @@ function GodanInflector:new(inputWord)
     self.stem = stem
     self.lastKana = lastChar
     self.rules = rules
-    self.inflectionSuffixes = buildSuffixes(inputWord, rules)
+    self.inflectionSuffixes = buildSuffixes(rules, class)
     self.current = stem
-    self.dictionaryConfirmed = dictionaryConfirmed
     self.isIrregular = isIrregular
+    -- What ない and なかった follow for ある: what comes before it.
+    self.negativeStem = aruEnding and inputWord:sub(1, #inputWord - #aruEnding) or nil
 
     return self
 end
@@ -292,6 +342,9 @@ function GodanInflector:getTaForm()
 end
 
 function GodanInflector:negativeForm()
+    if self.negativeStem then
+        return self.negativeStem .. "ない"
+    end
     return self.current .. self.inflectionSuffixes.presentSimpleNegativeForm
 end
 
@@ -312,6 +365,9 @@ function GodanInflector:pastSimpleForm()
 end
 
 function GodanInflector:pastSimpleNegativeForm()
+    if self.negativeStem then
+        return self.negativeStem .. "なかった"
+    end
     return self.current .. self.inflectionSuffixes.pastSimpleNegativeForm
 end
 

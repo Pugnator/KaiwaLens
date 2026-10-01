@@ -18,20 +18,35 @@ function AdjectiveInflector:new(inputWord)
     local self = setmetatable({}, AdjectiveInflector)
 
     -- check if the word ends with い but not with えい
-    local postfix = utf.getPostfix(inputWord, 2)
     if utf.getPostfix(inputWord) ~= "い" or utf.getPostfix(inputWord, 2) == "えい" then
         return nil, "The provided word is not a keiyoushi adjective."
     end
 
-    -- is it いい/よい?
-    if inputWord == "いい" then
+    -- The dictionary's entries for the word: spelled so, else read so (a
+    -- kana adjective such as かっこいい is only a reading; it was asked
+    -- by headword alone and refused).
+    local pos, found = self:dictionaryPos(inputWord)
+
+    -- The yoi/ii class conjugates on よ: いい, and every adjective ending in
+    -- it (格好いい -> 格好よかった, 頭がいい -> 頭がよくない). Asked of the
+    -- dictionary: かわいい ends in いい too and is regular. Without a
+    -- dictionary only いい itself is known.
+    local yoiIi = inputWord == "いい"
+    for _, entry in ipairs(pos) do
+        yoiIi = yoiIi or entry:find("yoi/ii class", 1, true) ~= nil
+    end
+    if yoiIi and #inputWord >= #"いい" and inputWord:sub(-#"いい") == "いい" then
         self.terminalForm = inputWord
-        self.bareStem = "よ"
+        self.bareStem = inputWord:sub(1, #inputWord - #"いい") .. "よ"
         return self
     end
 
-    -- Check the type of the word in dictionary
-    if self:isAdjectiveInDictionary(inputWord) then
+    local prefix = "adjective (keiyoushi)"
+    local adjective = found and #pos == 0 -- an entry without its parts of speech: as before, taken
+    for _, entry in ipairs(pos) do
+        adjective = adjective or entry:sub(1, #prefix) == prefix
+    end
+    if adjective then
         self.terminalForm = inputWord
         self.bareStem = inputWord:sub(1, utf8.offset(inputWord, -1) - 1)
         return self
@@ -39,35 +54,32 @@ function AdjectiveInflector:new(inputWord)
     return nil, "The provided word is not a keiyoushi adjective."
 end
 
-function AdjectiveInflector:isAdjectiveInDictionary(inputWord)
-    local ids = JmdictSearch:IDbyKanji(inputWord)
-    if type(ids) ~= "table" then
-        return false
+--- JMdict's parts of speech for @p word, by headword then by reading, and
+--- whether any entry was found at all.
+function AdjectiveInflector:dictionaryPos(word)
+    local list = {}
+    if type(JmdictSearch) ~= "table" then
+        return list, false
     end
-
-    local prefix = "adjective (keiyoushi)"
-    local missingPosData = false
-    for _, id in ipairs(ids) do
-        local posList = JmdictSearch:posByID(id)
-
-        if posList == nil then
-            missingPosData = true
-        elseif type(posList) == "table" then
-            for __, pos in ipairs(posList) do
-                if type(pos) == "string" and pos:sub(1, #prefix) == prefix then
-                    return true
+    for _, lookup in ipairs({"IDbyKanji", "IDbyReading"}) do
+        local ok, ids = pcall(JmdictSearch[lookup], word)
+        if ok and type(ids) == "table" and #ids > 0 then
+            for _, id in ipairs(ids) do
+                local okPos, posList = pcall(JmdictSearch.posByID, id)
+                if okPos and type(posList) == "table" then
+                    for _, entry in ipairs(posList) do
+                        if type(entry) == "string" then
+                            table.insert(list, entry)
+                        end
+                    end
+                elseif okPos and type(posList) == "string" then
+                    table.insert(list, posList)
                 end
             end
-        elseif type(posList) == "string" then
-            if posList:sub(1, #prefix) == prefix then
-                return true
-            end
+            return list, true
         end
     end
-    if missingPosData then
-        return true
-    end
-    return false
+    return list, false
 end
 
 function AdjectiveInflector:presentSimpleForm()

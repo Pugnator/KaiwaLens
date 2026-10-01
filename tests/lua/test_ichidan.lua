@@ -74,15 +74,18 @@ function test_IchidanVerbs()
     end
 end
 
-function test_IchidanIrregular()
-    local inf, err = inflector:new("考える")
-    lu.assertNotIsNil(inf)
-    inf, err = inflector:new("爾り")
-    lu.assertNotIsNil(inf)
-    inf, err = inflector:new("往ぬ")
-    lu.assertNotIsNil(inf)
-    inf, err = inflector:new("飲む")
-    lu.assertIsNil(inf)
+-- The dictionary decides: a る verb it lists as godan is not ichidan
+-- (分かる gave 分かない), and the classical nidan entries the inflector used
+-- to accept (爾り, 往ぬ, 死ぬ - a godan verb) are gone (review, 2026-10-01).
+function test_IchidanTheDictionaryDecides()
+    lu.assertNotIsNil((inflector:new("考える")))
+    lu.assertNotIsNil((inflector:new("見る")))
+    lu.assertIsNil((inflector:new("分かる")))
+    lu.assertIsNil((inflector:new("わかる")))
+    lu.assertIsNil((inflector:new("帰る")))
+    lu.assertIsNil((inflector:new("爾り")))
+    lu.assertIsNil((inflector:new("死ぬ")))
+    lu.assertIsNil((inflector:new("飲む")))
 end
 
 local result = isJmDictEmpty()

@@ -166,7 +166,8 @@ TEST_F(ConjugationTables, VerbTables)
                                                                  {"potential", "来られる"},
                                                                  {"passive", "来られる"},
                                                                  {"causative", "来させる"}}));
-    // The ichidan class also claims 死ぬ, as a classical nidan verb (死た).
+    // 死ぬ is godan only: the ichidan class's classical nidan list, which
+    // claimed it (死た), is gone (review, 2026-10-01).
     EXPECT_EQ(table("死ぬ", "Godan verb"), (std::vector<Row>{{"dictionary form", "死ぬ"},
                                                              {"plain past", "死んだ"},
                                                              {"plain negative", "死なない"},

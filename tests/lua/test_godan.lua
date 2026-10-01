@@ -116,10 +116,49 @@ local verbForms = {
         pastContinuousForm = "行っていた",
         presentContinuousCasualForm = "行ってる",
         pastContinuousCasualForm = "行ってた",
+    },
+    -- The special classes (review, 2026-10-01), here by spelling: this
+    -- file stands JMdict in with nothing, so the dictionary's class names
+    -- (irregular verb, -aru special class, Iku/Yuku special class) are not
+    -- what decides. ある's negative is ない (it gave あらない).
+    ["ある"] = {
+        presentSimpleNegativeForm = "ない",
+        pastSimpleNegativeForm = "なかった",
+        presentPoliteForm = "あります",
+        presentNegativePoliteForm = "ありません",
+        pastSimpleForm = "あった",
+    },
+    ["事がある"] = {
+        presentSimpleNegativeForm = "事がない",
+        pastSimpleNegativeForm = "事がなかった",
+        pastSimpleForm = "事があった",
+    },
+    -- The -aru class: い before ます and as the imperative (くださります).
+    ["くださる"] = {
+        presentPoliteForm = "くださいます",
+        pastPoliteForm = "くださいました",
+        imperativeForm = "ください",
+        presentSimpleNegativeForm = "くださらない",
+        desireForm = "くださりたい",
+        conditionalForm = "くだされば",
+    },
+    ["いらっしゃる"] = {
+        presentPoliteForm = "いらっしゃいます",
+        imperativeForm = "いらっしゃい",
+    },
+    -- 行く's compounds take って/った (出て行いて).
+    ["出て行く"] = {
+        conjunctiveForm = "出て行って",
+        pastSimpleForm = "出て行った",
+    },
+    ["持っていく"] = {
+        conjunctiveForm = "持っていって",
+        pastSimpleForm = "持っていった",
     }
 }
 
-local verbsUnderTest = {"書く", "泳ぐ", "遊ぶ", "読む", "話す", "行く"}
+local verbsUnderTest = {"書く", "泳ぐ", "遊ぶ", "読む", "話す", "行く", "ある", "事がある", "くださる", "いらっしゃる",
+                        "出て行く", "持っていく"}
 
 local ignoredMethods = {
     new = true,
