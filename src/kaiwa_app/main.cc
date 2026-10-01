@@ -593,7 +593,8 @@ static int runKaiwaLens(int argc, char **argv)
                 // A line as words (Segmenter): builds the UniDic lattice's
                 // in-memory index, about 0.8 s, before the first capture. Not
                 // one word, so the scan asks for its boundaries.
-                (void)Grammar::scanSegments("\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e\xe3\x82\x92\xe8\xaa\xad\xe3\x82\x80"); // 日本語を読む
+                (void)Grammar::scanSegments(
+                    "\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e\xe3\x82\x92\xe8\xaa\xad\xe3\x82\x80"); // 日本語を読む
                 // COM + SAPI enumeration, which used to happen in the card's
                 // first frame.
                 KaiwaUI::Speech::primeJapaneseVoiceAvailability();

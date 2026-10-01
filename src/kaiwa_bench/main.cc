@@ -497,8 +497,8 @@ int main(int argc, char **argv)
     {
         // The worker publishes the card without examples first and fills
         // them in after (kaiwa_snippet.cc): "first" is that first view.
-        fixed.first = summarise(timeIterations(
-            iterations, [&] { (void)buildSnippetCard(*search, fixed.word, false); }));
+        fixed.first =
+            summarise(timeIterations(iterations, [&] { (void)buildSnippetCard(*search, fixed.word, false); }));
         const auto samples = timeIterations(iterations,
                                             [&]
                                             {
@@ -544,9 +544,8 @@ int main(int argc, char **argv)
             {
                 const auto &f = fixedWords[i];
                 out << "    {\"word\": \"" << f.word << "\", \"first_p50_ms\": " << f.first.p50
-                    << ", \"p50_ms\": " << f.stage.p50
-                    << ", \"p95_ms\": " << f.stage.p95 << ", \"words_p50_ms\": " << f.words.p50
-                    << ", \"entries\": " << f.entries << "}"
+                    << ", \"p50_ms\": " << f.stage.p50 << ", \"p95_ms\": " << f.stage.p95
+                    << ", \"words_p50_ms\": " << f.words.p50 << ", \"entries\": " << f.entries << "}"
                     << (i + 1 < std::size(fixedWords) ? "," : "") << "\n";
             }
             out << "  ]\n}\n";

@@ -657,7 +657,6 @@ static int runCli(int argc, char *argv[])
                 q.bind(static_cast<int>(i + 1), likes[i]);
             }
 
-
             std::size_t shown = 0;
             std::size_t scanned = 0;
             while (q.executeStep() && shown < sentenceLimit)

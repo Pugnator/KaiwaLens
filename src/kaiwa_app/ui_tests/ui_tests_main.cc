@@ -2640,7 +2640,8 @@ int main(int argc, char **argv)
         Notes::LookupLog().stats("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
         // The UniDic lattice's index, as kaiwa_app builds it at start: a
         // line that is not one word, so the scan asks for its boundaries.
-        (void)Grammar::scanSegments("\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e\xe3\x82\x92\xe8\xaa\xad\xe3\x82\x80"); // 日本語を読む
+        (void)Grammar::scanSegments(
+            "\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e\xe3\x82\x92\xe8\xaa\xad\xe3\x82\x80"); // 日本語を読む
         LOG_INFO("Warm-up: grammar and lookup log ready in {} ms\n",
                  std::chrono::duration_cast<MillisLL>(std::chrono::steady_clock::now() - started).count());
     }

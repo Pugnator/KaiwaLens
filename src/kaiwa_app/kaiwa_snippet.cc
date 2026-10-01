@@ -972,8 +972,7 @@ bool describeExampleWords(Search::DictSearch &search, SnippetInfo &info, const s
     return true;
 }
 
-WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface)
-    : surface_(std::move(surface))
+WordInfo::WordInfo(uint32_t id, bool includeExamples, std::string surface) : surface_(std::move(surface))
 {
     RECORD_CALL();
     id_ = id;
