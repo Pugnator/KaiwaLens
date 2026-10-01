@@ -136,10 +136,12 @@ another program, KaiwaLens tells you so when it starts.
 - **No tray icon?** Ubuntu's desktop shows one. On a desktop that shows
   none, KaiwaLens opens its menu as a small window instead, and says so
   once.
-- **Hear it** is not offered on Linux yet.
+- **Hear it** speaks through speech-dispatcher with a Japanese voice; the
+  card says which packages to install when there is none.
 - **New versions** are installed from [kaiwalens.org](https://kaiwalens.org/)
-  with `apt`, like the first one. KaiwaLens on Linux does not update itself
-  yet.
+  with `apt`, like the first one. KaiwaLens on Linux does not update itself.
+- What each desktop allows, the Japanese voices, and what to send with a bug
+  report: [docs/LINUX.md](docs/LINUX.md).
 
 ## Your data stays yours
 

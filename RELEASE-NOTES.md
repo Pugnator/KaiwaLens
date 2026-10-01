@@ -19,6 +19,22 @@ on screen.
 
 ---
 
+## 0.70.48 — Linux, whole
+
+- On Linux, Hear it speaks words aloud through speech-dispatcher. Without
+  a Japanese voice, the card names the packages to install.
+- On Linux, KaiwaLens notices when you copy Japanese text, as on Windows.
+- Watch pauses while your screen is locked and looks again when you
+  unlock it, on every system.
+- When the desktop refuses something KaiwaLens needs, such as sharing the
+  screen, a shortcut or a tray, it says so once, in your language, with
+  what to do. After you refuse to share the screen it does not ask again
+  until you capture or start Watch yourself.
+- Ubuntu's older GNOME, which cannot give KaiwaLens a shortcut, is now
+  named, with the command to bind instead.
+- What each Linux desktop allows, and what to send with a bug report:
+  docs/LINUX.md.
+
 ## 0.70.47 — A tour on a pretend screen
 
 - A new tour shows KaiwaLens on a pretend screen, from the first start,

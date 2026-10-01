@@ -61,6 +61,11 @@
 
 namespace
 {
+/// The command a learner binds in the desktop's keyboard settings when the
+/// desktop gives no shortcut: the installed program's name (the .deb's
+/// /usr/bin/kaiwalens, as its desktop entry runs it), not the build's.
+constexpr const char *kCaptureCommand = "kaiwalens --capture";
+
 using json = nlohmann::json;
 
 TraceType logTypeFromName(const std::string &name)
@@ -182,7 +187,7 @@ void handlePlatformEvent(const Kaiwa::Platform::Event &event)
         if (changed->state != ServiceState::Ready)
         {
             if (const auto said =
-                    KaiwaUI::Refusals::messageFor(changed->service, changed->reason, "kaiwa_app --capture"))
+                    KaiwaUI::Refusals::messageFor(changed->service, changed->reason, kCaptureCommand))
             {
                 showTrayBalloon(said->title, said->body);
             }
