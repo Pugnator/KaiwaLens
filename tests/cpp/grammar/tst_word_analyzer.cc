@@ -1106,4 +1106,25 @@ TEST_F(WordAnalyzerTest, SuruVerbsKeepTheirOwnLemma)
     }
 }
 
+/*
+ * Spec 032 T026: an inflected surface UniDic knows is not the word as
+ * written. UniDic files 帰ろう under its lexeme 返る and あつく under 厚い;
+ * those matches had taken the as-written tier and beaten the stemmer's 帰る
+ * and あつい (grammar corpus: volitional, adj_adverbial). The word as written
+ * keeps that tier when it is a word of its own (開ける, は).
+ */
+TEST_F(WordAnalyzerTest, AnInflectedSurfaceUniDicKnowsIsNotTheWordAsWritten)
+{
+    const std::vector<std::pair<const char *, const char *>> cases = {
+        {"\xE5\xB8\xB0\xE3\x82\x8D\xE3\x81\x86", "\xE5\xB8\xB0\xE3\x82\x8B"},             // 帰ろう -> 帰る
+        {"\xE3\x81\x82\xE3\x81\xA4\xE3\x81\x8F", "\xE3\x81\x82\xE3\x81\xA4\xE3\x81\x84"}, // あつく -> あつい
+        {"\xE9\x96\x8B\xE3\x81\x91\xE3\x82\x8B", "\xE9\x96\x8B\xE3\x81\x91\xE3\x82\x8B"}, // 開ける stays 開ける
+    };
+    for (const auto &[word, lemma] : cases)
+    {
+        SCOPED_TRACE(word);
+        EXPECT_EQ(analyzer->analyze(word).dictionary_form, lemma);
+    }
+}
+
 } // anonymous namespace
