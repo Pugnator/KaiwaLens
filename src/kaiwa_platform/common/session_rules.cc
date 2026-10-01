@@ -104,6 +104,11 @@ std::string cannotRunReason(const SessionProfile &p, bool overlay)
     return {};
 }
 
+std::string_view cannotRunCode(const SessionProfile &p, bool overlay)
+{
+    return cannotRunReason(p, overlay).empty() ? std::string_view() : Refusal::NoXWayland;
+}
+
 std::string describe(const ServiceChoice &c)
 {
     const char *state = c.state == ServiceState::Ready               ? "ready"

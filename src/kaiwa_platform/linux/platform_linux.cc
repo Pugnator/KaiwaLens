@@ -104,9 +104,10 @@ InitResult init(const Options &options)
 
     if (const std::string reason = cannotRunReason(g_profile, options.overlay); !reason.empty())
     {
+        // Logged here in English; the application tells the learner, in
+        // their language, from the code (spec 032 T012).
         LOG_ERROR("Platform: {} cannot run: {}\n", options.appId, reason);
-        Prompt::tell(options.appId, options.appId + " cannot run here: " + reason, Prompt::Kind::Error);
-        return {false, {}, reason};
+        return {false, std::string(cannotRunCode(g_profile, options.overlay)), reason};
     }
     if (options.overlay || g_profile.session != SessionType::Wayland || g_profile.xwayland)
     {

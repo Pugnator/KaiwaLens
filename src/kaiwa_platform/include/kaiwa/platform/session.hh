@@ -90,6 +90,11 @@ SessionProfile profileFromEnvironment(const std::function<const char *(const cha
 /// Kotoba Battle runs.
 std::string cannotRunReason(const SessionProfile &profile, bool overlay);
 
+/// The same case as a refusal code (Refusal::NoXWayland), "" when it can
+/// run: the application says it in the learner's language (spec 032 T012);
+/// cannotRunReason's English stays for the log.
+std::string_view cannotRunCode(const SessionProfile &profile, bool overlay);
+
 /// Why a service is refused or missing, as a stable code the application
 /// turns into the learner's language (spec 032, contracts/refusal-codes.md).
 /// The platform has no interface text: it reports "<code>: <detail>", the

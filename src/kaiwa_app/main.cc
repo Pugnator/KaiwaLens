@@ -31,6 +31,7 @@
 #include <filesystem>
 #include "dicts/published_corpus.hh"
 #include "ui_text.hh"
+#include "refusals.hh"
 #include "capture_toast.hh"
 #include "flashcard_save.hh"
 #include "translation_worker.hh"
@@ -399,11 +400,25 @@ static int runKaiwaLens(int argc, char **argv)
 
     // The platform boundary (spec 026): the hidden window the tray, the
     // clipboard and session changes report to, and the message pump.
-    if (!Kaiwa::Platform::init({"KaiwaLens", /*overlay=*/true}))
+    if (const auto started = Kaiwa::Platform::init({"KaiwaLens", /*overlay=*/true}); !started)
     {
-        LOG_DEBUG("Window creation failed.\n");
-        Kaiwa::Platform::Prompt::tell(KaiwaUI::Text::tr("common.error"), KaiwaUI::Text::tr("common.window_failed"),
-                                      Kaiwa::Platform::Prompt::Kind::Error);
+        // A refusal the platform names by code is said in the learner's
+        // language, title, what is wrong and what to do (spec 032 T012);
+        // anything else is the generic message, as before.
+        const KaiwaUI::Refusals::Entry *refusal = KaiwaUI::Refusals::find(started.code);
+        LOG_DEBUG("Platform start refused: {} ({})\n", started.code.empty() ? "no code" : started.code, started.detail);
+        if (refusal != nullptr)
+        {
+            Kaiwa::Platform::Prompt::tell(KaiwaUI::Text::tr(refusal->title),
+                                          std::string(KaiwaUI::Text::tr(refusal->body)) + "\n\n" +
+                                              KaiwaUI::Text::tr(refusal->doKey),
+                                          Kaiwa::Platform::Prompt::Kind::Error);
+        }
+        else
+        {
+            Kaiwa::Platform::Prompt::tell(KaiwaUI::Text::tr("common.error"), KaiwaUI::Text::tr("common.window_failed"),
+                                          Kaiwa::Platform::Prompt::Kind::Error);
+        }
         return 0;
     }
     // The command channel: a second start's --capture, --menu, --quit.

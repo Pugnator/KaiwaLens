@@ -160,3 +160,19 @@ TEST(PlatformRefusal, WithCodeRoundTrips)
     }
     EXPECT_EQ(Refusal::all().size(), 9u);
 }
+
+// Spec 032 T012: the one case KaiwaLens cannot run is a code the
+// application says in the learner's language; the English is for the log.
+TEST(SessionRules, NoXWaylandIsACode)
+{
+    SessionProfile noX;
+    noX.system = System::Linux;
+    noX.session = SessionType::Wayland;
+    noX.xwayland = false;
+    EXPECT_EQ(cannotRunCode(noX, /*overlay=*/true), Refusal::NoXWayland);
+    EXPECT_FALSE(cannotRunReason(noX, true).empty()) << "the log keeps the English";
+    EXPECT_EQ(cannotRunCode(noX, /*overlay=*/false), "") << "an application without overlays runs";
+    SessionProfile withX = noX;
+    withX.xwayland = true;
+    EXPECT_EQ(cannotRunCode(withX, true), "");
+}
