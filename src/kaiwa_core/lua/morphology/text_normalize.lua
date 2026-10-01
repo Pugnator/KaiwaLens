@@ -90,30 +90,33 @@ local SEMI_VOICED_MARK = {
 
 -- U+3099..U+309C, the voiced and semi-voiced marks: E3 82 99..9C.
 local HAS_VOICED_MARK = "\227\130[\153-\156]"
--- U+FF01..U+FF5E, full-width ASCII: EF BC 81..BF and EF BD 80..9E.
-local HAS_FULLWIDTH = "\239[\188\189]"
+-- U+FF01..U+FF5E, full-width ASCII: EF BC 81..BF and EF BD 80..9E, and
+-- nothing else, so half-width katakana (EF BD A1..) is not asked about.
+local HAS_FULLWIDTH_LOW = "\239\188[\129-\191]"
+local HAS_FULLWIDTH_HIGH = "\239\189[\128-\158]"
 -- U+3000, the ideographic space: E3 80 80.
 local HAS_IDEOGRAPHIC_SPACE = "\227\128\128"
 
---- Whether collapseEmphatic(@p text, @p full) could change anything: an
---- emphatic character, a small vowel when @p full, or a run of three or
---- more of one character. False means it changes nothing.
-local function mayCollapse(text, full)
-    for ch in pairs(EMPHATIC) do
-        if text:find(ch, 1, true) then
+-- What collapseEmphatic touches, by bytes: the emphatic characters and the
+-- small vowels together (ぁぃぅぇぉっ, ッー, 〜, ～), and the emphatic ones
+-- doubled. E3 and EF are lead bytes, so a match starts on a character.
+local EMPHATIC_OR_SMALL = {"\227\129[\129\131\133\135\137\163]", "\227\131[\131\188]", "\227\128\156",
+                           "\239\189\158"}
+local EMPHATIC_DOUBLED = {}
+for ch in pairs(EMPHATIC) do
+    EMPHATIC_DOUBLED[#EMPHATIC_DOUBLED + 1] = ch .. ch
+end
+-- One character (a lead byte and its continuation bytes) and the same twice
+-- more.
+local TRIPLE_RUN = "([\0-\127\194-\244][\128-\191]*)%1%1"
+
+local function hasAny(text, patterns, plain)
+    for _, pattern in ipairs(patterns) do
+        if text:find(pattern, 1, plain) then
             return true
         end
     end
-    if full then
-        for ch in pairs(SMALL_VOWEL) do
-            if text:find(ch, 1, true) then
-                return true
-            end
-        end
-    end
-    -- One character (a lead byte and its continuation bytes) and the same
-    -- twice more.
-    return text:find("([\0-\127\194-\244][\128-\191]*)%1%1") ~= nil
+    return false
 end
 
 local function toChars(text)
@@ -160,7 +163,8 @@ function M.narrowAlphanumerics(text)
     if type(text) ~= "string" or text == "" then
         return nil
     end
-    if not text:find(HAS_FULLWIDTH) and not text:find(HAS_IDEOGRAPHIC_SPACE, 1, true) then
+    if not text:find(HAS_FULLWIDTH_LOW) and not text:find(HAS_FULLWIDTH_HIGH) and
+        not text:find(HAS_IDEOGRAPHIC_SPACE, 1, true) then
         return nil
     end
 
@@ -200,8 +204,30 @@ end
 ---        (がっこう would become がこう), so this level still belongs last.
 --- @return the collapsed text, or nil when nothing changed.
 function M.collapseEmphatic(text, full)
-    if type(text) ~= "string" or text == "" or not mayCollapse(text, full) then
+    if type(text) ~= "string" or text == "" then
         return nil
+    end
+
+    -- Without a run of three, the walk below keeps every other character
+    -- as it is: full mode only drops the emphatic characters and small
+    -- vowels, and the conservative one only halves an emphatic pair. The
+    -- scan asks this of nearly every prefix of a line (Stemmer.segment), and
+    -- っ alone, which is ordinary spelling (行った), changes nothing here.
+    if not text:find(TRIPLE_RUN) then
+        local out = text
+        if full then
+            for _, pattern in ipairs(EMPHATIC_OR_SMALL) do
+                out = out:gsub(pattern, "")
+            end
+        elseif hasAny(text, EMPHATIC_DOUBLED, true) then
+            for ch in pairs(EMPHATIC) do
+                out = out:gsub(ch .. ch, ch)
+            end
+        end
+        if out == text then
+            return nil
+        end
+        return out
     end
 
     local chars = toChars(text)

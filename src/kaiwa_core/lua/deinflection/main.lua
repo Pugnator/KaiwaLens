@@ -258,8 +258,33 @@ do
     for length in pairs(lengths) do
         table.insert(suffixLengths, length)
     end
-    table.sort(suffixLengths)
+    table.sort(suffixLengths, function(a, b)
+        return a > b
+    end)
 end
+
+-- When a text ends with two rule suffixes, the shorter ends the longer. So
+-- the rules that can fire on a text are those of every suffix that ends the
+-- longest suffix it ends with: one list per suffix, made here in table
+-- order, and filtered by conditions once per condition set (rulesFor).
+local rulesEnding = {} -- suffix_in -> array of entries, in table order
+do
+    for suffix in pairs(rulesBySuffix) do
+        local list = {}
+        for other, entries in pairs(rulesBySuffix) do
+            if #other <= #suffix and (other == "" or suffix:sub(-#other) == other) then
+                for _, entry in ipairs(entries) do
+                    table.insert(list, entry)
+                end
+            end
+        end
+        table.sort(list, function(a, b)
+            return a.order < b.order
+        end)
+        rulesEnding[suffix] = list
+    end
+end
+local rulesEndingFor = {} -- suffix_in -> conditions -> the entries that fire
 
 -- ── Engine ──────────────────────────────────────────────────────────────
 
@@ -267,34 +292,45 @@ local function conditionsMatch(current, ruleIn)
     return current == 0 or (current & ruleIn) ~= 0
 end
 
-local function byOrder(a, b)
-    return a.order < b.order
-end
+local NO_RULES = {}
 
 --- The rules whose suffix @p text ends with and whose conditions @p
---- conditions meets, in table order.
+--- conditions meets, in table order. Shared and cached: read, never change.
 local function rulesFor(text, conditions)
-    local matches = {}
+    local longest
     for _, length in ipairs(suffixLengths) do
-        if length > #text then
-            break
-        end
         -- Every string ends with the empty suffix, and it must be asked for
         -- explicitly: text:sub(-0) is the whole string. Missing it once
         -- disabled every zero-suffix rule, notably the bare continuative
         -- stem r("", "る", {masu}, {v1}), so 見せなさい -> 見せ could never
         -- close back to 見せる.
-        local list = rulesBySuffix[length == 0 and "" or text:sub(-length)]
-        if list then
-            for _, entry in ipairs(list) do
-                if conditionsMatch(conditions, entry.rule.cond_in) then
-                    table.insert(matches, entry)
-                end
+        if length <= #text then
+            local suffix = length == 0 and "" or text:sub(-length)
+            if rulesBySuffix[suffix] then
+                longest = suffix
+                break
             end
         end
     end
-    table.sort(matches, byOrder)
-    return matches
+    if not longest then
+        return NO_RULES
+    end
+    local byConditions = rulesEndingFor[longest]
+    if not byConditions then
+        byConditions = {}
+        rulesEndingFor[longest] = byConditions
+    end
+    local fire = byConditions[conditions]
+    if not fire then
+        fire = {}
+        for _, entry in ipairs(rulesEnding[longest]) do
+            if conditionsMatch(conditions, entry.rule.cond_in) then
+                table.insert(fire, entry)
+            end
+        end
+        byConditions[conditions] = fire
+    end
+    return fire
 end
 
 --- Deinflect @p text.
@@ -313,7 +349,7 @@ function Deinflector.deinflect(text)
         trace = {},
         ids = {}
     }}
-    local seen = {} -- "text|conditions" -> true, prunes duplicate states
+    local seen = {} -- conditions -> text -> true, prunes duplicate states
 
     local index = 1
     while index <= #results and #results < MAX_RESULTS do
@@ -323,9 +359,13 @@ function Deinflector.deinflect(text)
                 local transform, rule = entry.transform, entry.rule
                 local produced = current.text:sub(1, #current.text - #rule.suffix_in) .. rule.suffix_out
                 if #produced > 0 then
-                    local key = produced .. "|" .. tostring(rule.cond_out)
-                    if not seen[key] then
-                        seen[key] = true
+                    local seenFor = seen[rule.cond_out]
+                    if not seenFor then
+                        seenFor = {}
+                        seen[rule.cond_out] = seenFor
+                    end
+                    if not seenFor[produced] then
+                        seenFor[produced] = true
                         local trace = {}
                         local ids = {}
                         for _, frame in ipairs(current.trace) do
@@ -376,9 +416,13 @@ function Deinflector.candidates(text)
                 local rule = entry.rule
                 local produced = current.text:sub(1, #current.text - #rule.suffix_in) .. rule.suffix_out
                 if #produced > 0 then
-                    local key = produced .. "|" .. tostring(rule.cond_out)
-                    if not seen[key] then
-                        seen[key] = true
+                    local seenFor = seen[rule.cond_out]
+                    if not seenFor then
+                        seenFor = {}
+                        seen[rule.cond_out] = seenFor
+                    end
+                    if not seenFor[produced] then
+                        seenFor[produced] = true
                         table.insert(results, {
                             text = produced,
                             conditions = rule.cond_out,
@@ -394,20 +438,27 @@ function Deinflector.candidates(text)
     return results
 end
 
+local namesByConditions = {}
+
 --- Names of dictionary-form conditions matching @p conditions — used by the
 --- caller to decide which dictionary POS may validate this candidate.
---- Empty for raw/intermediate states.
+--- Empty for raw/intermediate states. A handful of condition sets ever
+--- occur, so each list is made once: shared, read it, never change it.
 function Deinflector.conditionNames(conditions)
-    local names = {}
-    if conditions == 0 then
+    local names = namesByConditions[conditions]
+    if names then
         return names
     end
-    for name, flags in pairs(dictionaryFormFlags) do
-        if (conditions & flags) ~= 0 then
-            table.insert(names, name)
+    names = {}
+    if conditions ~= 0 then
+        for name, flags in pairs(dictionaryFormFlags) do
+            if (conditions & flags) ~= 0 then
+                table.insert(names, name)
+            end
         end
+        table.sort(names)
     end
-    table.sort(names)
+    namesByConditions[conditions] = names
     return names
 end
 

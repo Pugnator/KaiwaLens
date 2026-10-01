@@ -598,26 +598,27 @@ local halfwidth_map = {
     ["ｰ"] = "ー", ["｡"] = "。", ["｢"] = "「", ["｣"] = "」", ["､"] = "、", ["･"] = "・"
 }
 
+-- A half-width voiced mark (ﾞ) or semi-voiced mark (ﾟ) after these.
+local halfwidth_voiced = {
+    ["カ"] = "ガ", ["キ"] = "ギ", ["ク"] = "グ", ["ケ"] = "ゲ", ["コ"] = "ゴ",
+    ["サ"] = "ザ", ["シ"] = "ジ", ["ス"] = "ズ", ["セ"] = "ゼ", ["ソ"] = "ゾ",
+    ["タ"] = "ダ", ["チ"] = "ヂ", ["ツ"] = "ヅ", ["テ"] = "デ", ["ト"] = "ド",
+    ["ハ"] = "バ", ["ヒ"] = "ビ", ["フ"] = "ブ", ["ヘ"] = "ベ", ["ホ"] = "ボ",
+    ["ウ"] = "ヴ"
+}
+local halfwidth_semivoiced = {
+    ["ハ"] = "パ", ["ヒ"] = "ピ", ["フ"] = "プ", ["ヘ"] = "ペ", ["ホ"] = "ポ"
+}
+
 --- Convert half-width kana to full-width; returns nil when nothing changed.
 --- Combining voiced marks (ﾞ/ﾟ) merge into the preceding kana.
 local function halfwidth_to_fullwidth(text)
     -- Everything this rewrites is U+FF61..U+FF9F, which UTF-8 writes as
-    -- EF BD or EF BE then a byte: without those the answer is nil, and the
-    -- scan asks this of every prefix that missed (Stemmer.segment).
+    -- EF BD or EF BE then a byte: without those the answer is nil.
     if not text:find("\239[\189\190]") then
         return nil
     end
-    local voiced = {
-        ["カ"] = "ガ", ["キ"] = "ギ", ["ク"] = "グ", ["ケ"] = "ゲ", ["コ"] = "ゴ",
-        ["サ"] = "ザ", ["シ"] = "ジ", ["ス"] = "ズ", ["セ"] = "ゼ", ["ソ"] = "ゾ",
-        ["タ"] = "ダ", ["チ"] = "ヂ", ["ツ"] = "ヅ", ["テ"] = "デ", ["ト"] = "ド",
-        ["ハ"] = "バ", ["ヒ"] = "ビ", ["フ"] = "ブ", ["ヘ"] = "ベ", ["ホ"] = "ボ",
-        ["ウ"] = "ヴ"
-    }
-    local semivoiced = {
-        ["ハ"] = "パ", ["ヒ"] = "ピ", ["フ"] = "プ", ["ヘ"] = "ペ", ["ホ"] = "ポ"
-    }
-
+    local voiced, semivoiced = halfwidth_voiced, halfwidth_semivoiced
     local out = {}
     local changed = false
     for _, cp in utf8.codes(text) do
@@ -645,28 +646,37 @@ local function halfwidth_to_fullwidth(text)
     return table.concat(out)
 end
 
+-- Each katakana U+30A1..U+30F6 to the hiragana 0x60 below it.
+local katakana_hiragana = {}
+for cp = 0x30A1, 0x30F6 do
+    katakana_hiragana[utf8.char(cp)] = utf8.char(cp - 0x60)
+end
+
 local function katakana_to_hiragana(text)
-    -- Katakana (U+30A1..U+30F6) is E3 82 A1..BF or E3 83 80..B6 in UTF-8:
-    -- without those there is nothing to convert.
-    if not text:find("\227\130[\161-\191]") and not text:find("\227\131[\128-\182]") then
+    -- Katakana (U+30A1..U+30F6) is E3 82 A1..BF or E3 83 80..B6 in UTF-8,
+    -- and E3 is a lead byte, so these patterns find exactly those
+    -- characters; nil when there are none.
+    local out, low = text:gsub("\227\130[\161-\191]", katakana_hiragana)
+    local high
+    out, high = out:gsub("\227\131[\128-\182]", katakana_hiragana)
+    if low + high == 0 then
         return nil
     end
-    local out = {}
-    local changed = false
-    for _, cp in utf8.codes(text) do
-        if cp >= 0x30A1 and cp <= 0x30F6 then
-            cp = cp - 0x60
-            changed = true
-        end
-        table.insert(out, utf8.char(cp))
-    end
-    if not changed then
-        return nil
-    end
-    return table.concat(out)
+    return out
 end
 
 local SPELLING_LOOKUPS = {"IDbyKanji", "IDbyReading"}
+
+--- JmdictSearch[@p name], or a function that fails when the binding is not
+--- there: pcall(jmdict_function(name), ...) answers as a closure calling
+--- JmdictSearch[name] would, without making one per call.
+local function missing_binding()
+    error("JmdictSearch is not available")
+end
+local function jmdict_function(name)
+    local binding = type(JmdictSearch) == "table" and JmdictSearch[name]
+    return binding or missing_binding
+end
 
 --- JMdict ids for one exact spelling, by headword then by reading.
 local function ids_by_spelling(text)
@@ -676,7 +686,7 @@ local function ids_by_spelling(text)
     -- No table and no closure per call: the scan asks this a few hundred
     -- times a line.
     for _, lookup in ipairs(SPELLING_LOOKUPS) do
-        local ok, ids = pcall(JmdictSearch[lookup], text)
+        local ok, ids = pcall(jmdict_function(lookup), text)
         if ok and type(ids) == "table" and #ids > 0 then
             return ids
         end
@@ -808,9 +818,7 @@ local function validates_with(matcher, candidate)
         if index > MAX_IDS_CHECKED then
             break
         end
-        local ok, posList = pcall(function()
-            return JmdictSearch.posByID(id)
-        end)
+        local ok, posList = pcall(jmdict_function("posByID"), id)
         if ok and type(posList) == "table" then
             for _, pos in ipairs(posList) do
                 if type(pos) == "string" and matcher(pos:lower()) then
@@ -838,9 +846,7 @@ validates_suru_compound = function(candidate)
         if index > MAX_IDS_CHECKED then
             break
         end
-        local ok, posList = pcall(function()
-            return JmdictSearch.posByID(id)
-        end)
+        local ok, posList = pcall(jmdict_function("posByID"), id)
         if ok and type(posList) == "table" then
             for _, pos in ipairs(posList) do
                 if type(pos) == "string" and pos:lower():find("takes the aux. verb suru", 1, true) then
@@ -1322,14 +1328,18 @@ end
 --- @p text in runs: Japanese ones, which are scanned, and the rest.
 local function runs_of(text)
     local runs = {}
-    for _, cp in utf8.codes(text) do
-        local japanese = is_japanese_cp(cp)
-        local last = runs[#runs]
-        if last and last.japanese == japanese then
-            last.text = last.text .. utf8.char(cp)
-        else
-            table.insert(runs, {text = utf8.char(cp), japanese = japanese})
+    local start, japanese = nil, nil
+    for at, cp in utf8.codes(text) do
+        local here = is_japanese_cp(cp)
+        if start == nil then
+            start, japanese = at, here
+        elseif here ~= japanese then
+            table.insert(runs, {text = text:sub(start, at - 1), japanese = japanese})
+            start, japanese = at, here
         end
+    end
+    if start ~= nil then
+        table.insert(runs, {text = text:sub(start), japanese = japanese})
     end
     return runs
 end

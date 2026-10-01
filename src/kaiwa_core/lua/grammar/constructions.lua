@@ -662,6 +662,25 @@ local function buildOrderedVariants()
     return list
 end
 
+--- The ordered variants by their first codepoint, each list in the same
+--- order: find() tries only the variants that can start where it stands,
+--- not every one of the catalogue's at every codepoint of a line.
+local function byFirstCodepoint(list)
+    local buckets = {}
+    for _, candidate in ipairs(list) do
+        local first = utf8.codepoint(candidate.surface, 1)
+        buckets[first] = buckets[first] or {}
+        table.insert(buckets[first], candidate)
+    end
+    return buckets
+end
+local variantsByFirst = nil
+local NO_VARIANTS = {}
+
+-- isLexicalWord's answers while one find() runs: its guard asks the same
+-- words again from each match it tries. Nil outside find().
+local lexical_memo = nil
+
 --- Is @p word plausibly a real dictionary word *as spelled*?
 ---
 --- A kanji-column hit is decisive: the text spells the word the way the
@@ -685,7 +704,21 @@ end
 --- かわいらしい passes both and is correctly left to its dictionary card.
 --- @return lexical, consulted — consulted is false when no lookup succeeded
 ---         (dictionary unavailable), so the caller can stay conservative.
+local isLexicalWordUncached
+
 local function isLexicalWord(word)
+    if not lexical_memo then
+        return isLexicalWordUncached(word)
+    end
+    local hit = lexical_memo[word]
+    if not hit then
+        hit = table.pack(isLexicalWordUncached(word))
+        lexical_memo[word] = hit
+    end
+    return hit[1], hit[2]
+end
+
+isLexicalWordUncached = function(word)
     local okKanji, kanjiIds = pcall(function()
         return JmdictSearch.IDbyKanji(word)
     end)
@@ -812,6 +845,7 @@ function Constructions.find(text)
     end
 
     orderedVariants = orderedVariants or buildOrderedVariants()
+    variantsByFirst = variantsByFirst or byFirstCodepoint(orderedVariants)
 
     -- Codepoint start offsets, with a sentinel so starts[i + 1] - 1 is
     -- always the byte end of codepoint i.
@@ -824,9 +858,10 @@ function Constructions.find(text)
 
     local total = #codes
     local index = 1
+    lexical_memo = {}
     while index <= total do
         local matched = nil
-        for _, candidate in ipairs(orderedVariants) do
+        for _, candidate in ipairs(variantsByFirst[codes[index]] or NO_VARIANTS) do
             local lastIndex = index + candidate.cpLen - 1
             if lastIndex <= total and text:sub(starts[index], starts[lastIndex + 1] - 1) == candidate.surface and
                 passesGuards(candidate, text, starts, codes, index, lastIndex) then
@@ -850,6 +885,7 @@ function Constructions.find(text)
             index = index + 1
         end
     end
+    lexical_memo = nil
 
     table.sort(results, function(a, b)
         if a.rank ~= b.rank then
