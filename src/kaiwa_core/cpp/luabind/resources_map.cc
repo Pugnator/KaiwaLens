@@ -6,6 +6,7 @@ INCBIN(LuaUnit, "kaiwa_core/lua/luaunit/luaunit.luac");
 
 INCBIN(UtfChars, "kaiwa_core/lua/morphology/utf_chars.luac");
 INCBIN(TextNormalize, "kaiwa_core/lua/morphology/text_normalize.luac");
+INCBIN(CharClasses, "kaiwa_core/lua/analysis/char_classes.luac");
 
 INCBIN(Inflector, "kaiwa_core/lua/inflection/main.luac");
 INCBIN(IchidanInflector, "kaiwa_core/lua/inflection/ichidan.luac");
@@ -35,6 +36,7 @@ const std::vector<std::string> modulesToPreload = {
     "LuaUnit",
     "UtfChars",
     "TextNormalize",
+    "CharClasses",
     "Inflector",
     "IchidanInflector",
     "GodanInflector",
@@ -62,6 +64,7 @@ const std::map<std::string, Resource, std::less<>> resourceMap = {
     {"LuaUnit", {reinterpret_cast<const char *>(lua_LuaUnitData), lua_LuaUnitSize}},
     {"UtfChars", {reinterpret_cast<const char *>(lua_UtfCharsData), lua_UtfCharsSize}},
     {"TextNormalize", {reinterpret_cast<const char *>(lua_TextNormalizeData), lua_TextNormalizeSize}},
+    {"CharClasses", {reinterpret_cast<const char *>(lua_CharClassesData), lua_CharClassesSize}},
     {"Inflector", {reinterpret_cast<const char *>(lua_InflectorData), lua_InflectorSize}},
     {"IchidanInflector", {reinterpret_cast<const char *>(lua_IchidanInflectorData), lua_IchidanInflectorSize}},
     {"GodanInflector", {reinterpret_cast<const char *>(lua_GodanInflectorData), lua_GodanInflectorSize}},

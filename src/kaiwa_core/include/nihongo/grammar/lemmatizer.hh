@@ -74,6 +74,53 @@ struct LatticeRow
 };
 
 /**
+ * @brief Which characters are of a kind, for words the dictionary does not
+ * have (spec 034): the classes of src/kaiwa_core/lua/analysis/char_classes.lua
+ * (UniDic's char.def), as arrays over the BMP. A codepoint above U+FFFF is
+ * of the DEFAULT class only.
+ */
+struct CharClasses
+{
+    struct Class
+    {
+        std::string name;
+        bool invoke = false; ///< try an unknown word even where a dictionary word starts
+        bool group = false;  ///< offer the whole run of the class as one word
+        int length = 0;      ///< also offer words of 1..length characters
+    };
+    std::vector<Class> classes;
+    std::uint8_t defaultClass = 0;       ///< the index of DEFAULT in classes
+    std::vector<std::uint8_t> classOfCp; ///< 0x10000 entries: each codepoint's class
+    std::vector<std::uint32_t> kindsOf;  ///< 0x10000 entries: bit i set when of class i too
+
+    bool empty() const
+    {
+        return classes.empty();
+    }
+    std::uint8_t classOf(char32_t c) const
+    {
+        return c < classOfCp.size() ? classOfCp[c] : defaultClass;
+    }
+    /// Whether @p c is of class @p cls, as its own class or one it is also of.
+    bool isKindOf(char32_t c, std::uint8_t cls) const
+    {
+        return c < kindsOf.size() ? ((kindsOf[c] >> cls) & 1u) != 0 : cls == defaultClass;
+    }
+};
+
+/**
+ * @brief One way a word the dictionary lacks may sit in the lattice: a row of
+ * UniDic's unk.def for its class (the corpus's UniDicUnknown).
+ */
+struct UnknownRow
+{
+    std::int32_t left_id = 0;
+    std::int32_t right_id = 0;
+    std::int32_t cost = 0;
+    std::string pos1; ///< the first part-of-speech field (名詞)
+};
+
+/**
  * @brief Abstract source of UniDic morphological data.
  *
  * Header-only pure abstract (inline destructor) so mocks can derive without
@@ -186,6 +233,24 @@ class IUniDicSource
         (void)rightId;
         return morpheme(surface);
     }
+
+    /**
+     * @brief The character classes for words the dictionary lacks (spec
+     * 034); null without them, and the lattice then falls back to one
+     * codepoint at a fixed cost, as before.
+     */
+    virtual const CharClasses *charClasses() const
+    {
+        return nullptr;
+    }
+
+    /// The rows an unknown word of class @p cls may take; none by default.
+    virtual const std::vector<UnknownRow> &unknownRows(std::uint8_t cls) const
+    {
+        (void)cls;
+        static const std::vector<UnknownRow> none;
+        return none;
+    }
 };
 
 /**
@@ -232,7 +297,9 @@ class KAIWA_API Lemmatizer
         std::string surface;
         std::int32_t left_id = 0;
         std::int32_t right_id = 0;
-        bool unknown = false;
+        bool unknown = false;           ///< the one-codepoint fallback, with no contexts
+        std::int32_t unknownClass = -1; ///< a word the dictionary lacks: its class (spec 034)
+        std::int32_t unknownRow = -1;   ///< and which of the class's rows it took
     };
 
     /**

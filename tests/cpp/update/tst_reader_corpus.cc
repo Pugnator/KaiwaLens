@@ -21,6 +21,7 @@
 #include <SQLiteCpp/SQLiteCpp.h>
 
 #include "dicts/unidic_joins.hh"
+#include "dicts/unidic_unknown.hh"
 
 #include <filesystem>
 #include <string>
@@ -32,9 +33,23 @@ namespace
 {
 /// Every table makeReaderCorpus insists on, in the order it reports them.
 const std::vector<std::string> kTables = {
-    "KanjiElement",       "ReadElement",        "GLOSS",           "KanjiDict",       "KanjiVG", "KanjiVG_stroke",
-    "TatoebaJPNExamples", "TatoebaJPNENGLinks", "TatoebaIndices",  "UniDic",          "JLPT",    "WordNetSynonyms",
-    "ConjugatedForms",    "UniDicContextGroup", "UniDicGroupCost", "UniDicExactCost",
+    "KanjiElement",
+    "ReadElement",
+    "GLOSS",
+    "KanjiDict",
+    "KanjiVG",
+    "KanjiVG_stroke",
+    "TatoebaJPNExamples",
+    "TatoebaJPNENGLinks",
+    "TatoebaIndices",
+    "UniDic",
+    "JLPT",
+    "WordNetSynonyms",
+    "ConjugatedForms",
+    "UniDicContextGroup",
+    "UniDicGroupCost",
+    "UniDicExactCost",
+    "UniDicUnknown",
 };
 
 /// The three joining tables of a corpus whose UniDic uses contexts 0 and 1
@@ -121,6 +136,14 @@ class ReaderCorpusTest : public ::testing::Test
             {
                 continue;
             }
+            if (table == "UniDicUnknown")
+            {
+                // As the import writes it (spec 034), in contexts 0 and 1.
+                (void)UnknownWords::write(db, table == leaveEmpty
+                                                  ? std::vector<UnknownWords::Row>{}
+                                                  : std::vector<UnknownWords::Row>{{"KATAKANA", 1, 1, 5001, "名詞"}});
+                continue;
+            }
             db.exec("CREATE TABLE \"" + table + "\"(id INTEGER PRIMARY KEY, value TEXT);");
             if (table != leaveEmpty)
             {
@@ -196,6 +219,28 @@ TEST_F(ReaderCorpusTest, JoiningTablesAreChecked)
     const auto widened = makeReaderCorpus(wide, dest);
     EXPECT_FALSE(widened.ok);
     EXPECT_NE(widened.error.find("contexts"), std::string::npos) << widened.error;
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// Spec 034 T013: the unknown words are required, and must join through the
+// corpus's joining tables.
+// ──────────────────────────────────────────────────────────────────────
+TEST_F(ReaderCorpusTest, UnknownTableIsChecked)
+{
+    const std::string dest = path("out.db3");
+    const auto without = makeReaderCorpus(writeCorpus("no_unknown.db3", "UniDicUnknown"), dest);
+    EXPECT_FALSE(without.ok);
+    EXPECT_TRUE(listed(without.missing, "unknown words"));
+
+    const std::string wide = writeCorpus("wide_unknown.db3");
+    {
+        SQLite::Database db(wide, SQLite::OPEN_READWRITE);
+        db.exec("UPDATE UniDicUnknown SET right_id = 9;");
+    }
+    const auto widened = makeReaderCorpus(wide, dest);
+    EXPECT_FALSE(widened.ok);
+    EXPECT_NE(widened.error.find("unknown words"), std::string::npos) << widened.error;
+    EXPECT_FALSE(std::filesystem::exists(dest));
 }
 
 // ──────────────────────────────────────────────────────────────────────

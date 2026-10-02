@@ -3,6 +3,7 @@
 #include <chrono>
 #include "dicts/corpus_base.hh"
 #include "dicts/query_cache.hh"
+#include "dicts/unidic_unknown.hh"
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -327,6 +328,13 @@ class UniDicSearch
      * lattice asks it on every step.
      */
     std::int32_t join_cost(std::int32_t right, std::int32_t left) const;
+
+    /**
+     * @brief The rows a word the dictionary lacks may take, by its
+     * characters' class (UniDicUnknown, spec 034); read once per corpus
+     * file and shared. Empty when the corpus has none.
+     */
+    std::shared_ptr<const std::vector<DictManagement::UnknownWords::Row>> unknown_rows();
 
     /**
      * @brief Lowest UniDic emission cost for an exact surface (issue #322).

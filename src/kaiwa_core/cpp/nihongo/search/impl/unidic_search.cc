@@ -1052,6 +1052,34 @@ bool UniDicSearch::has_joins()
     return joins_.load(std::memory_order_acquire) != nullptr;
 }
 
+namespace
+{
+/// The unknown words' rows by corpus file, read once (spec 034).
+std::mutex g_unknownMutex;
+std::map<std::string, std::shared_ptr<const std::vector<DictManagement::UnknownWords::Row>>> g_unknown;
+} // namespace
+
+std::shared_ptr<const std::vector<DictManagement::UnknownWords::Row>> UniDicSearch::unknown_rows()
+{
+    RECORD_CALL();
+    static const auto none = std::make_shared<const std::vector<DictManagement::UnknownWords::Row>>();
+    if (!available())
+    {
+        return none;
+    }
+    std::lock_guard<std::mutex> lock(g_unknownMutex);
+    auto &slot = g_unknown[base_->getDatabase()->getFilename()];
+    if (!slot)
+    {
+        auto rows = std::make_shared<const std::vector<DictManagement::UnknownWords::Row>>(
+            DictManagement::UnknownWords::read(*base_->getDatabase()));
+        LOG_INFO("UniDic unknown words: {} rows{}\n", rows->size(),
+                 rows->empty() ? "; unknown text goes a character at a time" : "");
+        slot = std::move(rows);
+    }
+    return slot;
+}
+
 std::int32_t UniDicSearch::join_cost(std::int32_t right, std::int32_t left) const
 {
     const DictManagement::WordJoins::Tables *tables = joins_.load(std::memory_order_acquire);
@@ -1108,6 +1136,11 @@ void UniDicSearch::invalidateAvailability()
     {
         std::lock_guard<std::mutex> lock(g_surfaceCostsMutex);
         g_surfaceCosts.erase(base_->getDatabase()->getFilename());
+    }
+    {
+        // Its unknown words' rows too; a holder keeps the old ones alive.
+        std::lock_guard<std::mutex> unknownLock(g_unknownMutex);
+        g_unknown.erase(base_->getDatabase()->getFilename());
     }
     // And its joining tables are read again; the old ones are retired, not
     // freed, since a lattice on another thread may be reading them.

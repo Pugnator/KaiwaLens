@@ -244,6 +244,103 @@ TEST(Lemmatizer, SurfaceIsTheTextItCovers)
     EXPECT_EQ(spelled, "チウォン");
 }
 
+// Words the dictionary lacks (spec 034): a source with two character
+// classes, as char_classes.lua gives them - KATAKANA tries an unknown word
+// even where a dictionary word starts and groups a run; HIRAGANA groups but
+// does not try where a word starts - and one unknown-word row each.
+namespace
+{
+class UnknownWordsUniDic final : public MockUniDic
+{
+  public:
+    UnknownWordsUniDic(std::initializer_list<std::pair<std::string, Entry>> entries, std::int32_t katakanaCost,
+                       std::int32_t hiraganaCost)
+        : MockUniDic(entries)
+    {
+        classes_.classes = {{"DEFAULT", false, true, 0}, {"KATAKANA", true, true, 2}, {"HIRAGANA", false, true, 2}};
+        classes_.defaultClass = 0;
+        classes_.classOfCp.assign(0x10000, 0);
+        classes_.kindsOf.assign(0x10000, 1u);
+        for (char32_t c = 0x30A1; c <= 0x30FF; ++c)
+        {
+            classes_.classOfCp[c] = 1;
+            classes_.kindsOf[c] = 1u << 1;
+        }
+        for (char32_t c = 0x3041; c <= 0x309F; ++c)
+        {
+            classes_.classOfCp[c] = 2;
+            classes_.kindsOf[c] = 1u << 2;
+        }
+        rows_ = {{}, {{1, 1, katakanaCost, "名詞"}}, {{2, 2, hiraganaCost, "名詞"}}};
+    }
+
+    const Grammar::CharClasses *charClasses() const override
+    {
+        return &classes_;
+    }
+
+    const std::vector<Grammar::UnknownRow> &unknownRows(std::uint8_t cls) const override
+    {
+        return rows_[cls];
+    }
+
+  private:
+    Grammar::CharClasses classes_;
+    std::vector<std::vector<Grammar::UnknownRow>> rows_;
+};
+
+std::string joined(const std::vector<LemmaResult> &results)
+{
+    std::string out;
+    for (const LemmaResult &r : results)
+    {
+        out += (out.empty() ? "" : "|") + r.surface;
+    }
+    return out;
+}
+} // namespace
+
+// A run of unknown katakana is one word, not a row of fallback characters.
+TEST(Lemmatizer, UnknownRunBeatsSingleCharacters)
+{
+    UnknownWordsUniDic d{{{"が", {"が", "ガ", "助詞", "", "", 3000}}}, 6000, 9000};
+    Lemmatizer lem(d);
+    const auto t = lem.analyze("グレズリーが");
+    EXPECT_EQ(joined(t), "グレズリー|が");
+    ASSERT_EQ(t.size(), 2u);
+    EXPECT_FALSE(t[0].found);
+    EXPECT_EQ(t[0].lemma, "グレズリー");
+    EXPECT_EQ(t[0].pos, "名詞");
+}
+
+// The dictionary's words beside it keep their own reading.
+TEST(Lemmatizer, DictionaryWordBesideUnknownKeepsItsReading)
+{
+    UnknownWordsUniDic d{{{"が", {"が", "ガ", "助詞", "", "", 3000}},
+                          {"来", {"来る", "クル", "動詞", "カ行変格", "連用形", 4000}},
+                          {"た", {"た", "タ", "助動詞", "助動詞-タ", "終止形", 3000}}},
+                         6000,
+                         9000};
+    Lemmatizer lem(d);
+    const auto t = lem.analyze("グレズリーが来た");
+    EXPECT_EQ(joined(t), "グレズリー|が|来|た");
+    ASSERT_EQ(t.size(), 4u);
+    EXPECT_EQ(t[2].lemma, "来る");
+    EXPECT_TRUE(t[2].found);
+}
+
+// A class without invoke offers nothing where a dictionary word starts,
+// however cheap its unknown word would be.
+TEST(Lemmatizer, NoInvokeAddsNothingWhereAWordStarts)
+{
+    UnknownWordsUniDic d{{{"ねこ", {"ねこ", "ネコ", "名詞", "", "", 7000}}}, 6000, 1};
+    Lemmatizer lem(d);
+    const auto t = lem.analyze("ねこ");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].surface, "ねこ");
+    EXPECT_TRUE(t[0].found);
+}
+
 // ════════════════════════════════════════════════════════════
 // Phase 3b — minimum-cost lattice segmentation (Tier 1)
 //

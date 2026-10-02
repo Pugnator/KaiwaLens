@@ -120,10 +120,20 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
         std::size_t prevState; // the state at prevPos it came from
         std::int32_t leftId;   // the last morpheme's contexts
         std::int32_t rightId;
-        bool unknown;
+        bool unknown;              // the one-codepoint fallback
+        std::int32_t unknownClass; // a word the dictionary lacks: its class and row (spec 034)
+        std::int32_t unknownRow;
     };
     std::vector<std::vector<State>> states(n + 1);
-    states[0].push_back({0, 0, 0, kNone, 0, 0, false}); // the beginning of text is context 0
+    states[0].push_back({0, 0, 0, kNone, 0, 0, false, -1, -1}); // the beginning of text is context 0
+
+    // Words the dictionary lacks (spec 034): where no dictionary word starts,
+    // or where the character's class says to try anyway, a run of the class
+    // is offered as a word of its own with each of the class's rows, as
+    // MeCab offers it; the costs then decide. The classes are Lua's
+    // (char_classes.lua), the rows the corpus's (UniDicUnknown).
+    const CharClasses *classes = source_.charClasses();
+    constexpr std::size_t kMaxGroup = 24; // MeCab's max-grouping-size
 
     for (std::size_t i = 0; i < n; ++i)
     {
@@ -148,7 +158,8 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
             }
         }
 
-        auto relax = [&](std::size_t j, std::int32_t leftId, std::int32_t rightId, std::int64_t wordCost, bool unknown)
+        auto relax = [&](std::size_t j, std::int32_t leftId, std::int32_t rightId, std::int64_t wordCost, bool unknown,
+                         std::int32_t unknownClass = -1, std::int32_t unknownRow = -1)
         {
             // The cheapest way into this morpheme from the states at i.
             std::size_t from = kNone;
@@ -180,12 +191,12 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
                     // Prefer lower total cost; on ties prefer fewer morphemes (longer matches).
                     if (best < s.cost || (best == s.cost && bestNodes < s.nodes))
                     {
-                        s = {best, bestNodes, i, from, leftId, rightId, unknown};
+                        s = {best, bestNodes, i, from, leftId, rightId, unknown, unknownClass, unknownRow};
                     }
                     return;
                 }
             }
-            states[j].push_back({best, bestNodes, i, from, leftId, rightId, unknown});
+            states[j].push_back({best, bestNodes, i, from, leftId, rightId, unknown, unknownClass, unknownRow});
         };
 
         for (const LatticeRow &row : rows)
@@ -197,7 +208,48 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
             relax(i + row.codepoints, row.left_id, row.right_id, static_cast<std::int64_t>(row.cost), false);
         }
 
-        // Unknown fallback node: consume exactly one codepoint.
+        if (classes)
+        {
+            const std::uint8_t cls = classes->classOf(cp[i]);
+            const CharClasses::Class &info = classes->classes[cls];
+            const std::vector<UnknownRow> &unknownRows = source_.unknownRows(cls);
+            if (!unknownRows.empty() && (rows.empty() || info.invoke))
+            {
+                std::size_t runEnd = i + 1;
+                while (runEnd < n && runEnd - i <= kMaxGroup && classes->isKindOf(cp[runEnd], cls))
+                {
+                    ++runEnd;
+                }
+                const auto offer = [&](std::size_t j)
+                {
+                    for (std::size_t r = 0; r < unknownRows.size(); ++r)
+                    {
+                        const UnknownRow &u = unknownRows[r];
+                        relax(j, u.left_id, u.right_id, u.cost, false, cls, static_cast<std::int32_t>(r));
+                    }
+                };
+                const bool grouped = info.group && runEnd - i <= kMaxGroup;
+                if (grouped)
+                {
+                    offer(runEnd);
+                }
+                for (int length = 1; length <= info.length; ++length)
+                {
+                    const std::size_t j = i + static_cast<std::size_t>(length);
+                    if (j > runEnd)
+                    {
+                        break;
+                    }
+                    if (!(grouped && j == runEnd))
+                    {
+                        offer(j);
+                    }
+                }
+            }
+        }
+
+        // Unknown fallback node: consume exactly one codepoint. The last
+        // resort, priced so that any word above is preferred.
         relax(i + 1, 0, 0, kUnknownPenalty, true);
     }
 
@@ -225,7 +277,8 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
     {
         const State &s = states[pos][at];
         const std::size_t p = s.prevPos;
-        out.push_back({UnicodeConvert::detail::utf32ToUtf8(cp.substr(p, pos - p)), s.leftId, s.rightId, s.unknown});
+        out.push_back({UnicodeConvert::detail::utf32ToUtf8(cp.substr(p, pos - p)), s.leftId, s.rightId, s.unknown,
+                       s.unknownClass, s.unknownRow});
         pos = p;
         at = s.prevState;
     }
@@ -256,6 +309,23 @@ std::vector<LemmaResult> Lemmatizer::resultsOf(const std::vector<PathStep> &path
         if (step.unknown)
         {
             out.push_back(lemmatize(step.surface)); // routes OOV fallback (hiragana → stemmer)
+            continue;
+        }
+        if (step.unknownRow >= 0)
+        {
+            // A word the dictionary lacks: what lemmatize() knows of it (the
+            // fallback still reads hiragana), else unknown, as its class's row
+            // calls it.
+            LemmaResult r = lemmatize(step.surface);
+            if (!r.found)
+            {
+                const auto &rows = source_.unknownRows(static_cast<std::uint8_t>(step.unknownClass));
+                if (static_cast<std::size_t>(step.unknownRow) < rows.size())
+                {
+                    r.pos = rows[static_cast<std::size_t>(step.unknownRow)].pos1;
+                }
+            }
+            out.push_back(std::move(r));
             continue;
         }
         const MorphCandidate c = joins ? source_.morphemeByContexts(step.surface, step.left_id, step.right_id)

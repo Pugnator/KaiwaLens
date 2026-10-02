@@ -229,3 +229,19 @@ TEST_F(SnippetRanking, AConstructionOnItsOwnHasNoWordEntries)
     const auto ids = rankedIds(*search, "\xe3\x81\xa7\xe3\x81\xaa\xe3\x81\x91\xe3\x82\x8c\xe3\x81\xb0");
     EXPECT_FALSE(ids.empty());
 }
+
+// Spec 034 T016 (FR-007): a word the dictionary lacks is said to be unknown.
+// グレズリー has no entry, and グレズ (grease) is a word inside it; the card
+// must not answer with the fragment, so the reader sees "No dictionary entry
+// found" for the word they pointed at.
+TEST_F(SnippetRanking, AnUnknownWordIsSaidToBeUnknown)
+{
+    // グレズリー
+    const char *unknown = "\xe3\x82\xb0\xe3\x83\xac\xe3\x82\xba\xe3\x83\xaa\xe3\x83\xbc";
+    const SnippetInfo info = buildSnippetCard(*search, unknown, /*includeExamples=*/false);
+    EXPECT_TRUE(info.ok);
+    for (const auto &word : info.getWords())
+    {
+        ADD_FAILURE() << "the card offered entry " << word.getId() << " for a word the dictionary does not have";
+    }
+}

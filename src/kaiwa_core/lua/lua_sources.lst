@@ -1,6 +1,7 @@
 luaunit/luaunit.lua
 morphology/utf_chars.lua
 morphology/text_normalize.lua
+analysis/char_classes.lua
 inflection/main.lua
 inflection/ichidan.lua
 inflection/godan.lua

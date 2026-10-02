@@ -9,8 +9,13 @@
 #pragma once
 
 #include "nihongo/grammar/lemmatizer.hh"
+#include "nihongo/grammar/char_class_table.hh"
 #include "dict_search.hh"
+#include "dicts/unidic_unknown.hh"
 #include "nihongo/unicode_convert.hh"
+
+#include <map>
+#include <mutex>
 
 namespace Grammar
 {
@@ -159,7 +164,54 @@ class UniDicLemmatizerSource : public IUniDicSource
         return c;
     }
 
+    const CharClasses *charClasses() const override
+    {
+        const CharClasses &table = charClassTable();
+        return table.empty() ? nullptr : &table;
+    }
+
+    const std::vector<UnknownRow> &unknownRows(std::uint8_t cls) const override
+    {
+        std::call_once(unknownOnce_, [this] { groupUnknownRows(); });
+        static const std::vector<UnknownRow> none;
+        return cls < unknownByClass_.size() ? unknownByClass_[cls] : none;
+    }
+
   private:
+    /// The corpus's unknown-word rows, by the index of their class in the
+    /// character classes; a row whose class Lua does not name is left out.
+    void groupUnknownRows() const
+    {
+        const CharClasses &table = charClassTable();
+        if (!unidict_ || table.empty())
+        {
+            return;
+        }
+        std::map<std::string, std::size_t> index;
+        for (std::size_t i = 0; i < table.classes.size(); ++i)
+        {
+            index[table.classes[i].name] = i;
+        }
+        unknownByClass_.assign(table.classes.size(), {});
+        const auto rows = unidict_->unknown_rows();
+        for (const DictManagement::UnknownWords::Row &row : *rows)
+        {
+            const auto at = index.find(row.className);
+            if (at == index.end())
+            {
+                continue;
+            }
+            UnknownRow u;
+            u.left_id = row.leftId;
+            u.right_id = row.rightId;
+            u.cost = row.cost;
+            u.pos1 = row.pos.substr(0, row.pos.find('-'));
+            unknownByClass_[at->second].push_back(std::move(u));
+        }
+    }
+
     Search::DictSearch::UNIDICT *unidict_; // non-owning
+    mutable std::once_flag unknownOnce_;
+    mutable std::vector<std::vector<UnknownRow>> unknownByClass_;
 };
 } // namespace Grammar

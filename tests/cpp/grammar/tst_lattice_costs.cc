@@ -229,4 +229,34 @@ TEST_F(LatticeCostsTest, RowsCarryTheirContexts)
         }
     }
 }
+
+// Spec 034 T014: the source gives the lattice the character classes (from
+// char_classes.lua) and each class's unknown-word rows (from the corpus's
+// UniDicUnknown), with contexts the joining tables group.
+TEST_F(LatticeCostsTest, UnknownRowsCarryTheirContexts)
+{
+    const Grammar::UniDicLemmatizerSource source(search->unidict.get());
+    const Grammar::CharClasses *classes = source.charClasses();
+    if (!classes)
+    {
+        GTEST_SKIP() << "The character classes could not be read from Lua.";
+    }
+    if (search->unidict->unknown_rows()->empty())
+    {
+        GTEST_SKIP() << "This corpus has no UniDicUnknown (kaiwa_cli --derive-word-joins).";
+    }
+    const std::uint8_t katakana = classes->classOf(U'ポ');
+    EXPECT_EQ(classes->classes[katakana].name, "KATAKANA");
+    EXPECT_TRUE(classes->classes[katakana].invoke);
+    const auto &rows = source.unknownRows(katakana);
+    ASSERT_FALSE(rows.empty());
+    for (const Grammar::UnknownRow &row : rows)
+    {
+        EXPECT_GT(row.left_id, 0);
+        EXPECT_GT(row.right_id, 0);
+        EXPECT_FALSE(row.pos1.empty());
+    }
+    EXPECT_EQ(classes->classes[classes->classOf(U'A')].name, "ALPHA");
+    EXPECT_EQ(classes->classes[classes->classOf(U'\U0001F600')].name, "DEFAULT");
+}
 } // namespace

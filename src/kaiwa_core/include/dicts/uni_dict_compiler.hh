@@ -56,7 +56,8 @@ class UniDictCompiler : public BaseDictCompiler
     [[nodiscard]] UpdateResult deriveWordJoinsOnly();
 
     /// Derive the joining tables into the corpus UniDic was just merged into,
-    /// from the matrix.bin compile() set aside (spec 033).
+    /// from the matrix.bin compile() set aside (spec 033), and the unknown
+    /// words' rows from its unk.def (spec 034).
     void afterMerge(Nihongo::CorpusBase &corpus) override;
 
   private:
@@ -68,6 +69,11 @@ class UniDictCompiler : public BaseDictCompiler
     /// The archive's matrix.bin, set aside by compile() for afterMerge(), in
     /// the update's scratch folder.
     std::string pendingMatrix_;
+    /// Copy UniDic's unk.def at @p unkDefPath into @p corpus's UniDicUnknown
+    /// (spec 034): what a word the dictionary lacks costs, by its class.
+    [[nodiscard]] static bool deriveUnknownWords(const std::string &unkDefPath, Nihongo::CorpusBase &corpus);
+    /// The archive's unk.def, set aside by compile() as the matrix is.
+    std::string pendingUnknown_;
     /// The archive's top folder, from its URL ("unidic-cwj-3.1.0").
     static std::string archiveStem(const std::string &url);
     [[nodiscard]] bool createTables() final;

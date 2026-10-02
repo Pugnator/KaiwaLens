@@ -142,6 +142,7 @@ set(CORPUS_SRCS
   ${SRCDIR}/corpus/conjugations_compiler.cc
   ${SRCDIR}/corpus/uni_dict_compiler.cc
   ${SRCDIR}/corpus/unidic_joins.cc
+  ${SRCDIR}/corpus/unidic_unknown.cc
   ${SRCDIR}/corpus/corpus_base.cc
   ${SRCDIR}/corpus/xml_content.cc
   ${SRCDIR}/corpus/xml_helper.cc
@@ -188,6 +189,7 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/grammar/inflector_base.cc
   ${SRCDIR}/nihongo/grammar/stemmer_base.cc
   ${SRCDIR}/nihongo/grammar/conjugation_tables.cc
+  ${SRCDIR}/nihongo/grammar/char_class_table.cc
   ${SRCDIR}/nihongo/grammar/parts_of_speech.cc
   ${SRCDIR}/nihongo/sentence_search.cc
   ${SRCDIR}/nihongo/grammar/word_analyzer.cc

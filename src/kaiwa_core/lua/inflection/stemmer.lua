@@ -1360,7 +1360,9 @@ end
 --- segmentation of @p run ends a morpheme, as a set; nil when there is no
 --- Morph binding or its morphemes do not spell the run. Without UniDic data
 --- every codepoint is a morpheme of its own, which makes every offset a
---- boundary: the guard below then changes nothing.
+--- boundary: the guard below then changes nothing. The set's field
+--- `unknown` maps the offset where a word the dictionary lacks starts
+--- (an unknown katakana name, a Latin word: spec 034) to its length.
 local function morpheme_boundaries(run)
     if type(Morph) ~= "table" or type(Morph.analyze) ~= "function" then
         return nil
@@ -1369,14 +1371,18 @@ local function morpheme_boundaries(run)
     if not ok or type(morphemes) ~= "table" then
         return nil
     end
-    local boundaries, offset, spelled = {[0] = true}, 0, {}
+    local boundaries, offset, spelled = {[0] = true, unknown = {}}, 0, {}
     for _, morpheme in ipairs(morphemes) do
         local surface = morpheme.surface
         if type(surface) ~= "string" or surface == "" then
             return nil
         end
         table.insert(spelled, surface)
-        offset = offset + utf8.len(surface)
+        local length = utf8.len(surface)
+        if morpheme.found == false and length > 1 then
+            boundaries.unknown[offset] = length
+        end
+        offset = offset + length
         boundaries[offset] = true
     end
     if table.concat(spelled) ~= run then
@@ -1420,6 +1426,14 @@ local function scan_run(run)
         end
         return state.boundaries == false or state.boundaries[offset] == true
     end
+    --- The length of the word the dictionary lacks that the analyser reads
+    --- starting at @p offset, or nil.
+    function state.unknownAt(offset)
+        if state.boundaries == nil then
+            state.boundaries = morpheme_boundaries(run) or false
+        end
+        return state.boundaries and state.boundaries.unknown[offset] or nil
+    end
     return state
 end
 
@@ -1432,17 +1446,28 @@ end
 --- A word that ends where UniDic's morpheme does (元気 in 元気になる) is
 --- kept, and when no shorter word ends on a boundary the longest stays.
 ---
---- That is: the longest worthy prefix ending on a boundary, else the longest
---- worthy prefix. The lengths that end on a boundary are asked first, so the
+--- That is: the longest worthy prefix ending on a boundary, else a word the
+--- dictionary lacks that the analyser reads here, else the longest worthy
+--- prefix. The lengths that end on a boundary are asked first, so the
 --- others are only asked when none of those is a word - which is rare, and
 --- they were most of what a line cost. Without UniDic every length ends on
 --- a boundary and the first walk is the whole of it.
+---
+--- The word the dictionary lacks (spec 034): グレズリー has no entry, and
+--- the longest word inside it is グレズ; the analyser keeps the katakana
+--- run whole, so the strip does too, as an unknown word, rather than
+--- showing a fragment the reader never wrote. @return count, and true when
+--- the word is one the dictionary lacks.
 local function word_at(state, first)
     local window = math.min(SCAN_MAX_CODEPOINTS, state.length - first + 1)
     for count = window, 1, -1 do
         if state.isBoundary(first - 1 + count) and state.isWorthy(first, count) then
             return count
         end
+    end
+    local unknown = state.unknownAt(first - 1)
+    if unknown and unknown <= window then
+        return unknown, true
     end
     for count = window, 1, -1 do
         if not state.isBoundary(first - 1 + count) and state.isWorthy(first, count) then
@@ -1538,8 +1563,13 @@ function Stemmer.segment(text)
                 local state = scan_run(run.text)
                 local first = 1
                 while first <= state.length do
-                    local count = word_at(state, first)
-                    if count then
+                    local count, lacked = word_at(state, first)
+                    if count and lacked then
+                        -- One word the dictionary does not have: shown whole,
+                        -- not joined to the unknown text around it.
+                        table.insert(words, {text = state.text(first, count), known = false})
+                        first = first + count
+                    elseif count then
                         add(state.text(first, count), true, state.baseOf(first, count))
                         first = first + count
                     else

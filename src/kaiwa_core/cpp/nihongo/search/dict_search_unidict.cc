@@ -138,6 +138,12 @@ std::int32_t DictSearch::UNIDICT::join_cost(std::int32_t right, std::int32_t lef
     return unidict_->join_cost(right, left);
 }
 
+std::shared_ptr<const std::vector<DictManagement::UnknownWords::Row>> DictSearch::UNIDICT::unknown_rows()
+{
+    RECORD_CALL();
+    return unidict_->unknown_rows();
+}
+
 std::vector<UniDicPrefixRow> DictSearch::UNIDICT::common_prefix_rows(const std::string &text)
 {
     RECORD_CALL();

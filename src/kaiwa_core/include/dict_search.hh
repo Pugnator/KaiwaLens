@@ -64,6 +64,11 @@ struct UniDicMorpheme;
 struct UniDicPrefixRow;
 } // namespace Search
 
+namespace DictManagement::UnknownWords
+{
+struct Row;
+}
+
 namespace Search
 {
 /// @brief A main interface for a dictionary search
@@ -359,6 +364,8 @@ class KAIWA_API DictSearch
         /// The joining cost of right context @p right followed by left
         /// context @p left; 0 without the tables. Lock-free.
         std::int32_t join_cost(std::int32_t right, std::int32_t left) const;
+        /// The rows a word the dictionary lacks may take (spec 034).
+        std::shared_ptr<const std::vector<DictManagement::UnknownWords::Row>> unknown_rows();
         /// Lowest emission cost for an exact surface — a frequency proxy,
         /// lower being more likely. Empty when UniDic does not know it (#322).
         std::optional<int32_t> surface_cost(const std::string &surface);

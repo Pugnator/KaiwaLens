@@ -1,6 +1,8 @@
 #include <array>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <regex>
 #include <format>
@@ -15,8 +17,10 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
 #include "dicts/unidic_joins.hh"
+#include "dicts/unidic_unknown.hh"
 #include "nihongo/unidic_search.hh"
 #include "nihongo/grammar/lemmatizer.hh"
+#include "nihongo/grammar/char_class_table.hh"
 #include <map>
 #include <vector>
 
@@ -133,6 +137,7 @@ UpdateResult UniDictCompiler::compile(bool force)
     // the Tatoeba sentences their counts are taken on live. In the update's
     // scratch folder, which goes when this dictionary is done.
     pendingMatrix_.clear();
+    pendingUnknown_.clear();
     try
     {
         const std::string matrix = getTempFileName() + ".matrix.bin";
@@ -144,6 +149,16 @@ UpdateResult UniDictCompiler::compile(bool force)
         else
         {
             LOG_INFO("Word joins: no matrix.bin in {}\n", dict_file);
+        }
+        // And what an unknown word of each character class costs (spec 034).
+        const std::string unknown = getTempFileName() + ".unk.def";
+        if (extractor.extract(archiveStem(url) + "/unk.def", unknown))
+        {
+            pendingUnknown_ = unknown;
+        }
+        else
+        {
+            LOG_INFO("Unknown words: no unk.def in {}\n", dict_file);
         }
     }
     catch (const std::exception &e)
@@ -157,15 +172,47 @@ UpdateResult UniDictCompiler::compile(bool force)
 void UniDictCompiler::afterMerge(Nihongo::CorpusBase &corpus)
 {
     RECORD_CALL();
-    if (pendingMatrix_.empty())
-    {
-        return;
-    }
     // A failure is logged and leaves the analyser on word costs alone; the
     // reader-corpus check refuses to publish a corpus without the tables.
-    (void)deriveWordJoins(pendingMatrix_, corpus);
-    (void)std::remove(pendingMatrix_.c_str());
-    pendingMatrix_.clear();
+    // The unknown words first: the joining tables key and count their
+    // contexts (spec 034).
+    if (!pendingUnknown_.empty())
+    {
+        (void)deriveUnknownWords(pendingUnknown_, corpus);
+        (void)std::remove(pendingUnknown_.c_str());
+        pendingUnknown_.clear();
+    }
+    if (!pendingMatrix_.empty())
+    {
+        (void)deriveWordJoins(pendingMatrix_, corpus);
+        (void)std::remove(pendingMatrix_.c_str());
+        pendingMatrix_.clear();
+    }
+}
+
+bool UniDictCompiler::deriveUnknownWords(const std::string &unkDefPath, Nihongo::CorpusBase &corpus)
+{
+    RECORD_CALL();
+    std::ifstream in(unkDefPath, std::ios::binary);
+    if (!in)
+    {
+        LOG_INFO("Unknown words: cannot read {}\n", unkDefPath);
+        return false;
+    }
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::size_t skipped = 0;
+    const auto rows = DictManagement::UnknownWords::parse(text, &skipped);
+    if (rows.empty())
+    {
+        LOG_INFO("Unknown words: {} holds no rows\n", unkDefPath);
+        return false;
+    }
+    if (!DictManagement::UnknownWords::write(*corpus.getDatabase(), rows))
+    {
+        return false;
+    }
+    LOG_INFO("Unknown words: {} rows from {} ({} lines skipped)\n", rows.size(), unkDefPath, skipped);
+    return true;
 }
 
 std::string UniDictCompiler::archiveStem(const std::string &url)
@@ -189,9 +236,40 @@ namespace
 class FullJoinSource final : public Grammar::IUniDicSource
 {
   public:
-    FullJoinSource(Search::UniDicSearch &search, const DictManagement::WordJoins::Matrix &matrix)
+    FullJoinSource(Search::UniDicSearch &search, const DictManagement::WordJoins::Matrix &matrix,
+                   const std::vector<DictManagement::UnknownWords::Row> &unknown)
         : search_(search), matrix_(matrix)
     {
+        // The words the dictionary lacks take their contexts too (spec 034),
+        // so the contexts text uses are counted with them.
+        const Grammar::CharClasses &table = Grammar::charClassTable();
+        if (table.empty())
+        {
+            return;
+        }
+        std::map<std::string, std::size_t> index;
+        for (std::size_t i = 0; i < table.classes.size(); ++i)
+        {
+            index[table.classes[i].name] = i;
+        }
+        unknownByClass_.assign(table.classes.size(), {});
+        for (const auto &row : unknown)
+        {
+            if (const auto at = index.find(row.className); at != index.end())
+            {
+                unknownByClass_[at->second].push_back({row.leftId, row.rightId, row.cost, {}});
+            }
+        }
+        classes_ = &table;
+    }
+    const Grammar::CharClasses *charClasses() const override
+    {
+        return classes_;
+    }
+    const std::vector<Grammar::UnknownRow> &unknownRows(std::uint8_t cls) const override
+    {
+        static const std::vector<Grammar::UnknownRow> none;
+        return cls < unknownByClass_.size() ? unknownByClass_[cls] : none;
     }
     Search::UniDicEntry lookup(std::string_view surface) const override
     {
@@ -243,6 +321,8 @@ class FullJoinSource final : public Grammar::IUniDicSource
   private:
     Search::UniDicSearch &search_;
     const DictManagement::WordJoins::Matrix &matrix_;
+    const Grammar::CharClasses *classes_ = nullptr;
+    std::vector<std::vector<Grammar::UnknownRow>> unknownByClass_;
 };
 } // namespace
 
@@ -295,6 +375,41 @@ bool UniDictCompiler::deriveWordJoins(const std::string &matrixPath, Nihongo::Co
         LOG_EXCEPTION("UniDictCompiler::deriveWordJoins", e);
         return false;
     }
+    // The words the dictionary lacks (spec 034) use contexts no dictionary
+    // row carries: their own part of speech keys them, as a row's would, so
+    // an unknown katakana noun joins as the nouns do.
+    const auto unknown = DictManagement::UnknownWords::read(db);
+    for (const auto &row : unknown)
+    {
+        std::string key;
+        std::size_t fieldsWritten = 0;
+        for (std::size_t start = 0; start <= row.pos.size() && fieldsWritten < 4;)
+        {
+            const std::size_t dash = row.pos.find('-', start);
+            key += row.pos.substr(start, dash == std::string::npos ? std::string::npos : dash - start);
+            key += '\x1f';
+            ++fieldsWritten;
+            if (dash == std::string::npos)
+            {
+                break;
+            }
+            start = dash + 1;
+        }
+        for (; fieldsWritten < 6; ++fieldsWritten)
+        {
+            key += "*\x1f";
+        }
+        if (row.leftId >= 0 && static_cast<std::size_t>(row.leftId) < matrix.leftContexts &&
+            leftRows[static_cast<std::size_t>(row.leftId)] == 0)
+        {
+            leftKeys[static_cast<std::size_t>(row.leftId)][key] += 1;
+        }
+        if (row.rightId >= 0 && static_cast<std::size_t>(row.rightId) < matrix.rightContexts &&
+            rightRows[static_cast<std::size_t>(row.rightId)] == 0)
+        {
+            rightKeys[static_cast<std::size_t>(row.rightId)][key] += 1;
+        }
+    }
     const auto commonest = [](const std::map<std::string, std::uint64_t> &counts)
     {
         std::string best;
@@ -328,7 +443,7 @@ bool UniDictCompiler::deriveWordJoins(const std::string &matrixPath, Nihongo::Co
     try
     {
         Search::UniDicSearch search(&corpus);
-        const FullJoinSource source(search, matrix);
+        const FullJoinSource source(search, matrix, unknown);
         const Grammar::Lemmatizer lattice(source);
         if (db.tableExists("TatoebaJPNExamples"))
         {
@@ -391,6 +506,17 @@ UpdateResult UniDictCompiler::deriveWordJoinsOnly()
     if (fs::exists(retained, ec))
     {
         LOG_INFO("Word joins: from the retained {}\n", retained.string());
+        // The retained folder holds MeCab's compiled unk.dic, not unk.def; a
+        // unk.def put beside it (UniDic's, from the same archive) is read.
+        const fs::path unknown = retained.parent_path() / "unk.def";
+        if (fs::exists(unknown, ec))
+        {
+            (void)deriveUnknownWords(unknown.string(), *corpus);
+        }
+        else
+        {
+            LOG_INFO("Unknown words: no unk.def beside {}; UniDicUnknown is left as it is\n", retained.string());
+        }
         return deriveWordJoins(retained.string(), *corpus) ? UpdateResult::Success : UpdateResult::Error;
     }
     const auto dict = Settings::SettingsManager::get().getDictionarySettings(DICT_NAME);
@@ -406,17 +532,20 @@ UpdateResult UniDictCompiler::deriveWordJoinsOnly()
         return UpdateResult::NetworkError;
     }
     const std::string matrix = getTempFileName() + ".matrix.bin";
+    const std::string unknown = getTempFileName() + ".unk.def";
     bool ok = false;
     try
     {
         DictManagement::ArchiveExtractor extractor(DictManagement::ArchiveFormat::ZIP, dict_file);
-        ok = extractor.extract(archiveStem(url) + "/matrix.bin", matrix) && deriveWordJoins(matrix, *corpus);
+        ok = extractor.extract(archiveStem(url) + "/unk.def", unknown) && deriveUnknownWords(unknown, *corpus);
+        ok = extractor.extract(archiveStem(url) + "/matrix.bin", matrix) && deriveWordJoins(matrix, *corpus) && ok;
     }
     catch (const std::exception &e)
     {
         LOG_INFO("Word joins: {}\n", e.what());
     }
     (void)std::remove(matrix.c_str());
+    (void)std::remove(unknown.c_str());
     (void)std::remove(dict_file.c_str());
     return ok ? UpdateResult::Success : UpdateResult::Error;
 }

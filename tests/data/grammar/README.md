@@ -290,7 +290,45 @@ never judged.
 | 2026-10-02 | before any change (T004), 0.70.49 | 98.38 | 405/543 | 98.88, 421/543 | 82.36 | 82.41 | 48 covered, 11 partial; patterns 10 of 10 |
 | 2026-10-02 | the analysis spells its input (T007): a surface is the text it covers | 98.64 | 405/543 | 98.88, 421/543 | 82.36 | 82.41 | |
 
+| 2026-10-02 | unknown words (T015-T018): UniDic's 11 character classes, unk.def's 35 rows, their contexts keyed and counted with the joins; the strip keeps the analyser's unknown word whole | 99.01 | 422/543 | 98.88, 421/543 | 82.58 | 82.58 (MeCab's unknown words marked as such) | |
+
 Floor raised (T008): analyser 98.64 (98.6432); the strip's stays 82.35.
+Floors raised (T018): analyser 99.00 (99.0064), strip 82.57 (82.5756). The
+disputed cuts on GSD fell from 169 to 59, 45 of them the own analyser right;
+unknown runs cut a character at a time, 70 to 2 (“1000万, ボルバ|キア).
+
+Two steps were needed past the lattice. The unknown rows' contexts are
+used by no dictionary row, so the joining tables had no group for them:
+they are now keyed by the rows' own part of speech and counted on the
+Tatoeba sentences with unknown words in the path (98.91 → 99.01). And the
+strip took the longest dictionary word inside an unknown run (グレズ in
+グレズリー) when no word ended on a boundary; it now takes the analyser's
+unknown word whole first (`stemmer.lua` `word_at`; 82.41 → 82.58).
+
+The katakana words (T020, SC-004). Spec 033's review counted 14 sentences
+worse because of unknown katakana, and named three of them. So the cause is
+measured directly here: of GSDLUW's 313 all-katakana units, how many the
+strip cuts inside.
+
+| | Units cut |
+| --- | ---: |
+| Without unknown words | 63 |
+| With them | 51 |
+
+Of the 51, the strip on MeCab's analysis cuts 50 as well. Thirteen contain
+・ (シラノ・ド・ベルジュラック, which GSDLUW keeps as one unit); the rest are
+compounds of words the dictionary has (ビデオセンタースタッフ, ベストアルバム:
+GSDLUW's long units, research R10) or names made of them (ニノ, カリオペ).
+The one the MeCab-backed strip keeps whole is ボルバキア (test-s302). Of
+spec 033's named three: ストラスバーグ is now whole in its sentence
+(test-s124; a short phrase alone still reads ス|トラス|バーグ, recorded in
+`test_unknown_words`), オススメ is still cut by both strips, and まじめ|に is
+not katakana.
+
+Speed (T019), five interleaved pairs on one machine, the unknown-word table
+renamed away and back: 8.88-10.69 ms a line without, 8.64-11.07 with, means
+9.67 and 9.80 (1.01x; SC-005 allows 1.2x). The machine ran slower than spec
+033's 5.6 ms throughout; the pairs are what compares.
 The fault: a character no row has as its surface (チ, 抑, 漫 - twelve in the
 corpus) was answered by `lookup_first`, which matches `surface = ? OR lemma
 = ?`, and the row's own surface came back (池, そもそも, すずろ). Test-s119

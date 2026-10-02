@@ -78,6 +78,9 @@ constexpr std::array kReaderContent = {
     ReaderContent{"UniDicContextGroup", "UniDic joining contexts"},
     ReaderContent{"UniDicGroupCost", "UniDic joining costs"},
     ReaderContent{"UniDicExactCost", "UniDic exact joining costs"},
+    // What a word the dictionary lacks costs, by its characters' class
+    // (spec 034): from UniDic's unk.def, by the same import.
+    ReaderContent{"UniDicUnknown", "UniDic unknown words"},
 };
 
 /// True when @p table exists in @p db and holds at least one row.
@@ -151,6 +154,16 @@ std::string joiningTablesFault(SQLite::Database &db)
                 right >= static_cast<std::int64_t>(tables.rightGroup.size()))
             {
                 return "UniDic uses contexts the joining tables do not group";
+            }
+        }
+        // The unknown words join through the same tables (spec 034).
+        SQLite::Statement unknown(db, "SELECT MAX(left_id), MAX(right_id) FROM UniDicUnknown;");
+        if (unknown.executeStep() && !unknown.getColumn(0).isNull())
+        {
+            if (unknown.getColumn(0).getInt64() >= static_cast<std::int64_t>(tables.leftGroup.size()) ||
+                unknown.getColumn(1).getInt64() >= static_cast<std::int64_t>(tables.rightGroup.size()))
+            {
+                return "the unknown words use contexts the joining tables do not group";
             }
         }
     }
