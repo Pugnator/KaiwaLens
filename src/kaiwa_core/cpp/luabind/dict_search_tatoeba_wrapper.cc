@@ -111,6 +111,42 @@ static int DictSearch_by_english_text(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
+/// TatoebaSearch.wordsOfSentence(id) -> { {plain_form, reading}, ... } (spec 032 T058).
+static int DictSearch_words_of_sentence(lua_State *L)
+{
+    RECORD_CALL();
+    auto id = luaCheckInteger<uint32_t>(L, -1);
+    const auto words = getDictSearchInstance()->example->words_of_sentence(id);
+    lua_createtable(L, static_cast<int>(words.size()), 0);
+    for (std::size_t i = 0; i < words.size(); ++i)
+    {
+        lua_createtable(L, 0, 2);
+        lua_pushlstring(L, words[i].first.data(), words[i].first.size());
+        lua_setfield(L, -2, "plain_form");
+        lua_pushlstring(L, words[i].second.data(), words[i].second.size());
+        lua_setfield(L, -2, "reading");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+
+/// TatoebaSearch.examplesContaining(text, limit = 20) -> translated sentence
+/// ids whose text contains @p text: the kanji filter (spec 012 E003).
+static int DictSearch_examples_containing(lua_State *L)
+{
+    RECORD_CALL();
+    const std::string text = luaL_checkstring(L, 1);
+    const auto limit = static_cast<std::size_t>(luaL_optinteger(L, 2, 20));
+    return luaPushVectorInt(L, getDictSearchInstance()->example->examples_containing(text, limit));
+}
+
+/// TatoebaSearch.sentenceIds() -> every sentence with words, in id order.
+static int DictSearch_sentence_ids(lua_State *L)
+{
+    RECORD_CALL();
+    return luaPushVectorInt(L, getDictSearchInstance()->example->sentence_ids());
+}
+
 static const luaL_Reg DictSearchMethodsLib[] = {{"exampleForUsage", DictSearch_by_inflected_form},
                                                 {"audioExampleForUsage", DictSearch_by_inflected_form_with_audio},
                                                 {"exampleForWriting", DictSearch_by_plain_form},
@@ -122,6 +158,9 @@ static const luaL_Reg DictSearchMethodsLib[] = {{"exampleForUsage", DictSearch_b
                                                 {"rusTranslationByID", DictSearch_rus_translation_by_id},
                                                 {"audioByTatoebaID", DictSearch_audio_by_tatoeba_id},
                                                 {"audioLinkbyID", DictSearch_audio_link_by_id},
+                                                {"wordsOfSentence", DictSearch_words_of_sentence},
+                                                {"sentenceIds", DictSearch_sentence_ids},
+                                                {"examplesContaining", DictSearch_examples_containing},
                                                 {nullptr, nullptr}};
 
 void registerExamplesSearch(lua_State *L)

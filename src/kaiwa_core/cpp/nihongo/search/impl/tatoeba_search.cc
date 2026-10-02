@@ -180,6 +180,51 @@ std::vector<uint32_t> CompositeStrategy::search(const Search::SearchRequest &req
 
 namespace Search
 {
+std::vector<std::pair<std::string, std::string>> TatoebaSearch::words_of_sentence(uint32_t id) const
+{
+    RECORD_CALL();
+    std::vector<std::pair<std::string, std::string>> result;
+    try
+    {
+        // idx_tatoeba_indices_tatoebaid (spec 032 T057).
+        static constexpr const char SQL[] =
+            "SELECT plain_form, reading FROM TatoebaIndices WHERE TatoebaID=? ORDER BY ID;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, id);
+        while (stmt.executeStep())
+        {
+            result.emplace_back(stmt.getColumn(0).getString(), stmt.getColumn(1).getString());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    return result;
+}
+
+std::vector<uint32_t> TatoebaSearch::sentence_ids() const
+{
+    RECORD_CALL();
+    std::vector<uint32_t> result;
+    try
+    {
+        SQLite::Statement stmt(*base_->getDatabase(),
+                               "SELECT DISTINCT TatoebaID FROM TatoebaIndices ORDER BY TatoebaID;");
+        while (stmt.executeStep())
+        {
+            result.push_back(static_cast<uint32_t>(stmt.getColumn(0).getInt64()));
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    return result;
+}
+
 std::vector<uint32_t> TatoebaSearch::examples_for_plain_form(const std::string &plain_form, std::size_t limit) const
 {
     RECORD_CALL();

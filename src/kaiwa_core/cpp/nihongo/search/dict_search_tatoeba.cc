@@ -61,6 +61,18 @@ std::vector<uint32_t> DictSearch::TATOEBA::examples_for_plain_form(const std::st
     return tatoeba_->examples_for_plain_form(plain_form, limit);
 }
 
+std::vector<std::pair<std::string, std::string>> DictSearch::TATOEBA::words_of_sentence(uint32_t id) const
+{
+    RECORD_CALL();
+    return tatoeba_->words_of_sentence(id);
+}
+
+std::vector<uint32_t> DictSearch::TATOEBA::sentence_ids() const
+{
+    RECORD_CALL();
+    return tatoeba_->sentence_ids();
+}
+
 std::vector<uint32_t> DictSearch::TATOEBA::voiced_examples_for_plain_form(const std::string &plain_form,
                                                                           std::size_t limit) const
 {

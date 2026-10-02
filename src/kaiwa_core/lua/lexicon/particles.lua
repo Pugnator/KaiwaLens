@@ -19,6 +19,16 @@ M.tokenizer_split = {"は", "が", "を", "に", "へ", "と", "も", "の", "�
 
 M.merge_refuses_pos = {"助詞"}
 
+--- The words a sentence's known share does not count (spec 032 T058): the
+--- particles, and the copula and the polite auxiliary as Tatoeba lists them
+--- (だ, です, ます). Anyone reading Japanese knows these, and counting them
+--- would make every sentence look easy.
+M.uncounted = {
+    "は", "が", "を", "に", "へ", "と", "も", "の", "で", "や", "か", "から", "まで", "より",
+    "ね", "よ", "な", "って", "けど", "けれど", "し", "ぞ", "ぜ", "さ", "わ", "だけ", "など",
+    "だ", "です", "ます"
+}
+
 --- The lists as C++ asks for them (a facade calls functions, not fields).
 function M.tokenizerSplit()
     return M.tokenizer_split

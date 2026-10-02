@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 #include "dicts/corpus_base.hh"
 #include "dicts/query_cache.hh"
 #include "search_request.hh"
@@ -19,6 +21,11 @@ class TatoebaSearch
     std::vector<uint32_t> example_ids_by_reading(const std::string &reading, std::size_t limit = 0) const;
     std::vector<uint32_t> example_ids_by_reading_with_audio(const std::string &reading, std::size_t limit = 0) const;
     std::vector<uint32_t> examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
+    /// A sentence's words as TatoebaIndices lists them, (plain_form, reading)
+    /// in sentence order (spec 032 T058).
+    std::vector<std::pair<std::string, std::string>> words_of_sentence(uint32_t id) const;
+    /// Every sentence TatoebaIndices has words for, in id order.
+    std::vector<uint32_t> sentence_ids() const;
     std::vector<uint32_t> voiced_examples_for_plain_form(const std::string &plain_form, std::size_t limit = 0) const;
     std::vector<uint32_t> example_ids_by_inflected_form(const std::string &actual_form) const;
     std::vector<uint32_t> example_ids_by_inflected_form_with_audio(const std::string &inflected) const;

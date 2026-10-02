@@ -25,6 +25,7 @@ INCBIN(JapaneseTransforms, "kaiwa_core/lua/deinflection/transforms_ja.luac");
 INCBIN(Constructions, "kaiwa_core/lua/grammar/constructions.luac");
 INCBIN(PartsOfSpeech, "kaiwa_core/lua/grammar/parts_of_speech.luac");
 INCBIN(SpeechVoice, "kaiwa_core/lua/speech/voice.luac");
+INCBIN(SentenceSearch, "kaiwa_core/lua/sentences/sentence_search.luac");
 
 INCBIN(Lexicon, "kaiwa_core/lua/lexicon/main.luac");
 INCBIN(LexiconParticles, "kaiwa_core/lua/lexicon/particles.luac");
@@ -54,6 +55,7 @@ const std::vector<std::string> modulesToPreload = {
     "Lexicon",
     "LexiconNumerals",
     "LexiconParticles",
+    "SentenceSearch",
 };
 
 const std::map<std::string, Resource, std::less<>> resourceMap = {
@@ -81,4 +83,5 @@ const std::map<std::string, Resource, std::less<>> resourceMap = {
     {"Lexicon", {reinterpret_cast<const char *>(lua_LexiconData), lua_LexiconSize}},
     {"LexiconNumerals", {reinterpret_cast<const char *>(lua_LexiconNumeralsData), lua_LexiconNumeralsSize}},
     {"LexiconParticles", {reinterpret_cast<const char *>(lua_LexiconParticlesData), lua_LexiconParticlesSize}},
+    {"SentenceSearch", {reinterpret_cast<const char *>(lua_SentenceSearchData), lua_SentenceSearchSize}},
 };

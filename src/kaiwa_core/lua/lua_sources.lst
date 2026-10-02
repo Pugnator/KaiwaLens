@@ -18,6 +18,7 @@ deinflection/transforms_ja.lua
 grammar/constructions.lua
 grammar/parts_of_speech.lua
 speech/voice.lua
+sentences/sentence_search.lua
 lexicon/main.lua
 lexicon/numerals.lua
 lexicon/particles.lua
