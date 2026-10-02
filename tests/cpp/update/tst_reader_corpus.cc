@@ -32,6 +32,7 @@ namespace
 const std::vector<std::string> kTables = {
     "KanjiElement",       "ReadElement",        "GLOSS",          "KanjiDict", "KanjiVG", "KanjiVG_stroke",
     "TatoebaJPNExamples", "TatoebaJPNENGLinks", "TatoebaIndices", "UniDic",    "JLPT",    "WordNetSynonyms",
+    "ConjugatedForms",
 };
 
 class ReaderCorpusTest : public ::testing::Test

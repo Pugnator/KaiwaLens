@@ -80,7 +80,7 @@ if "%CHECK_BUILD%"=="" (
 ) else (
     set "CHECK_ARGS=--run-tests --build-number %CHECK_BUILD%"
 )
-echo ==^> Testing before the version is bumped ^(this takes several minutes^)
+echo ==^> Testing before a build number is taken ^(this takes several minutes^)
 %PY% "%~dp0tools\release_check.py" %CHECK_ARGS%
 if errorlevel 1 (
     echo.
