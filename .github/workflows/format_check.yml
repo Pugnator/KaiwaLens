@@ -166,3 +166,10 @@ jobs:
         run: |
           python tools/check_lang.py --self-test
           python tools/check_lang.py
+      # docs/ENGINE.md names files, functions and flags (spec 035): each must
+      # still exist, so a rename fails here, on the push that makes it. Its
+      # figures are checked by the release check, after the suites run.
+      - name: The engine description's names
+        run: |
+          python tools/check_engine_doc.py --self-test
+          python tools/check_engine_doc.py --names
