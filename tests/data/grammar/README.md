@@ -244,6 +244,21 @@ the score rounded down. A floor set above its score fails the suite, naming
 it (T017, checked with a copy of the suite at 99.50). Keeping 2,000 contexts
 exact instead of 1,000 scores 98.39 (T016): not worth four times the block.
 
+The strip with joins on (T019), against GSDLUW's long units: 50 of 543
+sentences split differently, 26 better, 14 worse, 10 neutral; F1 82.13 to
+82.36. Better: 民族派|の|みなさん (was の|みなさん cut as のみ|なさん), 品性|の|かけら
+(was のか|けら), 情報|を|もと|に (was をも|とに). Worse: も|オ|ススメ (was
+も|オススメ), と言われていたス|トラス|バーグ, まじめ|にやっ|て|いる (was に|やっている).
+Most of the worse are katakana words the analyser has no row for: it takes
+an unknown character as a one-character node, where MeCab groups a run of
+unknown katakana into one; with joins weighed, that difference shows. A
+cause of its own, recorded for a later spec, not changed here.
+
+Speed (T020), the strip's splitting of the 543 sentences cut to 40
+characters, five passes, one build, the corpus with and without the tables:
+5.64 / 5.70 ms a line without, 5.59 / 5.38 with (two runs each): no slower
+(SC-005: at most 1.2x).
+
 What the joins moved (T014): past, passive, adj_stem_noun, adj_garu and
 verbal_adjective_ta to covered. One family regressed on the way and was
 mended: desiderative_tagaru, whose したがる the joined reading takes as し
