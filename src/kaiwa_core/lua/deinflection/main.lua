@@ -14,6 +14,16 @@
       * A rule fires when its suffix_in matches the end of the text AND
         (conditions == 0 or conditions & rule.cond_in ~= 0).
       * The produced candidate carries rule.cond_out and an extended trace.
+      * A group marked `once` appears at most once in a chain: 見させさせる
+        and 見ていている are not forms of 見る (2026-10-02, 10ten's cases).
+      * A group marked `whole` fires only on the whole text: the copula's
+        だった, ある's ない - forms that are words, not endings.
+      * A group marked `scan = false` is a reading, not a reason for the line
+        scanner to make a longer word: a candidate reached through such
+        groups alone says `weak` (静かに is 静か's, but 元気になる still
+        reads 元気 | に | なる).
+      * Katakana in the text (走りマス, ヤラレチャッタ) is read through its
+        hiragana; a word all in katakana keeps katakana in its results.
       * Results deliberately over-generate; the caller validates candidates
         against the dictionary, gated by the final conditions (see
         Deinflector.conditionNames / stemmer.lua).
@@ -109,6 +119,9 @@ local allowedKeys = {
     name = true,
     description = true,
     rules = true,
+    once = true,
+    whole = true,
+    scan = true,
     tense = true,
     polarity = true,
     formality = true,
@@ -145,6 +158,18 @@ local function checkTransform(transform, index)
     if transform.description ~= nil and type(transform.description) ~= "string" then
         error(where .. ": description is not a string")
     end
+    if transform.whole ~= nil and transform.whole ~= true then
+        error(where .. ": whole is true or absent")
+    end
+    if transform.scan ~= nil and transform.scan ~= false then
+        error(where .. ": scan is false or absent")
+    end
+    -- once = true, or the name of a step two groups share (the causative
+    -- and the short causative are one step in two shapes).
+    if transform.once ~= nil and transform.once ~= true and
+        not (type(transform.once) == "string" and transform.once:match("^[a-z][a-z0-9_]*$")) then
+        error(where .. ": once is true, a step's name, or absent")
+    end
     for key, value in pairs(transform) do
         if not allowedKeys[key] then
             error(where .. ": unknown field '" .. tostring(key) .. "'")
@@ -180,8 +205,21 @@ local function checkTransform(transform, index)
     end
     for ruleIndex, rule in ipairs(transform.rules) do
         local ruleWhere = where .. ", rule #" .. ruleIndex
-        if type(rule) ~= "table" or #rule ~= 4 then
-            error(ruleWhere .. " does not have four fields")
+        if type(rule) ~= "table" or (#rule ~= 4 and #rule ~= 5) then
+            error(ruleWhere .. " does not have four fields (and an optional fifth)")
+        end
+        -- The fifth: endings the rule's result may not have (行く's て is
+        -- 行って, so ～いて never comes back to ～いく); ^ before one makes it
+        -- a whole word the result may not be.
+        if rule[5] ~= nil then
+            if type(rule[5]) ~= "table" or #rule[5] == 0 then
+                error(ruleWhere .. ": the fifth field lists the endings its result may not have")
+            end
+            for _, ending in ipairs(rule[5]) do
+                if type(ending) ~= "string" or ending == "" then
+                    error(ruleWhere .. ": an ending in the fifth field is not a string")
+                end
+            end
         end
         if type(rule[1]) ~= "string" or type(rule[2]) ~= "string" then
             error(ruleWhere .. ": the suffixes are not strings")
@@ -202,16 +240,33 @@ local function checkTransform(transform, index)
     end
 end
 
+local onceBits = 0 -- steps marked `once`, one bit each
+local onceBitByStep = {}
+
 local function compileTransforms(transforms)
     for index, transform in ipairs(transforms) do
         checkTransform(transform, index)
+        local onceBit = 0
+        if transform.once then
+            local step = transform.once == true and transform.id or transform.once
+            onceBit = onceBitByStep[step]
+            if not onceBit then
+                onceBits = onceBits + 1
+                if onceBits > 62 then
+                    error("Deinflector: more than 62 steps marked once")
+                end
+                onceBit = 1 << (onceBits - 1)
+                onceBitByStep[step] = onceBit
+            end
+        end
         local rules = {}
         for _, rule in ipairs(transform.rules) do
             table.insert(rules, {
                 suffix_in = rule[1],
                 suffix_out = rule[2],
                 cond_in = flagsFor(rule[3]),
-                cond_out = flagsFor(rule[4])
+                cond_out = flagsFor(rule[4]),
+                never = rule[5]
             })
         end
         local compiled = {
@@ -223,6 +278,9 @@ local function compileTransforms(transforms)
             formality = transform.formality,
             source = transform.source,
             source_note = transform.source_note,
+            once = onceBit,
+            whole = transform.whole == true,
+            weak = transform.scan == false,
             rules = rules
         }
         table.insert(compiledTransforms, compiled)
@@ -333,6 +391,224 @@ local function rulesFor(text, conditions)
     return fire
 end
 
+--- Whether @p entry may fire on @p current: a `whole` group only on the
+--- whole text, a `once` group only if the chain has not used it.
+local function mayFire(entry, current)
+    local transform = entry.transform
+    if transform.whole and #current.text ~= #entry.rule.suffix_in then
+        return false
+    end
+    return (current.used & transform.once) == 0
+end
+
+--- Whether @p produced ends with one of the endings @p rule may not give,
+--- or is one of the words it may not give (an entry starting with ^).
+local function forbidden(rule, produced)
+    if rule.never then
+        for _, ending in ipairs(rule.never) do
+            if ending:sub(1, 1) == "^" then
+                if produced == ending:sub(2) then
+                    return true
+                end
+            elseif #produced >= #ending and produced:sub(-#ending) == ending then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+--- The worklist search behind deinflect and candidates. @p withTrace keeps
+--- each candidate's trace and ids (deinflect); without it, depth only.
+local function walk(text, withTrace)
+    local results = {{
+        text = text,
+        conditions = 0,
+        used = 0,
+        depth = 0,
+        trace = withTrace and {} or nil,
+        ids = withTrace and {} or nil
+    }}
+    -- conditions -> used groups -> text -> true: prunes duplicate states. The
+    -- used set is part of the state: the same text reached through a `once`
+    -- group can go on where the other path cannot.
+    local seen = {}
+
+    local index = 1
+    while index <= #results and #results < MAX_RESULTS do
+        local current = results[index]
+        if current.depth < MAX_TRACE_DEPTH then
+            for _, entry in ipairs(rulesFor(current.text, current.conditions)) do
+                if mayFire(entry, current) then
+                    local transform, rule = entry.transform, entry.rule
+                    local produced = current.text:sub(1, #current.text - #rule.suffix_in) .. rule.suffix_out
+                    if #produced > 0 and not forbidden(rule, produced) then
+                        local used = current.used | transform.once
+                        local byUsed = seen[rule.cond_out]
+                        if not byUsed then
+                            byUsed = {}
+                            seen[rule.cond_out] = byUsed
+                        end
+                        local seenFor = byUsed[used]
+                        if not seenFor then
+                            seenFor = {}
+                            byUsed[used] = seenFor
+                        end
+                        if not seenFor[produced] then
+                            seenFor[produced] = true
+                            local result = {
+                                text = produced,
+                                conditions = rule.cond_out,
+                                used = used,
+                                depth = current.depth + 1,
+                                -- Reached through scan = false groups alone.
+                                weak = (current.depth == 0 or current.weak) and transform.weak
+                            }
+                            if withTrace then
+                                local trace, ids = {}, {}
+                                for _, frame in ipairs(current.trace) do
+                                    table.insert(trace, frame)
+                                end
+                                for _, id in ipairs(current.ids) do
+                                    table.insert(ids, id)
+                                end
+                                table.insert(trace, transform.name)
+                                table.insert(ids, transform.id)
+                                result.trace, result.ids = trace, ids
+                            end
+                            table.insert(results, result)
+                        end
+                    end
+                end
+            end
+        end
+        index = index + 1
+    end
+    return results
+end
+
+-- ── Katakana ────────────────────────────────────────────────────────────
+-- The rules are written in hiragana. Text with katakana in it (走りマス,
+-- 走ッた, ヤラレチャッタ) is also read in hiragana; a word written all in
+-- katakana gets its results back in katakana as well (ヤラレチャッタ -> ヤル).
+local function codepoints(text)
+    local ok, list = pcall(function()
+        local out = {}
+        for _, cp in utf8.codes(text) do
+            out[#out + 1] = cp
+        end
+        return out
+    end)
+    return ok and list or nil
+end
+
+local function isKatakana(cp)
+    return cp >= 0x30A1 and cp <= 0x30F6
+end
+
+--- @return the text in hiragana, or nil when it has no katakana;
+---         whether every character is katakana (or the long mark).
+local function hiraganaOf(text)
+    local cps = codepoints(text)
+    if not cps then
+        return nil, false
+    end
+    local any, all = false, true
+    local out = {}
+    for i, cp in ipairs(cps) do
+        if isKatakana(cp) then
+            any = true
+            out[i] = utf8.char(cp - 0x60)
+        else
+            if cp ~= 0x30FC then
+                all = false
+            end
+            out[i] = utf8.char(cp)
+        end
+    end
+    if not any then
+        return nil, false
+    end
+    return table.concat(out), all
+end
+
+local function katakanaOf(text)
+    local cps = codepoints(text)
+    if not cps then
+        return text
+    end
+    local out = {}
+    for i, cp in ipairs(cps) do
+        out[i] = utf8.char((cp >= 0x3041 and cp <= 0x3096) and cp + 0x60 or cp)
+    end
+    return table.concat(out)
+end
+
+--- @p result's text with the part it shares with @p folded put back as
+--- @p original wrote it: ハチキレてしまう -> はちきれる -> ハチキレる.
+local function restoredStem(original, folded, text)
+    local o, f, t = codepoints(original), codepoints(folded), codepoints(text)
+    if not (o and f and t) then
+        return nil
+    end
+    local out, i = {}, 1
+    while i <= #t and i <= #f and t[i] == f[i] do
+        out[i] = utf8.char(o[i])
+        i = i + 1
+    end
+    for j = i, #t do
+        out[j] = utf8.char(t[j])
+    end
+    return table.concat(out), i - 1
+end
+
+--- Whether the first @p count characters of @p text are all katakana.
+local function stemIsKatakana(text, count)
+    local cps = codepoints(text)
+    if not cps then
+        return false
+    end
+    for i = 1, math.min(count, #cps) do
+        if not isKatakana(cps[i]) and cps[i] ~= 0x30FC then
+            return false
+        end
+    end
+    return true
+end
+
+local function withText(result, text)
+    local again = {}
+    for key, value in pairs(result) do
+        again[key] = value
+    end
+    again.text = text
+    return again
+end
+
+--- walk(@p text), and when it has katakana, the walk of its hiragana after
+--- it: each result also with its stem as written, and all in katakana when
+--- the stem was (ヤラレチャッタ -> ヤル, ハチキレてしまう -> ハチキレル).
+local function walkAll(text, withTrace)
+    local results = walk(text, withTrace)
+    local hiragana, allKatakana = hiraganaOf(text)
+    if hiragana then
+        for _, result in ipairs(walk(hiragana, withTrace)) do
+            table.insert(results, result)
+            local restored, kept = restoredStem(text, hiragana, result.text)
+            if restored and restored ~= result.text then
+                table.insert(results, withText(result, restored))
+            end
+            if allKatakana or (kept and kept > 0 and stemIsKatakana(text, kept)) then
+                local katakana = katakanaOf(result.text)
+                if katakana ~= restored then
+                    table.insert(results, withText(result, katakana))
+                end
+            end
+        end
+    end
+    return results
+end
+
 --- Deinflect @p text.
 --- @return array of { text, conditions, trace, ids } where trace lists the
 ---         applied transform display names in strip order (outermost suffix
@@ -342,54 +618,7 @@ function Deinflector.deinflect(text)
     if type(text) ~= "string" or text == "" then
         return {}
     end
-
-    local results = {{
-        text = text,
-        conditions = 0,
-        trace = {},
-        ids = {}
-    }}
-    local seen = {} -- conditions -> text -> true, prunes duplicate states
-
-    local index = 1
-    while index <= #results and #results < MAX_RESULTS do
-        local current = results[index]
-        if #current.trace < MAX_TRACE_DEPTH then
-            for _, entry in ipairs(rulesFor(current.text, current.conditions)) do
-                local transform, rule = entry.transform, entry.rule
-                local produced = current.text:sub(1, #current.text - #rule.suffix_in) .. rule.suffix_out
-                if #produced > 0 then
-                    local seenFor = seen[rule.cond_out]
-                    if not seenFor then
-                        seenFor = {}
-                        seen[rule.cond_out] = seenFor
-                    end
-                    if not seenFor[produced] then
-                        seenFor[produced] = true
-                        local trace = {}
-                        local ids = {}
-                        for _, frame in ipairs(current.trace) do
-                            table.insert(trace, frame)
-                        end
-                        for _, id in ipairs(current.ids) do
-                            table.insert(ids, id)
-                        end
-                        table.insert(trace, transform.name)
-                        table.insert(ids, transform.id)
-                        table.insert(results, {
-                            text = produced,
-                            conditions = rule.cond_out,
-                            trace = trace,
-                            ids = ids
-                        })
-                    end
-                end
-            end
-        end
-        index = index + 1
-    end
-
-    return results
+    return walkAll(text, true)
 end
 
 --- The candidates deinflect(@p text) gives, as {text, conditions} only, in
@@ -400,42 +629,7 @@ function Deinflector.candidates(text)
     if type(text) ~= "string" or text == "" then
         return {}
     end
-
-    local results = {{
-        text = text,
-        conditions = 0,
-        depth = 0
-    }}
-    local seen = {}
-
-    local index = 1
-    while index <= #results and #results < MAX_RESULTS do
-        local current = results[index]
-        if current.depth < MAX_TRACE_DEPTH then
-            for _, entry in ipairs(rulesFor(current.text, current.conditions)) do
-                local rule = entry.rule
-                local produced = current.text:sub(1, #current.text - #rule.suffix_in) .. rule.suffix_out
-                if #produced > 0 then
-                    local seenFor = seen[rule.cond_out]
-                    if not seenFor then
-                        seenFor = {}
-                        seen[rule.cond_out] = seenFor
-                    end
-                    if not seenFor[produced] then
-                        seenFor[produced] = true
-                        table.insert(results, {
-                            text = produced,
-                            conditions = rule.cond_out,
-                            depth = current.depth + 1
-                        })
-                    end
-                end
-            end
-        end
-        index = index + 1
-    end
-
-    return results
+    return walkAll(text, false)
 end
 
 local namesByConditions = {}

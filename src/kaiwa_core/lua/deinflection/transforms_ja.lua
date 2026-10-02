@@ -48,6 +48,14 @@
         in the は row: every う-verb rule on わ/い/う/え has a は/ひ/ふ/へ twin
         (思はない, 思ひます, 思へば), leading to the modern 思う.
     The twins join the group of the rule they copy, so they carry its grammar.
+    Two more derivations: 逝く and 往く take 行く's irregular te and ta
+    (逝った), and いい takes its forms on よ (よかった, よくない).
+
+    A group may say `once = true`: it appears at most once in a chain (or
+    `once = "<step>"`, shared by groups that are one step), so
+    見させさせる and 見ていている do not reach 見る. And `whole = true`: its
+    rules fire only on the whole text - the copula's forms and ある's ない
+    are words, not endings to strip from other words.
 ]] local M = {}
 
 M.conditions = {
@@ -73,6 +81,15 @@ M.conditions = {
     ["adj-i"] = {
         isDictionaryForm = true
     },
+    -- A noun that takes する (勉強, 仕事): what remains of 仕事なさる and
+    -- お願いいたします.
+    ["n-vs"] = {
+        isDictionaryForm = true
+    },
+    -- The copula だ and its polite です, as words of their own (だった, でした).
+    ["cop"] = {
+        isDictionaryForm = true
+    },
     -- な-adjectives (形容動詞): the stem is the dictionary form (静か).
     ["adj-na"] = {
         isDictionaryForm = true
@@ -83,10 +100,16 @@ M.conditions = {
     ["ta"] = {}
 }
 
--- Shorthand: r(in, out, condIn, condOut)
-local function r(suffix_in, suffix_out, conditions_in, conditions_out)
-    return {suffix_in, suffix_out, conditions_in, conditions_out}
+-- Shorthand: r(in, out, condIn, condOut[, never]), never listing the
+-- endings the result may not have.
+local function r(suffix_in, suffix_out, conditions_in, conditions_out, never)
+    return {suffix_in, suffix_out, conditions_in, conditions_out, never}
 end
+
+-- The auxiliary ～ていく conjugates as 行く: its て and た are ～ていって and
+-- ～ていった, and its contraction's ～てって. So the generic ～いて and ～いた
+-- never come back to it: 見ていて is neither 見ていく's て nor 見てく's.
+local NOT_IKU = {"ていく", "でいく", "てく", "でく"}
 
 M.transforms = {
     -- ── Politeness ──────────────────────────────────────────────────────
@@ -116,6 +139,7 @@ M.transforms = {
             r("ゃいます", "ゃる", {"masu"}, {"v5"}),
             r("さいます", "さる", {"masu"}, {"v5"}),
             r("ざいます", "ざる", {"masu"}, {"v5"}),
+            r("座います", "座る", {"masu"}, {"v5"}), -- 御座います, ご座います
             r("仰います", "仰る", {"masu"}, {"v5"}),
             r("仰有います", "仰有る", {"masu"}, {"v5"})
         }
@@ -128,14 +152,18 @@ M.transforms = {
         tense = "past",
         formality = "polite",
         name = "～ました (polite past)",
-        rules = {r("ました", "ます", {}, {"masu"})}
+        -- From the た state too: ましたら, ましたり.
+        rules = {r("ました", "ます", {"ta"}, {"masu"})}
     }, {
         id = "masen",
         source = {"lavrentiev:polite_masu"},
         polarity = "negative",
         formality = "polite",
         name = "～ません (polite negative)",
-        rules = {r("ません", "ます", {}, {"masu"})}
+        rules = {
+            r("ません", "ます", {"masu"}, {"masu"}),
+            r("ませんで", "ます", {"te"}, {"masu"}) -- the polite negative て
+        }
     }, {
         id = "masen_deshita",
         source = {"lavrentiev:polite_masu"},
@@ -144,7 +172,7 @@ M.transforms = {
         formality = "polite",
         name = "～ませんでした (polite past negative)",
         rules = {
-            r("ませんでした", "ます", {}, {"masu"}),
+            r("ませんでした", "ます", {"ta"}, {"masu"}),
             -- The colloquial past of ません, ない's かった on ません.
             r("ませんかった", "ます", {}, {"masu"})
         }
@@ -166,12 +194,12 @@ M.transforms = {
         name = "～まして (polite te-form)",
         rules = {r("まして", "ます", {"te"}, {"masu"})}
     }, {
-        id = "mashitara",
+        id = "mase",
         source = {},
-        source_note = "The polite conditional ～ましたら is in none of the books' morphology chapters read so far.",
+        source_note = "The polite imperative ～ませ (いらっしゃいませ) is in none of the books' morphology chapters read so far.",
         formality = "polite",
-        name = "～ましたら (polite conditional)",
-        rules = {r("ましたら", "ます", {}, {"masu"})}
+        name = "～ませ (polite imperative)",
+        rules = {r("ませ", "ます", {}, {"masu"})}
     }, {
         id = "masureba",
         source = {},
@@ -186,7 +214,7 @@ M.transforms = {
         polarity = "negative",
         formality = "polite",
         name = "～ますまい (polite negative volitional)",
-        rules = {r("ますまい", "ます", {}, {"masu"})}
+        rules = {r("ますまい", "ます", {}, {"masu"}), r("ませんまい", "ます", {}, {"masu"})}
     }, -- ── te-form and the auxiliary hub ───────────────────────────────────
     {
         id = "te",
@@ -195,7 +223,7 @@ M.transforms = {
         description = "Connective form; the attachment point of most auxiliaries.",
         rules = {
             r("て", "る", {"te"}, {"v1"}),
-            r("いて", "く", {"te"}, {"v5"}),
+            r("いて", "く", {"te"}, {"v5"}, NOT_IKU),
             r("いで", "ぐ", {"te"}, {"v5"}),
             r("して", "す", {"te"}, {"v5"}),
             r("って", "う", {"te"}, {"v5"}),
@@ -213,6 +241,7 @@ M.transforms = {
         }
     }, {
         id = "teiru",
+        once = true,
         source = {"lavrentiev:progressive_teiru"},
         name = "～ている (progressive/resultative)",
         description = "Ongoing action or resulting state. い is often dropped in speech.",
@@ -225,11 +254,14 @@ M.transforms = {
         r("てゐる", "て", {"v1p"}, {"te"}), r("でゐる", "で", {"v1p"}, {"te"})}
     }, {
         id = "teshimau",
+        once = true,
         source = {"lavrentiev:completive_teshimau"},
         name = "～てしまう (completion/regret)",
         rules = {
             r("てしまう", "て", {"v5"}, {"te"}),
             r("でしまう", "で", {"v5"}, {"te"}),
+            r("てまう", "て", {"v5"}, {"te"}), -- Kansai: やめてまう, やめてまえ
+            r("でまう", "で", {"v5"}, {"te"}),
             r("ちゃう", "る", {"v5"}, {"v1"}),
             r("いちゃう", "く", {"v5"}, {"v5"}),
             r("しちゃう", "す", {"v5"}, {"v5"}),
@@ -250,6 +282,7 @@ M.transforms = {
         }
     }, {
         id = "teoku",
+        once = true,
         source = {"lavrentiev:preparatory_teoku"},
         name = "～ておく (preparation)",
         rules = {
@@ -260,14 +293,18 @@ M.transforms = {
         }
     }, {
         id = "temiru",
+        once = true,
         source = {"lavrentiev:attempt_temiru"},
         name = "～てみる (try doing)",
         rules = {
             r("てみる", "て", {"v1"}, {"te"}),
-            r("でみる", "で", {"v1"}, {"te"})
+            r("でみる", "で", {"v1"}, {"te"}),
+            r("て見る", "て", {"v1"}, {"te"}),
+            r("で見る", "で", {"v1"}, {"te"})
         }
     }, {
         id = "tearu",
+        once = true,
         source = {"lavrentiev:resultative_tearu"},
         name = "～てある (resulting state)",
         rules = {
@@ -276,6 +313,7 @@ M.transforms = {
         }
     }, {
         id = "teiku_tekuru",
+        once = true,
         source = {"lavrentiev:directional_teiku", "lavrentiev:directional_tekuru"},
         name = "～ていく・てくる (directional)",
         rules = {
@@ -286,7 +324,44 @@ M.transforms = {
             r("てく", "て", {"v5"}, {"te"}),
             r("でく", "で", {"v5"}, {"te"}),
             r("てくる", "て", {"vk"}, {"te"}),
-            r("でくる", "で", {"vk"}, {"te"})
+            r("でくる", "で", {"vk"}, {"te"}),
+            r("て行く", "て", {"v5"}, {"te"}),
+            r("で行く", "で", {"v5"}, {"te"}),
+            r("てゆく", "て", {"v5"}, {"te"}),
+            r("でゆく", "で", {"v5"}, {"te"}),
+            r("て来る", "て", {"vk"}, {"te"}),
+            r("で来る", "で", {"vk"}, {"te"})
+        }
+    }, {
+        id = "benefactive",
+        once = true,
+        source = {},
+        source_note = "The giving and receiving auxiliaries after て are in S1's chapters after §97, outside the morphology slice; cite when read.",
+        name = "～てあげる・くれる・もらう (giving and receiving)",
+        description = "Done for someone, or had done: 買ってあげる, 焼いてくれる, 洗ってもらう, and their "
+            .. "humble and honorific forms.",
+        rules = {
+            r("てあげる", "て", {"v1"}, {"te"}), r("であげる", "で", {"v1"}, {"te"}),
+            r("てくれる", "て", {"v1"}, {"te"}), r("でくれる", "で", {"v1"}, {"te"}),
+            r("てもらう", "て", {"v5"}, {"te"}), r("でもらう", "で", {"v5"}, {"te"}),
+            r("て貰う", "て", {"v5"}, {"te"}), r("で貰う", "で", {"v5"}, {"te"}),
+            r("てやる", "て", {"v5"}, {"te"}), r("でやる", "で", {"v5"}, {"te"}),
+            r("ていただく", "て", {"v5"}, {"te"}), r("でいただく", "で", {"v5"}, {"te"}),
+            r("て頂く", "て", {"v5"}, {"te"}), r("で頂く", "で", {"v5"}, {"te"}),
+            r("てくださる", "て", {"v5"}, {"te"}), r("でくださる", "で", {"v5"}, {"te"}),
+            r("て下さる", "て", {"v5"}, {"te"}), r("で下さる", "で", {"v5"}, {"te"}),
+            r("て差し上げる", "て", {"v1"}, {"te"}), r("で差し上げる", "で", {"v1"}, {"te"}),
+            r("てさしあげる", "て", {"v1"}, {"te"}), r("でさしあげる", "で", {"v1"}, {"te"})
+        }
+    }, {
+        id = "te_irassharu",
+        once = true,
+        source = {},
+        source_note = "The respectful ～ていらっしゃる is S1 §152-§159 (speech styles), outside the morphology slice; cite when read.",
+        name = "～ていらっしゃる (respectful continuous)",
+        rules = {
+            r("ていらっしゃる", "て", {"v5"}, {"te"}), r("でいらっしゃる", "で", {"v5"}, {"te"}),
+            r("てらっしゃる", "て", {"v5"}, {"te"}), r("でらっしゃる", "で", {"v5"}, {"te"})
         }
     }, {
         id = "tekudasai",
@@ -319,7 +394,12 @@ M.transforms = {
             r("しない", "する", {"nai"}, {"vs"}),
             r("こない", "くる", {"nai"}, {"vk"}),
             r("来ない", "来る", {"nai"}, {"vk"}),
-            r("くない", "い", {"nai"}, {"adj-i"})
+            r("くない", "い", {"nai"}, {"adj-i"}),
+            -- The adverbial negative: 使わなく(なる), できなく.
+            r("なく", "ない", {}, {"nai"}),
+            r("なかろう", "ない", {}, {"nai"}), -- the written presumptive: 離さなかろう
+            -- The special する verbs take the godan negative too: 愛さない.
+            r("さない", "する", {"nai"}, {"vs"})
         }
     }, {
         id = "nakatta",
@@ -327,7 +407,8 @@ M.transforms = {
         tense = "past",
         polarity = "negative",
         name = "～なかった (past negative)",
-        rules = {r("なかった", "ない", {}, {"nai"})}
+        -- From the た state too: なかったら, なかったり.
+        rules = {r("なかった", "ない", {"ta"}, {"nai"})}
     }, {
         id = "nakereba",
         source = {"lavrentiev:negative_nakute", "lavrentiev:conditional_ba", "lavrentiev:adj_negative"},
@@ -335,6 +416,10 @@ M.transforms = {
         name = "～なければ (negative conditional)",
         rules = {
             r("なければ", "ない", {}, {"nai"}),
+            -- Obligation: ならない conjugates as ない does (なければならなかった).
+            r("なければならない", "ない", {"nai"}, {"nai"}),
+            r("なければならず", "ない", {}, {"nai"}), -- and the written ず: 接していなければならず
+            r("ねばならず", "ない", {}, {"nai"}),
             r("なきゃ", "ない", {}, {"nai"}),
             -- Also from the te state: なくても comes back through temo as なくて.
             r("なくて", "ない", {"te"}, {"nai"})
@@ -347,7 +432,7 @@ M.transforms = {
         name = "～た (plain past)",
         rules = {
             r("た", "る", {"ta"}, {"v1"}),
-            r("いた", "く", {"ta"}, {"v5"}),
+            r("いた", "く", {"ta"}, {"v5"}, NOT_IKU),
             r("いだ", "ぐ", {"ta"}, {"v5"}),
             r("した", "す", {"ta"}, {"v5"}),
             r("った", "う", {"ta"}, {"v5"}),
@@ -417,6 +502,7 @@ M.transforms = {
             r("れる", "る", {"v1"}, {"v5"}),
             r("できる", "する", {"v1"}, {"vs"}),
             r("出来る", "する", {"v1"}, {"vs"}),
+            r("しられる", "する", {"v1"}, {"vs"}), -- 発しられる
             r("せる", "する", {"v1"}, {"vs"}),
             r("こられる", "くる", {"v1"}, {"vk"}),
             r("来られる", "来る", {"v1"}, {"vk"})
@@ -438,6 +524,7 @@ M.transforms = {
             r("られる", "る", {"v1"}, {"v5"}),
             r("される", "する", {"v1"}, {"vs"}),
             r("為られる", "為る", {"v1"}, {"vs"}),
+            r("せらる", "する", {}, {"vs"}), -- the written passive: 実施せらる
             r("ぜられる", "ずる", {"v1"}, {"vz"}), -- 論ぜられる
             r("じされる", "ずる", {"v1"}, {"vz"}),
             r("ぜされる", "ずる", {"v1"}, {"vz"}),
@@ -446,6 +533,7 @@ M.transforms = {
         }
     }, {
         id = "causative",
+        once = "causative",
         source = {"lavrentiev:causative", "lavrentiev:causative_passive"},
         name = "causative (～させる/～せる)",
         rules = {
@@ -461,6 +549,7 @@ M.transforms = {
             r("らせる", "る", {"v1"}, {"v5"}),
             r("させる", "する", {"v1"}, {"vs"}),
             r("じさせる", "ずる", {"v1"}, {"vz"}), -- 論じさせる
+            r("しさせる", "する", {"v1"}, {"vs"}), -- 発しさせる
             r("ぜさせる", "ずる", {"v1"}, {"vz"}),
             r("こさせる", "くる", {"v1"}, {"vk"}),
             r("来させる", "来る", {"v1"}, {"vk"})
@@ -482,6 +571,7 @@ M.transforms = {
             r("めば", "む", {}, {"v5"}),
             r("れば", "る", {}, {"v5"}),
             r("すれば", "する", {}, {"vs"}),
+            r("せば", "する", {}, {"vs"}), -- 愛せば
             r("くれば", "くる", {}, {"vk"}),
             r("来れば", "来る", {}, {"vk"}),
             r("ければ", "い", {}, {"adj-i"})
@@ -502,6 +592,7 @@ M.transforms = {
             r("もう", "む", {}, {"v5"}),
             r("ろう", "る", {}, {"v5"}),
             r("しよう", "する", {}, {"vs"}),
+            r("そう", "する", {}, {"vs"}), -- 発そう
             r("こよう", "くる", {}, {"vk"}),
             r("来よう", "来る", {}, {"vk"})
         }
@@ -563,12 +654,147 @@ M.transforms = {
         r("ぎ", "ぐ", {"masu"}, {"v5"}), r("し", "す", {"masu"}, {"v5"}), r("ち", "つ", {"masu"}, {"v5"}),
         r("に", "ぬ", {"masu"}, {"v5"}), r("び", "ぶ", {"masu"}, {"v5"}), r("み", "む", {"masu"}, {"v5"}),
         r("り", "る", {"masu"}, {"v5"}), r("し", "する", {"masu"}, {"vs"}), r("き", "くる", {"masu"}, {"vk"}),
-        r("来", "来る", {"masu"}, {"vk"})}
+        r("来", "来る", {"masu"}, {"vk"}),
+        -- いらっしゃい, なさい, ください, ござい: the honorific verbs' stem.
+        r("ゃい", "ゃる", {"masu"}, {"v5"}), r("さい", "さる", {"masu"}, {"v5"}), r("ざい", "ざる", {"masu"}, {"v5"})}
     }, {
         id = "nagara",
         source = {"lavrentiev:simultaneous_nagara"},
         name = "～ながら (simultaneous)",
         rules = {r("ながら", "", {}, {"masu"})}
+    }, {
+        id = "adj_desu",
+        source = {},
+        source_note = "Adjective + です is in S1's chapters after §97, outside the morphology slice; cite when read.",
+        formality = "polite",
+        name = "～です after an adjective (polite)",
+        description = "The polite adjective: 高いです, 高かったです, 高くないです; and 食べないです.",
+        rules = {r("です", "", {}, {"adj-i", "ta", "nai"})}
+    }, {
+        id = "copula",
+        whole = true,
+        source = {},
+        source_note = "The copula's own forms, as words: S1 treats だ and です after §97, outside the morphology slice; cite when read.",
+        name = "the copula だ (～で, ～なら, ～だろう)",
+        rules = {
+            r("で", "だ", {}, {"cop"}),
+            r("であり", "だ", {}, {"cop"}),
+            r("であれ", "だ", {}, {"cop"}),
+            r("であれば", "だ", {}, {"cop"}),
+            r("なら", "だ", {}, {"cop"}),
+            r("ならば", "だ", {}, {"cop"}),
+            r("だろう", "だ", {}, {"cop"})
+        }
+    }, {
+        id = "copula_polite",
+        whole = true,
+        source = {},
+        source_note = "The copula's own forms, as words: S1 treats だ and です after §97, outside the morphology slice; cite when read.",
+        formality = "polite",
+        name = "the copula, polite (です, でしょう)",
+        rules = {
+            r("です", "だ", {}, {"cop"}),
+            r("でしょう", "だ", {}, {"cop"}),
+            r("でありまして", "だ", {}, {"cop"}),
+            r("でしょう", "です", {}, {"cop"})
+        }
+    }, {
+        id = "copula_past",
+        whole = true,
+        source = {},
+        source_note = "The copula's own forms, as words: S1 treats だ and です after §97, outside the morphology slice; cite when read.",
+        tense = "past",
+        name = "the copula, past (だった)",
+        rules = {
+            r("だった", "だ", {}, {"cop"}),
+            r("だったら", "だ", {}, {"cop"}),
+            r("だったり", "だ", {}, {"cop"}),
+            r("であった", "だ", {}, {"cop"})
+        }
+    }, {
+        id = "copula_past_polite",
+        whole = true,
+        source = {},
+        source_note = "The copula's own forms, as words: S1 treats だ and です after §97, outside the morphology slice; cite when read.",
+        tense = "past",
+        formality = "polite",
+        name = "the copula, polite past (でした)",
+        rules = {
+            r("でした", "だ", {}, {"cop"}),
+            r("でしたら", "だ", {}, {"cop"}),
+            r("でした", "です", {}, {"cop"}),
+            r("でしたら", "です", {}, {"cop"})
+        }
+    }, {
+        id = "copula_negative",
+        whole = true,
+        source = {},
+        source_note = "The copula's own forms, as words: S1 treats だ and です after §97, outside the morphology slice; cite when read.",
+        polarity = "negative",
+        name = "the copula, negative (ではない)",
+        rules = {
+            r("ではない", "だ", {}, {"cop"}),
+            r("じゃない", "だ", {}, {"cop"}),
+            r("ではなく", "だ", {}, {"cop"}),
+            r("じゃなく", "だ", {}, {"cop"}),
+            r("ではなくて", "だ", {}, {"cop"}),
+            r("じゃなくて", "だ", {}, {"cop"})
+        }
+    }, {
+        id = "copula_negative_polite",
+        whole = true,
+        source = {},
+        source_note = "The copula's own forms, as words: S1 treats だ and です after §97, outside the morphology slice; cite when read.",
+        polarity = "negative",
+        formality = "polite",
+        name = "the copula, polite negative (ではありません)",
+        rules = {
+            r("ではありません", "だ", {}, {"cop"}),
+            r("じゃありません", "だ", {}, {"cop"}),
+            r("ではないです", "だ", {}, {"cop"}),
+            r("じゃないです", "だ", {}, {"cop"}),
+            r("ではありません", "です", {}, {"cop"}),
+            r("じゃありません", "です", {}, {"cop"})
+        }
+    }, {
+        id = "copula_negative_past",
+        whole = true,
+        source = {},
+        source_note = "The copula's own forms, as words: S1 treats だ and です after §97, outside the morphology slice; cite when read.",
+        tense = "past",
+        polarity = "negative",
+        name = "the copula, past negative (ではなかった)",
+        rules = {
+            r("ではなかった", "だ", {}, {"cop"}),
+            r("じゃなかった", "だ", {}, {"cop"}),
+            r("ではなかったら", "だ", {}, {"cop"}),
+            r("じゃなかったら", "だ", {}, {"cop"})
+        }
+    }, {
+        id = "copula_negative_past_polite",
+        whole = true,
+        source = {},
+        source_note = "The copula's own forms, as words: S1 treats だ and です after §97, outside the morphology slice; cite when read.",
+        tense = "past",
+        polarity = "negative",
+        formality = "polite",
+        name = "the copula, polite past negative (ではありませんでした)",
+        rules = {
+            r("ではありませんでした", "だ", {}, {"cop"}),
+            r("じゃありませんでした", "だ", {}, {"cop"}),
+            r("ではありませんでしたら", "だ", {}, {"cop"}),
+            r("ではありませんでした", "です", {}, {"cop"}),
+            r("じゃありませんでした", "です", {}, {"cop"})
+        }
+    }, {
+        id = "aru_negative",
+        whole = true,
+        source = {},
+        source_note = "ある's negative ない (not *あらない) is not a family in the books read so far.",
+        polarity = "negative",
+        name = "ない as ある's negative",
+        description = "The bare ない, and what comes back to it (なかった, なくて), is also ある negated.",
+        rules = {r("ない", "ある", {"nai"}, {"v5"})}
     }, {
         id = "adj_arimasen",
         source = {"lavrentiev:adj_negative"},
@@ -596,7 +822,8 @@ M.transforms = {
         rules = {
             r("れる", "る", {"v1"}, {"v1"}),
             r("来れる", "来る", {"v1"}, {"vk"}),
-            r("これる", "くる", {"v1"}, {"vk"})
+            r("これる", "くる", {"v1"}, {"vk"}),
+            r("じれる", "ずる", {"v1"}, {"vz"}) -- 感じれる
         }
     }, {
         id = "tsutsu",
@@ -639,6 +866,29 @@ M.transforms = {
             r("でしょう", "", {}, {"v1", "v5", "vs", "vk", "adj-i", "ta"}),
             r("たろう", "た", {}, {"ta"}),
             r("だろう", "だ", {}, {"ta"})
+        }
+    }, {
+        id = "nara",
+        source = {},
+        source_note = "The conditional ～なら after a finished form is in S1's chapters after §97, outside the morphology slice; cite when read.",
+        name = "～なら (conditional, after a finished form)",
+        description = "食べるなら, 食べますなら, 食べませんならば: the copula's conditional after a form.",
+        rules = {
+            r("なら", "", {}, {"v1", "v5", "vs", "vk", "adj-i", "ta", "masu"}),
+            r("ならば", "", {}, {"v1", "v5", "vs", "vk", "adj-i", "ta", "masu"}),
+            r("なれば", "", {}, {"v1", "v5", "vs", "vk", "adj-i", "ta", "masu"})
+        }
+    }, {
+        id = "beki",
+        source = {},
+        source_note = "べき (the classical べし) is in S1's chapters after §97, outside the morphology slice; cite when read.",
+        name = "～べき (should)",
+        description = "On the dictionary form: 行くべき, 確認すべき (する takes す), 行くべきだ.",
+        rules = {
+            r("べき", "", {}, {"v1", "v5", "vk", "vs", "vz"}),
+            r("すべき", "する", {}, {"vs"}),
+            r("べく", "", {}, {"v1", "v5", "vk", "vs", "vz"}),
+            r("すべく", "する", {}, {"vs"})
         }
     }, {
         id = "te_hoshii",
@@ -701,6 +951,11 @@ M.transforms = {
             r("そうな", "", {"masu"}, {"masu"}),
             r("そうに", "", {"masu"}, {"masu"}),
             r("さう", "", {"masu"}, {"masu"}), -- historical kana: 食べさう
+            r("そうだ", "", {"masu"}, {"masu"}), -- 倒れそうだ
+            r("そうです", "", {"masu"}, {"masu"}),
+            r("そうだった", "", {"masu"}, {"masu"}),
+            r("そうでした", "", {"masu"}, {"masu"}),
+            r("良さそう", "良い", {}, {"adj-i"}),
             r("さう", "い", {}, {"adj-i"}),
             r("なさそう", "ない", {}, {"nai"}),
             r("よさそう", "いい", {}, {"adj-i"}),
@@ -725,7 +980,7 @@ M.transforms = {
         name = "～らしい (seems)",
         description = "Seems/apparently, based on indirect evidence.",
         rules = {
-            r("らしい", "", {}, {"v1", "v5", "vk", "vs", "adj-i"}),
+            r("らしい", "", {"adj-i"}, {"v1", "v5", "vk", "vs", "adj-i"}), -- らしく, らしかった
             r("らしくない", "らしい", {}, {"adj-i"})
         }
     }, {
@@ -745,11 +1000,15 @@ M.transforms = {
         source = {},
         source_note = "The honorific verb forms are S1 §152-§159 (speech styles), outside the morphology slice; cite when read.",
         name = "honorific (お～になる)",
+        -- になる and なさる conjugate as godan: 喜びなさった, お読みになります.
+        -- After a noun that takes する, the noun remains: 仕事なさる, 到着になる.
         rules = {
-            r("になる", "", {"masu"}, {"masu"}),
+            r("になる", "", {"masu", "v5"}, {"masu"}),
             r("になります", "", {"masu"}, {"masu"}),
-            r("なさる", "", {"masu"}, {"masu"}),
-            r("なさいます", "", {"masu"}, {"masu"})
+            r("なさる", "", {"masu", "v5"}, {"masu"}),
+            r("なさいます", "", {"masu"}, {"masu"}),
+            r("になる", "", {"v5"}, {"n-vs"}),
+            r("なさる", "", {"v5"}, {"n-vs"})
         }
     }, {
         id = "humble",
@@ -757,8 +1016,11 @@ M.transforms = {
         source_note = "The humble verb forms are S1 §152-§159 (speech styles), outside the morphology slice; cite when read.",
         name = "humble (お～する)",
         rules = {
-            r("いたす", "", {"masu"}, {"masu"}),
-            r("いたします", "", {"masu"}, {"masu"})
+            r("いたす", "", {"masu", "v5"}, {"masu"}),
+            r("いたします", "", {"masu"}, {"masu"}),
+            r("致す", "", {"masu", "v5"}, {"masu"}),
+            r("いたす", "", {"v5"}, {"n-vs"}), -- お願いいたします
+            r("致す", "", {"v5"}, {"n-vs"})
         }
     }, -- ── Negative volitional / colloquial contractions ──────────────────
     {
@@ -805,8 +1067,14 @@ M.transforms = {
         source = {"lavrentiev:negative_zaru"},
         name = "～ざるを得ない (unavoidable)",
         rules = {
-            r("ざるを得ない", "ない", {}, {"nai"}),
-            r("ざるをえない", "ない", {}, {"nai"})
+            r("ざるを得ない", "ない", {"nai"}, {"nai"}),
+            r("ざるをえない", "ない", {"nai"}, {"nai"}),
+            r("ざる得ない", "ない", {"nai"}, {"nai"}),
+            r("ざるえない", "ない", {"nai"}, {"nai"}),
+            r("ざるを得ぬ", "ない", {}, {"nai"}),
+            r("ざるをえぬ", "ない", {}, {"nai"}),
+            r("ざる得ぬ", "ない", {}, {"nai"}),
+            r("ざるえぬ", "ない", {}, {"nai"})
         }
     }, -- ── Imperative & classical negation (issue #289) ───────────────────
     {
@@ -830,7 +1098,9 @@ M.transforms = {
             r("せよ", "する", {}, {"vs"}),
             r("こい", "くる", {}, {"vk"}),
             r("来い", "来る", {}, {"vk"}),
-            r("くれ", "くれる", {}, {"v1"}) -- irregular: not くれろ
+            r("くれ", "くれる", {}, {"v1"}), -- irregular: not くれろ
+            -- The honorific godan verbs' imperative is their い stem.
+            r("ゃい", "ゃる", {}, {"v5"}), r("さい", "さる", {}, {"v5"}), r("ざい", "ざる", {}, {"v5"})
         }
     }, {
         id = "nasai",
@@ -859,6 +1129,7 @@ M.transforms = {
             r("らず", "る", {}, {"v5"}),
             r("わず", "う", {}, {"v5"}),
             r("せず", "する", {}, {"vs"}),
+            r("さず", "する", {}, {"vs"}), -- 発さず
             r("こず", "くる", {}, {"vk"}),
             r("来ず", "来る", {}, {"vk"}),
             r("せずに", "する", {}, {"vs"}),
@@ -898,6 +1169,7 @@ M.transforms = {
         }
     }, {
         id = "short_causative",
+        once = "causative",
         source = {"lavrentiev:causative_short", "lavrentiev:causative_passive"},
         name = "～す (short causative)",
         description = "Contracted causative: 行かす for 行かせる. Conjugates as godan.",
@@ -933,6 +1205,10 @@ M.transforms = {
             r("がる", "い", {"v5"}, {"adj-i"}), -- 嬉しがって: がる conjugates as godan
             r("がり", "い", {}, {"adj-i"}),
             r("くする", "い", {}, {"adj-i"}), -- 高くする
+            r("くさせる", "い", {"v1"}, {"adj-i"}), -- 高くさせる
+            -- 恥ずかしながら; but the bare し of しながら is する's stem, not しい.
+            r("ながら", "い", {}, {"adj-i"}, {"^しい"}),
+            r("ながら", "", {}, {"adj-i"}), -- 小さいながら
             r("くなる", "い", {}, {"adj-i"}), -- 高くなる
             r("かろう", "い", {}, {"adj-i"}), -- 高かろう
             r("からう", "い", {}, {"adj-i"}), -- historical kana
@@ -954,8 +1230,8 @@ M.transforms = {
             r("です", "", {}, {"adj-na"}),
             r("だった", "", {}, {"adj-na"}),
             r("でした", "", {}, {"adj-na"}),
-            r("ではない", "", {}, {"adj-na"}),
-            r("じゃない", "", {}, {"adj-na"}),
+            r("ではない", "", {"nai"}, {"adj-na"}),
+            r("じゃない", "", {"nai"}, {"adj-na"}), -- also 上手じゃなさそう
             r("ではなかった", "", {}, {"adj-na"}),
             r("じゃなかった", "", {}, {"adj-na"}),
             r("だったら", "", {}, {"adj-na"}), -- 静かだったら
@@ -966,6 +1242,21 @@ M.transforms = {
             r("さ", "", {}, {"adj-na"}), -- 陽気さ
             r("がる", "", {}, {"adj-na"}), -- 不思議がる
             r("がる", "", {"v5"}, {"adj-na"}) -- 不思議がって: がる conjugates as godan
+        }
+    }, {
+        -- で, に and なら are particles as often as they are the copula after
+        -- a な-adjective: a reading, not a reason to make 元気に one word.
+        id = "na_adjective_particles",
+        scan = false,
+        source = {},
+        source_note = "Kept apart from na_adjective (whose family is lavrentiev:adj_na) so the line scanner reads に and で as particles.",
+        name = "な-adjective + で・に・なら",
+        description = "The て form, the adverb and the conditional: 静かで, 静かに, 静かなら.",
+        rules = {
+            r("で", "", {}, {"adj-na"}),
+            r("に", "", {}, {"adj-na"}),
+            r("なら", "", {}, {"adj-na"}),
+            r("ならば", "", {}, {"adj-na"})
         }
     }, -- ── Compound verbs on the continuative stem (issue #289) ───────────
     {
@@ -1101,6 +1392,7 @@ M.transforms = {
         }
     }, {
         id = "chimau",
+        once = true,
         source = {"lavrentiev:completive_teshimau"},
         name = "～ちまう (completion/regret, regional)",
         description = "Eastern counterpart of ～ちゃう: 行っちまう for 行ってしまう.",
@@ -1319,6 +1611,17 @@ do
                     -- ～ずる: the same forms on the voiced stem.
                     table.insert(twins, r(suruStem[first] .. rest, "ずる", conditionsIn, {"vz"}))
                 end
+            end
+            -- 逝く and 往く conjugate as 行く does: 逝った, 往って.
+            if suffixOut:find("行く", 1, true) then
+                for _, spelling in ipairs({"逝", "往"}) do
+                    table.insert(twins, r((suffixIn:gsub("行", spelling)), (suffixOut:gsub("行", spelling)),
+                        conditionsIn, conditionsOut))
+                end
+            end
+            -- いい takes its forms on よ: よかった, よくない, よければ.
+            if suffixOut == "い" and names(conditionsOut, "adj-i") and suffixIn ~= "" then
+                table.insert(twins, r("よ" .. suffixIn, "いい", conditionsIn, conditionsOut))
             end
             -- Historical kana: 思はない, 思ひます, 思へば -> 思う.
             if suffixOut == "う" and names(conditionsOut, "v5") then

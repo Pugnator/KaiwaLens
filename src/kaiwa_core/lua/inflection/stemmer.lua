@@ -922,17 +922,48 @@ end
 
 -- Chain candidates least-stripped first, the more frequent first at one
 -- depth (#322); see getBestPlainForm for why that order carries meaning.
+--- Whether @p candidate is the alternative of a twin also among the chains
+--- (@p bases), and so ranks after it (2026-10-02):
+---   - a ～ずる verb beside its ～じる twin, 信ずる beside 信じる: JMdict
+---     files the ～ずる verbs as the alternative form, the books teach the
+---     ～じる one, and UniDic, which lemmatises 信じる as 信ずる, would pull
+---     the reading over;
+---   - いい beside よい: いい has no forms of its own, so よかった is よい's.
+local function is_zuru_alternative(candidate, bases)
+    local base = candidate.base or ""
+    if base == "いい" then
+        return bases["よい"] == true
+    end
+    if #base <= #"ずる" or base:sub(-#"ずる") ~= "ずる" then
+        return false
+    end
+    for _, class in ipairs(candidate.classes or {}) do
+        if class ~= "vz" then
+            return false
+        end
+    end
+    return bases[base:sub(1, -#"ずる" - 1) .. "じる"] == true
+end
+
 local function ranked_chains(chains)
     local ranked = {}
+    local bases = {}
+    for _, candidate in ipairs(chains or {}) do
+        bases[candidate.base or ""] = true
+    end
     for index, candidate in ipairs(chains or {}) do
         ranked[index] = {
             candidate = candidate,
             depth = #(candidate.trace or {}),
             cost = surface_cost(candidate.base),
-            order = index
+            order = index,
+            alternative = is_zuru_alternative(candidate, bases)
         }
     end
     table.sort(ranked, function(a, b)
+        if a.alternative ~= b.alternative then
+            return b.alternative
+        end
         if a.depth ~= b.depth then
             return a.depth < b.depth
         end
@@ -1035,6 +1066,11 @@ local function unidic_reads_as(word, lemma)
         return nil
     end
     local first = morphemes[1]
+    -- A word UniDic opens with an auxiliary is a word it has misparsed, not
+    -- evidence: せず comes back as せ (the causative せる) + ず (2026-10-02).
+    if first.pos == "助動詞" then
+        return nil
+    end
     return names_lemma(first.lemma, first.reading, lemma)
 end
 
@@ -1087,6 +1123,17 @@ local function book_reading(word, chains)
         end
         if (headword or (short and unidicVerb)) and candidate.base ~= word and not only_masu_stem(candidate)
             and chain_validates(candidate) and (short or unidic_reads_as(word, candidate.base)) then
+            -- UniDic lemmatises 信じる as 信ずる; the books teach 信じる, and
+            -- JMdict files 信ずる as its alternative (2026-10-02).
+            local base = candidate.base
+            if base:sub(-#"ずる") == "ずる" then
+                local jiru = base:sub(1, -#"ずる" - 1) .. "じる"
+                for _, other in ipairs(chains or {}) do
+                    if other.base == jiru and chain_validates(other) then
+                        return other
+                    end
+                end
+            end
             return candidate
         end
     end
@@ -1104,6 +1151,7 @@ function Stemmer.bookLemma(word)
     return book and book.base or ""
 end
 
+
 function Stemmer.getBestPlainForm(word)
     local results = Stemmer.getPlainForms(word)
 
@@ -1118,7 +1166,33 @@ function Stemmer.getBestPlainForm(word)
             return validated
         end
     end
-    local catalog = first_validated("ichidan", results.ichidan) or first_validated("godan", results.godan)
+    -- When both the ichidan and the godan guess are words, and neither is a
+    -- form of the other, the more frequent wins: おいておく is 置く's, not
+    -- 老いる's (2026-10-02; it was ichidan first, always). When one is a form
+    -- of the other (向いている of 向く), the lexicalised one stays.
+    local catalog
+    do
+        local ichidan, godan = first_validated("ichidan", results.ichidan), first_validated("godan", results.godan)
+        catalog = ichidan or godan
+        local function form_of(word, lemma)
+            local ok, found = pcall(function()
+                for _, result in ipairs(deinflector.candidates(word)) do
+                    if result.text == lemma then
+                        return true
+                    end
+                end
+                return false
+            end)
+            return ok and found
+        end
+        if ichidan and godan and ichidan ~= godan and deinflector and not form_of(ichidan, godan)
+            and not form_of(godan, ichidan) then
+            local ichidanCost, godanCost = surface_cost(ichidan), surface_cost(godan)
+            if godanCost ~= nil and (ichidanCost == nil or godanCost < ichidanCost) then
+                catalog = godan
+            end
+        end
+    end
     if catalog == word then
         -- The word is a headword as it is (読める, 打たれる, 持っていく), and
         -- unless the books read it as a form of another word, that is the
@@ -1250,7 +1324,9 @@ local function lookup_worthy(prefix)
         local ok, results = pcall(deinflector.candidates, prefix)
         if ok and type(results) == "table" then
             for _, result in ipairs(results) do
-                if result.text ~= prefix then
+                -- A weak reading (静かに through the particle-like rules
+                -- alone) does not make the prefix a word.
+                if result.text ~= prefix and not result.weak then
                     for _, class in ipairs(deinflector.conditionNames(result.conditions)) do
                         if validates_with(chain_class_matchers[class], result.text) then
                             -- 勉強する validates as a サ変 compound, and its

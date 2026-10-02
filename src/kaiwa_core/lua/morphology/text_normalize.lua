@@ -280,8 +280,24 @@ end
 ---
 --- The list never contains @p text and never contains duplicates or empty
 --- strings, so a caller can walk it without extra checks. It is bounded at
---- three entries: lookups are the expensive part, and every variant beyond a
+--- four entries: lookups are the expensive part, and every variant beyond a
 --- faithful reinterpretation of the same characters is a guess.
+--- @p text without its stretch marks: the wave dashes anywhere, and the
+--- long mark after a hiragana (なってま～す, すごーい). っ stays, as does
+--- katakana's ー, which is spelling (ビール). nil when nothing changed.
+function M.dropStretchMarks(text)
+    if type(text) ~= "string" or text == "" then
+        return nil
+    end
+    local out = text:gsub("\227\128\156", ""):gsub("\239\189\158", "")
+    -- ー (E3 83 BC) after a hiragana (E3 81 81..E3 82 96).
+    out = out:gsub("(\227[\129\130][\128-\191])\227\131\188", "%1")
+    if out == text or out == "" then
+        return nil
+    end
+    return out
+end
+
 function M.variants(text)
     if type(text) ~= "string" or text == "" then
         return {}
@@ -323,6 +339,7 @@ function M.variants(text)
         canonicalWhy = "after normalising the spelling"
     end
     offer(canonical, canonicalWhy)
+    offer(M.dropStretchMarks(canonical), "after removing stretched emphasis")
     offer(M.collapseEmphatic(canonical, false), "after trimming repeated characters")
     offer(M.collapseEmphatic(canonical, true), "after removing stretched emphasis")
     return out

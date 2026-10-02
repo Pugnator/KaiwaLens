@@ -268,7 +268,22 @@ local COVERAGE = {
     {"literary", "高き", "高い", "adj-i"},
     -- 2026-10-02, the Yomitan cross-check made whole.
     {"mashite", "食べまして", "食べる", "v1"},
-    {"mashitara", "行きましたら", "行く", "v5"},
+    {"mase", "いらっしゃいませ", "いらっしゃる", "v5"},
+    {"benefactive", "買ってあげました", "買う", "v5"},
+    {"te_irassharu", "読んでいらっしゃる", "読む", "v5"},
+    {"adj_desu", "高かったです", "高い", "adj-i"},
+    {"nara", "食べますなら", "食べる", "v1"},
+    {"beki", "確認すべき", "確認する", "vs"},
+    {"na_adjective_particles", "静かに", "静か", "adj-na"},
+    {"aru_negative", "なかった", "ある", "v5"},
+    {"copula", "なら", "だ", "cop"},
+    {"copula_polite", "でしょう", "です", "cop"},
+    {"copula_past", "だった", "だ", "cop"},
+    {"copula_past_polite", "でした", "です", "cop"},
+    {"copula_negative", "じゃない", "だ", "cop"},
+    {"copula_negative_polite", "ではありません", "です", "cop"},
+    {"copula_negative_past", "じゃなかった", "だ", "cop"},
+    {"copula_negative_past_polite", "ではありませんでした", "です", "cop"},
     {"masureba", "行きますれば", "行く", "v5"},
     {"masumai", "行きますまい", "行く", "v5"},
     {"volitional_historical", "行かう", "行く", "v5"},
@@ -294,6 +309,25 @@ function test_DerivedSpellings()
     -- cases): すます and すない are not する.
     lu.assertIsNil(findBase(deinflector.deinflect("すます"), "する", "vs"))
     lu.assertIsNil(findBase(deinflector.deinflect("すない"), "する", "vs"))
+    assertResolves("逝った", "逝く", "v5")
+    assertResolves("よくなかった", "いい", "adj-i")
+end
+
+-- once and whole (2026-10-02, 10ten's cases): a chain does not repeat a
+-- group that cannot repeat, and a word's own forms are not endings.
+function test_OnceAndWhole()
+    lu.assertIsNil(findBase(deinflector.deinflect("見させさせる"), "見る", "v1"))
+    lu.assertIsNil(findBase(deinflector.deinflect("見ていている"), "見る", "v1"))
+    assertResolves("見させられている", "見る", "v1")
+    lu.assertIsNil(findBase(deinflector.deinflect("読んだった"), "読んだ", "cop"))
+    lu.assertIsNil(findBase(deinflector.deinflect("知らない"), "知らある", "v5"))
+end
+
+-- Katakana in the text is read through its hiragana (10ten's kana cases).
+function test_Katakana()
+    assertResolves("走りマス", "走る", "v5")
+    assertResolves("走ッタ", "走る", "v5")
+    assertResolves("ヤラレチャッタ", "ヤル", "v5")
 end
 
 local function chainWithGroup(results, base, class, group)

@@ -316,3 +316,48 @@ cases resolves. What it took, all in `transforms_ja.lua`:
 |---|---|---:|---:|---:|
 | 2026-10-01 | 77e20042 | 1257 (the 73 ～ずる apart) | 845 | 67.2% |
 | 2026-10-02 | 77e20042 | 1330 | 1330 | 100% |
+
+## Five more projects' tests (2026-10-02)
+
+The owner, after Yomitan's list passed: "Lets harden the engine." Five more
+sets, converted to one shape by `tools/fetch_grammar_cases.py` and run by
+their own suites through `tests/lua/external_cases.lua`. Every case must
+pass; a run writes its failures to `third_party/results/<set>-failures.txt`.
+
+| Set | Suite | Licence | Kept | Cases | First run | Now |
+|---|---|---|---|---:|---:|---:|
+| 10ten Ja Reader, deinflect.test.ts | `test_10ten_cases` | GPL-3.0 | fetched | 233 (5 must not) | 73.4% | 100% |
+| JMdictDB's conjugation table on sample words | `test_jmdictdb_cases` | GPL-2.0+ | fetched | 1794 | 76.2% | 100% |
+| UD Japanese GSDLUW: verb + its auxiliaries | `test_ud_cases` | CC BY-SA 4.0 | fetched | 5805 | 47.0% (converter) | 100% |
+| kamiya-codec | `test_kamiya_cases` | Unlicense | committed | 197 | 81.7% | 100% |
+| jp-verb-deconjugator (with the dictionary) | `test_deconjugator_cases` | MIT | committed | 194 | 88.1% | 100% |
+
+Left out on purpose, each with its reason in the converter: ten rows of
+JMdictDB's table that are wrong (the kana 来る rows carry the wrong stem,
+くますなら for きますなら; 買わかったら drops な), two typos in the
+treebank's text (まいりますた), and the conjugators' bare stems (買わ,
+泳ご), which are not words. Five deconjugator phrases are forms of two words
+where the source names one (放った: 放る or 放つ; 変わらなくて: 変わる, or the
+entry 変わらない where the app stops by design); the case lists both.
+
+What they took, beyond the rules the Yomitan pass added:
+
+- the engine: a group may be `once` (見させさせる is not 見る's), `whole`
+  (the copula's forms, ある's ない) or `scan = false` (静かに reads as 静か,
+  but 元気になる stays 元気 | に | なる); a rule may name the endings its
+  result may not have (見ていて is not 見ていく's て); katakana is read
+  through its hiragana (走りマス, ヤラレチャッタ, ハチキレてしまう);
+- the classes n-vs (仕事なさる, お願いいたします) and cop (だった, でした);
+- groups: the benefactives (てあげる, てくれる, てもらう, ていただく,
+  てくださる, てやる, て差し上げる), ていらっしゃる, ～ませ, ～です after an
+  adjective, ～なら after a finished form, ～べき, the copula's eight;
+- forms: the honorific verbs' stem and imperative (いらっしゃい), the special
+  する verbs' godan forms (愛さない, 発そう), ませんで, なかったら and
+  ましたら through the た state, ～なく, ～なかろう, ざるを得なかった,
+  なければならない, て行く・て来る・て見る, Kansai てまう, adjective +
+  ながら, 良さそう, 逝った, いい's よ forms;
+- the normaliser: stretch marks out with っ kept (なってま～す);
+- the stemmer: a ～ずる verb ranks after its ～じる twin and いい after よい;
+  between an ichidan and a godan guess that are not forms of each other the
+  more frequent wins (おいておく is 置く's); a word UniDic opens with an
+  auxiliary is not evidence (せず is する's).
