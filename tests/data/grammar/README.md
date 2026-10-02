@@ -239,7 +239,8 @@ and 泳いじゃう (the てしまう contraction has no いじゃう → ぐ ru
 Generating it found the two adjective inflectors sharing one global table
 (いい conjugated as a な-adjective when both were loaded): fixed. Second
 generation the same day, after the rule table grew: 520 cases, the same 6
-dropped. It also found the ichidan inflector's `pastPresumptiveForm` giving
+dropped. Third, 2026-10-02, after the Yomitan and five-set work: 541 cases,
+none dropped - いい's よ forms and 泳いじゃう have their rules now. It also found the ichidan inflector's `pastPresumptiveForm` giving
 食べらしい for 食べたらしい (the た was missing): fixed; the form is a
 らしい one and no longer stands as the だろう family's generator.
 
