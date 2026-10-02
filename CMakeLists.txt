@@ -195,9 +195,8 @@ endif()
 file(STRINGS "${KAIWA_VERSION_FILE}" KAIWA_VERSION_RAW LIMIT_COUNT 1)
 string(STRIP "${KAIWA_VERSION_RAW}" KAIWA_VERSION_RAW)
 
-# VERSION.txt contains "major.minor" (e.g. "0.26").
-# CI passes -DKAIWA_BUILD_NUMBER=<run_number> to set the patch component.
-# Local builds default to 99999 - see below.
+# VERSION.txt contains "major.minor" (e.g. "0.70"); the third part is the
+# build number, below.
 string(REPLACE "." ";" _kaiwa_version_parts "${KAIWA_VERSION_RAW}")
 list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
 
@@ -209,23 +208,46 @@ else()
 endif()
 
 # Build number, in order of precedence:
-#   1. -DKAIWA_BUILD_NUMBER=<n>  — CI passes its run number.
-#   2. src/kaiwa_core/BUILD_NUMBER — committed, and only ever incremented
-#      by release_upload.cmd, so every published build has a number that
-#      is unique, ordered, and traceable to a commit.
-#   3. 99999, for a working tree with neither - i.e. a custom build.
-#      Deliberately ABOVE any run number CI will ever reach, so a
-#      custom build always outranks the published one. With 0 it
-#      ranked below every release, so the updater offered to
-#      "upgrade" a freshly built binary to an older official build,
-#      and 0.40.0 in a bug report was indistinguishable from the
-#      first CI build of 0.40. A number nobody can reach by counting
-#      says "not from CI" on sight.
+#   1. -DKAIWA_BUILD_NUMBER=<n> - release_upload.cmd passes the number it has
+#      just tagged; CI passes its run number.
+#   2. The highest git tag v<major>.<minor>.<n>: the last released build.
+#      Every release is such a tag on the commit it was built from, and the
+#      numbers only go up (tools/build_number.py).
+#   3. 99999, for a tree with neither (no git, or no tag yet) - a custom
+#      build. Deliberately ABOVE any number a release will reach, so a
+#      custom build always outranks the published one. With 0 it ranked
+#      below every release, so the updater offered to "upgrade" a freshly
+#      built binary to an older official build, and 0.40.0 in a bug report
+#      was indistinguishable from the first CI build of 0.40. A number
+#      nobody can reach by counting says "not a release" on sight.
 if(NOT DEFINED KAIWA_BUILD_NUMBER)
-  set(KAIWA_BUILD_NUMBER_FILE ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/BUILD_NUMBER)
-  if(EXISTS ${KAIWA_BUILD_NUMBER_FILE})
-    file(STRINGS "${KAIWA_BUILD_NUMBER_FILE}" KAIWA_BUILD_NUMBER LIMIT_COUNT 1)
-    string(STRIP "${KAIWA_BUILD_NUMBER}" KAIWA_BUILD_NUMBER)
+  find_package(Git QUIET)
+  if(GIT_FOUND AND IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.git")
+    execute_process(
+      COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" tag --list
+              "v${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.*"
+      OUTPUT_VARIABLE _kaiwa_tags
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET
+      RESULT_VARIABLE _kaiwa_tags_rc)
+    if(_kaiwa_tags_rc EQUAL 0 AND _kaiwa_tags)
+      string(REPLACE "\n" ";" _kaiwa_tags "${_kaiwa_tags}")
+      foreach(_kaiwa_tag IN LISTS _kaiwa_tags)
+        if(_kaiwa_tag MATCHES "^v${KAIWA_VERSION_MAJOR}\\.${KAIWA_VERSION_MINOR}\\.([0-9]+)$")
+          if(NOT DEFINED KAIWA_BUILD_NUMBER)
+            set(KAIWA_BUILD_NUMBER ${CMAKE_MATCH_1})
+          elseif(CMAKE_MATCH_1 GREATER KAIWA_BUILD_NUMBER)
+            set(KAIWA_BUILD_NUMBER ${CMAKE_MATCH_1})
+          endif()
+        endif()
+      endforeach()
+    endif()
+    # A new tag configures again, so the version follows it.
+    foreach(_kaiwa_refs "${CMAKE_CURRENT_SOURCE_DIR}/.git/refs/tags" "${CMAKE_CURRENT_SOURCE_DIR}/.git/packed-refs")
+      if(EXISTS "${_kaiwa_refs}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_kaiwa_refs}")
+      endif()
+    endforeach()
   endif()
 endif()
 if(NOT KAIWA_BUILD_NUMBER MATCHES "^[0-9]+$")

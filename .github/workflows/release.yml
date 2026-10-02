@@ -13,8 +13,8 @@
 # builds every package and publishes the manifests last. This workflow builds
 # nothing. It reads the manifests the application itself reads, downloads the
 # files they name, checks each against the manifest's SHA-256, and makes the
-# GitHub release from those same bytes: tagged at the "Build <version>" commit
-# release_upload.cmd made, with that version's RELEASE-NOTES.md entry, a
+# GitHub release from those same bytes, at the tag v<version> release_upload.cmd
+# pushed, with that version's RELEASE-NOTES.md entry, a
 # SHA256SUMS file, and the files. It is created as a draft, completed, then
 # published - GitHub's form of ".part, then rename".
 #
@@ -54,7 +54,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
-        # The "Build <version>" commit is found by its message.
+        # The release's commit is its tag, v<version>.
         fetch-depth: 0
 
     - name: Read the manifests
@@ -86,9 +86,9 @@ jobs:
           echo "::error::v$version is already on GitHub. Delete that release first to copy it again."
           exit 1
         fi
-        commit="$(git log --format=%H --grep="^Build ${version}\$" -1)"
+        commit="$(git rev-list -n 1 "v$version" 2>/dev/null || true)"
         if [ -z "$commit" ]; then
-          echo "::error::No 'Build $version' commit on this branch. Start the workflow on the branch release_upload.cmd committed to (develop)."
+          echo "::error::No tag v$version. release_upload.cmd tags and pushes every build it releases."
           exit 1
         fi
         echo "version=$version" >> "$GITHUB_OUTPUT"

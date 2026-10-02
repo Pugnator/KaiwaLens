@@ -3,8 +3,9 @@ REM ---------------------------------------------------------------------
 REM  Publish a KaiwaLens release to kaiwalens.org (#360/#370).
 REM
 REM  One command, everything a release consists of:
-REM    - bump the build number and COMMIT it, so the version on the server
-REM      always corresponds to a commit and can never be reused
+REM    - take the next build number and TAG it (v<major>.<minor>.<n>, pushed),
+REM      so the version on the server always names a commit and can never be
+REM      reused; numbers only go up (tools/build_number.py)
 REM    - build the KaiwaLens installer at that version
 REM    - cut the reader's corpus, compress and checksum it
 REM    - upload the installer, the corpus and their manifests
@@ -31,8 +32,8 @@ REM  what is published is what CI tests. Each has its own manifest:
 REM  kaiwa_latest.json for Windows, kaiwa_latest-linux-x86_64-deb.json for
 REM  the .deb (specs/026-linux-port/contracts/update-manifest.md).
 REM
-REM  Usage:  release_upload.cmd                    -> bump, build, publish all
-REM          release_upload.cmd 7                  -> force build number 7
+REM  Usage:  release_upload.cmd                    -> next number, build, publish all
+REM          release_upload.cmd 50                 -> build number 50 (must be above the last tag)
 REM          release_upload.cmd 7 nocorpus         -> skip the corpus
 REM          release_upload.cmd 7 nocorpus nodeb   -> Windows only (no Docker here)
 REM
@@ -64,7 +65,7 @@ set "DEB_WORK_VOLUME=kaiwa-work-2604"
 set "DEB_CCACHE_VOLUME=kaiwa-ccache-2604"
 set "DEB_DIR=%BUILD_DIR%\linux-dist"
 
-REM  The tests run here, before the bump, and nowhere else: not on commits,
+REM  The tests run here, before the number is taken, and nowhere else: not on commits,
 REM  not on pushes (constitution 1.2.0, "Tests run before a version, not
 REM  before a commit"). release_check.py brings the build up to date, runs
 REM  the C++, OCR and Lua suites and the release checks, and a failure stops
@@ -83,34 +84,33 @@ echo ==^> Testing before the version is bumped ^(this takes several minutes^)
 %PY% "%~dp0tools\release_check.py" %CHECK_ARGS%
 if errorlevel 1 (
     echo.
-    echo Not releasing: the checks above failed. The build number is untouched.
+    echo Not releasing: the checks above failed. No build number was taken.
     exit /b 1
 )
 
-REM  Then bump, and commit. A release that fails later has still burned a
-REM  number, which is the right trade: numbers are cheap, and a version
-REM  that was ever built must never be handed out twice.
-set "BUILD_FILE=%~dp0src\kaiwa_core\BUILD_NUMBER"
-if not "%~1"=="" (
-    echo ==^> Using build number %~1 as given
-    >"%BUILD_FILE%" echo %~1
-) else (
-    echo ==^> Bumping the build number
-    powershell -NoProfile -Command "$f='%BUILD_FILE%'; $n=0; if (Test-Path $f) { $n=[int]((Get-Content $f -First 1).Trim()) }; Set-Content -Path $f -Value ($n+1) -Encoding ascii"
-    if errorlevel 1 goto :fail
+REM  Then take the number, and tag it. A release that fails later has still
+REM  spent it, which is the right trade: numbers are cheap, and a version
+REM  that was ever built must never be handed out twice. The tag goes on HEAD,
+REM  which release_check.py has just found clean, and is pushed at once, so
+REM  the number is claimed before anything is built. A pushed tag publishes
+REM  nothing: no workflow starts on one.
+for /f "usebackq delims=" %%b in (`%PY% "%~dp0tools\build_number.py" next %~1`) do set "BUILD_NUMBER=%%b"
+if "!BUILD_NUMBER!"=="" (
+    echo Not releasing: no build number - see the message above.
+    exit /b 1
 )
-for /f "usebackq delims=" %%b in ("%BUILD_FILE%") do set "BUILD_NUMBER=%%b"
 for /f "usebackq delims=" %%v in ("%~dp0src\kaiwa_core\VERSION.txt") do set "BASE=%%v"
 set "BASE=!BASE: =!"
-set "BUILD_NUMBER=!BUILD_NUMBER: =!"
 set "VERSION=!BASE!.!BUILD_NUMBER!"
 set "APPSETUP=KaiwaLensInstaller-!VERSION!.exe"
 set "DEB=kaiwalens_!VERSION!_amd64.deb"
 set "DEB_MANIFEST=kaiwa_latest-linux-x86_64-deb.json"
-echo     version !VERSION!
-
-git -C "%~dp0." add "src/kaiwa_core/BUILD_NUMBER"
-git -C "%~dp0." commit -q -m "Build !VERSION!"
+echo ==^> Tagging v!VERSION!
+%PY% "%~dp0tools\build_number.py" tag !BUILD_NUMBER!
+if errorlevel 1 (
+    echo Not releasing: v!VERSION! could not be tagged and pushed.
+    exit /b 1
+)
 
 echo.
 echo ==^> Building the installer at !VERSION!

@@ -68,6 +68,9 @@ constexpr std::array kReaderContent = {
     ReaderContent{"UniDic", "UniDic (word segmentation)"},
     ReaderContent{"JLPT", "JLPT levels"},
     ReaderContent{"WordNetSynonyms", "Japanese WordNet"},
+    // The card's conjugation tables (spec 032 T052): built here with
+    // --update --dict=CONJUGATIONS; there is no generated fallback.
+    ReaderContent{"ConjugatedForms", "conjugation tables"},
 };
 
 /// True when @p table exists in @p db and holds at least one row.

@@ -11,8 +11,8 @@ REM
 REM  Usage:  build_installers.cmd            -> a custom build, version .99999
 REM          build_installers.cmd 7          -> force build number 7
 REM
-REM  WHY 99999 BY DEFAULT. src/kaiwa_core/BUILD_NUMBER is committed and only
-REM  release_upload.cmd bumps it, so a local build that inherited it would
+REM  WHY 99999 BY DEFAULT. A local build that took the last release tag's
+REM  number (v<major>.<minor>.<n>, as a plain CMake configure does) would
 REM  stamp the number of the LAST RELEASE - producing an installer that
 REM  claims to be a published version and is not. 99999 is above anything CI
 REM  will reach, so a custom build always outranks the release it was built
@@ -135,7 +135,7 @@ echo.
 echo   build_installers.cmd          version ^<major.minor^>.99999
 echo   build_installers.cmd 7        version ^<major.minor^>.7
 echo.
-echo Neither form touches BUILD_NUMBER, git, or kaiwalens.org - use
+echo Neither form takes a build number, tags git, or touches kaiwalens.org - use
 echo release_upload.cmd to publish.
 exit /b 0
 

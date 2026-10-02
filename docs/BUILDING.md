@@ -57,7 +57,7 @@ All cache variables.
 | `KAIWA_PROFILING` | `ON` | Record per-call-site timing (`RECORD_CALL`). |
 | `KAIWA_USE_CCACHE` | `ON` | Use ccache when it is installed. |
 | `KAIWA_WERROR` | `OFF` | Warnings in in-house code are errors. CI and the release builds set it. |
-| `KAIWA_BUILD_NUMBER` | `BUILD_NUMBER` | The third part of the version; `release_upload.cmd` passes it. |
+| `KAIWA_BUILD_NUMBER` | the highest tag `v<major>.<minor>.<n>`, else 99999 | The third part of the version; `release_upload.cmd` passes the number it tags. |
 | `KAIWA_CODESIGN_IDENTITY` | ad hoc | macOS: the signing identity for `KaiwaLens.app`. |
 
 "Desktop" is Windows, Linux and macOS. With `KAIWA_WITH_PADDLEOCR=ON` the build
