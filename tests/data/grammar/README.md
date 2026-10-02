@@ -277,6 +277,31 @@ dictionary (`test_word_joins`). The 11 still partial, by cause:
 | A bare word UniDic itself reads otherwise, joins or not (research R3) | causative / causative_passive: 来させる -> 来す; negative_nu: せん; negative_zu: せずに; representative_tari: したり -> したる (stemmer) |
 | The owner's decision on bare stems (spec 030 T045) | continuative_stem: 話し, 読み, し, 来; imperative: くれ |
 
+## Spec 034: the own analyser against MeCab
+
+`tools/mecab_reference.py` scores real MeCab (fugashi, UniDic's MeCab
+dictionary) on the same two texts, and `test_word_boundaries` prints it
+beside the own scores. On GSDLUW the strip itself is run with MeCab
+answering every question it asks its analyser. MeCab's numbers are shown,
+never judged.
+
+| Date | What | Analyser F1 (GSD) | Exact | MeCab | Strip F1 (GSDLUW) | Strip on MeCab | Corpus |
+|---|---|---:|---:|---:|---:|---:|---|
+| 2026-10-02 | before any change (T004), 0.70.49 | 98.38 | 405/543 | 98.88, 421/543 | 82.36 | 82.41 | 48 covered, 11 partial; patterns 10 of 10 |
+
+The cuts the analyser and MeCab dispute on GSD, by cause
+(`mecab_reference.py --causes`, T004):
+
+| Cuts | Cause |
+|---:|---|
+| 70 | an unknown run of katakana, Latin letters or digits cut a character at a time (そのモ\|サ, A\|dPlanner) |
+| 65 | one sentence the analysis does not spell: test-s119 reads the チ of パク・チウォン as 池, so it scores no cuts (spec 034 R2) |
+| 20 | the own analyser right where MeCab is wrong |
+| 15 | the rest: kanji numbers (三\|百万), ず\|っと, 引き\|抜く, 一\|日 |
+
+The strip's timing in the same run: 7.08 ms a line (the machine was busier
+than spec 033's 5.6; later timings are compared within one session).
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py
