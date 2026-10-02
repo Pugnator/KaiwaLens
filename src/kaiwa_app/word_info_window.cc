@@ -166,6 +166,7 @@ static std::vector<ExampleToken> s_exampleMarksForTests;
 /// examples' words change.
 static std::vector<std::size_t> exampleOrder(const std::vector<ExampleSentence> &examples)
 {
+    RECORD_CALL();
     std::vector<std::vector<Nihongo::SentenceSearch::Word>> sentences;
     std::vector<std::size_t> lengths;
     for (const auto &example : examples)
