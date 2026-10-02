@@ -19,6 +19,18 @@ on screen.
 
 ---
 
+## 0.70.50 — One way of reading, on every install
+
+- New names and loanwords the dictionary does not know stay whole in the
+  reading strip, and their card says so, instead of showing a word hidden
+  inside them.
+- A compound's card offers its parts on every install: 自動販売機, then
+  販売. Take the newer dictionaries when KaiwaLens offers them.
+- The 1 GB word-splitting download is no longer needed and no longer
+  offered: KaiwaLens now splits as well without it. If you downloaded it,
+  the folder unidic-mecab beside your dictionaries can be deleted to free
+  about 724 MB.
+
 ## 0.70.49 — Words read as the book reads them
 
 - Verbs such as 来た, 飛んだ and される are read as verbs on every install,
