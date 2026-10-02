@@ -19,6 +19,16 @@ on screen.
 
 ---
 
+## 0.70.48 — Settings, in order
+
+- When newer dictionaries are published, KaiwaLens says so once from the
+  notification area, and Settings offers the download.
+- Settings is in sections, in the order you meet them. What only an
+  expert would change is under Advanced in each section.
+- Text recognition is one choice, from fastest to most accurate.
+- The word card can show the reading in letters, Hepburn (taberu) or
+  Polivanov (табэру): choose it in Settings, under Word card.
+
 ## 0.70.47 — A tour, and a fuller word card
 
 - A new tour shows KaiwaLens on a pretend screen, from the first start,
