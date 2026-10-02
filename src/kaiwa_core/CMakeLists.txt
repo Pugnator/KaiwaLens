@@ -141,6 +141,7 @@ set(CORPUS_SRCS
   ${SRCDIR}/corpus/jlpt_dict_compiler.cc
   ${SRCDIR}/corpus/conjugations_compiler.cc
   ${SRCDIR}/corpus/uni_dict_compiler.cc
+  ${SRCDIR}/corpus/unidic_joins.cc
   ${SRCDIR}/corpus/corpus_base.cc
   ${SRCDIR}/corpus/xml_content.cc
   ${SRCDIR}/corpus/xml_helper.cc

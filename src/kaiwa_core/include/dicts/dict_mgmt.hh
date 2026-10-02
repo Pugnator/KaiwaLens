@@ -48,6 +48,14 @@ KAIWA_API bool meCabDictionaryFetchable();
 KAIWA_API bool fetchMeCabDictionary();
 
 /**
+ * @brief Write UniDic's joining tables into the corpus without re-importing
+ * UniDic (spec 033): from the retained MeCab dictionary's matrix.bin when
+ * there is one, else from the archive, downloaded for that file alone.
+ * @return true once the tables are written.
+ */
+KAIWA_API bool deriveWordJoins();
+
+/**
  * @brief Whether pitch-accent data is absent from a populated UniDic (#342).
  *
  * True for installs whose UniDic predates the accent columns (#341): the

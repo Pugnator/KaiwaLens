@@ -108,6 +108,7 @@ static int runCli(int argc, char *argv[])
     float sentenceKnownRatio = 0.0f;
     std::size_t sentenceLimit = 20;
     bool doUpdateModels = false;
+    bool deriveWordJoins = false;
     std::string modelsManifestUrl;
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
     bool tokenizeEngine = false;
@@ -132,6 +133,9 @@ static int runCli(int argc, char *argv[])
     app.add_flag("--fetch-mecab-dic", fetchMecabDic,
                  "Download the UniDic archive for its MeCab tokenizer files only, without "
                  "touching the corpus");
+    app.add_flag("--derive-word-joins", deriveWordJoins,
+                 "Write UniDic's joining costs into the corpus, from the retained MeCab dictionary or the "
+                 "UniDic archive, without re-importing UniDic (spec 033)");
     app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
     app.add_option("--corpus", corpusOverride, "Use this corpus file instead of the configured one (#370)");
     app.add_option("--fetch-corpus", fetchCorpusTo,
@@ -839,6 +843,17 @@ static int runCli(int argc, char *argv[])
         }
         std::cout << "Wrote " << readerCorpusOut << " (" << (result.outputBytes / (std::uint64_t{1024} * 1024))
                   << " MB from " << (result.sourceBytes / (std::uint64_t{1024} * 1024)) << " MB)" << std::endl;
+        return 0;
+    }
+
+    if (deriveWordJoins)
+    {
+        if (!DictManagement::deriveWordJoins())
+        {
+            std::cerr << "The joining tables were not written; the log says why." << std::endl;
+            return 1;
+        }
+        std::cout << "Joining tables written into the corpus." << std::endl;
         return 0;
     }
 

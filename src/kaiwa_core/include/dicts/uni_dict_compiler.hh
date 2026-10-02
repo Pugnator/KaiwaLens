@@ -44,7 +44,32 @@ class UniDictCompiler : public BaseDictCompiler
      */
     [[nodiscard]] UpdateResult retainMeCabDictionaryOnly();
 
+    /**
+     * @brief Write the joining tables into the corpus that already holds
+     * UniDic (spec 033, contracts/corpus-joins.md), without re-importing it:
+     * from the retained MeCab dictionary's matrix.bin when there is one, else
+     * from the UniDic archive, downloaded for that file alone.
+     * @return Success once the tables are written; Error when UniDic is not
+     *         in the corpus or no matrix could be read; NetworkError when the
+     *         download failed.
+     */
+    [[nodiscard]] UpdateResult deriveWordJoinsOnly();
+
+    /// Derive the joining tables into the corpus UniDic was just merged into,
+    /// from the matrix.bin compile() set aside (spec 033).
+    void afterMerge(Nihongo::CorpusBase &corpus) override;
+
   private:
+    /// Derive the joining tables from the matrix.bin at @p matrixPath and
+    /// write them into @p corpus (spec 033): contexts grouped by UniDic's
+    /// fields, the most used counted over the corpus's Japanese example
+    /// sentences.
+    [[nodiscard]] static bool deriveWordJoins(const std::string &matrixPath, Nihongo::CorpusBase &corpus);
+    /// The archive's matrix.bin, set aside by compile() for afterMerge(), in
+    /// the update's scratch folder.
+    std::string pendingMatrix_;
+    /// The archive's top folder, from its URL ("unidic-cwj-3.1.0").
+    static std::string archiveStem(const std::string &url);
     [[nodiscard]] bool createTables() final;
     [[nodiscard]] bool parseDictionary(const std::string &filename) final;
     /// Keep the MeCab-format dictionary files from the downloaded zip when

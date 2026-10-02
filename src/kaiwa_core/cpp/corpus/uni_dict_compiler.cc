@@ -14,6 +14,11 @@
 #include "settings/manager.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include "dicts/unidic_joins.hh"
+#include "nihongo/unidic_search.hh"
+#include "nihongo/grammar/lemmatizer.hh"
+#include <map>
+#include <vector>
 
 namespace
 {
@@ -123,7 +128,297 @@ UpdateResult UniDictCompiler::compile(bool force)
     transaction.commit();
     retainMeCabDictionary(dict_file, url);
 
+    // The archive's own matrix.bin, set aside for the joining tables (spec
+    // 033): they are derived once UniDic is in the corpus (afterMerge), where
+    // the Tatoeba sentences their counts are taken on live. In the update's
+    // scratch folder, which goes when this dictionary is done.
+    pendingMatrix_.clear();
+    try
+    {
+        const std::string matrix = getTempFileName() + ".matrix.bin";
+        DictManagement::ArchiveExtractor extractor(DictManagement::ArchiveFormat::ZIP, dict_file);
+        if (extractor.extract(archiveStem(url) + "/matrix.bin", matrix))
+        {
+            pendingMatrix_ = matrix;
+        }
+        else
+        {
+            LOG_INFO("Word joins: no matrix.bin in {}\n", dict_file);
+        }
+    }
+    catch (const std::exception &e)
+    {
+        LOG_INFO("Word joins: {}\n", e.what());
+    }
+
     return UpdateResult::Success;
+}
+
+void UniDictCompiler::afterMerge(Nihongo::CorpusBase &corpus)
+{
+    RECORD_CALL();
+    if (pendingMatrix_.empty())
+    {
+        return;
+    }
+    // A failure is logged and leaves the analyser on word costs alone; the
+    // reader-corpus check refuses to publish a corpus without the tables.
+    (void)deriveWordJoins(pendingMatrix_, corpus);
+    (void)std::remove(pendingMatrix_.c_str());
+    pendingMatrix_.clear();
+}
+
+std::string UniDictCompiler::archiveStem(const std::string &url)
+{
+    std::string stem = url;
+    if (const auto slash = stem.find_last_of('/'); slash != std::string::npos)
+    {
+        stem.erase(0, slash + 1);
+    }
+    if (const auto dot = stem.rfind(".zip"); dot != std::string::npos)
+    {
+        stem.erase(dot);
+    }
+    return stem;
+}
+
+namespace
+{
+/// The analyser's source over the corpus being built, with UniDic's full
+/// joining costs: what decides which contexts text uses.
+class FullJoinSource final : public Grammar::IUniDicSource
+{
+  public:
+    FullJoinSource(Search::UniDicSearch &search, const DictManagement::WordJoins::Matrix &matrix)
+        : search_(search), matrix_(matrix)
+    {
+    }
+    Search::UniDicEntry lookup(std::string_view surface) const override
+    {
+        return search_.lookup_first(std::string(surface));
+    }
+    std::string longestPrefix(std::string_view) const override
+    {
+        return {};
+    }
+    std::vector<Grammar::MorphCandidate> commonPrefixes(std::string_view text) const override
+    {
+        std::vector<Grammar::MorphCandidate> out;
+        for (const Search::UniDicMorpheme &m : search_.common_prefix_morphemes(std::string(text)))
+        {
+            Grammar::MorphCandidate c;
+            c.surface = m.surface;
+            c.cost = m.cost;
+            out.push_back(std::move(c));
+        }
+        return out;
+    }
+    std::vector<std::pair<std::size_t, std::int32_t>> commonPrefixCosts(std::string_view text) const override
+    {
+        return search_.common_prefix_costs(std::string(text));
+    }
+    bool hasJoins() const override
+    {
+        return true;
+    }
+    std::vector<Grammar::LatticeRow> commonPrefixRows(std::string_view text) const override
+    {
+        std::vector<Grammar::LatticeRow> out;
+        for (const Search::UniDicPrefixRow &row : search_.common_prefix_rows(std::string(text)))
+        {
+            out.push_back({row.codepoints, row.left_id, row.right_id, row.cost});
+        }
+        return out;
+    }
+    std::int32_t joinCost(std::int32_t rightId, std::int32_t leftId) const override
+    {
+        if (rightId < 0 || leftId < 0 || static_cast<std::size_t>(rightId) >= matrix_.rightContexts ||
+            static_cast<std::size_t>(leftId) >= matrix_.leftContexts)
+        {
+            return 0;
+        }
+        return matrix_.at(static_cast<std::size_t>(rightId), static_cast<std::size_t>(leftId));
+    }
+
+  private:
+    Search::UniDicSearch &search_;
+    const DictManagement::WordJoins::Matrix &matrix_;
+};
+} // namespace
+
+bool UniDictCompiler::deriveWordJoins(const std::string &matrixPath, Nihongo::CorpusBase &corpus)
+{
+    RECORD_CALL();
+    namespace WJ = DictManagement::WordJoins;
+    const auto t0 = std::chrono::steady_clock::now();
+    WJ::Matrix matrix;
+    if (!matrix.load(matrixPath))
+    {
+        LOG_INFO("Word joins: {} is not a joining table\n", matrixPath);
+        return false;
+    }
+    SQLite::Database &db = *corpus.getDatabase();
+
+    // Each context's grouping key: UniDic's four part-of-speech fields and
+    // its conjugation type and form, as the rows that carry it most say.
+    std::vector<std::map<std::string, std::uint64_t>> leftKeys(matrix.leftContexts), rightKeys(matrix.rightContexts);
+    std::vector<std::uint64_t> leftRows(matrix.leftContexts, 0), rightRows(matrix.rightContexts, 0);
+    try
+    {
+        SQLite::Statement keys(db, "SELECT CAST(left_id AS INTEGER), CAST(right_id AS INTEGER), POS1, POS2, POS3, "
+                                   "POS4, conjugation_type, conjugation_form, COUNT(*) FROM UniDic "
+                                   "GROUP BY 1, 2, 3, 4, 5, 6, 7, 8;");
+        while (keys.executeStep())
+        {
+            const int left = keys.getColumn(0).getInt(), right = keys.getColumn(1).getInt();
+            std::string key;
+            for (int column = 2; column <= 7; ++column)
+            {
+                key += keys.getColumn(column).getString();
+                key += '\x1f';
+            }
+            const auto count = static_cast<std::uint64_t>(keys.getColumn(8).getInt64());
+            if (left >= 0 && static_cast<std::size_t>(left) < matrix.leftContexts)
+            {
+                leftKeys[static_cast<std::size_t>(left)][key] += count;
+                leftRows[static_cast<std::size_t>(left)] += count;
+            }
+            if (right >= 0 && static_cast<std::size_t>(right) < matrix.rightContexts)
+            {
+                rightKeys[static_cast<std::size_t>(right)][key] += count;
+                rightRows[static_cast<std::size_t>(right)] += count;
+            }
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("UniDictCompiler::deriveWordJoins", e);
+        return false;
+    }
+    const auto commonest = [](const std::map<std::string, std::uint64_t> &counts)
+    {
+        std::string best;
+        std::uint64_t most = 0;
+        for (const auto &[key, count] : counts)
+        {
+            if (count > most)
+            {
+                best = key;
+                most = count;
+            }
+        }
+        return best;
+    };
+    std::vector<std::string> leftKey(matrix.leftContexts), rightKey(matrix.rightContexts);
+    for (std::size_t id = 0; id < matrix.leftContexts; ++id)
+    {
+        leftKey[id] = commonest(leftKeys[id]);
+    }
+    for (std::size_t id = 0; id < matrix.rightContexts; ++id)
+    {
+        rightKey[id] = commonest(rightKeys[id]);
+    }
+
+    // Which contexts text uses: the corpus's own Japanese example sentences,
+    // read with the full table. Without them, the contexts with most rows.
+    constexpr int kSentences = 20000;
+    constexpr std::size_t kKept = 1000; // research R2
+    std::vector<std::uint64_t> leftUse(matrix.leftContexts, 0), rightUse(matrix.rightContexts, 0);
+    int read = 0;
+    try
+    {
+        Search::UniDicSearch search(&corpus);
+        const FullJoinSource source(search, matrix);
+        const Grammar::Lemmatizer lattice(source);
+        if (db.tableExists("TatoebaJPNExamples"))
+        {
+            SQLite::Statement sentences(db, "SELECT example FROM TatoebaJPNExamples ORDER BY ID LIMIT ?;");
+            sentences.bind(1, kSentences);
+            while (sentences.executeStep())
+            {
+                for (const auto &step : lattice.analyzeContexts(sentences.getColumn(0).getString()))
+                {
+                    if (!step.unknown && step.left_id >= 0 && step.right_id >= 0 &&
+                        static_cast<std::size_t>(step.left_id) < leftUse.size() &&
+                        static_cast<std::size_t>(step.right_id) < rightUse.size())
+                    {
+                        ++leftUse[static_cast<std::size_t>(step.left_id)];
+                        ++rightUse[static_cast<std::size_t>(step.right_id)];
+                    }
+                }
+                ++read;
+            }
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("UniDictCompiler::deriveWordJoins (counting)", e);
+    }
+    if (read == 0)
+    {
+        LOG_INFO("Word joins: no example sentences to count on; keeping the contexts with most rows\n");
+        leftUse = leftRows;
+        rightUse = rightRows;
+    }
+
+    const WJ::Tables tables = WJ::derive(matrix, leftKey, rightKey, leftUse, rightUse, kKept);
+    if (!WJ::write(db, tables))
+    {
+        return false;
+    }
+    LOG_INFO("Word joins: {} x {} contexts -> {} x {} groups ({} KB), exact among {} x {} most used ({} KB), "
+             "counted on {} sentences, in {} ms\n",
+             matrix.rightContexts, matrix.leftContexts, tables.rightGroups, tables.leftGroups,
+             tables.groupCosts.size() * 2 / 1024, tables.keptRight.size(), tables.keptLeft.size(),
+             tables.exactCosts.size() * 2 / 1024, read,
+             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
+    return true;
+}
+
+UpdateResult UniDictCompiler::deriveWordJoinsOnly()
+{
+    RECORD_CALL();
+    // The corpus itself, not this compiler's scratch database.
+    const auto corpus = Nihongo::CorpusBaseFactory::create();
+    if (!corpus || !corpus->getDatabase()->tableExists("UniDic"))
+    {
+        LOG_INFO("Word joins: UniDic is not in the corpus; import it first\n");
+        return UpdateResult::Error;
+    }
+    namespace fs = std::filesystem;
+    const fs::path retained = fs::path(Settings::getMainDatabasePath()).parent_path() / "unidic-mecab" / "matrix.bin";
+    std::error_code ec;
+    if (fs::exists(retained, ec))
+    {
+        LOG_INFO("Word joins: from the retained {}\n", retained.string());
+        return deriveWordJoins(retained.string(), *corpus) ? UpdateResult::Success : UpdateResult::Error;
+    }
+    const auto dict = Settings::SettingsManager::get().getDictionarySettings(DICT_NAME);
+    if (dict.urls.empty())
+    {
+        return UpdateResult::Error;
+    }
+    const auto url = dict.urls[0];
+    LOG_INFO("Word joins: fetching {} for its matrix.bin\n", url);
+    const auto dict_file = downloadURL(url, getTempFileName(), true);
+    if (dict_file.empty())
+    {
+        return UpdateResult::NetworkError;
+    }
+    const std::string matrix = getTempFileName() + ".matrix.bin";
+    bool ok = false;
+    try
+    {
+        DictManagement::ArchiveExtractor extractor(DictManagement::ArchiveFormat::ZIP, dict_file);
+        ok = extractor.extract(archiveStem(url) + "/matrix.bin", matrix) && deriveWordJoins(matrix, *corpus);
+    }
+    catch (const std::exception &e)
+    {
+        LOG_INFO("Word joins: {}\n", e.what());
+    }
+    (void)std::remove(matrix.c_str());
+    (void)std::remove(dict_file.c_str());
+    return ok ? UpdateResult::Success : UpdateResult::Error;
 }
 
 void UniDictCompiler::retainMeCabDictionary(const std::string &zipPath, const std::string &url, bool force) const
@@ -149,15 +444,7 @@ void UniDictCompiler::retainMeCabDictionary(const std::string &zipPath, const st
     // from the URL basename instead of hardcoding unidic-cwj-3.1.0, so the
     // commented-out csj variant in basic_settings.yml keeps working if it is
     // ever switched on.
-    std::string stem = url;
-    if (const auto slash = stem.find_last_of('/'); slash != std::string::npos)
-    {
-        stem.erase(0, slash + 1);
-    }
-    if (const auto dot = stem.rfind(".zip"); dot != std::string::npos)
-    {
-        stem.erase(dot);
-    }
+    const std::string stem = archiveStem(url);
 
     namespace fs = std::filesystem;
     const fs::path targetDir = fs::path(Settings::getMainDatabasePath()).parent_path() / "unidic-mecab";

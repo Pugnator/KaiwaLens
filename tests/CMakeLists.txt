@@ -114,6 +114,7 @@ set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_grammar_terms.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_lemmatizer.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_lattice_costs.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_word_joins.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_constructions.cc
     # One surface, three lemmas: stemmer, analyzer, card (GRAMMAR-CPP-SWEEP 2026-09-29).
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_lemma_parity.cc

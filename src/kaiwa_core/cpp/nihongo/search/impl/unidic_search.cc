@@ -1,3 +1,4 @@
+#include "dicts/unidic_joins.hh"
 #include "nihongo/unidic_search.hh"
 #include "nihongo/unicode_convert.hh"
 #include "kana_proc.hh"
@@ -1008,6 +1009,55 @@ std::optional<UniDicMorpheme> UniDicSearch::min_cost_morpheme(const std::string 
     }
 }
 
+namespace
+{
+/// The joining tables by corpus file, like the surface index; never freed
+/// while a reader may hold them (retired on invalidation, not destroyed).
+std::mutex g_joinsMutex;
+std::map<std::string, std::shared_ptr<const DictManagement::WordJoins::Tables>> g_joins;
+std::vector<std::shared_ptr<const DictManagement::WordJoins::Tables>> g_retiredJoins;
+} // namespace
+
+bool UniDicSearch::has_joins()
+{
+    RECORD_CALL();
+    if (joinsKnown_.load(std::memory_order_acquire))
+    {
+        return joins_.load(std::memory_order_acquire) != nullptr;
+    }
+    if (!available())
+    {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(g_joinsMutex);
+    const std::string file = base_->getDatabase()->getFilename();
+    auto &slot = g_joins[file];
+    if (!slot)
+    {
+        auto tables = std::make_shared<DictManagement::WordJoins::Tables>();
+        std::string why;
+        if (DictManagement::WordJoins::read(*base_->getDatabase(), *tables, why))
+        {
+            LOG_INFO("UniDic joins: {} x {} groups, exact among {} x {} contexts, {} KB\n", tables->rightGroups,
+                     tables->leftGroups, tables->keptRight.size(), tables->keptLeft.size(), tables->bytes() / 1024);
+        }
+        else
+        {
+            LOG_INFO("UniDic joins: none ({}); the analyser weighs word costs alone\n", why);
+        }
+        slot = std::move(tables);
+    }
+    joins_.store(slot->empty() ? nullptr : slot.get(), std::memory_order_release);
+    joinsKnown_.store(true, std::memory_order_release);
+    return joins_.load(std::memory_order_acquire) != nullptr;
+}
+
+std::int32_t UniDicSearch::join_cost(std::int32_t right, std::int32_t left) const
+{
+    const DictManagement::WordJoins::Tables *tables = joins_.load(std::memory_order_acquire);
+    return tables ? tables->cost(right, left) : 0;
+}
+
 std::optional<UniDicMorpheme> UniDicSearch::morpheme_by_contexts(const std::string &surface, std::int32_t left_id,
                                                                  std::int32_t right_id)
 {
@@ -1055,8 +1105,20 @@ void UniDicSearch::invalidateAvailability()
 {
     availability_ = Availability::Unknown;
     // The corpus changed under us: its index is rebuilt when next asked.
-    std::lock_guard<std::mutex> lock(g_surfaceCostsMutex);
-    g_surfaceCosts.erase(base_->getDatabase()->getFilename());
+    {
+        std::lock_guard<std::mutex> lock(g_surfaceCostsMutex);
+        g_surfaceCosts.erase(base_->getDatabase()->getFilename());
+    }
+    // And its joining tables are read again; the old ones are retired, not
+    // freed, since a lattice on another thread may be reading them.
+    std::lock_guard<std::mutex> lock(g_joinsMutex);
+    joins_.store(nullptr, std::memory_order_release);
+    joinsKnown_.store(false, std::memory_order_release);
+    if (auto it = g_joins.find(base_->getDatabase()->getFilename()); it != g_joins.end())
+    {
+        g_retiredJoins.push_back(std::move(it->second));
+        g_joins.erase(it);
+    }
 }
 
 } // namespace Search

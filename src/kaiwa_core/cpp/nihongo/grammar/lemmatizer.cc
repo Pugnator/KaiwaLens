@@ -84,7 +84,7 @@ LemmaResult Lemmatizer::lemmatize(std::string_view surface) const
     return r;
 }
 
-std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
+std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text) const
 {
     // Codepoint view for exact position/length math.
     const std::u32string cp = UnicodeConvert::detail::utf8ToUtf32(text);
@@ -214,36 +214,49 @@ std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
     }
 
     // Backtrack from n to 0.
-    std::vector<LemmaResult> out;
+    std::vector<PathStep> out;
     std::size_t pos = n;
     std::size_t at = last;
     while (pos > 0 && at != kNone)
     {
         const State &s = states[pos][at];
         const std::size_t p = s.prevPos;
-        const std::string surface = UnicodeConvert::detail::utf32ToUtf8(cp.substr(p, pos - p));
-        if (s.unknown)
-        {
-            out.push_back(lemmatize(surface)); // routes OOV fallback (hiragana → stemmer)
-        }
-        else
-        {
-            const MorphCandidate c =
-                joins ? source_.morphemeByContexts(surface, s.leftId, s.rightId) : source_.morpheme(surface);
-            LemmaResult r;
-            r.surface = c.surface;
-            r.lemma = c.lemma.empty() ? c.surface : c.lemma;
-            r.reading = c.reading;
-            r.pos = c.pos;
-            r.conjugation_type = c.conjugation_type;
-            r.conjugation_form = c.conjugation_form;
-            r.found = true;
-            out.push_back(std::move(r));
-        }
+        out.push_back({UnicodeConvert::detail::utf32ToUtf8(cp.substr(p, pos - p)), s.leftId, s.rightId, s.unknown});
         pos = p;
         at = s.prevState;
     }
     std::reverse(out.begin(), out.end());
+    return out;
+}
+
+std::vector<Lemmatizer::PathStep> Lemmatizer::analyzeContexts(std::string_view text) const
+{
+    return bestPath(text);
+}
+
+std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
+{
+    const bool joins = source_.hasJoins();
+    std::vector<LemmaResult> out;
+    for (const PathStep &step : bestPath(text))
+    {
+        if (step.unknown)
+        {
+            out.push_back(lemmatize(step.surface)); // routes OOV fallback (hiragana → stemmer)
+            continue;
+        }
+        const MorphCandidate c = joins ? source_.morphemeByContexts(step.surface, step.left_id, step.right_id)
+                                       : source_.morpheme(step.surface);
+        LemmaResult r;
+        r.surface = c.surface;
+        r.lemma = c.lemma.empty() ? c.surface : c.lemma;
+        r.reading = c.reading;
+        r.pos = c.pos;
+        r.conjugation_type = c.conjugation_type;
+        r.conjugation_form = c.conjugation_form;
+        r.found = true;
+        out.push_back(std::move(r));
+    }
     return out;
 }
 } // namespace Grammar

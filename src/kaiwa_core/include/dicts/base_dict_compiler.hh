@@ -352,9 +352,23 @@ class corpus_file_open_error : public std::exception
     std::string what_;
 };
 
+namespace Nihongo
+{
+class CorpusBase;
+}
+
 class BaseDictCompiler
 {
   public:
+    /// Called once this dictionary's data has been merged into @p corpus,
+    /// for work that needs the whole corpus (UniDic's joining tables count
+    /// context use over the Tatoeba sentences, spec 033). Does nothing by
+    /// default; a failure is the dictionary's to log, not the update's.
+    virtual void afterMerge(Nihongo::CorpusBase &corpus)
+    {
+        (void)corpus;
+    }
+
     explicit BaseDictCompiler(const std::string &filename = std::string()) : selfFileName_(filename)
     {
     }

@@ -12,6 +12,9 @@
 #include <gtest/gtest.h>
 
 #include "dict_search.hh"
+#include "dicts/unidic_joins.hh"
+#include "settings/manager.hh"
+#include <SQLiteCpp/SQLiteCpp.h>
 #include "kaiwalens.hh"
 #include "nihongo/grammar/lemmatizer.hh"
 #include "nihongo/grammar/unidic_lemmatizer_source.hh"
@@ -42,6 +45,39 @@ class RowsOnlySource final : public Grammar::IUniDicSource
     std::vector<Grammar::MorphCandidate> commonPrefixes(std::string_view text) const override
     {
         return inner_.commonPrefixes(text);
+    }
+
+  private:
+    const Grammar::UniDicLemmatizerSource &inner_;
+};
+
+/// The UniDic source with the joining costs switched off (spec 033): the
+/// unigram search these tests guard, on a corpus that has the tables too.
+class WithoutJoins final : public Grammar::IUniDicSource
+{
+  public:
+    explicit WithoutJoins(const Grammar::UniDicLemmatizerSource &inner) : inner_(inner)
+    {
+    }
+    Search::UniDicEntry lookup(std::string_view surface) const override
+    {
+        return inner_.lookup(surface);
+    }
+    std::string longestPrefix(std::string_view text) const override
+    {
+        return inner_.longestPrefix(text);
+    }
+    std::vector<Grammar::MorphCandidate> commonPrefixes(std::string_view text) const override
+    {
+        return inner_.commonPrefixes(text);
+    }
+    std::vector<std::pair<std::size_t, std::int32_t>> commonPrefixCosts(std::string_view text) const override
+    {
+        return inner_.commonPrefixCosts(text);
+    }
+    Grammar::MorphCandidate morpheme(std::string_view surface) const override
+    {
+        return inner_.morpheme(surface);
     }
 
   private:
@@ -109,17 +145,47 @@ TEST_F(LatticeCostsTest, CostsFromMemoryAreTheQuerysCosts)
     EXPECT_GT(positions, 1000u);
 }
 
-// The lattice's answer, morpheme for morpheme and field for field.
+// The lattice's answer, morpheme for morpheme and field for field, on word
+// costs alone (with joining costs the answers change by design, spec 033).
 TEST_F(LatticeCostsTest, TheLatticeAnswersAsItDid)
 {
     const Grammar::UniDicLemmatizerSource source(search->unidict.get());
+    const WithoutJoins unigram(source);
     const RowsOnlySource reference(source);
-    const Grammar::Lemmatizer fast(source);
+    const Grammar::Lemmatizer fast(unigram);
     const Grammar::Lemmatizer slow(reference);
     for (const auto &sentence : sentences)
     {
         EXPECT_EQ(describe(fast.analyze(sentence)), describe(slow.analyze(sentence))) << sentence;
     }
+}
+
+// Spec 033 T009: the joining costs the analyser reads are the corpus's
+// tables, as the contract lays them out. Skipped on a corpus without them.
+TEST_F(LatticeCostsTest, JoinCostReadsTheTables)
+{
+    if (!search->unidict->has_joins())
+    {
+        GTEST_SKIP() << "This corpus has no joining tables (kaiwa_cli --derive-word-joins).";
+    }
+    SQLite::Database db(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
+    DictManagement::WordJoins::Tables tables;
+    std::string why;
+    ASSERT_TRUE(DictManagement::WordJoins::read(db, tables, why)) << why;
+    std::size_t nonzero = 0;
+    for (std::int32_t right = 0; right < 2000; right += 37)
+    {
+        for (std::int32_t left = 0; left < 2000; left += 41)
+        {
+            EXPECT_EQ(search->unidict->join_cost(right, left), tables.cost(right, left));
+            nonzero += tables.cost(right, left) != 0;
+        }
+    }
+    EXPECT_GT(nonzero, 100u);
+    // Exact where both contexts are kept.
+    ASSERT_FALSE(tables.keptRight.empty());
+    ASSERT_FALSE(tables.keptLeft.empty());
+    EXPECT_EQ(search->unidict->join_cost(tables.keptRight[0], tables.keptLeft[0]), tables.exactCosts[0]);
 }
 
 // Spec 033 T004: every row of a surface comes with its contexts, not only the

@@ -278,6 +278,19 @@ bool fetchMeCabDictionary()
     return compiler->retainMeCabDictionaryOnly() == UpdateResult::Success;
 }
 
+bool deriveWordJoins()
+{
+    RECORD_CALL();
+    const Scratch::Job job("word-joins");
+    auto compiler = UniDictCompiler::UniDictCompilerPtr();
+    if (!compiler)
+    {
+        LOG_DEBUG("Failed to construct the UniDic compiler for the word joins\n");
+        return false;
+    }
+    return compiler->deriveWordJoinsOnly() == UpdateResult::Success;
+}
+
 bool accentDataMissing()
 {
     RECORD_CALL();
@@ -433,6 +446,7 @@ UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpda
             return UpdateResult::SQLerror;
         }
 
+        compiler->afterMerge(*corpus);
         LOG_DEBUG("Dictionary {} updated successfully\n", compiler->getSelfName());
         auto dict = Settings::SettingsManager::get().getDictionarySettings(compiler->getSelfName());
         dict.last_update = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());

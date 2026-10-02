@@ -354,6 +354,11 @@ class KAIWA_API DictSearch
         /// The lowest-cost row of @p surface with these contexts.
         std::optional<Search::UniDicMorpheme> morpheme_by_contexts(const std::string &surface, std::int32_t left_id,
                                                                    std::int32_t right_id);
+        /// Whether the corpus carries the joining tables (spec 033).
+        bool has_joins();
+        /// The joining cost of right context @p right followed by left
+        /// context @p left; 0 without the tables. Lock-free.
+        std::int32_t join_cost(std::int32_t right, std::int32_t left) const;
         /// Lowest emission cost for an exact surface — a frequency proxy,
         /// lower being more likely. Empty when UniDic does not know it (#322).
         std::optional<int32_t> surface_cost(const std::string &surface);

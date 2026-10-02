@@ -82,6 +82,16 @@ class UniDicLemmatizerSource : public IUniDicSource
         return out;
     }
 
+    bool hasJoins() const override
+    {
+        return unidict_ && unidict_->has_joins();
+    }
+
+    std::int32_t joinCost(std::int32_t rightId, std::int32_t leftId) const override
+    {
+        return unidict_ ? unidict_->join_cost(rightId, leftId) : 0;
+    }
+
     std::vector<LatticeRow> commonPrefixRows(std::string_view text) const override
     {
         std::vector<LatticeRow> out;

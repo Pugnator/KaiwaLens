@@ -5,6 +5,7 @@
  */
 
 #include "dicts/published_corpus.hh"
+#include "dicts/unidic_joins.hh"
 #include "dicts/transfer_timeouts.hh"
 #include "update/scratch.hh"
 #include "logger/log.hpp"
@@ -72,6 +73,11 @@ constexpr std::array kReaderContent = {
     // The card's conjugation tables (spec 032 T052): built here with
     // --update --dict=CONJUGATIONS; there is no generated fallback.
     ReaderContent{"ConjugatedForms", "conjugation tables"},
+    // How words join, for the word splitting (spec 033): derived from
+    // UniDic's matrix by the UniDic import, or kaiwa_cli --derive-word-joins.
+    ReaderContent{"UniDicContextGroup", "UniDic joining contexts"},
+    ReaderContent{"UniDicGroupCost", "UniDic joining costs"},
+    ReaderContent{"UniDicExactCost", "UniDic exact joining costs"},
 };
 
 /// True when @p table exists in @p db and holds at least one row.
@@ -124,6 +130,36 @@ bool accentMarksPresent(SQLite::Database &db)
         return false;
     }
 }
+/// Why the joining tables cannot be used with this corpus's UniDic, or ""
+/// when they can: read as the analyser reads them, and every context id a
+/// UniDic row uses has a group.
+std::string joiningTablesFault(SQLite::Database &db)
+{
+    WordJoins::Tables tables;
+    std::string why;
+    if (!WordJoins::read(db, tables, why))
+    {
+        return why;
+    }
+    try
+    {
+        SQLite::Statement ids(db, "SELECT MAX(CAST(left_id AS INTEGER)), MAX(CAST(right_id AS INTEGER)) FROM UniDic;");
+        if (ids.executeStep())
+        {
+            const auto left = ids.getColumn(0).getInt64(), right = ids.getColumn(1).getInt64();
+            if (left >= static_cast<std::int64_t>(tables.leftGroup.size()) ||
+                right >= static_cast<std::int64_t>(tables.rightGroup.size()))
+            {
+                return "UniDic uses contexts the joining tables do not group";
+            }
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        return std::string("UniDic's contexts cannot be read: ") + e.what();
+    }
+    return {};
+}
 } // namespace
 
 ReaderCorpusResult makeReaderCorpus(const std::string &sourcePath, const std::string &destPath,
@@ -162,6 +198,18 @@ ReaderCorpusResult makeReaderCorpus(const std::string &sourcePath, const std::st
         if (!accentMarksPresent(src))
         {
             result.missing.emplace_back("UniDic pitch accent");
+        }
+        if (result.missing.empty())
+        {
+            // The joining tables must fit together and fit UniDic: a corpus
+            // whose costs do not match its contexts would split text worse
+            // than one with none (contracts/corpus-joins.md).
+            if (const std::string fault = joiningTablesFault(src); !fault.empty())
+            {
+                result.error = "The UniDic joining tables are not usable: " + fault +
+                               ". Rebuild them with kaiwa_cli --derive-word-joins.";
+                return result;
+            }
         }
         if (!result.missing.empty())
         {

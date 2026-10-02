@@ -20,6 +20,8 @@
 
 #include <SQLiteCpp/SQLiteCpp.h>
 
+#include "dicts/unidic_joins.hh"
+
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -30,10 +32,21 @@ namespace
 {
 /// Every table makeReaderCorpus insists on, in the order it reports them.
 const std::vector<std::string> kTables = {
-    "KanjiElement",       "ReadElement",        "GLOSS",          "KanjiDict", "KanjiVG", "KanjiVG_stroke",
-    "TatoebaJPNExamples", "TatoebaJPNENGLinks", "TatoebaIndices", "UniDic",    "JLPT",    "WordNetSynonyms",
-    "ConjugatedForms",
+    "KanjiElement",       "ReadElement",        "GLOSS",           "KanjiDict",       "KanjiVG", "KanjiVG_stroke",
+    "TatoebaJPNExamples", "TatoebaJPNENGLinks", "TatoebaIndices",  "UniDic",          "JLPT",    "WordNetSynonyms",
+    "ConjugatedForms",    "UniDicContextGroup", "UniDicGroupCost", "UniDicExactCost",
 };
+
+/// The three joining tables of a corpus whose UniDic uses contexts 0 and 1
+/// (spec 033), written as the import writes them.
+void writeJoiningTables(SQLite::Database &db)
+{
+    WordJoins::Matrix m;
+    m.rightContexts = 2;
+    m.leftContexts = 2;
+    m.costs = {0, 10, 20, 30};
+    (void)WordJoins::write(db, WordJoins::derive(m, {"", "noun"}, {"", "noun"}, {0, 1}, {0, 1}, 1));
+}
 
 class ReaderCorpusTest : public ::testing::Test
 {
@@ -81,12 +94,31 @@ class ReaderCorpusTest : public ::testing::Test
             }
             if (table == "UniDic")
             {
-                db.exec("CREATE TABLE UniDic(surface TEXT, accent_type TEXT);");
+                db.exec("CREATE TABLE UniDic(surface TEXT, left_id TEXT, right_id TEXT, accent_type TEXT);");
                 if (table != leaveEmpty)
                 {
-                    db.exec(withAccent ? "INSERT INTO UniDic VALUES('\xe7\x8c\xab', '1');"
-                                       : "INSERT INTO UniDic VALUES('\xe7\x8c\xab', '');");
+                    db.exec(withAccent ? "INSERT INTO UniDic VALUES('\xe7\x8c\xab', '1', '1', '1');"
+                                       : "INSERT INTO UniDic VALUES('\xe7\x8c\xab', '1', '1', '');");
                 }
+                continue;
+            }
+            if (table == "UniDicContextGroup")
+            {
+                // The three are written together, as the import writes them.
+                writeJoiningTables(db);
+                if (omit == "UniDicGroupCost" || omit == "UniDicExactCost")
+                {
+                    db.exec("DROP TABLE \"" + omit + "\";");
+                }
+                if (leaveEmpty == "UniDicContextGroup" || leaveEmpty == "UniDicGroupCost" ||
+                    leaveEmpty == "UniDicExactCost")
+                {
+                    db.exec("DELETE FROM \"" + leaveEmpty + "\";");
+                }
+                continue;
+            }
+            if (table == "UniDicGroupCost" || table == "UniDicExactCost")
+            {
                 continue;
             }
             db.exec("CREATE TABLE \"" + table + "\"(id INTEGER PRIMARY KEY, value TEXT);");
@@ -137,6 +169,33 @@ TEST_F(ReaderCorpusTest, CompleteCorpusIsPublished)
     // this corpus IS the untrimmed shape, and healing is what should happen
     // to it when a later version adds an index.
     EXPECT_LT(out.execAndGet("PRAGMA user_version;").getInt(), 1000);
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// Spec 033 T008: joining tables that do not fit are refused, with the reason.
+// ──────────────────────────────────────────────────────────────────────
+TEST_F(ReaderCorpusTest, JoiningTablesAreChecked)
+{
+    const std::string source = writeCorpus("bad_joins.db3");
+    {
+        SQLite::Database db(source, SQLite::OPEN_READWRITE);
+        db.exec("UPDATE UniDicGroupCost SET costs = x'0000';");
+    }
+    const std::string dest = path("out.db3");
+    const auto result = makeReaderCorpus(source, dest);
+    EXPECT_FALSE(result.ok);
+    EXPECT_NE(result.error.find("joining"), std::string::npos) << result.error;
+    EXPECT_FALSE(std::filesystem::exists(dest));
+
+    // And contexts the tables do not group.
+    const std::string wide = writeCorpus("wide_ids.db3");
+    {
+        SQLite::Database db(wide, SQLite::OPEN_READWRITE);
+        db.exec("UPDATE UniDic SET left_id = '7';");
+    }
+    const auto widened = makeReaderCorpus(wide, dest);
+    EXPECT_FALSE(widened.ok);
+    EXPECT_NE(widened.error.find("contexts"), std::string::npos) << widened.error;
 }
 
 // ──────────────────────────────────────────────────────────────────────

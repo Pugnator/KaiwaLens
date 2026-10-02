@@ -127,6 +127,17 @@ std::vector<std::pair<std::size_t, std::int32_t>> DictSearch::UNIDICT::common_pr
     return unidict_->common_prefix_costs(text);
 }
 
+bool DictSearch::UNIDICT::has_joins()
+{
+    RECORD_CALL();
+    return unidict_->has_joins();
+}
+
+std::int32_t DictSearch::UNIDICT::join_cost(std::int32_t right, std::int32_t left) const
+{
+    return unidict_->join_cost(right, left);
+}
+
 std::vector<UniDicPrefixRow> DictSearch::UNIDICT::common_prefix_rows(const std::string &text)
 {
     RECORD_CALL();

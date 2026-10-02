@@ -3,12 +3,18 @@
 #include <chrono>
 #include "dicts/corpus_base.hh"
 #include "dicts/query_cache.hh"
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+namespace DictManagement::WordJoins
+{
+struct Tables;
+}
 
 namespace Search
 {
@@ -309,6 +315,20 @@ class UniDicSearch
                                                        std::int32_t right_id);
 
     /**
+     * @brief Whether this corpus carries UniDic's joining tables (spec 033).
+     * Read once per corpus file on first use, checked as the reader corpus
+     * checks them (contracts/corpus-joins.md), and logged once.
+     */
+    bool has_joins();
+
+    /**
+     * @brief The cost of a word with right context @p right followed by one
+     * with left context @p left; 0 without the tables. Lock-free: the
+     * lattice asks it on every step.
+     */
+    std::int32_t join_cost(std::int32_t right, std::int32_t left) const;
+
+    /**
      * @brief Lowest UniDic emission cost for an exact surface (issue #322).
      *
      * The cost is a corpus-frequency proxy: lower means more likely. Exposed
@@ -355,6 +375,10 @@ class UniDicSearch
   private:
     /// This corpus file's index, built on first use; null when it cannot be.
     std::shared_ptr<const SurfaceCosts> surfaceIndex();
+    /// This corpus file's joining tables, null when it has none; read once
+    /// per file and shared, the pointer cached here for join_cost.
+    std::atomic<const DictManagement::WordJoins::Tables *> joins_{nullptr};
+    std::atomic<bool> joinsKnown_{false};
 
     Nihongo::CorpusBase *base_; ///< Database connection
     Nihongo::PreparedStatementCache stmtCache_;

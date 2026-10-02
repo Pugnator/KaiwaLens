@@ -226,7 +226,26 @@ class KAIWA_API Lemmatizer
      */
     std::vector<LemmaResult> analyze(std::string_view text) const;
 
+    /// One morpheme of the path analyze() chooses, by its contexts only.
+    struct PathStep
+    {
+        std::string surface;
+        std::int32_t left_id = 0;
+        std::int32_t right_id = 0;
+        bool unknown = false;
+    };
+
+    /**
+     * @brief The path analyze() chooses, without reading the kept rows: each
+     * morpheme's surface and contexts. For counting which contexts a body of
+     * text uses (the corpus build, spec 033).
+     */
+    std::vector<PathStep> analyzeContexts(std::string_view text) const;
+
   private:
+    /// The search behind analyze() and analyzeContexts().
+    std::vector<PathStep> bestPath(std::string_view text) const;
+
     const IUniDicSource &source_;
     OovFallback fallback_;
 };
