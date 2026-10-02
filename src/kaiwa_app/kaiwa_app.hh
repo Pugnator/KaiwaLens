@@ -317,6 +317,9 @@ struct State;
 /// The word card's state between frames (word_info_window.cc), for the
 /// interface tests: stroke playback (spec 032 T041).
 const KaiwaUI::Card::State &cardStateForTests();
+/// The card's word's class by JMdict and by UniDic, both empty unless they
+/// disagree (spec 032 T050).
+std::pair<std::string, std::string> cardPartsOfSpeechForTests();
 #endif
 
 /// True once after an unlock: Watch should capture at once (watch_lock.cc).

@@ -59,8 +59,7 @@ std::string fromUnidic(const std::string &pos1, const std::string &conjugationTy
     return callForString("fromUnidic", pos1, pos1, conjugationType, lemma);
 }
 
-Comparison compare(const std::vector<std::string> &jmdictTexts, const std::string &pos1,
-                   const std::string &conjugationType, const std::string &lemma)
+Comparison compare(const std::vector<std::string> &jmdictTexts, const std::vector<Morpheme> &morphemes)
 {
     RECORD_CALL();
     Comparison result;
@@ -72,7 +71,7 @@ Comparison compare(const std::vector<std::string> &jmdictTexts, const std::strin
     }
     const int top = lua_gettop(L);
     // The facade passes only scalars; compare takes a list, so the call is
-    // made here: require, then PartsOfSpeech.compare(texts, morpheme).
+    // made here: require, then PartsOfSpeech.compare(texts, morphemes).
     lua_getglobal(L, "require");
     lua_pushstring(L, kModule);
     if (lua_pcall(L, 1, 1, 0) != LUA_OK || !lua_istable(L, -1))
@@ -88,13 +87,21 @@ Comparison compare(const std::vector<std::string> &jmdictTexts, const std::strin
         lua_pushlstring(L, jmdictTexts[i].data(), jmdictTexts[i].size());
         lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
     }
-    lua_createtable(L, 0, 3);
-    lua_pushlstring(L, pos1.data(), pos1.size());
-    lua_setfield(L, -2, "pos1");
-    lua_pushlstring(L, conjugationType.data(), conjugationType.size());
-    lua_setfield(L, -2, "conjugationType");
-    lua_pushlstring(L, lemma.data(), lemma.size());
-    lua_setfield(L, -2, "lemma");
+    lua_createtable(L, static_cast<int>(morphemes.size()), 0);
+    for (std::size_t i = 0; i < morphemes.size(); ++i)
+    {
+        const Morpheme &m = morphemes[i];
+        lua_createtable(L, 0, 4);
+        lua_pushlstring(L, m.pos1.data(), m.pos1.size());
+        lua_setfield(L, -2, "pos1");
+        lua_pushlstring(L, m.conjugationType.data(), m.conjugationType.size());
+        lua_setfield(L, -2, "conjugationType");
+        lua_pushlstring(L, m.conjugationForm.data(), m.conjugationForm.size());
+        lua_setfield(L, -2, "conjugationForm");
+        lua_pushlstring(L, m.lemma.data(), m.lemma.size());
+        lua_setfield(L, -2, "lemma");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
     if (lua_pcall(L, 2, 1, 0) == LUA_OK && lua_istable(L, -1))
     {
         const int index = lua_gettop(L);

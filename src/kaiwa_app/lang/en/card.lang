@@ -74,6 +74,11 @@ card.kanji.step_forward_tip = One stroke on
 card.kanji.restart = Again
 # Under a character the stroke dictionary has no drawing for.
 card.kanji.no_stroke_order = No stroke order for this character
+# The word's class by the dictionary and by the word-splitting data, when
+# they disagree (spec 032): {dictionary} and {splitting} are grammar terms
+# (grammar.term.*).
+card.pos.both = Dictionary: {dictionary} · Word splitting: {splitting}
+card.pos.disagree_tip = The dictionary and the word-splitting data class this word differently.
 # Kanji easy to confuse with this one (spec 032), and what tells them apart:
 # {here} is the part this kanji has, {there} the part the look-alike has.
 card.kanji.look_alikes = Looks like

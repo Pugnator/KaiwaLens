@@ -2156,6 +2156,33 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // Spec 032 T050 (spec 015 C003): 便利 is JMdict's na-adjective and
+    // UniDic's noun (普通名詞-形状詞可能; found by probing the JLPT N5 list,
+    // 2026-10-02), so the card names both; 待つ, a godan verb to both, names
+    // neither.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "both_parts_of_speech_when_they_disagree");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        showWordCardForTest("\xE4\xBE\xBF\xE5\x88\xA9"); // 便利
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->Yield(3);
+        const auto benri = cardPartsOfSpeechForTests();
+        IM_CHECK_STR_EQ(benri.first.c_str(), "Na-adjective");
+        IM_CHECK_STR_EQ(benri.second.c_str(), "Noun");
+
+        showWordCardForTest("\xE5\xBE\x85\xE3\x81\xA4"); // 待つ
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        bool settled = false;
+        for (int frame = 0; frame < 600 && !settled; ++frame)
+        {
+            ctx->Yield();
+            settled = cardPartsOfSpeechForTests().first.empty();
+        }
+        IM_CHECK_NO_RET(settled);
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
     // Spec 032 T042 (spec 010 E002): every playback step of four kanji is
     // drawn and its geometry hashed against the recorded reference.
     test = IM_REGISTER_TEST(engine, "kaiwa_card", "stroke_playback_matches_its_reference");

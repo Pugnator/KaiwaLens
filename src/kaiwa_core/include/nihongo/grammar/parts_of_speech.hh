@@ -36,7 +36,16 @@ struct Comparison
     std::string unidic; ///< UniDic's class
 };
 
-/// All of an entry's JMdict POS texts against one UniDic morpheme.
-KAIWA_API Comparison compare(const std::vector<std::string> &jmdictTexts, const std::string &pos1,
-                             const std::string &conjugationType, const std::string &lemma);
+/// One of UniDic's rows for a word, as compare() reads it.
+struct Morpheme
+{
+    std::string pos1;            ///< 品詞
+    std::string conjugationType; ///< 活用型
+    std::string conjugationForm; ///< 活用形: only base-form rows are compared
+    std::string lemma;
+};
+
+/// All of an entry's JMdict POS texts against UniDic's rows for the word,
+/// cheapest first; which rows count is the module's to say.
+KAIWA_API Comparison compare(const std::vector<std::string> &jmdictTexts, const std::vector<Morpheme> &morphemes);
 } // namespace Grammar::PartsOfSpeech

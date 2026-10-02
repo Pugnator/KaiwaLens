@@ -635,6 +635,15 @@ void drawSummary(const View &view, State &state, const Sink &sink)
     {
         ImGui::TextWrapped("%s", cardModel.gloss.c_str());
     }
+    // When the dictionaries class the word differently, both, named
+    // (spec 032 T050): 便利 is JMdict's na-adjective and UniDic's noun.
+    if (!view.posJmdict.empty() && !view.posUnidic.empty())
+    {
+        ImGui::TextDisabled("%s", ui::fill("card.pos.both", {{"dictionary", ui::term("grammar.term.", view.posJmdict)},
+                                                             {"splitting", ui::term("grammar.term.", view.posUnidic)}})
+                                      .c_str());
+        ImGui::SetItemTooltip("%s", ui::tr("card.pos.disagree_tip"));
+    }
     // "5th lookup since Aug 2" - every lookup after the first is a moment
     // the word was met and not remembered. Silent on a first meeting.
     if (view.lookups > 1)

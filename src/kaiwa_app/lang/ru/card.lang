@@ -110,6 +110,10 @@ card.kanji.step_forward_tip = На одну черту вперёд
 card.kanji.restart = Заново
 # en: No stroke order for this character
 card.kanji.no_stroke_order = Для этого знака нет порядка черт
+# en: Dictionary: {dictionary} · Word splitting: {splitting}
+card.pos.both = Словарь: {dictionary} · Разбивка на слова: {splitting}
+# en: The dictionary and the word-splitting data class this word differently.
+card.pos.disagree_tip = Словарь и данные для разбивки на слова относят это слово к разным частям речи.
 # en: Looks like
 card.kanji.look_alikes = Похожие
 # en: Kanji built from the same parts. Press one to open it.

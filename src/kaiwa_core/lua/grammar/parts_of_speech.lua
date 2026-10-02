@@ -37,6 +37,12 @@
       する and 来る came back as "Verb". "変格" names them all (corpus,
       2026-10-02).
 
+    And JMdict gained two classes for the card's comparison (spec 032
+    T050): "pre-noun adjectival" and "noun or verb acting prenominally"
+    were nouns, by the "noun" in them, and an interjection was its own text;
+    they are Prenominal and Interjection, as UniDic's 連体詞 and 感動詞 are,
+    so この and ええ do not show a disagreement that was ours.
+
     tests/lua/test_parts_of_speech.lua proves each rule by a case.
 ]]
 
@@ -55,8 +61,19 @@ PartsOfSpeech.jmdict = {
     { label = "I-adjective", contains = { "keiyoushi", "i-adjective", "adj-i" } },
     { label = "Adverb", contains = { "adverb" }, codes = { "adv", "adv-to" } },
     { label = "Particle", contains = { "particle" }, codes = { "prt", "pt" } },
+    -- Before Noun: "pre-noun" and "noun or verb acting prenominally" contain it.
+    {
+        label = "Prenominal",
+        contains = { "pre-noun adjectival", "acting prenominally" },
+        codes = { "adj-pn", "adj-f" },
+    },
+    { label = "Interjection", contains = { "interjection" }, codes = { "int" } },
     { label = "Noun", contains = { "noun", "counter" }, codes = { "n", "n-suf", "n-pref", "n-t", "n-adv", "pn" } },
 }
+
+--- UniDic's 活用形 for a word in its own base form: uninflected ("*") or
+--- the terminal form a dictionary cites (終止形-一般).
+PartsOfSpeech.baseForms = { "*", "終止形" }
 
 --- UniDic's 品詞 that contain "動詞" without being verbs, asked first. An
 --- auxiliary whose lemma is する conjugates as する does.
@@ -167,33 +184,68 @@ function PartsOfSpeech.fromUnidic(pos1, conjugationType, lemma)
     return pos1
 end
 
+--- Whether a UniDic morpheme is a word in its own base form, by its 活用形.
+--- Empty counts: a caller with no 活用形 asks of the word as given.
+function PartsOfSpeech.isBaseForm(conjugationForm)
+    if conjugationForm == nil or conjugationForm == "" then
+        return true
+    end
+    for _, form in ipairs(PartsOfSpeech.baseForms) do
+        if conjugationForm == form or string.sub(conjugationForm, 1, #form) == form then
+            return true
+        end
+    end
+    return false
+end
+
+local function agrees(jmdictLabel, unidicLabel)
+    return jmdictLabel == unidicLabel or (unidicLabel == "Verb" and PartsOfSpeech.verbs[jmdictLabel] == true)
+end
+
 --- Whether the two dictionaries agree on what an entry is.
 ---
---- They disagree only when both name a class and no JMdict POS of the entry
---- names UniDic's: a text no rule knows (an expression, a suffix) is
---- nothing to disagree about. UniDic's bare "Verb" agrees with any verb.
+--- UniDic is asked through every morpheme spelled as the word in its base
+--- form (an inflected row of another word that happens to share the
+--- spelling is not this word), and it agrees when any of them names a
+--- class one of the entry's JMdict POS names: これ is both a pronoun and an
+--- interjection in UniDic. They disagree only when both name a class and
+--- none match; a text no rule knows (an expression, a suffix) is nothing to
+--- disagree about. UniDic's bare "Verb" agrees with any verb.
 --- @param jmdictTexts string[] the entry's JMdict POS texts, in order
---- @param unidic table {pos1 = string, conjugationType = string, lemma = string|nil}
+--- @param morphemes table[] UniDic's rows for the word, cheapest first, each
+---        {pos1, conjugationType, conjugationForm, lemma}; one row alone may
+---        be given as itself
 --- @return table {agree = boolean, jmdict = string, unidic = string}: the
----         first JMdict label that is a class, and UniDic's
-function PartsOfSpeech.compare(jmdictTexts, unidic)
-    unidic = unidic or {}
-    local unidicLabel = PartsOfSpeech.fromUnidic(unidic.pos1, unidic.conjugationType, unidic.lemma)
+---         first JMdict label that is a class, and the first of UniDic's
+function PartsOfSpeech.compare(jmdictTexts, morphemes)
+    morphemes = morphemes or {}
+    if morphemes.pos1 ~= nil then
+        morphemes = { morphemes }
+    end
+    local unidicLabels = {}
+    for _, morpheme in ipairs(morphemes) do
+        if PartsOfSpeech.isBaseForm(morpheme.conjugationForm) then
+            local label = PartsOfSpeech.fromUnidic(morpheme.pos1, morpheme.conjugationType, morpheme.lemma)
+            if PartsOfSpeech.labels[label] then
+                unidicLabels[#unidicLabels + 1] = label
+            end
+        end
+    end
     local first = nil
     local agree = false
     for _, text in ipairs(jmdictTexts or {}) do
         local label = PartsOfSpeech.fromJmdict(text)
         if PartsOfSpeech.labels[label] then
             first = first or label
-            if label == unidicLabel or (unidicLabel == "Verb" and PartsOfSpeech.verbs[label]) then
-                agree = true
+            for _, unidicLabel in ipairs(unidicLabels) do
+                agree = agree or agrees(label, unidicLabel)
             end
         end
     end
-    if first == nil or not PartsOfSpeech.labels[unidicLabel] then
+    if first == nil or #unidicLabels == 0 then
         agree = true
     end
-    return { agree = agree, jmdict = first or "", unidic = unidicLabel }
+    return { agree = agree, jmdict = first or "", unidic = unidicLabels[1] or "" }
 end
 
 return PartsOfSpeech

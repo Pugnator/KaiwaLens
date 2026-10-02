@@ -90,6 +90,16 @@ grammar.term.irregular_nu_verb = неправильный глагол на -н�
 grammar.term.suru_verb = глагол суру
 # en: kuru verb
 grammar.term.kuru_verb = глагол куру
+# en: godan verb
+grammar.term.godan_verb = глагол годан
+# en: ichidan verb
+grammar.term.ichidan_verb = глагол итидан
+# en: auxiliary verb
+grammar.term.auxiliary_verb = вспомогательный глагол
+# en: prenominal
+grammar.term.prenominal = рэнтайси
+# en: interjection
+grammar.term.interjection = междометие
 # en: present
 grammar.term.present = настоящее
 # en: past

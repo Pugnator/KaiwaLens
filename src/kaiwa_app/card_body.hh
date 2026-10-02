@@ -95,6 +95,10 @@ struct View
     /// The dictionary has an entry for it.
     bool hasEntry = false;
     WordCardModel header;
+    /// The word's class by JMdict and by UniDic, both set only when they
+    /// disagree (spec 015 C003): "Na-adjective", "Noun".
+    std::string posJmdict;
+    std::string posUnidic;
     /// UniDic accent types of the dictionary form.
     std::vector<int> accents;
     /// How often the word was looked up, and since when (#368).

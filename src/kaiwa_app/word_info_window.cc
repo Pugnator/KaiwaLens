@@ -32,6 +32,8 @@
 #include "nihongo/kanji_similarity.hh"
 #include "card_body.hh"
 #include "nihongo/grammar/conjugation_tables.hh"
+#include "nihongo/grammar/parts_of_speech.hh"
+#include "nihongo/unidic_search.hh"
 #include "nihongo/grammar/constructions.hh"
 #include "nihongo/grammar/word_analyzer.hh"
 #include "nihongo/pitch_accent.hh"
@@ -144,10 +146,23 @@ static KaiwaUI::Card::State &cardState()
     return state;
 }
 
+/// The word's two classes when its dictionaries disagree, per word (T050).
+static Grammar::PartsOfSpeech::Comparison s_cardPartsOfSpeech;
+
 #ifdef KAIWA_UI_TESTS
 const KaiwaUI::Card::State &cardStateForTests()
 {
     return cardState();
+}
+
+std::pair<std::string, std::string> cardPartsOfSpeechForTests()
+{
+    RECORD_CALL();
+    if (s_cardPartsOfSpeech.agree)
+    {
+        return {};
+    }
+    return {s_cardPartsOfSpeech.jmdict, s_cardPartsOfSpeech.unidic};
 }
 #endif
 /// What the last setup run did, as the token runJapaneseVoiceSetup()
@@ -643,14 +658,34 @@ void drawKaiwa_wordInfoWindow()
         // only once the entry is in - while the lookup is still in flight this
         // block runs per frame and must not touch the lock.
         s_cardAccents.clear();
+        s_cardPartsOfSpeech = {};
         if (hasWordInfo && !dictForm.empty())
         {
-            auto search = SnippetProcessor::get().lockSearch();
-            if (search && search->unidict)
+            // The two dictionaries' classes (spec 032 T050): gathered under
+            // the search lock, compared after it, in Lua.
+            std::vector<std::string> jmdictPos;
+            std::vector<Grammar::PartsOfSpeech::Morpheme> unidicRows;
             {
-                s_cardAccents =
-                    Nihongo::parseAccentTypes(search->unidict->accent_type_by_surface(dictForm, dictReading));
+                auto search = SnippetProcessor::get().lockSearch();
+                if (search && search->unidict)
+                {
+                    s_cardAccents =
+                        Nihongo::parseAccentTypes(search->unidict->accent_type_by_surface(dictForm, dictReading));
+                    for (const uint32_t id : search->unidict->lookup(dictForm))
+                    {
+                        const auto row = search->unidict->get_entry(id);
+                        if (row.found)
+                        {
+                            unidicRows.push_back({row.pos1, row.conjugation_type, row.conjugation_form, row.lemma});
+                        }
+                    }
+                }
+                if (search && search->jmdict)
+                {
+                    jmdictPos = search->jmdict->pos_by_id(info.getWords().front().getId());
+                }
             }
+            s_cardPartsOfSpeech = Grammar::PartsOfSpeech::compare(jmdictPos, unidicRows);
         }
         // The forget counter (#368): how many times this word has been looked
         // up. One indexed read per new word; the worker records this very
@@ -675,6 +710,11 @@ void drawKaiwa_wordInfoWindow()
     view.loading = isLoading;
     view.hasEntry = hasWordInfo;
     view.header = cardModel;
+    if (!s_cardPartsOfSpeech.agree)
+    {
+        view.posJmdict = s_cardPartsOfSpeech.jmdict;
+        view.posUnidic = s_cardPartsOfSpeech.unidic;
+    }
     view.accents = s_cardAccents;
     view.lookups = s_lookupStats.count;
     view.firstSeen = s_lookupStats.firstSeen;
