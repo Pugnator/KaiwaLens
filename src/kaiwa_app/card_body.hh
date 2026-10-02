@@ -67,6 +67,17 @@ struct KanjiRow
     std::vector<LookAlikeView> lookAlikes;
 };
 
+/// One row of a word's conjugation table (spec 032 T055).
+struct ConjugationRow
+{
+    /// The form's name as the analyzer reports it ("past negative"); shown
+    /// through grammar.term.*.
+    std::string label;
+    std::string form;
+    /// The form looked up: drawn marked, not by colour alone.
+    bool highlighted = false;
+};
+
 /// One dictionary entry, as the Word and Examples pages show it.
 struct Entry
 {
@@ -109,6 +120,10 @@ struct View
     /// Examples page is open (Sink::exampleWords), and arrive later.
     bool exampleWordsPending = false;
     std::vector<KanjiRow> kanji;
+    /// The conjugation table of the entry conjugationEntry, shown on that
+    /// entry's Word page; empty for a word that does not conjugate.
+    uint32_t conjugationEntry = 0;
+    std::vector<ConjugationRow> conjugation;
 
     /// The action row (spec 022 US3), and what the last Save said.
     std::vector<CardAction> actions;

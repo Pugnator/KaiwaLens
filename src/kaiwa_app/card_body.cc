@@ -658,6 +658,46 @@ void drawSummary(const View &view, State &state, const Sink &sink)
     drawActions(view, state, sink);
 }
 
+/// The word's conjugation table under its meanings (spec 032 T055): folded,
+/// unless it marks the form looked up, which is drawn in the selection
+/// colour and with a marker, so it does not rest on colour alone.
+void drawConjugation(const View &view, const Entry &entry)
+{
+    if (view.conjugation.empty() || entry.id != view.conjugationEntry)
+    {
+        return;
+    }
+    const bool marks = std::ranges::any_of(view.conjugation, &ConjugationRow::highlighted);
+    ImGui::Spacing();
+    const std::string title = std::string(ui::tr("card.conjugation.title")) + "###card.conjugation";
+    if (!ImGui::CollapsingHeader(title.c_str(), marks ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None))
+    {
+        return;
+    }
+    if (!ImGui::BeginTable("##card.conjugation.rows", 2, ImGuiTableFlags_SizingFixedFit))
+    {
+        return;
+    }
+    for (const ConjugationRow &row : view.conjugation)
+    {
+        ImGui::TableNextRow();
+        const std::string label = ui::term("grammar.term.", row.label);
+        ImGui::TableNextColumn();
+        if (row.highlighted)
+        {
+            ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ImGui::GetColorU32(ImGuiCol_Header));
+            ImGui::TextUnformatted(ui::fill("card.conjugation.marked", {{"label", label}}).c_str());
+        }
+        else
+        {
+            ImGui::TextDisabled("%s", label.c_str());
+        }
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(row.form.c_str());
+    }
+    ImGui::EndTable();
+}
+
 void drawWordPage(const View &view, State &state)
 {
     // ONE entry at a time (#338 Q3): ranked direct-hit first (#337), so page
@@ -747,6 +787,7 @@ void drawWordPage(const View &view, State &state)
     {
         ImGui::TextDisabled("%s", ui::tr("card.no_meanings"));
     }
+    drawConjugation(view, entry);
 }
 
 // [H] the pen's pace: 0.7 s along each stroke, a quarter second between

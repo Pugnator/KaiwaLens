@@ -79,6 +79,11 @@ card.kanji.no_stroke_order = No stroke order for this character
 # (grammar.term.*).
 card.pos.both = Dictionary: {dictionary} · Word splitting: {splitting}
 card.pos.disagree_tip = The dictionary and the word-splitting data class this word differently.
+# The word's conjugation table on the Word page (spec 032). {label} is the
+# form's name (grammar.term.*); the marker shows the form looked up without
+# relying on colour.
+card.conjugation.title = Conjugation
+card.conjugation.marked = ▶ {label}
 # Kanji easy to confuse with this one (spec 032), and what tells them apart:
 # {here} is the part this kanji has, {there} the part the look-alike has.
 card.kanji.look_alikes = Looks like

@@ -2183,6 +2183,40 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // Spec 032 T055 (spec 015 C002): 食べなかった's card has 食べる's
+    // conjugation table on its Word page, open, with the past negative row
+    // marked as the form looked up.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "conjugation_table_highlights_the_form");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        const char *surface =
+            "\xE9\xA3\x9F\xE3\x81\xB9\xE3\x81\xAA\xE3\x81\x8B\xE3\x81\xA3\xE3\x81\x9F"; // 食べなかった
+        showWordCardForTest(surface);
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        bool ready = false;
+        for (int frame = 0; frame < 600 && !ready; ++frame)
+        {
+            ctx->Yield();
+            ready = !cardConjugationForTests().empty();
+        }
+        IM_CHECK_NO_RET(ready);
+        int marked = 0;
+        for (const auto &row : cardConjugationForTests())
+        {
+            if (row.highlighted)
+            {
+                ++marked;
+                IM_CHECK_STR_EQ(row.form.c_str(), surface);
+                IM_CHECK_STR_EQ(row.label.c_str(), "past negative");
+            }
+        }
+        IM_CHECK_EQ(marked, 1);
+        ctx->SetRef("//###KaiwaLensWordInfo");
+        IM_CHECK_NO_RET(ctx->ItemInfo("**/###card.conjugation", ImGuiTestOpFlags_NoError).ID != 0);
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
     // Spec 032 T042 (spec 010 E002): every playback step of four kanji is
     // drawn and its geometry hashed against the recorded reference.
     test = IM_REGISTER_TEST(engine, "kaiwa_card", "stroke_playback_matches_its_reference");

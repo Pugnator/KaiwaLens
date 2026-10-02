@@ -9,6 +9,7 @@
 #include <cfloat>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <thread>
 #include <unordered_set>
 #include "kaiwa/platform/overlay.hh"
@@ -148,11 +149,19 @@ static KaiwaUI::Card::State &cardState()
 
 /// The word's two classes when its dictionaries disagree, per word (T050).
 static Grammar::PartsOfSpeech::Comparison s_cardPartsOfSpeech;
+/// The word's conjugation table and its entry, per word (T055).
+static std::vector<KaiwaUI::Card::ConjugationRow> s_cardConjugation;
+static uint32_t s_cardConjugationEntry = 0;
 
 #ifdef KAIWA_UI_TESTS
 const KaiwaUI::Card::State &cardStateForTests()
 {
     return cardState();
+}
+
+const std::vector<KaiwaUI::Card::ConjugationRow> &cardConjugationForTests()
+{
+    return s_cardConjugation;
 }
 
 std::pair<std::string, std::string> cardPartsOfSpeechForTests()
@@ -619,12 +628,13 @@ void drawKaiwa_wordInfoWindow()
         // ません is inflection, not a catalogue construction; its label comes
         // from the analyzer's own vocabulary ("polite negative").
         std::string inflectionLabel;
+        static Grammar::WordAnalyzer analyzer; // Lua-locked (#329)
+        std::optional<Grammar::WordAnalysisResult> analyzed;
         if (hasWordInfo && snippet != dictForm)
         {
             try
             {
-                static Grammar::WordAnalyzer analyzer; // Lua-locked (#329)
-                const auto analysis = analyzer.analyze(snippet);
+                const auto &analysis = analyzed.emplace(analyzer.analyze(snippet));
                 if (analysis.conjugation)
                 {
                     const auto &c = *analysis.conjugation;
@@ -654,6 +664,41 @@ void drawKaiwa_wordInfoWindow()
 
         cardModel = KaiwaUI::buildWordCardModel(snippet, dictForm, dictReading, gloss, constructionFinder.find(snippet),
                                                 inflectionLabel);
+        // The conjugation table (spec 032 T055): the stored one of the entry
+        // the analysis settled on, or of the card's first entry when the word
+        // was looked up as written; the row that is the snippet is marked.
+        s_cardConjugation.clear();
+        s_cardConjugationEntry = 0;
+        if (hasWordInfo)
+        {
+            try
+            {
+                std::vector<Grammar::ConjugationForm> table;
+                std::string method;
+                if (analyzed && analyzed->entry_id != 0)
+                {
+                    table = analyzed->conjugation_table;
+                    s_cardConjugationEntry = analyzed->entry_id;
+                    method = analyzed->conjugation ? analyzed->conjugation->method : std::string();
+                }
+                else
+                {
+                    s_cardConjugationEntry = info.getWords().front().getId();
+                    table = analyzer.storedTable(s_cardConjugationEntry);
+                }
+                const int marked = Grammar::conjugationHighlight(table, snippet, method);
+                for (std::size_t i = 0; i < table.size(); ++i)
+                {
+                    s_cardConjugation.push_back(
+                        {table[i].form_label, table[i].conjugation, static_cast<int>(i) == marked});
+                }
+            }
+            catch (const std::exception &e)
+            {
+                LOG_DEBUG("Word card: no conjugation table for {}: {}\n", snippet, e.what());
+                s_cardConjugation.clear();
+            }
+        }
         // Pitch accent for the dictionary form (#341): one query per new word,
         // only once the entry is in - while the lookup is still in flight this
         // block runs per frame and must not touch the lock.
@@ -715,6 +760,8 @@ void drawKaiwa_wordInfoWindow()
         view.posJmdict = s_cardPartsOfSpeech.jmdict;
         view.posUnidic = s_cardPartsOfSpeech.unidic;
     }
+    view.conjugationEntry = s_cardConjugationEntry;
+    view.conjugation = s_cardConjugation;
     view.accents = s_cardAccents;
     view.lookups = s_lookupStats.count;
     view.firstSeen = s_lookupStats.firstSeen;
