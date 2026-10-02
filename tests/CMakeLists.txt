@@ -46,6 +46,7 @@ set(TESTCASE_USER_NOTES
 set(TESTCASE_DICT_SEARCH
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/search/tst_basic_search.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/search/tst_search_performance.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/search/tst_corpus_indexes.cc
 )
 
 set(TESTCASE_DICT_UPDATE

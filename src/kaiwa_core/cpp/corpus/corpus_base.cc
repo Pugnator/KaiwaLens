@@ -1,3 +1,4 @@
+#include <string_view>
 #include <array>
 #include <random>
 #include <chrono>
@@ -299,7 +300,7 @@ void CorpusAccessPoint::ensureIndexes()
     // NOTE: columns store Japanese text in default BINARY collation so
     // indexes must NOT specify COLLATE NOCASE or the query planner will
     // refuse to use them for equality lookups (collation mismatch).
-    static constexpr std::array<const char *, 45> kIndexDDL = {
+    static constexpr std::array<const char *, 46> kIndexDDL = {
         // ── JMdict ──────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
         // (entry_id, ID): gloss_by_id orders by ID to get sense order, and
@@ -330,6 +331,9 @@ void CorpusAccessPoint::ensureIndexes()
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written);",
+        // A sentence's words, for ranking examples by what the learner knows
+        // (spec 032 T057, spec 012 A002): TatoebaIndices is the stored split.
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_tatoebaid ON TatoebaIndices(TatoebaID);",
         // NOTE: sense and good_example are deliberately NOT indexed — see
         // kRetiredIndexes below.
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_jpnid ON TatoebaJPNENGLinks(JPNID);",
@@ -445,9 +449,25 @@ void CorpusAccessPoint::ensureIndexes()
             db->exec(std::format("PRAGMA user_version = {};", kSchemaVersion));
         }
 
+        SQLite::Statement present(*db, "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name=?);");
         for (const auto &ddl : kIndexDDL)
         {
-            trySqlExec(*db, ddl, "ensureIndexes");
+            // An index new to this corpus is built once, on this open; say
+            // what it cost, since the learner waited for it.
+            const std::string_view text(ddl);
+            const std::size_t nameStart = text.find("EXISTS ") + 7;
+            const std::string name(text.substr(nameStart, text.find(' ', nameStart) - nameStart));
+            present.reset();
+            present.bind(1, name);
+            const bool existed = present.executeStep() && present.getColumn(0).getInt() != 0;
+            const auto started = std::chrono::steady_clock::now();
+            if (trySqlExec(*db, ddl, "ensureIndexes") && !existed)
+            {
+                LOG_INFO(
+                    "ensureIndexes: created {} in {} ms\n", name,
+                    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
+                        .count());
+            }
         }
 
         // Refresh query-planner statistics so index selectivity is known.
