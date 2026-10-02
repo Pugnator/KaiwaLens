@@ -6,6 +6,8 @@ settings.title = KaiwaLens
 settings.heading = Settings
 # Beside the heading, so a screenshot of Settings carries it. {version} is the running version, such as 0.70.43.
 settings.version = Version {version}
+settings.tab.general = General
+settings.tab.help = Help
 settings.appearance = Appearance
 settings.card = Word card
 settings.advanced = Advanced

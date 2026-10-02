@@ -28,6 +28,8 @@ on screen.
   (いらっしゃいます, お願いいたします), giving and receiving (買ってあげる,
   教えてもらう), older spellings (思ふ, 行かう), Kansai and rough speech
   (やめてまう, すげえ), and katakana endings (走りマス).
+- Settings are in tabs: General, Word card, Reading strip, Text
+  recognition, Dictionaries and Help.
 
 ## 0.70.48 — Settings, in order
 

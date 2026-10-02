@@ -297,7 +297,6 @@ void drawAppearance()
 
 void drawWordCard()
 {
-    kaiwaSectionHeader(ui::tr("settings.card"), kBody);
     drawRomanizationChoice();
 }
 
@@ -307,7 +306,6 @@ void drawWordCard()
 /// the next line it builds.
 void drawReadingStrip()
 {
-    kaiwaSectionHeader(ui::tr("settings.strip"), kBody);
     auto &settings = Settings::SettingsManager::get();
     int learningDays = settings.getInt("strip.familiarity.learning_days", 2);
     int knownDays = settings.getInt("strip.familiarity.known_days", 5);
@@ -437,7 +435,6 @@ void drawModelSet(Settings::SettingsManager &sm)
 
 void drawTextRecognition()
 {
-    kaiwaSectionHeader(ui::tr("settings.recognition"), kBody);
 #ifdef KAIWA_HAS_PADDLEOCR
     auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
     auto &sm = Settings::SettingsManager::get();
@@ -799,7 +796,6 @@ void drawSourceBuild(const DictionaryUpdateView &build, bool corpusRunning,
 
 void drawDictionaries(std::vector<DictionaryDisplayEntry> &dictionaries)
 {
-    kaiwaSectionHeader(ui::tr("settings.dictionaries"), kBody);
     const PublishedCorpusView corpus = getPublishedCorpusView();
     const DictionaryUpdateView build = getDictionaryUpdateView();
     drawCorpusBlock(corpus, build.running);
@@ -838,7 +834,7 @@ void drawDictionaries(std::vector<DictionaryDisplayEntry> &dictionaries)
 /// up, to attach a log to a report, or to find a crash dump.
 void drawFolders()
 {
-    if (!ImGui::CollapsingHeader(ui::label("settings.folders")))
+    if (!ImGui::CollapsingHeader(ui::label("settings.folders"), ImGuiTreeNodeFlags_DefaultOpen))
     {
         return;
     }
@@ -872,10 +868,7 @@ void drawFolders()
 
 void drawHotkeys()
 {
-    if (!ImGui::CollapsingHeader(ui::label("settings.hotkeys")))
-    {
-        return;
-    }
+    kaiwaSectionHeader(ui::tr("settings.hotkeys"), kBody);
     // A table, not "%-14s" padding: that only lined up in a fixed-width
     // font, in English (spec 024, research R17 F14).
     if (ImGui::BeginTable("##hotkeys", 2, ImGuiTableFlags_SizingFixedFit))
@@ -893,7 +886,7 @@ void drawHotkeys()
 /// them impossible to reread and impossible to check. This is the way back.
 void drawGettingStarted()
 {
-    if (!ImGui::CollapsingHeader(ui::label("settings.getting_started")))
+    if (!ImGui::CollapsingHeader(ui::label("settings.getting_started"), ImGuiTreeNodeFlags_DefaultOpen))
     {
         return;
     }
@@ -1083,46 +1076,93 @@ void drawKaiwa_settingsWindow()
     // three unrelated screens sharing a slot. Same idiom the word card uses.
     ImGui::Begin(ui::label("settings.title", "KaiwaLensSettings"), nullptr, kInnerFlags);
 
-    if (ImGui::BeginChild("SettingsContent", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None,
-                          ImGuiWindowFlags_None))
+    ImGui::SetWindowFontScale(kBody * 1.5f);
+    ImGui::TextUnformatted(ui::tr("settings.heading"));
+    ImGui::SetWindowFontScale(kBody);
+    // The version, where a screenshot of Settings catches it: a bug report
+    // then carries it without the reporter being asked to hover over the
+    // tray (spec 017 T023).
     {
-        ImGui::SetWindowFontScale(kBody * 1.5f);
-        ImGui::TextUnformatted(ui::tr("settings.heading"));
-        ImGui::SetWindowFontScale(kBody);
-        // The version, where a screenshot of Settings catches it: a bug
-        // report then carries it without the reporter being asked to hover
-        // over the tray (spec 017 T023).
-        {
-            const std::string version = ui::fill("settings.version", {{"version", KAIWA_VERSION}});
-            const float right = ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(version.c_str()).x;
-            ImGui::SameLine(std::max(ImGui::GetCursorPosX(), right));
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextDisabled("%s", version.c_str());
-        }
-
-        drawAppearance();
-        drawWordCard();
-        drawReadingStrip();
-        drawAnki();
-        drawTextRecognition();
-        drawDictionaries(cachedDictionaries);
-
-        ImGui::Spacing();
-        ImGui::Spacing();
-        drawGettingStarted();
-        drawHotkeys();
-        drawFolders();
-        drawLicences();
-
-        ImGui::Spacing();
-        if (kaiwaSecondaryButton(ui::label("settings.close")))
-        {
-            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-            glfwSetWindowOpacity(overlayWindow, 0.0f);
-        }
-        ImGui::SetWindowFontScale(1.0f);
+        const std::string version = ui::fill("settings.version", {{"version", KAIWA_VERSION}});
+        const float right = ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(version.c_str()).x;
+        ImGui::SameLine(std::max(ImGui::GetCursorPosX(), right));
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("%s", version.c_str());
     }
-    ImGui::EndChild();
+
+    // One tab per responsibility (owner, 2026-10-02): what the window looks
+    // like, the word card, the reading strip, text recognition, the
+    // dictionaries, and help. The tabs share one scrolling area, named
+    // outside the tab bar, so a setting keeps the same ID whichever tab
+    // shows it; it goes back to the top when the tab changes. The bar
+    // scrolls rather than cutting a label short (a translation is longer).
+    struct Tab
+    {
+        const char *key;
+        const char *id;
+        void (*draw)(std::vector<DictionaryDisplayEntry> &);
+    };
+    static const Tab kTabs[] = {
+        {ui::key("settings.tab.general"), "tab_general",
+         [](std::vector<DictionaryDisplayEntry> &)
+         {
+             drawAppearance();
+             drawHotkeys();
+         }},
+        {ui::key("settings.card"), "tab_card",
+         [](std::vector<DictionaryDisplayEntry> &)
+         {
+             drawWordCard();
+             drawAnki();
+         }},
+        {ui::key("settings.strip"), "tab_strip", [](std::vector<DictionaryDisplayEntry> &) { drawReadingStrip(); }},
+        {ui::key("settings.recognition"), "tab_recognition",
+         [](std::vector<DictionaryDisplayEntry> &) { drawTextRecognition(); }},
+        {ui::key("settings.dictionaries"), "tab_dictionaries",
+         [](std::vector<DictionaryDisplayEntry> &dictionaries) { drawDictionaries(dictionaries); }},
+        {ui::key("settings.tab.help"), "tab_help",
+         [](std::vector<DictionaryDisplayEntry> &)
+         {
+             drawGettingStarted();
+             drawFolders();
+             drawLicences();
+         }},
+    };
+    static const char *shownTab = nullptr;
+    const ImGuiID contentId = ImGui::GetID("SettingsContent");
+    const float closeRow = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
+    if (ImGui::BeginTabBar("##settings_tabs", ImGuiTabBarFlags_FittingPolicyScroll))
+    {
+        for (const Tab &tab : kTabs)
+        {
+            if (!ImGui::BeginTabItem(ui::label(tab.key, tab.id)))
+            {
+                continue;
+            }
+            const bool changed = shownTab != tab.id;
+            shownTab = tab.id;
+            const ImVec2 size(0.0f, std::max(ImGui::GetFontSize() * 4.0f, ImGui::GetContentRegionAvail().y - closeRow));
+            if (ImGui::BeginChild(contentId, size, ImGuiChildFlags_None, ImGuiWindowFlags_None))
+            {
+                ImGui::SetWindowFontScale(kBody);
+                if (changed)
+                {
+                    ImGui::SetScrollY(0.0f);
+                }
+                tab.draw(cachedDictionaries);
+            }
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
+
+    if (kaiwaSecondaryButton(ui::label("settings.close")))
+    {
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        glfwSetWindowOpacity(overlayWindow, 0.0f);
+    }
+    ImGui::SetWindowFontScale(1.0f);
 
     ImGui::End();
 }

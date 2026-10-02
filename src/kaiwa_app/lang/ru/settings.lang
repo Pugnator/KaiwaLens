@@ -8,6 +8,10 @@ settings.title = KaiwaLens
 settings.heading = Настройки
 # en: Version {version}
 settings.version = Версия {version}
+# en: General
+settings.tab.general = Общие
+# en: Help
+settings.tab.help = Справка
 # en: Appearance
 settings.appearance = Оформление
 # en: Word card

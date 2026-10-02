@@ -319,6 +319,14 @@ void hideWordCardForTest()
     kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
 }
 
+/// Open Settings' tab @p id ("tab_strip"): a setting is drawn only on its own
+/// tab (owner, 2026-10-02), so a test opens the tab before looking for it.
+void openSettingsTab(ImGuiTestContext *ctx, const char *id)
+{
+    ctx->ItemClick((std::string("//###KaiwaLensSettings/##settings_tabs/###") + id).c_str());
+    ctx->Yield(2);
+}
+
 /// The update prompt over a screen: Settings behind it (spec 029 research
 /// R2). In Idle the prompt takes its start-up path instead - fitted into a
 /// window of its own - which only the_idle_update_prompt_is_its_own_window
@@ -995,6 +1003,7 @@ void registerTests(ImGuiTestEngine *engine)
         // Settings lists the chapters with their states, each one a button away.
         kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
         ctx->Yield(3);
+        openSettingsTab(ctx, "tab_help");
         ctx->ItemOpen("**/###settings.getting_started");
         ctx->Yield(2);
         // (The rows below the fold are not on screen to be found; the first
@@ -1350,6 +1359,7 @@ void registerTests(ImGuiTestEngine *engine)
         // The combo sits in a child window, whose items are not reached by a
         // path through its parent: WindowInfo resolves the child, and the
         // clicks are ComboClick's two, by hand, from there.
+        openSettingsTab(ctx, "tab_general");
         ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
         IM_CHECK_NO_RET(content != nullptr);
         const auto pick = [ctx, content](const std::string &id)
@@ -1396,6 +1406,7 @@ void registerTests(ImGuiTestEngine *engine)
     {
         kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
         ctx->Yield(4);
+        openSettingsTab(ctx, "tab_strip");
         ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
         IM_CHECK_NO_RET(content != nullptr);
         if (content != nullptr)
@@ -1422,6 +1433,7 @@ void registerTests(ImGuiTestEngine *engine)
         Kaiwa::Platform::Locations::init("KaiwaLens");
         kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
         ctx->Yield(4);
+        openSettingsTab(ctx, "tab_help");
         ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
         IM_CHECK_NO_RET(content != nullptr);
         if (content != nullptr)
@@ -1457,6 +1469,7 @@ void registerTests(ImGuiTestEngine *engine)
         setCorpusOfferForTests(newer);
         kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
         ctx->Yield(4);
+        openSettingsTab(ctx, "tab_dictionaries");
         ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
         IM_CHECK_NO_RET(content != nullptr);
         if (content != nullptr)
