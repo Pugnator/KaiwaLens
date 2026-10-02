@@ -168,6 +168,29 @@ struct PublishedCorpusView
 
 PublishedCorpusView getPublishedCorpusView();
 
+/// Whether kaiwalens.org publishes a newer corpus than the one installed
+/// (2026-10-02). Asked once per run, on a worker, by startCorpusOfferCheck;
+/// until it answers, and when it cannot, there is no offer.
+struct CorpusOfferView
+{
+    bool checked = false;
+    bool newer = false;
+    std::string installed; ///< "20260925", or empty when it was never recorded
+    std::string published; ///< "20261002"
+    std::uint64_t downloadBytes = 0;
+};
+
+void startCorpusOfferCheck();
+CorpusOfferView getCorpusOfferView();
+/// True once per run when the check found a newer corpus: the tray says
+/// so, from the thread that owns it, and Settings offers the download.
+bool takeCorpusOfferNote();
+#ifdef KAIWA_UI_TESTS
+/// The check's answer, set by the interface tests instead of asked of
+/// kaiwalens.org; the tray is not told.
+void setCorpusOfferForTests(const CorpusOfferView &view);
+#endif
+
 /// Start a fresh KaiwaLens and let this one exit through the normal
 /// shutdown, the same hand-off the app updater uses. The new process puts
 /// a staged corpus in place before it opens anything. False when the new

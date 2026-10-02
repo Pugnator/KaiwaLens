@@ -44,7 +44,7 @@ struct UpdateState
     std::vector<std::string> disabled;
     std::vector<std::string> failed;
     int progress = 0;
-    std::string messageKey = ui::key("update.dict.ready");
+    std::string messageKey;
 };
 
 UpdateState &state()
@@ -479,6 +479,92 @@ std::string corpusManifestUrl()
                                                       "https://kaiwalens.org/corpus/kaiwa_corpus_manifest.json");
 }
 } // namespace
+
+namespace
+{
+struct CorpusOfferState
+{
+    std::mutex mutex;
+    std::atomic<bool> started{false};
+    CorpusOfferView view;
+    bool noted = false; ///< the tray has said it this run
+};
+
+CorpusOfferState &offerState()
+{
+    static CorpusOfferState s;
+    return s;
+}
+} // namespace
+
+void startCorpusOfferCheck()
+{
+    RECORD_CALL();
+    auto &s = offerState();
+    if (s.started.exchange(true))
+    {
+        return;
+    }
+    // Detached: one small request, and nothing to cancel. A run that ends
+    // before it answers simply never shows the offer.
+    std::thread(
+        []()
+        {
+            const std::string corpus = Settings::getMainDatabasePath();
+            std::error_code ec;
+            if (!std::filesystem::exists(corpus, ec))
+            {
+                return; // the first-run screen offers the download itself
+            }
+            CorpusOfferView view;
+            view.installed = DictManagement::installedCorpusVersion(corpus);
+            const auto published = DictManagement::readPublishedCorpus(corpusManifestUrl());
+            view.checked = published.ok;
+            view.published = published.version;
+            view.downloadBytes = published.compressedBytes;
+            view.newer = published.ok && DictManagement::newerCorpusPublished(view.installed, published.version);
+            LOG_INFO("Corpus check: installed {}, published {}: {}\n",
+                     view.installed.empty() ? "(not recorded)" : view.installed, view.published,
+                     view.newer ? "newer is offered" : "current");
+            auto &st = offerState();
+            std::lock_guard lock(st.mutex);
+            st.view = view;
+        })
+        .detach();
+}
+
+CorpusOfferView getCorpusOfferView()
+{
+    RECORD_CALL();
+    auto &s = offerState();
+    std::lock_guard lock(s.mutex);
+    return s.view;
+}
+
+#ifdef KAIWA_UI_TESTS
+void setCorpusOfferForTests(const CorpusOfferView &view)
+{
+    RECORD_CALL();
+    auto &s = offerState();
+    s.started.store(true);
+    std::lock_guard lock(s.mutex);
+    s.view = view;
+    s.noted = true;
+}
+#endif
+
+bool takeCorpusOfferNote()
+{
+    RECORD_CALL();
+    auto &s = offerState();
+    std::lock_guard lock(s.mutex);
+    if (!s.view.newer || s.noted)
+    {
+        return false;
+    }
+    s.noted = true;
+    return true;
+}
 
 bool corpusBuildFromSourceEnabled()
 {

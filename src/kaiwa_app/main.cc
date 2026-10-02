@@ -632,6 +632,9 @@ static int runKaiwaLens(int argc, char **argv)
 
     // Check for application updates in the background.
     startBackgroundUpdateCheck();
+    // And for newer dictionaries: an install never hears of them otherwise
+    // (2026-10-02).
+    startCorpusOfferCheck();
 
     // What this launch has earned: the tour on a copy nobody has used, the
     // release notes after an update, nothing at all the rest of the time.
@@ -727,6 +730,11 @@ static int runKaiwaLens(int argc, char **argv)
             // The last update did not finish (spec 017 T016).
             showTrayBalloon(KaiwaUI::Text::tr("tray.update_failed.title"),
                             KaiwaUI::Text::fill("tray.update_failed.body", {{"version", KAIWA_VERSION}}));
+        }
+        else if (takeCorpusOfferNote())
+        {
+            showTrayBalloon(KaiwaUI::Text::tr("tray.dictionaries_newer.title"),
+                            KaiwaUI::Text::tr("tray.dictionaries_newer.body"));
         }
 
         // A language switch in Settings: ImGui's windows follow on their

@@ -167,3 +167,30 @@ TEST_F(PendingCorpusTest, HeldOldDatabaseRefusesAndKeepsTheDownload)
     EXPECT_TRUE(std::filesystem::exists(pendingCorpusPath(corpus_)))
         << "the verified download is kept for the next start, not thrown away";
 }
+
+// ──────────────────────────────────────────────────────────────────────
+// The version the download recorded goes in with the staged corpus, and
+// replaces the old corpus's record (2026-10-02: the app offers a newer
+// published corpus by comparing against it).
+// ──────────────────────────────────────────────────────────────────────
+TEST_F(PendingCorpusTest, StagedVersionGoesInWithTheCorpus)
+{
+    writeDatabase(corpus_, "Old");
+    touch(corpus_ + ".version", "20260925\n");
+    writeDatabase(pendingCorpusPath(corpus_), "KanjiElement");
+    touch(pendingCorpusPath(corpus_) + ".version", "20261002\n");
+
+    ASSERT_TRUE(settleCorpusFiles(corpus_).ok);
+    EXPECT_EQ(installedCorpusVersion(corpus_), "20261002");
+    EXPECT_FALSE(std::filesystem::exists(pendingCorpusPath(corpus_) + ".version"));
+}
+
+TEST(PublishedCorpusVersion, NewerIsLaterAndUnknownIsOlder)
+{
+    EXPECT_TRUE(newerCorpusPublished("20260925", "20261002"));
+    EXPECT_FALSE(newerCorpusPublished("20261002", "20261002"));
+    EXPECT_FALSE(newerCorpusPublished("20261002", "20260925"));
+    EXPECT_TRUE(newerCorpusPublished("", "20261002")) << "a corpus with no record is older";
+    EXPECT_FALSE(newerCorpusPublished("20261002", "")) << "nothing published, nothing newer";
+    EXPECT_EQ(installedCorpusVersion("no/such/corpus.db3"), "");
+}

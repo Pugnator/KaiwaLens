@@ -14,6 +14,7 @@
 #include "update/model_updater.hh"
 #include "nihongo/anki/ac_json.hh"
 
+#include <fstream>
 #include <curl/curl.h>
 #include <cstdio>
 #include <chrono>
@@ -451,8 +452,74 @@ PendingCorpusInstall settleCorpusFiles(const std::string &destPath, std::chrono:
     }
 
     LOG_INFO("Corpus install: the staged corpus is now {}\n", destPath);
+    // Its version goes with it; an old record would claim the old corpus.
+    std::filesystem::remove(destPath + ".version", ec);
+    std::filesystem::rename(pending + ".version", destPath + ".version", ec);
     result.ok = true;
     return result;
+}
+
+namespace
+{
+/// `<corpus>.version`: the published version the download installed.
+void writeVersionRecord(const std::string &path, const std::string &version)
+{
+    if (version.empty())
+    {
+        return;
+    }
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out << version << '\n';
+}
+} // namespace
+
+std::string installedCorpusVersion(const std::string &destPath)
+{
+    std::ifstream in(destPath + ".version");
+    std::string version;
+    std::getline(in, version);
+    while (!version.empty() && (version.back() == '\r' || version.back() == ' '))
+    {
+        version.pop_back();
+    }
+    return version;
+}
+
+PublishedCorpusInfo readPublishedCorpus(const std::string &manifestUrl)
+{
+    PublishedCorpusInfo info;
+    std::string manifestJson;
+    if (!httpGet(manifestUrl, nullptr, &manifestJson, nullptr, info.error))
+    {
+        info.error = "Could not read " + manifestUrl + ": " + info.error;
+        LOG_INFO("Corpus check: {}\n", info.error);
+        return info;
+    }
+    const auto manifest = Anki::parseJson(manifestJson);
+    if (!manifest || !manifest->has("version"))
+    {
+        info.error = "The manifest at " + manifestUrl + " names no version.";
+        return info;
+    }
+    info.version = (*manifest)["version"].asString();
+    info.compressedBytes =
+        manifest->has("compressed_bytes") ? static_cast<std::uint64_t>((*manifest)["compressed_bytes"].asInt(0)) : 0;
+    info.ok = !info.version.empty();
+    return info;
+}
+
+bool newerCorpusPublished(const std::string &installed, const std::string &published)
+{
+    if (published.empty())
+    {
+        return false;
+    }
+    if (installed.empty())
+    {
+        return true;
+    }
+    // Dates, yyyymmdd: the longer is newer, then the larger.
+    return published.size() != installed.size() ? published.size() > installed.size() : published > installed;
 }
 
 CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::string &destPath,
@@ -620,6 +687,7 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
             return result;
         }
         std::filesystem::remove(archive, ec);
+        writeVersionRecord(pending + ".version", result.version);
         LOG_INFO("Corpus fetch: staged at {}; installed at the next start\n", pending);
         say("ready", 100);
         result.ok = true;
@@ -723,6 +791,7 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
     }
 
     std::filesystem::remove(archive, ec);
+    writeVersionRecord(destPath + ".version", result.version);
 
     say("ready", 100);
     result.ok = true;

@@ -117,6 +117,29 @@ enum class CorpusInstall
 /// Where a staged corpus waits: @p destPath + ".pending".
 KAIWA_API std::string pendingCorpusPath(const std::string &destPath);
 
+/// The published version of the corpus at @p destPath ("20261002"), as the
+/// download that installed it recorded in `<corpus>.version`; empty for a
+/// corpus built here, or downloaded before the record was kept.
+KAIWA_API std::string installedCorpusVersion(const std::string &destPath);
+
+/// What the corpus manifest at @p manifestUrl offers.
+struct PublishedCorpusInfo
+{
+    bool ok = false;
+    std::string version;               ///< "20261002"
+    std::uint64_t compressedBytes = 0; ///< The download's size.
+    std::string error;
+};
+
+/// Read the manifest only: the version a download would install, and its
+/// size. Blocking (one small request); call from a worker thread.
+KAIWA_API PublishedCorpusInfo readPublishedCorpus(const std::string &manifestUrl);
+
+/// Whether @p published is newer than @p installed. An installed corpus
+/// with no recorded version counts as older: it was built here or fetched
+/// before versions were kept, and either way the published one is current.
+KAIWA_API bool newerCorpusPublished(const std::string &installed, const std::string &published);
+
 struct PendingCorpusInstall
 {
     /// A staged corpus was there to install.

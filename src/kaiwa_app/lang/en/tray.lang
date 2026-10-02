@@ -45,6 +45,8 @@ tray.migration.old_copy.title = KaiwaLens: the previous version is still install
 tray.migration.old_copy.body = It can be removed without losing any files: Settings > Apps > Installed apps, the KaiwaLens entry with the older version number.
 # Once, at the start after an update that did not finish. {version} is the version still running.
 tray.update_failed.title = KaiwaLens: the update did not finish
+tray.dictionaries_newer.title = KaiwaLens: newer dictionaries
+tray.dictionaries_newer.body = Download them in Settings, under “Dictionaries”.
 tray.update_failed.body = You are still on {version}; the next check offers the update again. Details are in the logs folder: Settings, under “Where your files are”.
 # A Wayland desktop binds the shortcuts itself and may decline (spec 026 US4); {command} still starts a capture.
 tray.hotkey_portal.title = KaiwaLens: the keyboard shortcuts were not set
