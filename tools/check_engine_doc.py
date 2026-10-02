@@ -32,7 +32,8 @@ A fig name resolves through, in order:
                                 test_word_boundaries.lua)
   <results>/mecab-reference.lua mecab.gsd.f1, mecab.gsd.exact, mecab.gsdluw.f1,
                                 mecab.gsdluw.exact (tools/mecab_reference.py)
-  tests/data/grammar/lavrentiev.lua  corpus.families.covered, .total
+  tests/data/grammar/lavrentiev.lua  corpus.families.covered, .total,
+                                corpus.patterns.covered, .total
 It matches at the precision written: 99.01 matches 99.0064. A figure whose
 source is absent on this machine is "not measured here", not a failure.
 
@@ -79,15 +80,15 @@ class Repo:
         path = path.strip().rstrip("/")
         if path in self.file_set:
             return True
-        if any(f.startswith(path + "/") for f in self.files):
-            return True  # a directory
-        if "/" not in path:
-            return any(f.endswith("/" + path) for f in self.files)
+        if any(f.startswith(path + "/") or ("/" + path + "/") in ("/" + f) for f in self.files):
+            return True  # a directory, from the root or partway down
         return any(f.endswith("/" + path) for f in self.files)
 
     def files_with_word(self, word):
         if word not in self._grep:
-            out = subprocess.run(["git", "grep", "-l", "-w", "-F", "-e", word, "--", ".", ":!specs", ":!docs"],
+            # Not this tool: its own fixtures name things that do not exist.
+            out = subprocess.run(["git", "grep", "-l", "-w", "-F", "-e", word, "--", ".", ":!specs", ":!docs",
+                                  ":!tools/check_engine_doc.py"],
                                  cwd=self.root, capture_output=True, text=True, encoding="utf-8")
             self._grep[word] = set(out.stdout.splitlines())
         return self._grep[word]
@@ -220,10 +221,14 @@ def read_figures(results, corpus_file):
                 values[f"mecab.{key}.f1"] = float(m.group(1))
                 values[f"mecab.{key}.exact"] = int(m.group(2))
     if os.path.exists(corpus_file):
+        # The corpus file's two lists, families then patterns, each entry
+        # with its recorded coverage (tools/grammar_corpus.py record).
         text = open(corpus_file, encoding="utf-8").read()
-        statuses = re.findall(r'coverage = \{status = "(\w+)"', text)
-        values["corpus.families.total"] = len(statuses)
-        values["corpus.families.covered"] = statuses.count("covered")
+        split = text.find("\n  patterns = {")
+        for part, body in (("families", text[:split] if split >= 0 else text), ("patterns", text[split:] if split >= 0 else "")):
+            statuses = re.findall(r'coverage = \{status = "(\w+)"', body)
+            values[f"corpus.{part}.total"] = len(statuses)
+            values[f"corpus.{part}.covered"] = statuses.count("covered")
     return values
 
 
@@ -314,7 +319,8 @@ def self_test():
         open(readme, "w", encoding="utf-8").write("Speed: 1.01x over five pairs.\n")
         corpus = os.path.join(tmp, "corpus.lua")
         open(corpus, "w", encoding="utf-8").write(
-            'coverage = {status = "covered"}\ncoverage = {status = "partial"}\ncoverage = {status = "covered"}\n')
+            'families = {\ncoverage = {status = "covered"}\ncoverage = {status = "partial"}\n'
+            '  patterns = {\ncoverage = {status = "covered"}\n')
 
         def run_figures(body):
             lines = []
@@ -323,7 +329,8 @@ def self_test():
         code, lines = run_figures("99.01 <!-- fig boundaries.analyser.f1 --> and 1,330 <!-- fig cases.yomitan.passed -->"
                                   ", at 1.01x <!-- rec \"1.01x\" -->\n")
         expect("figures that match", code, 0, lines, "cases.yomitan.passed: 1,330 = 1330")
-        code, lines = run_figures("2 <!-- fig corpus.families.covered --> of 3 <!-- fig corpus.families.total -->\n")
+        code, lines = run_figures("1 <!-- fig corpus.families.covered --> of 2 <!-- fig corpus.families.total -->"
+                                  ", patterns 1 <!-- fig corpus.patterns.covered -->\n")
         expect("the corpus statuses", code, 0, lines)
         code, lines = run_figures("99.02 <!-- fig boundaries.analyser.f1 -->\n")
         expect("a changed figure", code, 1, lines, "99.02 != 99.0064")

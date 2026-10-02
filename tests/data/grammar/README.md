@@ -325,6 +325,16 @@ spec 033's named three: ストラスバーグ is now whole in its sentence
 `test_unknown_words`), オススメ is still cut by both strips, and まじめ|に is
 not katakana.
 
+The published corpus with these tables (0.70.50, 202610030001): 289.2 MB
+compressed (303,273,987 bytes), 948,699,136 bytes uncompressed; 3,505 bytes
+more than the one before it.
+
+Numbers (2026-10-02, after T018). UniDic stores each digit as a word, so the
+analyser and MeCab both cut 2010 as 2|0|1|0, and GSD writes numbers whole: 53
+of the 121 sentences the analyser does not split exactly differ only between
+digits. Counting numbers whole, the analyser splits 475 of 543 exactly and
+MeCab 483 of 543.
+
 Speed (T019), five interleaved pairs on one machine, the unknown-word table
 renamed away and back: 8.88-10.69 ms a line without, 8.64-11.07 with, means
 9.67 and 9.80 (1.01x; SC-005 allows 1.2x). The machine ran slower than spec
