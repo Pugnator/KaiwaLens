@@ -127,6 +127,19 @@ std::vector<std::pair<std::size_t, std::int32_t>> DictSearch::UNIDICT::common_pr
     return unidict_->common_prefix_costs(text);
 }
 
+std::vector<UniDicPrefixRow> DictSearch::UNIDICT::common_prefix_rows(const std::string &text)
+{
+    RECORD_CALL();
+    return unidict_->common_prefix_rows(text);
+}
+
+std::optional<UniDicMorpheme> DictSearch::UNIDICT::morpheme_by_contexts(const std::string &surface,
+                                                                        std::int32_t left_id, std::int32_t right_id)
+{
+    RECORD_CALL();
+    return unidict_->morpheme_by_contexts(surface, left_id, right_id);
+}
+
 std::optional<UniDicMorpheme> DictSearch::UNIDICT::min_cost_morpheme(const std::string &surface)
 {
     RECORD_CALL();

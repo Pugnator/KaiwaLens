@@ -61,6 +61,7 @@ class SynonymsSearch;
 class UniDicSearch;
 struct UniDicEntry;
 struct UniDicMorpheme;
+struct UniDicPrefixRow;
 } // namespace Search
 
 namespace Search
@@ -345,8 +346,14 @@ class KAIWA_API DictSearch
         /// (length in codepoints, lowest cost) of each surface prefixing
         /// @p text, from memory: what the lattice chooses its path by.
         std::vector<std::pair<std::size_t, std::int32_t>> common_prefix_costs(const std::string &text);
+        /// Each distinct (left context, right context, lowest cost) of each
+        /// surface prefixing @p text, from memory (spec 033).
+        std::vector<Search::UniDicPrefixRow> common_prefix_rows(const std::string &text);
         /// The row common_prefix_morphemes gives for @p surface.
         std::optional<Search::UniDicMorpheme> min_cost_morpheme(const std::string &surface);
+        /// The lowest-cost row of @p surface with these contexts.
+        std::optional<Search::UniDicMorpheme> morpheme_by_contexts(const std::string &surface, std::int32_t left_id,
+                                                                   std::int32_t right_id);
         /// Lowest emission cost for an exact surface — a frequency proxy,
         /// lower being more likely. Empty when UniDic does not know it (#322).
         std::optional<int32_t> surface_cost(const std::string &surface);

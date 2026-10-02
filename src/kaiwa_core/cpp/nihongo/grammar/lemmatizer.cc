@@ -97,69 +97,139 @@ std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
     // Unknown single-codepoint node penalty: high enough that any real morpheme
     // path is preferred, but finite so all-unknown input still segments.
     constexpr std::int64_t kUnknownPenalty = 100000;
-    constexpr std::int64_t kInf = std::numeric_limits<std::int64_t>::max() / 4;
+    constexpr std::size_t kNone = std::numeric_limits<std::size_t>::max();
 
-    // Minimum-cost shortest path over a position DAG (0..n).
-    std::vector<std::int64_t> best(n + 1, kInf);
-    std::vector<std::int32_t> nodes(n + 1, 0); // #morphemes on the best path (tiebreak)
-    std::vector<std::size_t> prev(n + 1, 0);
-    std::vector<bool> chosenUnknown(n + 1, false);
-    best[0] = 0;
+    // With the corpus's joining costs (spec 033) a step costs its word plus
+    // how well it joins the word before, so the best path to a position
+    // depends on how the last word ends: one state per right context, as
+    // MeCab keeps it. Without them every row folds to its surface's lowest
+    // cost and one state a position - the unigram search this always was,
+    // step for step (an old corpus keeps its answers).
+    const bool joins = source_.hasJoins();
+    constexpr std::int32_t kUnknownContext = -1; // an unknown codepoint joins at no cost
+
+    struct State
+    {
+        std::int64_t cost;
+        std::int32_t nodes;    // morphemes on the path (tiebreak: fewer)
+        std::size_t prevPos;   // where the last morpheme starts
+        std::size_t prevState; // the state at prevPos it came from
+        std::int32_t leftId;   // the last morpheme's contexts
+        std::int32_t rightId;
+        bool unknown;
+    };
+    std::vector<std::vector<State>> states(n + 1);
+    states[0].push_back({0, 0, 0, kNone, 0, 0, false}); // the beginning of text is context 0
 
     for (std::size_t i = 0; i < n; ++i)
     {
-        if (best[i] >= kInf)
+        if (states[i].empty())
         {
             continue;
         }
-
         const std::string remaining = UnicodeConvert::detail::utf32ToUtf8(cp.substr(i));
         // The path is chosen by costs alone; the rows of the morphemes it
         // keeps are read after (2026-10-01: the rows of every prefix at
         // every position were most of what a line cost the scan).
-        const auto costs = source_.commonPrefixCosts(remaining);
-
-        auto relax = [&](std::size_t j, std::int64_t addCost, bool unknown)
+        std::vector<LatticeRow> rows;
+        if (joins)
         {
-            const std::int64_t candCost = best[i] + addCost;
-            const std::int32_t candNodes = nodes[i] + 1;
-            // Prefer lower total cost; on ties prefer fewer morphemes (longer matches).
-            if (candCost < best[j] || (candCost == best[j] && candNodes < nodes[j]))
+            rows = source_.commonPrefixRows(remaining);
+        }
+        else
+        {
+            for (const auto &[clen, cost] : source_.commonPrefixCosts(remaining))
             {
-                best[j] = candCost;
-                nodes[j] = candNodes;
-                prev[j] = i;
-                chosenUnknown[j] = unknown;
+                rows.push_back({clen, 0, 0, cost});
             }
+        }
+
+        auto relax = [&](std::size_t j, std::int32_t leftId, std::int32_t rightId, std::int64_t wordCost, bool unknown)
+        {
+            // The cheapest way into this morpheme from the states at i.
+            std::size_t from = kNone;
+            std::int64_t best = 0;
+            std::int32_t bestNodes = 0;
+            for (std::size_t k = 0; k < states[i].size(); ++k)
+            {
+                const State &s = states[i][k];
+                std::int64_t c = s.cost + wordCost;
+                if (joins && !unknown && !s.unknown)
+                {
+                    c += source_.joinCost(s.rightId, leftId);
+                }
+                const std::int32_t nodes = s.nodes + 1;
+                if (from == kNone || c < best || (c == best && nodes < bestNodes))
+                {
+                    from = k;
+                    best = c;
+                    bestNodes = nodes;
+                }
+            }
+            // One state per right context at j (one in all without joins).
+            const std::int32_t key = !joins ? 0 : unknown ? kUnknownContext : rightId;
+            for (State &s : states[j])
+            {
+                const std::int32_t sKey = !joins ? 0 : s.unknown ? kUnknownContext : s.rightId;
+                if (sKey == key)
+                {
+                    // Prefer lower total cost; on ties prefer fewer morphemes (longer matches).
+                    if (best < s.cost || (best == s.cost && bestNodes < s.nodes))
+                    {
+                        s = {best, bestNodes, i, from, leftId, rightId, unknown};
+                    }
+                    return;
+                }
+            }
+            states[j].push_back({best, bestNodes, i, from, leftId, rightId, unknown});
         };
 
-        for (const auto &[clen, cost] : costs)
+        for (const LatticeRow &row : rows)
         {
-            if (clen == 0 || i + clen > n)
+            if (row.codepoints == 0 || i + row.codepoints > n)
             {
                 continue;
             }
-            relax(i + clen, static_cast<std::int64_t>(cost), false);
+            relax(i + row.codepoints, row.left_id, row.right_id, static_cast<std::int64_t>(row.cost), false);
         }
 
         // Unknown fallback node: consume exactly one codepoint.
-        relax(i + 1, kUnknownPenalty, true);
+        relax(i + 1, 0, 0, kUnknownPenalty, true);
+    }
+
+    // The end of text is context 0 too.
+    std::size_t last = kNone;
+    std::int64_t lastCost = 0;
+    std::int32_t lastNodes = 0;
+    for (std::size_t k = 0; k < states[n].size(); ++k)
+    {
+        const State &s = states[n][k];
+        const std::int64_t c = s.cost + (joins && !s.unknown ? source_.joinCost(s.rightId, 0) : 0);
+        if (last == kNone || c < lastCost || (c == lastCost && s.nodes < lastNodes))
+        {
+            last = k;
+            lastCost = c;
+            lastNodes = s.nodes;
+        }
     }
 
     // Backtrack from n to 0.
     std::vector<LemmaResult> out;
     std::size_t pos = n;
-    while (pos > 0)
+    std::size_t at = last;
+    while (pos > 0 && at != kNone)
     {
-        const std::size_t p = prev[pos];
+        const State &s = states[pos][at];
+        const std::size_t p = s.prevPos;
         const std::string surface = UnicodeConvert::detail::utf32ToUtf8(cp.substr(p, pos - p));
-        if (chosenUnknown[pos])
+        if (s.unknown)
         {
             out.push_back(lemmatize(surface)); // routes OOV fallback (hiragana → stemmer)
         }
         else
         {
-            const MorphCandidate c = source_.morpheme(surface);
+            const MorphCandidate c =
+                joins ? source_.morphemeByContexts(surface, s.leftId, s.rightId) : source_.morpheme(surface);
             LemmaResult r;
             r.surface = c.surface;
             r.lemma = c.lemma.empty() ? c.surface : c.lemma;
@@ -171,6 +241,7 @@ std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
             out.push_back(std::move(r));
         }
         pos = p;
+        at = s.prevState;
     }
     std::reverse(out.begin(), out.end());
     return out;

@@ -4,6 +4,7 @@
 #include "dicts/corpus_base.hh"
 #include "dicts/query_cache.hh"
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -48,6 +49,21 @@ struct UniDicMorpheme
     std::string conjugation_type; // 活用型
     std::string conjugation_form; // 活用形
     int32_t cost = 0;             // 単語生起コスト (lower = more likely)
+    int32_t left_id = 0;          // 左文脈ID: how the word looks to the word before it
+    int32_t right_id = 0;         // 右文脈ID: how it looks to the word after it
+};
+
+/**
+ * @brief One distinct way a surface can sit in a lattice (spec 033): its
+ * length, its two UniDic contexts and the lowest cost among its rows with
+ * those contexts. What a lattice that weighs how words join chooses by.
+ */
+struct UniDicPrefixRow
+{
+    std::size_t codepoints = 0;
+    std::int32_t left_id = 0;
+    std::int32_t right_id = 0;
+    std::int32_t cost = 0;
 };
 
 /**
@@ -271,10 +287,26 @@ class UniDicSearch
     std::vector<std::pair<std::size_t, std::int32_t>> common_prefix_costs(const std::string &text);
 
     /**
+     * @brief Every distinct (left context, right context) of every UniDic
+     * surface that is a codepoint prefix of @p text, at the lowest cost
+     * among its rows (spec 033). From the same in-memory index as
+     * common_prefix_costs, which holds them (6 bytes a row, 861,866 rows in
+     * the 2026-10-02 corpus). Empty when the index cannot be built.
+     */
+    std::vector<UniDicPrefixRow> common_prefix_rows(const std::string &text);
+
+    /**
      * @brief The row common_prefix_morphemes gives for @p surface: its
      * lowest-cost one, by the same query. For the morphemes a lattice kept.
      */
     std::optional<UniDicMorpheme> min_cost_morpheme(const std::string &surface);
+
+    /**
+     * @brief The lowest-cost row of @p surface with these contexts: the row a
+     * lattice that weighs joins kept. Empty when there is none.
+     */
+    std::optional<UniDicMorpheme> morpheme_by_contexts(const std::string &surface, std::int32_t left_id,
+                                                       std::int32_t right_id);
 
     /**
      * @brief Lowest UniDic emission cost for an exact surface (issue #322).
@@ -321,6 +353,9 @@ class UniDicSearch
     struct SurfaceCosts;
 
   private:
+    /// This corpus file's index, built on first use; null when it cannot be.
+    std::shared_ptr<const SurfaceCosts> surfaceIndex();
+
     Nihongo::CorpusBase *base_; ///< Database connection
     Nihongo::PreparedStatementCache stmtCache_;
     Nihongo::LRUCache<std::string, UniDicEntry> lookupFirstCache_{2048};

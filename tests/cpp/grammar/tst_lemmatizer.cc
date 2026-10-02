@@ -17,6 +17,9 @@
 #include "nihongo/grammar/lemmatizer.hh"
 
 #include <algorithm>
+#include <map>
+#include <string_view>
+#include <vector>
 
 using Grammar::LemmaResult;
 using Grammar::Lemmatizer;
@@ -272,6 +275,113 @@ TEST(Lemmatizer, LatticeKeepsWholeWhenCheaper)
     // 東京(3000) < 東(4000)+京(4000)=8000
     ASSERT_EQ(t.size(), 1u);
     EXPECT_EQ(t[0].lemma, "東京");
+}
+
+// Spec 033 T005: a source without joining costs - every mock, and an old
+// corpus - is searched as before: one row a surface, contexts 0.
+TEST(Lemmatizer, DefaultSourceKeepsToday)
+{
+    auto d = makeLatticeDict();
+    EXPECT_FALSE(d.hasJoins());
+    EXPECT_EQ(d.joinCost(7, 9), 0);
+    for (const auto &row : d.commonPrefixRows("勉強しています"))
+    {
+        EXPECT_EQ(row.left_id, 0);
+        EXPECT_EQ(row.right_id, 0);
+    }
+    Lemmatizer lem(d);
+    auto t = lem.analyze("勉強しています");
+    ASSERT_EQ(t.size(), 5u);
+    EXPECT_EQ(t[0].lemma, "勉強");
+    EXPECT_EQ(t[1].lemma, "する");
+}
+
+namespace
+{
+/// A source with contexts and joining costs (spec 033): rows are (surface,
+/// left, right, cost, lemma), joins a table; the rest from MockUniDic.
+class JoiningUniDic final : public MockUniDic
+{
+  public:
+    struct Row
+    {
+        std::string surface;
+        std::int32_t left;
+        std::int32_t right;
+        std::int32_t cost;
+        std::string lemma;
+    };
+    JoiningUniDic(std::vector<Row> rows, std::map<std::pair<std::int32_t, std::int32_t>, std::int32_t> joins)
+        : MockUniDic{}, rows_(std::move(rows)), joins_(std::move(joins))
+    {
+    }
+    bool hasJoins() const override
+    {
+        return true;
+    }
+    std::vector<Grammar::LatticeRow> commonPrefixRows(std::string_view text) const override
+    {
+        std::vector<Grammar::LatticeRow> out;
+        for (const Row &row : rows_)
+        {
+            if (text.substr(0, row.surface.size()) == row.surface)
+            {
+                out.push_back({UnicodeConvert::detail::utf8ToUtf32(row.surface).size(), row.left, row.right, row.cost});
+            }
+        }
+        return out;
+    }
+    std::int32_t joinCost(std::int32_t rightId, std::int32_t leftId) const override
+    {
+        const auto it = joins_.find({rightId, leftId});
+        return it == joins_.end() ? 0 : it->second;
+    }
+    Grammar::MorphCandidate morphemeByContexts(std::string_view surface, std::int32_t leftId,
+                                               std::int32_t rightId) const override
+    {
+        for (const Row &row : rows_)
+        {
+            if (row.surface == surface && row.left == leftId && row.right == rightId)
+            {
+                Grammar::MorphCandidate c;
+                c.surface = row.surface;
+                c.lemma = row.lemma;
+                c.cost = row.cost;
+                return c;
+            }
+        }
+        return {};
+    }
+
+  private:
+    std::vector<Row> rows_;
+    std::map<std::pair<std::int32_t, std::int32_t>, std::int32_t> joins_;
+};
+} // namespace
+
+// Spec 033 T012: the cheaper first word loses when it joins badly. 飛 the
+// prefix (cheap) + ん + だ against 飛ん the verb stem (dearer) + だ: by word
+// costs alone the prefix path wins; with the joins, the verb's.
+TEST(Lemmatizer, AJoinChangesThePath)
+{
+    // Contexts: 1 prefix, 2 verb stem, 3 interjection ん, 4 the auxiliary だ.
+    JoiningUniDic d(
+        {
+            {"飛", 1, 1, 1000, "飛(prefix)"},
+            {"ん", 3, 3, 1000, "ん"},
+            {"飛ん", 2, 2, 4000, "飛ぶ"},
+            {"だ", 4, 4, 1000, "た"},
+        },
+        {
+            {{1, 3}, 6000}, // a prefix followed by ん: unlikely
+            {{3, 4}, 3000},
+            {{2, 4}, -500}, // a verb stem followed by だ: likely
+        });
+    Lemmatizer lem(d);
+    auto t = lem.analyze("飛んだ");
+    ASSERT_EQ(t.size(), 2u);
+    EXPECT_EQ(t[0].lemma, "飛ぶ");
+    EXPECT_EQ(t[1].lemma, "た");
 }
 
 // LATT4 — on a cost tie, prefer fewer morphemes (longer match)

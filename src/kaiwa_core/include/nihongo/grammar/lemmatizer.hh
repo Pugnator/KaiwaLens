@@ -62,6 +62,18 @@ struct MorphCandidate
 };
 
 /**
+ * @brief One way a surface can sit in the lattice (spec 033): its length in
+ * codepoints, its UniDic left and right contexts, and its word cost.
+ */
+struct LatticeRow
+{
+    std::size_t codepoints = 0;
+    std::int32_t left_id = 0;
+    std::int32_t right_id = 0;
+    std::int32_t cost = 0;
+};
+
+/**
  * @brief Abstract source of UniDic morphological data.
  *
  * Header-only pure abstract (inline destructor) so mocks can derive without
@@ -127,6 +139,53 @@ class IUniDicSource
         }
         return {};
     }
+
+    /**
+     * @brief Whether the corpus carries UniDic's joining costs (spec 033).
+     * Without them the lattice chooses by word costs alone, as before.
+     */
+    virtual bool hasJoins() const
+    {
+        return false;
+    }
+
+    /**
+     * @brief Every distinct (length, left context, right context) of every
+     * surface prefixing @p text, at its lowest cost. The default has one row
+     * per surface, from commonPrefixCosts, with both contexts 0.
+     */
+    virtual std::vector<LatticeRow> commonPrefixRows(std::string_view text) const
+    {
+        std::vector<LatticeRow> out;
+        for (const auto &[codepoints, cost] : commonPrefixCosts(text))
+        {
+            out.push_back({codepoints, 0, 0, cost});
+        }
+        return out;
+    }
+
+    /**
+     * @brief The cost of a word with right context @p rightId followed by
+     * one with left context @p leftId; lower is more likely. 0 without the
+     * joining costs.
+     */
+    virtual std::int32_t joinCost(std::int32_t rightId, std::int32_t leftId) const
+    {
+        (void)rightId;
+        (void)leftId;
+        return 0;
+    }
+
+    /**
+     * @brief The row of @p surface with these contexts, for the morphemes a
+     * lattice that weighs joins kept. The default is morpheme(surface).
+     */
+    virtual MorphCandidate morphemeByContexts(std::string_view surface, std::int32_t leftId, std::int32_t rightId) const
+    {
+        (void)leftId;
+        (void)rightId;
+        return morpheme(surface);
+    }
 };
 
 /**
@@ -156,7 +215,10 @@ class KAIWA_API Lemmatizer
      * @brief Segment @p text into morphemes and lemmatize each.
      *
      * Builds a lattice of UniDic morpheme candidates and selects the
-     * minimum total word-cost path (unigram cost model). This avoids the
+     * minimum-cost path. With the corpus's joining costs (spec 033) a step
+     * costs its word plus how well it joins the word before it, and the
+     * path is kept per right context, as MeCab keeps it; without them, by
+     * word costs alone (a unigram model), as before. This avoids the
      * naive longest-match failure where 勉強しています mis-segments into
      * 勉強／して(そして)／います(坐す); the min-cost path yields
      * 勉強／し(する)／て／い(いる)／ます. Unknown spans fall back to a

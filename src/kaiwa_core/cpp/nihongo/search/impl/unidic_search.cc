@@ -755,7 +755,17 @@ struct UniDicSearch::SurfaceCosts
 {
     std::string chars;
     std::vector<std::uint32_t> starts; ///< Entry i is chars[starts[i], starts[i + 1]).
-    std::vector<std::int32_t> costs;
+    std::vector<std::int32_t> costs;   ///< Entry i's lowest cost over all its rows.
+    /// Entry i's distinct (left, right) contexts are rows[rowStarts[i], rowStarts[i + 1]),
+    /// each at its lowest cost (spec 033). UniDic's ids and costs fit 16 bits, as MeCab's.
+    struct Row
+    {
+        std::uint16_t left;
+        std::uint16_t right;
+        std::int16_t cost;
+    };
+    std::vector<std::uint32_t> rowStarts;
+    std::vector<Row> rows;
 
     std::size_t size() const
     {
@@ -777,37 +787,56 @@ std::map<std::string, std::shared_ptr<const UniDicSearch::SurfaceCosts>> g_surfa
 std::shared_ptr<const UniDicSearch::SurfaceCosts> buildSurfaceCosts(SQLite::Database &db)
 {
     const auto t0 = std::chrono::steady_clock::now();
-    std::vector<std::pair<std::string, std::int32_t>> rows;
-    // The same MIN as common_prefix_morphemes takes, per surface.
-    SQLite::Statement stmt(db, "SELECT surface, MIN(CAST(cost AS INTEGER)) FROM UniDic GROUP BY surface;");
+    struct Read
+    {
+        std::string surface;
+        UniDicSearch::SurfaceCosts::Row row;
+    };
+    std::vector<Read> rows;
+    // Each surface's distinct contexts at their lowest cost; the surface's
+    // own lowest cost (the MIN common_prefix_morphemes takes) is the least
+    // of its rows'.
+    SQLite::Statement stmt(db, "SELECT surface, CAST(left_id AS INTEGER), CAST(right_id AS INTEGER), "
+                               "MIN(CAST(cost AS INTEGER)) FROM UniDic GROUP BY surface, left_id, right_id;");
     while (stmt.executeStep())
     {
         std::string surface = stmt.getColumn(0).getString();
         if (!surface.empty())
         {
-            rows.emplace_back(std::move(surface), stmt.getColumn(1).getInt());
+            rows.push_back({std::move(surface),
+                            {static_cast<std::uint16_t>(stmt.getColumn(1).getInt()),
+                             static_cast<std::uint16_t>(stmt.getColumn(2).getInt()),
+                             static_cast<std::int16_t>(stmt.getColumn(3).getInt())}});
         }
     }
     if (rows.empty())
     {
         return nullptr;
     }
-    std::sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::sort(rows.begin(), rows.end(), [](const Read &a, const Read &b) { return a.surface < b.surface; });
     auto index = std::make_shared<UniDicSearch::SurfaceCosts>();
     const std::size_t bytes = std::accumulate(rows.begin(), rows.end(), std::size_t{0},
-                                              [](std::size_t n, const auto &row) { return n + row.first.size(); });
+                                              [](std::size_t n, const Read &r) { return n + r.surface.size(); });
     index->chars.reserve(bytes);
-    index->starts.reserve(rows.size() + 1);
-    index->costs.reserve(rows.size());
-    for (const auto &[surface, cost] : rows)
+    index->rows.reserve(rows.size());
+    for (std::size_t i = 0; i < rows.size(); ++i)
     {
-        index->starts.push_back(static_cast<std::uint32_t>(index->chars.size()));
-        index->chars += surface;
-        index->costs.push_back(cost);
+        if (i == 0 || rows[i].surface != rows[i - 1].surface)
+        {
+            index->starts.push_back(static_cast<std::uint32_t>(index->chars.size()));
+            index->chars += rows[i].surface;
+            index->costs.push_back(rows[i].row.cost);
+            index->rowStarts.push_back(static_cast<std::uint32_t>(index->rows.size()));
+        }
+        index->costs.back() = std::min<std::int32_t>(index->costs.back(), rows[i].row.cost);
+        index->rows.push_back(rows[i].row);
     }
     index->starts.push_back(static_cast<std::uint32_t>(index->chars.size()));
-    LOG_INFO("UniDic surface costs: {} surfaces, {} KB, in {} ms\n", index->size(),
-             (index->chars.size() + index->starts.size() * 4 + index->costs.size() * 4) / 1024,
+    index->rowStarts.push_back(static_cast<std::uint32_t>(index->rows.size()));
+    LOG_INFO("UniDic surface costs: {} surfaces, {} context rows, {} KB, in {} ms\n", index->size(), index->rows.size(),
+             (index->chars.size() + index->starts.size() * 4 + index->costs.size() * 4 + index->rowStarts.size() * 4 +
+              index->rows.size() * sizeof(UniDicSearch::SurfaceCosts::Row)) /
+                 1024,
              std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return index;
 }
@@ -830,45 +859,33 @@ std::size_t utf8PrefixBytes(std::string_view text, std::size_t codepoints)
 }
 } // namespace
 
-std::vector<std::pair<std::size_t, std::int32_t>> UniDicSearch::common_prefix_costs(const std::string &text)
+std::shared_ptr<const UniDicSearch::SurfaceCosts> UniDicSearch::surfaceIndex()
 {
-    RECORD_CALL();
-    std::vector<std::pair<std::size_t, std::int32_t>> result;
-    if (!available() || text.empty())
+    std::lock_guard<std::mutex> lock(g_surfaceCostsMutex);
+    const std::string file = base_->getDatabase()->getFilename();
+    auto &slot = g_surfaceCosts[file];
+    if (!slot)
     {
-        return result;
-    }
-
-    std::shared_ptr<const SurfaceCosts> index;
-    {
-        std::lock_guard<std::mutex> lock(g_surfaceCostsMutex);
-        const std::string file = base_->getDatabase()->getFilename();
-        auto &slot = g_surfaceCosts[file];
-        if (!slot)
+        try
         {
-            try
-            {
-                slot = buildSurfaceCosts(*base_->getDatabase());
-            }
-            catch (const SQLite::Exception &e)
-            {
-                LOG_EXCEPTION("UniDicSearch::common_prefix_costs", e);
-            }
+            slot = buildSurfaceCosts(*base_->getDatabase());
         }
-        index = slot;
-    }
-    if (!index)
-    {
-        for (const UniDicMorpheme &m : common_prefix_morphemes(text))
+        catch (const SQLite::Exception &e)
         {
-            result.emplace_back(UnicodeConvert::detail::utf8ToUtf32(m.surface).size(), m.cost);
+            LOG_EXCEPTION("UniDicSearch::surfaceIndex", e);
         }
-        return result;
     }
+    return slot;
+}
 
-    // Longer prefixes sort after shorter ones, so each search starts where
-    // the last ended; and when nothing starts with a prefix, nothing starts
-    // with a longer one.
+/// Calls @p onMatch(length in codepoints, entry index) for each surface of
+/// @p index that is a codepoint prefix of @p text, shortest first. Longer
+/// prefixes sort after shorter ones, so each search starts where the last
+/// ended; and when nothing starts with a prefix, nothing starts with a
+/// longer one.
+template <typename OnMatch>
+static void forEachPrefix(const UniDicSearch::SurfaceCosts &index, const std::string &text, OnMatch onMatch)
+{
     constexpr std::size_t kMaxMorphemeLen = 20; // as common_prefix_morphemes
     std::size_t from = 0;
     for (std::size_t length = 1; length <= kMaxMorphemeLen; ++length)
@@ -880,11 +897,11 @@ std::vector<std::pair<std::size_t, std::int32_t>> UniDicSearch::common_prefix_co
         }
         const std::string_view prefix = std::string_view(text).substr(0, bytes);
         std::size_t lo = from;
-        std::size_t hi = index->size();
+        std::size_t hi = index.size();
         while (lo < hi)
         {
             const std::size_t mid = lo + (hi - lo) / 2;
-            if (index->at(mid) < prefix)
+            if (index.at(mid) < prefix)
             {
                 lo = mid + 1;
             }
@@ -893,16 +910,64 @@ std::vector<std::pair<std::size_t, std::int32_t>> UniDicSearch::common_prefix_co
                 hi = mid;
             }
         }
-        if (lo == index->size() || index->at(lo).substr(0, prefix.size()) != prefix)
+        if (lo == index.size() || index.at(lo).substr(0, prefix.size()) != prefix)
         {
             break;
         }
-        if (index->at(lo) == prefix)
+        if (index.at(lo) == prefix)
         {
-            result.emplace_back(length, index->costs[lo]);
+            onMatch(length, lo);
         }
         from = lo;
     }
+}
+
+std::vector<UniDicPrefixRow> UniDicSearch::common_prefix_rows(const std::string &text)
+{
+    RECORD_CALL();
+    std::vector<UniDicPrefixRow> result;
+    if (!available() || text.empty())
+    {
+        return result;
+    }
+    const std::shared_ptr<const SurfaceCosts> index = surfaceIndex();
+    if (!index)
+    {
+        return result;
+    }
+    forEachPrefix(*index, text,
+                  [&](std::size_t length, std::size_t entry)
+                  {
+                      for (std::uint32_t r = index->rowStarts[entry]; r < index->rowStarts[entry + 1]; ++r)
+                      {
+                          const SurfaceCosts::Row &row = index->rows[r];
+                          result.push_back({length, row.left, row.right, row.cost});
+                      }
+                  });
+    return result;
+}
+
+std::vector<std::pair<std::size_t, std::int32_t>> UniDicSearch::common_prefix_costs(const std::string &text)
+{
+    RECORD_CALL();
+    std::vector<std::pair<std::size_t, std::int32_t>> result;
+    if (!available() || text.empty())
+    {
+        return result;
+    }
+
+    const std::shared_ptr<const SurfaceCosts> index = surfaceIndex();
+    if (!index)
+    {
+        for (const UniDicMorpheme &m : common_prefix_morphemes(text))
+        {
+            result.emplace_back(UnicodeConvert::detail::utf8ToUtf32(m.surface).size(), m.cost);
+        }
+        return result;
+    }
+
+    forEachPrefix(*index, text,
+                  [&](std::size_t length, std::size_t entry) { result.emplace_back(length, index->costs[entry]); });
     return result;
 }
 
@@ -939,6 +1004,49 @@ std::optional<UniDicMorpheme> UniDicSearch::min_cost_morpheme(const std::string 
     catch (const SQLite::Exception &e)
     {
         LOG_EXCEPTION("UniDicSearch::min_cost_morpheme", e);
+        return std::nullopt;
+    }
+}
+
+std::optional<UniDicMorpheme> UniDicSearch::morpheme_by_contexts(const std::string &surface, std::int32_t left_id,
+                                                                 std::int32_t right_id)
+{
+    RECORD_CALL();
+    if (!available() || surface.empty())
+    {
+        return std::nullopt;
+    }
+    try
+    {
+        // The surface index narrows it; the ids are stored as text.
+        static constexpr const char SQL[] =
+            "SELECT surface, lemma, lemma_reading, POS1, conjugation_type, conjugation_form, "
+            "CAST(cost AS INTEGER) AS icost, CAST(left_id AS INTEGER) AS lid, CAST(right_id AS INTEGER) AS rid "
+            "FROM UniDic WHERE surface = ?1 AND CAST(left_id AS INTEGER) = ?2 AND CAST(right_id AS INTEGER) = ?3 "
+            "ORDER BY icost ASC, ID ASC LIMIT 1;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, surface);
+        stmt.bind(2, left_id);
+        stmt.bind(3, right_id);
+        if (!stmt.executeStep())
+        {
+            return std::nullopt;
+        }
+        UniDicMorpheme m;
+        m.surface = stmt.getColumn("surface").getString();
+        m.lemma = stmt.getColumn("lemma").getString();
+        m.lemma_reading = stmt.getColumn("lemma_reading").getString();
+        m.pos1 = stmt.getColumn("POS1").getString();
+        m.conjugation_type = stmt.getColumn("conjugation_type").getString();
+        m.conjugation_form = stmt.getColumn("conjugation_form").getString();
+        m.cost = stmt.getColumn("icost").getInt();
+        m.left_id = stmt.getColumn("lid").getInt();
+        m.right_id = stmt.getColumn("rid").getInt();
+        return m;
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("UniDicSearch::morpheme_by_contexts", e);
         return std::nullopt;
     }
 }

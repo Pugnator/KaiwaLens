@@ -82,6 +82,44 @@ class UniDicLemmatizerSource : public IUniDicSource
         return out;
     }
 
+    std::vector<LatticeRow> commonPrefixRows(std::string_view text) const override
+    {
+        std::vector<LatticeRow> out;
+        if (!unidict_ || text.empty())
+        {
+            return out;
+        }
+        for (const Search::UniDicPrefixRow &row : unidict_->common_prefix_rows(std::string(text)))
+        {
+            out.push_back({row.codepoints, row.left_id, row.right_id, row.cost});
+        }
+        return out;
+    }
+
+    MorphCandidate morphemeByContexts(std::string_view surface, std::int32_t leftId,
+                                      std::int32_t rightId) const override
+    {
+        if (!unidict_ || surface.empty())
+        {
+            return {};
+        }
+        const std::optional<Search::UniDicMorpheme> m =
+            unidict_->morpheme_by_contexts(std::string(surface), leftId, rightId);
+        if (!m)
+        {
+            return morpheme(surface);
+        }
+        MorphCandidate c;
+        c.surface = m->surface;
+        c.lemma = m->lemma;
+        c.reading = m->lemma_reading;
+        c.pos = m->pos1;
+        c.conjugation_type = m->conjugation_type;
+        c.conjugation_form = m->conjugation_form;
+        c.cost = m->cost;
+        return c;
+    }
+
     std::vector<std::pair<std::size_t, std::int32_t>> commonPrefixCosts(std::string_view text) const override
     {
         if (!unidict_ || text.empty())

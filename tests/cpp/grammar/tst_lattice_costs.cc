@@ -121,4 +121,46 @@ TEST_F(LatticeCostsTest, TheLatticeAnswersAsItDid)
         EXPECT_EQ(describe(fast.analyze(sentence)), describe(slow.analyze(sentence))) << sentence;
     }
 }
+
+// Spec 033 T004: every row of a surface comes with its contexts, not only the
+// cheapest one. 来 is a noun, a prefix and the stem of 来る in UniDic, with
+// different contexts each; the row a path keeps is found again by them.
+TEST_F(LatticeCostsTest, RowsCarryTheirContexts)
+{
+    const std::vector<Search::UniDicPrefixRow> rows = search->unidict->common_prefix_rows("来た");
+    std::vector<Search::UniDicPrefixRow> ki;
+    for (const auto &row : rows)
+    {
+        if (row.codepoints == 1)
+        {
+            ki.push_back(row);
+        }
+    }
+    ASSERT_GE(ki.size(), 2u) << "来 should have rows of more than one context";
+    bool differ = false;
+    for (const auto &row : ki)
+    {
+        differ = differ || row.left_id != ki.front().left_id || row.right_id != ki.front().right_id;
+        const auto m = search->unidict->morpheme_by_contexts("来", row.left_id, row.right_id);
+        ASSERT_TRUE(m.has_value());
+        EXPECT_EQ(m->left_id, row.left_id);
+        EXPECT_EQ(m->right_id, row.right_id);
+        EXPECT_EQ(m->cost, row.cost);
+    }
+    EXPECT_TRUE(differ);
+    // The surface's cost from memory is still the lowest of its rows.
+    const auto costs = search->unidict->common_prefix_costs("来た");
+    for (const auto &[codepoints, cost] : costs)
+    {
+        if (codepoints == 1)
+        {
+            std::int32_t lowest = ki.front().cost;
+            for (const auto &row : ki)
+            {
+                lowest = std::min(lowest, row.cost);
+            }
+            EXPECT_EQ(cost, lowest);
+        }
+    }
+}
 } // namespace
