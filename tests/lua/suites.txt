@@ -43,6 +43,7 @@ test_jmdictdb_cases       none
 test_ud_cases             none
 test_kamiya_cases         none
 test_deconjugator_cases   corpus
+test_word_boundaries      corpus
 test_grammar_corpus       corpus
 test_similar_kanji        corpus
 test_sentence_search_corpus corpus

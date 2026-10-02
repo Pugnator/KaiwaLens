@@ -224,6 +224,20 @@ owner's continuative stems:
   letting it follow the book's word everywhere cost negative_zu its
   stemmer path, and was reverted.
 
+## Spec 033: word joins
+
+Where KaiwaLens cuts text, scored by `tests/lua/test_word_boundaries.lua` on
+the 543 sentences of UD Japanese GSD's test split (fetched by
+`tools/fetch_grammar_cases.py gsd ud`, never committed): the analyser
+(`Morph.analyze`) against GSD's short units, the reading strip
+(`Stemmer.segment`) against GSDLUW's long units. The strip's score is a floor
+to hold, not a target: GSDLUW keeps compounds whole that the strip cuts
+because the dictionary has the parts (spec 033 research R10).
+
+| Date | What | Analyser F1 (GSD) | Exact | Strip F1 (GSDLUW) | Exact | Corpus |
+|---|---|---:|---:|---:|---:|---|
+| 2026-10-02 | before joins (T003): the floors | 95.03 | 162/543 | 82.13 | 18/543 | 43 covered, 16 partial (of 59); patterns 10 of 10 |
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py
