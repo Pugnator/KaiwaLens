@@ -18,7 +18,7 @@
 #pragma once
 
 #include "kaiwa_api.hh"
-#include "nihongo/unidic_search.hh"
+#include "nihongo/unidic_entry.hh"
 
 #include <cstdint>
 #include <functional>

@@ -170,7 +170,6 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/search/impl/graphics_search.cc
   ${SRCDIR}/nihongo/search/impl/tatoeba_search.cc
   ${SRCDIR}/nihongo/search/impl/unidic_search.cc
-  ${SRCDIR}/nihongo/unicode/unicode_convert.cc
   ${SRCDIR}/nihongo/kana/kana_proc.cc
   ${SRCDIR}/nihongo/kana/kana.cc
   ${SRCDIR}/nihongo/kana/string_generator.cc
@@ -193,7 +192,6 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/grammar/parts_of_speech.cc
   ${SRCDIR}/nihongo/sentence_search.cc
   ${SRCDIR}/nihongo/grammar/word_analyzer.cc
-  ${SRCDIR}/nihongo/grammar/lemmatizer.cc
   ${SRCDIR}/nihongo/grammar/constructions.cc
 )
 
@@ -219,7 +217,6 @@ set(ANKI_SRCS
 set(RUNTIME_SRCS
   ${SRCDIR}/nihongo/sense_tags.cc
   ${SRCDIR}/nihongo/voice_setup.cc
-  ${SRCDIR}/metrics/profiler.cc
   ${SRCDIR}/kaiwa_runtime.cc
 )
 
@@ -272,8 +269,13 @@ else()
   list (APPEND CPPSRC ${SRCDIR}/linux_lib_main.cc)
 endif()
 
+# The analyser, a part of its own (spec 034 US4): built first, linked whole.
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/analyser)
+
 add_library(KAIWA_CORE SHARED ${CPPSRC})
 kaiwa_strict_warnings(KAIWA_CORE)
+# Whole: kaiwa_core.dll exports the analyser's symbols as its own.
+target_link_libraries(KAIWA_CORE PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,kaiwa_analyser>")
 
 # MSVC has no inline assembler, so incbin.h can only declare the embedded
 # assets there; these three sources are the ones that ask for them (#381).

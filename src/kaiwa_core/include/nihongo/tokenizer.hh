@@ -50,6 +50,8 @@ struct Token
     std::size_t start = 0;                ///< Codepoint offset, inclusive.
     std::size_t end = 0;                  ///< Codepoint offset, exclusive.
     std::optional<std::uint32_t> dict_id; ///< Dictionary entry id when matched.
+    std::string base;                     ///< The dictionary form a known word was validated with
+                                          ///< (来たら: 来る); empty when it is the word itself.
     bool known = false;                   ///< True when matched in the dictionary.
     CharClass klass = CharClass::Other;   ///< Class of the leading codepoint.
 };

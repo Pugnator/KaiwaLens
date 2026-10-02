@@ -138,6 +138,10 @@ std::vector<Tokenizer::Token> words(std::string_view utf8, Search::DictSearch &s
             // 食べたら is 食べる's, 勉強しています 勉強's.
             const std::string &base = word.base.empty() ? word.text : word.base;
             token.dict_id = dict.lookupId(UnicodeConvert::detail::utf8ToUtf32(base));
+            if (base != word.text)
+            {
+                token.base = base;
+            }
         }
         offset = token.end;
         out.push_back(std::move(token));

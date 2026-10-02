@@ -112,7 +112,6 @@ set(TESTCASE_SETTINGS
 set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_word_analyzer.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_grammar_terms.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_lemmatizer.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_lattice_costs.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_word_joins.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_constructions.cc
@@ -355,11 +354,25 @@ kaiwa_strict_warnings(KaiwaCPP_tests)
 # Find threads for Crow
 find_package(Threads REQUIRED)
 
+# The analyser's own tests (spec 034 US4, contracts/analyser-boundary.md):
+# on mocks, linking kaiwa_analyser alone, so they build and run without the
+# corpus, Lua or the application (-DKAIWA_LENS_WITH_APP=OFF).
+add_executable(analyser_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/analyser/main.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/analyser/tst_lemmatizer.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/analyser/tst_joins_tables.cc)
+target_include_directories(analyser_tests PRIVATE ${GTestIncludes})
+target_link_libraries(analyser_tests PRIVATE kaiwa_analyser kaiwa_gtest)
+set_target_properties(analyser_tests PROPERTIES PREFIX "")
+
 # ── CTest wiring (issue #263) ────────────────────────────────────────────────
 # The C++ suite runs from the runtime output dir (kaiwa_core.dll lives there);
 # DB-dependent fixtures skip themselves when the corpus is absent.
 add_test(NAME cpp_tests
     COMMAND KaiwaCPP_tests
+    WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
+add_test(NAME analyser_tests
+    COMMAND analyser_tests
     WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
 
 # Lua suites run through the embedded runtime via kaiwa_cli. They dofile()

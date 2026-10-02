@@ -919,11 +919,18 @@ static int runCli(int argc, char *argv[])
                 std::cerr << "Tokenize failed: no JMdict (are the dictionaries built?)" << std::endl;
                 return 1;
             }
+            // One line a word, tab-separated: the word; its dictionary form,
+            // or (known) when it is its own, or (unknown) when the
+            // dictionary does not have it (spec 034, contracts/
+            // analyser-boundary.md); then its offsets and entry id.
             const auto words = Segmenter::words(tokenizeInput, *search);
-            std::cout << words.size() << " word(s) [segmenter]:" << std::endl;
             for (const auto &t : words)
             {
-                std::cout << "  [" << t.start << '-' << t.end << "] " << t.text << (t.known ? "  known" : "  unknown");
+                std::cout << t.text << '\t'
+                          << (!t.known         ? "(unknown)"
+                              : t.base.empty() ? "(known)"
+                                               : t.base)
+                          << "\t[" << t.start << '-' << t.end << ']';
                 if (t.dict_id)
                 {
                     std::cout << " id=" << *t.dict_id;

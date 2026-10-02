@@ -9,7 +9,7 @@
 #pragma once
 
 #include "nihongo/grammar/lemmatizer.hh"
-#include "nihongo/unidic_search.hh"
+#include "nihongo/unidic_entry.hh"
 #include "nihongo/unicode_convert.hh"
 
 #include <initializer_list>
