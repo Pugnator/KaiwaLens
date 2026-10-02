@@ -130,6 +130,13 @@ ui:
     width: 960
     height: 640
 
+# The word card (spec 032).
+card:
+  examples:
+    # Offer the examples i+1 first: a sentence with exactly one word the
+    # learner does not know (Anki cards and My words are what they know).
+    i_plus_one: false
+
 # The reading strip (spec 022): Watch mode's one-line presentation.
 strip:
   # false puts Watch back on the popup presentation it used before the

@@ -114,6 +114,12 @@ card.kanji.no_stroke_order = Для этого знака нет порядка 
 card.pos.both = Словарь: {dictionary} · Разбивка на слова: {splitting}
 # en: The dictionary and the word-splitting data class this word differently.
 card.pos.disagree_tip = Словарь и данные для разбивки на слова относят это слово к разным частям речи.
+# en: One new word first
+card.examples.i_plus_one = Сначала с одним новым словом
+# en: Sentences where you know every word but one come first.
+card.examples.i_plus_one_tip = Сначала предложения, в которых вы знаете все слова, кроме одного.
+# en: No known words yet. Import your cards from Anki in Settings, or add words to My words from a word card.
+card.examples.no_known_words = Знакомых слов пока нет. Импортируйте карточки из Anki в настройках или добавляйте слова в «Мои слова» с карточки слова.
 # en: Underlined: known words solid, new words dotted
 card.examples.legend = Подчёркнуто: знакомые слова сплошной линией, новые пунктиром
 # en: Known words are the ones in your Anki cards and the ones you add to My words.

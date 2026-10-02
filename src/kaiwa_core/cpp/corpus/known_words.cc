@@ -122,6 +122,7 @@ void KnownWords::buildFromLists(const std::vector<std::pair<std::string, std::st
     std::lock_guard lock(mutex_);
     words_ = std::move(words);
     built_ = true;
+    ++generation_;
 }
 
 void KnownWords::refresh()
@@ -173,5 +174,12 @@ std::size_t KnownWords::size() const
 bool KnownWords::empty() const
 {
     return size() == 0;
+}
+
+uint64_t KnownWords::generation() const
+{
+    const_cast<KnownWords *>(this)->ensureBuilt();
+    std::lock_guard lock(mutex_);
+    return generation_;
 }
 } // namespace Notes

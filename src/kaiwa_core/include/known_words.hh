@@ -58,6 +58,9 @@ class KAIWA_API KnownWords
     std::vector<std::string> words() const;
     std::size_t size() const;
     bool empty() const;
+    /// Counts the builds: what was computed from the set is stale when it
+    /// has moved on.
+    uint64_t generation() const;
 
   private:
     void ensureBuilt();
@@ -66,5 +69,6 @@ class KAIWA_API KnownWords
     std::unordered_set<std::string> words_;
     Sources sources_;
     bool built_ = false;
+    uint64_t generation_ = 0;
 };
 } // namespace Notes

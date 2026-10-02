@@ -79,6 +79,11 @@ card.kanji.no_stroke_order = No stroke order for this character
 # (grammar.term.*).
 card.pos.both = Dictionary: {dictionary} · Word splitting: {splitting}
 card.pos.disagree_tip = The dictionary and the word-splitting data class this word differently.
+# The examples page's switch (spec 032): sentences with exactly one new
+# word first. The note shows when the learner has no known words yet.
+card.examples.i_plus_one = One new word first
+card.examples.i_plus_one_tip = Sentences where you know every word but one come first.
+card.examples.no_known_words = No known words yet. Import your cards from Anki in Settings, or add words to My words from a word card.
 # Example sentences (spec 032): the line under each word says whether
 # the learner knows it, and the tip says where known words come from.
 card.examples.legend = Underlined: known words solid, new words dotted

@@ -2262,6 +2262,91 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // Spec 032 T061 (spec 012 B003): the switch puts 食べる's examples i+1
+    // first. The known words are the last example's words but one, given to
+    // the set directly, so that sentence is i+1 wherever the corpus put it;
+    // after the switch no sentence with more or fewer new words comes before
+    // an i+1 one.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "i_plus_one_orders_examples");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        const char *taberu = "\xE9\xA3\x9F\xE3\x81\xB9\xE3\x82\x8B"; // 食べる
+        auto &settings = Settings::SettingsManager::get();
+        const bool before = settings.getBool("card.examples.i_plus_one", false);
+        settings.setBool("card.examples.i_plus_one", false);
+        Notes::KnownWords::shared().buildFromLists({}, {});
+        showWordCardForTest(taberu);
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->SetRef("//###KaiwaLensWordInfo");
+        ctx->ItemClick("**/###card.tab.examples");
+        // The sentences as words, in the corpus's order.
+        bool words = false;
+        for (int frame = 0; frame < 1800 && !words; ++frame)
+        {
+            ctx->Yield();
+            words = !cardExamplesForTests().empty() &&
+                    std::ranges::any_of(cardExamplesForTests().back().tokens, &ExampleToken::counted);
+        }
+        IM_CHECK_NO_RET(words);
+        const ExampleSentence target = cardExamplesForTests().back();
+        std::vector<uint32_t> listed;
+        std::string left;
+        auto search = Search::DictSearch::sharedInstance();
+        for (const auto &token : target.tokens)
+        {
+            if (!token.counted)
+            {
+                continue;
+            }
+            if (left.empty())
+            {
+                left = token.word; // the one new word
+                continue;
+            }
+            auto ids = search->jmdict->id_by_kanji(token.word);
+            if (ids.empty())
+            {
+                ids = search->jmdict->id_by_reading(token.word);
+            }
+            if (!ids.empty())
+            {
+                listed.push_back(ids.front());
+            }
+        }
+        Notes::KnownWords::shared().buildFromLists({}, listed);
+        ctx->ItemClick("**/###card.examples.i_plus_one");
+        IM_CHECK_NO_RET(settings.getBool("card.examples.i_plus_one", false));
+        ctx->Yield(10);
+
+        const auto isIPlusOne = [](const ExampleSentence &example)
+        {
+            int unknown = 0;
+            for (const auto &token : example.tokens)
+            {
+                unknown += token.counted && !token.known ? 1 : 0;
+            }
+            return unknown == 1;
+        };
+        const auto &shown = cardExamplesForTests();
+        bool targetFirst = false;
+        bool pastIPlusOne = false;
+        for (const auto &example : shown)
+        {
+            const bool one = isIPlusOne(example);
+            IM_CHECK_NO_RET(!(one && pastIPlusOne)); // an i+1 sentence after one that is not
+            pastIPlusOne = pastIPlusOne || !one;
+            targetFirst = targetFirst || (one && example.japanese == target.japanese);
+        }
+        IM_CHECK_NO_RET(targetFirst);
+        IM_CHECK_NO_RET(isIPlusOne(shown.front()));
+        ctx->LogInfo("i+1 first: '%s' (new word %s)", shown.front().japanese.c_str(), left.c_str());
+
+        settings.setBool("card.examples.i_plus_one", before);
+        Notes::KnownWords::shared().build(); // the learner's own lists again
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
     // Spec 032 T042 (spec 010 E002): every playback step of four kanji is
     // drawn and its geometry hashed against the recorded reference.
     test = IM_REGISTER_TEST(engine, "kaiwa_card", "stroke_playback_matches_its_reference");

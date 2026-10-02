@@ -315,7 +315,8 @@ namespace KaiwaUI::Card
 struct State;
 struct ConjugationRow;
 } // namespace KaiwaUI::Card
-struct ExampleToken; // namespace KaiwaUI::Card
+struct ExampleToken;
+struct ExampleSentence; // namespace KaiwaUI::Card
 /// The word card's state between frames (word_info_window.cc), for the
 /// interface tests: stroke playback (spec 032 T041).
 const KaiwaUI::Card::State &cardStateForTests();
@@ -326,6 +327,8 @@ std::pair<std::string, std::string> cardPartsOfSpeechForTests();
 const std::vector<KaiwaUI::Card::ConjugationRow> &cardConjugationForTests();
 /// The example words with their marks, as the card last drew them (T060).
 const std::vector<ExampleToken> &cardExampleMarksForTests();
+/// The examples as the card last drew them, in the order it drew them (T061).
+const std::vector<ExampleSentence> &cardExamplesForTests();
 #endif
 
 /// True once after an unlock: Watch should capture at once (watch_lock.cc).
