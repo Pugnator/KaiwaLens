@@ -186,8 +186,7 @@ void handlePlatformEvent(const Kaiwa::Platform::Event &event)
         // language (spec 032 FR-009); the English detail is only logged.
         if (changed->state != ServiceState::Ready)
         {
-            if (const auto said =
-                    KaiwaUI::Refusals::messageFor(changed->service, changed->reason, kCaptureCommand))
+            if (const auto said = KaiwaUI::Refusals::messageFor(changed->service, changed->reason, kCaptureCommand))
             {
                 showTrayBalloon(said->title, said->body);
             }
