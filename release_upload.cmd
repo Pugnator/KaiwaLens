@@ -239,7 +239,7 @@ if "%WITH_READER_CORPUS%"=="1" (
         goto :fail
     )
 
-    for /f %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd"') do set "READER_VERSION=%%d"
+    for /f %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMddHHmm"') do set "READER_VERSION=%%d"
     set "READER_ARTIFACT=kaiwa_corpus_!READER_VERSION!.db3.gz"
 
     echo ==^> Compressing and checksumming the reader corpus ^(this takes a minute^)

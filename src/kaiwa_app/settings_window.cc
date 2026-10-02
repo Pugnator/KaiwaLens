@@ -81,12 +81,20 @@ std::string formatTimestamp(time_t timestamp)
     return buffer;
 }
 
-/// A published corpus version, 20261002, as the date it is: 2026-10-02.
+/// A published corpus version as the date it is: 20261002 as 2026-10-02, and
+/// since a second corpus could come the same day, 202610021730 as
+/// 2026-10-02 17:30.
 std::string versionDate(const std::string &version)
 {
-    if (version.size() == 8 && std::ranges::all_of(version, [](char c) { return c >= '0' && c <= '9'; }))
+    const bool digits = std::ranges::all_of(version, [](char c) { return c >= '0' && c <= '9'; });
+    if (digits && (version.size() == 8 || version.size() == 12))
     {
-        return version.substr(0, 4) + "-" + version.substr(4, 2) + "-" + version.substr(6, 2);
+        std::string out = version.substr(0, 4) + "-" + version.substr(4, 2) + "-" + version.substr(6, 2);
+        if (version.size() == 12)
+        {
+            out += " " + version.substr(8, 2) + ":" + version.substr(10, 2);
+        }
+        return out;
     }
     return version;
 }

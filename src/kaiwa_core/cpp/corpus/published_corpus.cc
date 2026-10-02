@@ -566,7 +566,9 @@ bool newerCorpusPublished(const std::string &installed, const std::string &publi
     {
         return true;
     }
-    // Dates, yyyymmdd: the longer is newer, then the larger.
+    // Dates: yyyymmdd until 2026-10-02, yyyymmddHHMM since (a second corpus
+    // the same day needs a version of its own). The longer is newer, then
+    // the larger: a timed version is newer than its day's date.
     return published.size() != installed.size() ? published.size() > installed.size() : published > installed;
 }
 

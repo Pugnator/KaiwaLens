@@ -192,5 +192,10 @@ TEST(PublishedCorpusVersion, NewerIsLaterAndUnknownIsOlder)
     EXPECT_FALSE(newerCorpusPublished("20261002", "20260925"));
     EXPECT_TRUE(newerCorpusPublished("", "20261002")) << "a corpus with no record is older";
     EXPECT_FALSE(newerCorpusPublished("20261002", "")) << "nothing published, nothing newer";
+    // Since 2026-10-02 the version carries the time, so a second corpus the
+    // same day is newer than the morning's.
+    EXPECT_TRUE(newerCorpusPublished("20261002", "202610021730"));
+    EXPECT_TRUE(newerCorpusPublished("202610021730", "202610031200"));
+    EXPECT_FALSE(newerCorpusPublished("202610031200", "202610021730"));
     EXPECT_EQ(installedCorpusVersion("no/such/corpus.db3"), "");
 }
