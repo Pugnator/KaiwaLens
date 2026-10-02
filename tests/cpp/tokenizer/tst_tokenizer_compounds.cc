@@ -16,9 +16,10 @@
  * Segmenter::parts gives UniDic's short units, and buildSnippetCard ranks
  * them last (MatchRank::CompoundPart) when the looked-up text is one word.
  *
- * Needs JMdict and the MeCab dictionary a normal install keeps beside the
- * corpus (<db>/unidic-mecab; kaiwa_cli --fetch-mecab-dic); skips without
- * either, saying which.
+ * The short units were MeCab's until spec 034 (R6), so an install without
+ * MeCab's 1 GB dictionary offered no parts at all; they are the own
+ * analyser's now, on every install. Needs JMdict and UniDic in the corpus;
+ * skips without them.
  */
 
 #include <gtest/gtest.h>
@@ -28,17 +29,13 @@
 #include "kaiwa_snippet.hh"
 #include "nihongo/tokenizer.hh"
 #include "nihongo/tokenizer_dicts.hh"
-#include "nihongo/tokenizer_factory.hh"
-#ifdef KAIWA_HAS_MECAB
-#include "nihongo/mecab_tokenizer.hh"
-#endif
+#include "nihongo/segmenter.hh"
 
 #include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
 
-#ifdef KAIWA_HAS_MECAB
 namespace
 {
 struct CompoundCase
@@ -97,21 +94,11 @@ class CompoundSentences : public ::testing::Test
     void SetUp() override
     {
         KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::JmDict);
-        dicdir = Tokenizer::mecabDictionaryDir();
-        if (dicdir.empty())
-        {
-            GTEST_SKIP() << "No MeCab dictionary at <db>/unidic-mecab (kaiwa_cli --fetch-mecab-dic)";
-        }
         search = std::make_unique<Search::DictSearch>();
-        dict = std::make_unique<Tokenizer::JMDictTokenizerDict>(search->jmdict.get());
-        Tokenizer::MeCabTokenizer::Options options;
-        options.dicdir = dicdir;
-        options.merge_compounds = false;
-        raw = std::make_unique<Tokenizer::MeCabTokenizer>(options, dict.get());
-        options.merge_compounds = true;
-        merging = std::make_unique<Tokenizer::MeCabTokenizer>(options, dict.get());
-        ASSERT_TRUE(raw->ok()) << raw->error();
-        ASSERT_TRUE(merging->ok()) << merging->error();
+        if (!search->unidict || !search->unidict->available())
+        {
+            GTEST_SKIP() << "No UniDic in the corpus";
+        }
     }
 
     void TearDown() override
@@ -124,35 +111,30 @@ class CompoundSentences : public ::testing::Test
         }
     }
 
-    std::string dicdir;
     std::unique_ptr<Search::DictSearch> search;
-    std::unique_ptr<Tokenizer::JMDictTokenizerDict> dict;
-    std::unique_ptr<Tokenizer::MeCabTokenizer> raw;
-    std::unique_ptr<Tokenizer::MeCabTokenizer> merging;
 };
 } // namespace
 
-/// The premise: UniDic alone cuts each compound into parts.
+/// The premise: the analyser, as UniDic, cuts each compound into parts.
 TEST_F(CompoundSentences, UniDicSplitsThem)
 {
     for (const auto &c : kCases)
     {
-        const auto words = surfaces(raw->tokenize(c.sentence));
-        EXPECT_EQ(std::find(words.begin(), words.end(), c.compound), words.end())
-            << c.compound << " already whole in " << joined(words);
+        const auto parts = surfaces(Segmenter::parts(c.compound, *search));
+        EXPECT_GE(parts.size(), 2U) << c.compound << " is one unit: " << joined(parts);
     }
 }
 
-/// The merge rejoins each into the one word JMdict lists.
-TEST_F(CompoundSentences, TheMergeJoinsThem)
+/// The words a line shows keep each compound whole, as JMdict lists it.
+TEST_F(CompoundSentences, TheLineShowsThemWhole)
 {
     for (const auto &c : kCases)
     {
-        const auto tokens = merging->tokenize(c.sentence);
+        const auto tokens = Segmenter::words(c.sentence, *search);
         const auto found = std::find_if(tokens.begin(), tokens.end(),
                                         [&c](const Tokenizer::Token &t) { return t.text == c.compound; });
-        ASSERT_NE(found, tokens.end()) << c.compound << " not merged in " << joined(surfaces(tokens));
-        EXPECT_TRUE(found->known && found->dict_id.has_value()) << c.compound << " merged but not resolved";
+        ASSERT_NE(found, tokens.end()) << c.compound << " not whole in " << joined(surfaces(tokens));
+        EXPECT_TRUE(found->known && found->dict_id.has_value()) << c.compound << " whole but not resolved";
     }
 }
 
@@ -181,7 +163,7 @@ TEST_F(CompoundSentences, TheCardOffersTheWholeWordThenItsParts)
                                                : static_cast<std::size_t>(at - info.getWords().begin());
         };
         EXPECT_EQ(rankOf(c.compound), 0U) << c.compound << ": the card shows " << joined(shown);
-        for (const auto &part : raw->tokenize(c.compound))
+        for (const auto &part : Segmenter::parts(c.compound, *search))
         {
             if (!part.known)
             {
@@ -194,4 +176,3 @@ TEST_F(CompoundSentences, TheCardOffersTheWholeWordThenItsParts)
         }
     }
 }
-#endif

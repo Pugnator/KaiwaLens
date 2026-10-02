@@ -47,8 +47,9 @@ KAIWA_API std::vector<Tokenizer::Token> words(std::string_view utf8, Search::Dic
  * @brief The short units UniDic cuts @p utf8 into (自動販売機: 自動|販売|機),
  * each with the entry id JMdict gives it as written, for offering a
  * compound's parts after the compound (spec 015 B003, spec 032 T051).
- * Empty when @p utf8 is one unit, and without the MeCab dictionary a normal
- * install keeps (<db>/unidic-mecab) or a build without MeCab.
+ * The own analyser's units, on every install (spec 034 R6; until then they
+ * were MeCab's, and installs without its dictionary offered no parts).
+ * Empty when @p utf8 is one unit, and without UniDic in the corpus.
  */
 KAIWA_API std::vector<Tokenizer::Token> parts(std::string_view utf8, Search::DictSearch &search);
 

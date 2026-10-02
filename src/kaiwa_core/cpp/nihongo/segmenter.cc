@@ -11,9 +11,6 @@
 #include "nihongo/grammar/unidic_lemmatizer_source.hh"
 #include "nihongo/tokenizer_dicts.hh"
 #include "nihongo/unicode_convert.hh"
-#ifdef KAIWA_HAS_MECAB
-#include "nihongo/mecab_tokenizer.hh"
-#endif
 
 #include <string>
 #include <utility>
@@ -70,54 +67,38 @@ std::vector<Tokenizer::Token> parts(std::string_view utf8, Search::DictSearch &s
 {
     RECORD_CALL();
     std::vector<Tokenizer::Token> out;
-#ifdef KAIWA_HAS_MECAB
-    if (utf8.empty() || !search.jmdict)
+    if (utf8.empty() || !search.jmdict || !search.unidict || !search.unidict->available())
     {
         return out;
     }
-    const std::string dicdir = Tokenizer::mecabDictionaryDir();
-    if (dicdir.empty())
+    // The own analyser's short units, on every install (spec 034 R6): it
+    // reads 自動販売機 as UniDic does, 自動|販売|機.
+    const Grammar::UniDicLemmatizerSource source(search.unidict.get());
+    const Grammar::Lemmatizer lattice(source);
+    const std::vector<Grammar::LemmaResult> units = lattice.analyze(utf8);
+    if (units.size() < 2)
     {
-        return out;
-    }
-    // A tagger maps the dictionary in, which is not per-lookup work: one per
-    // thread (a tagger is not thread-safe), made again only if the dictionary
-    // moved. No JMdict behind it: ids are looked up below, against the
-    // caller's search, so the tagger outlives any one DictSearch.
-    thread_local std::string taggerFor;
-    thread_local std::unique_ptr<Tokenizer::MeCabTokenizer> tagger;
-    if (!tagger || taggerFor != dicdir)
-    {
-        Tokenizer::MeCabTokenizer::Options options;
-        options.dicdir = dicdir;
-        options.merge_compounds = false;
-        tagger = std::make_unique<Tokenizer::MeCabTokenizer>(options);
-        taggerFor = dicdir;
-    }
-    if (!tagger->ok())
-    {
-        return out;
-    }
-    out = tagger->tokenize(utf8);
-    if (out.size() < 2)
-    {
-        out.clear();
         return out;
     }
     const Tokenizer::JMDictTokenizerDict dict(search.jmdict.get());
-    for (Tokenizer::Token &token : out)
+    std::size_t offset = 0;
+    out.reserve(units.size());
+    for (const Grammar::LemmaResult &unit : units)
     {
-        const std::u32string codepoints = UnicodeConvert::detail::utf8ToUtf32(token.text);
+        const std::u32string codepoints = UnicodeConvert::detail::utf8ToUtf32(unit.surface);
+        Tokenizer::Token token;
+        token.text = unit.surface;
+        token.start = offset;
+        token.end = offset + codepoints.size();
+        offset = token.end;
+        token.klass = codepoints.empty() ? Tokenizer::CharClass::Other : Tokenizer::classifyCodepoint(codepoints[0]);
         token.known = dict.contains(codepoints);
         if (token.known)
         {
             token.dict_id = dict.lookupId(codepoints);
         }
+        out.push_back(std::move(token));
     }
-#else
-    (void)utf8;
-    (void)search;
-#endif
     return out;
 }
 
