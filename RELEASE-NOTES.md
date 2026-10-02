@@ -19,23 +19,7 @@ on screen.
 
 ---
 
-## 0.70.48 — Linux, whole
-
-- On Linux, Hear it speaks words aloud through speech-dispatcher. Without
-  a Japanese voice, the card names the packages to install.
-- On Linux, KaiwaLens notices when you copy Japanese text, as on Windows.
-- Watch pauses while your screen is locked and looks again when you
-  unlock it, on every system.
-- When the desktop refuses something KaiwaLens needs, such as sharing the
-  screen, a shortcut or a tray, it says so once, in your language, with
-  what to do. After you refuse to share the screen it does not ask again
-  until you capture or start Watch yourself.
-- Ubuntu's older GNOME, which cannot give KaiwaLens a shortcut, is now
-  named, with the command to bind instead.
-- What each Linux desktop allows, and what to send with a bug report:
-  docs/LINUX.md.
-
-## 0.70.47 — A tour on a pretend screen
+## 0.70.47 — A tour, and a fuller word card
 
 - A new tour shows KaiwaLens on a pretend screen, from the first start,
   before the dictionaries arrive: each step is shown, then you do it.
@@ -55,6 +39,35 @@ on screen.
   どうでもいい or かわいそうだ, and ～かねません means "might well".
 - Half-width katakana and stretched words such as すご～い can be looked
   up.
+- The Kanji page draws a kanji as it is written: play, pause, and step
+  stroke by stroke.
+- Under each kanji, the kanji that look like it, with the part that
+  differs (彳 → 扌). Press one to open it.
+- The Word page has the word's conjugation table, with the form you
+  looked up marked.
+- When the dictionary and the word-splitting data class a word
+  differently, the card shows both.
+- A compound's card offers its parts after it: 自動販売機, then 自動,
+  販売 and 機.
+- Example sentences underline the words you know with a solid line and
+  new words with a dotted one. Known words are your Anki cards and
+  My words.
+- Add to my words, on the Word page, keeps a word on your list.
+- One new word first: a switch on the Examples page puts sentences with
+  a single new word at the top.
+- On Linux, Hear it speaks words aloud through speech-dispatcher. Without
+  a Japanese voice, the card names the packages to install.
+- On Linux, KaiwaLens notices when you copy Japanese text, as on Windows.
+- Watch pauses while your screen is locked and looks again when you
+  unlock it, on every system.
+- When the desktop refuses something KaiwaLens needs, such as sharing the
+  screen, a shortcut or a tray, it says so once, in your language, with
+  what to do. After you refuse to share the screen it does not ask again
+  until you capture or start Watch yourself.
+- Ubuntu's older GNOME, which cannot give KaiwaLens a shortcut, is now
+  named, with the command to bind instead.
+- What each Linux desktop allows, and what to send with a bug report:
+  docs/LINUX.md.
 
 ## 0.70.46 — More forms recognised
 
