@@ -80,4 +80,6 @@ void registerScriptUtilities(lua_State *L);
 void registerSpeechHost(lua_State *L);
 /// SimilarKanji.find(kanji, limit): the card's look-alikes (spec 011 D001).
 void registerSimilarKanji(lua_State *L);
+/// KnownWords.set(), contains(word), refresh(), size(): the learner's known words (spec 032 T059).
+void registerKnownWords(lua_State *L);
 } // namespace LuaScripting

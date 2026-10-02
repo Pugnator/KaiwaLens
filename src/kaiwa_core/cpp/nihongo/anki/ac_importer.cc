@@ -7,6 +7,7 @@
 #include "ac_context.hh"
 #include "ac_http.hh"
 #include "settings/manager.hh"
+#include "known_words.hh"
 #include <algorithm>
 #include <array>
 #include <format>
@@ -353,6 +354,8 @@ AcResult AcImporter::importDue(const std::string &query, int limit, const std::a
     result.error_code = AC_OK; //-V1048
     result.count = importedCount;
     worker.log(AC_LOG_INFO, std::format("Import complete: {} items", importedCount));
+    // The imported items are words the learner knows (spec 032 T059).
+    Notes::KnownWords::shared().refresh();
 
     return result;
 }

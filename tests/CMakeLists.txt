@@ -41,6 +41,7 @@ set(TESTCASE_KANA_MANIP
 
 set(TESTCASE_USER_NOTES
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/notes/tst_usernotes.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/notes/tst_known_words.cc
 )
 
 set(TESTCASE_DICT_SEARCH

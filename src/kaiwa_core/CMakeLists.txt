@@ -103,6 +103,7 @@ set(LUABIND_SRCS
   ${SRCDIR}/luabind/notes_wrapper.cc
   ${SRCDIR}/luabind/speech_wrapper.cc
   ${SRCDIR}/luabind/similar_kanji_wrapper.cc
+  ${SRCDIR}/luabind/known_words_wrapper.cc
   ${SRCDIR}/luabind/settings_wrapper.cc
   ${SRCDIR}/luabind/unicode_wrapper.cc
   ${SRCDIR}/luabind/grammar_wrapper.cc
@@ -112,6 +113,7 @@ set(LUABIND_SRCS
 # Corpus Block
 set(CORPUS_SRCS
   ${SRCDIR}/corpus/user_notes.cc
+  ${SRCDIR}/corpus/known_words.cc
   ${SRCDIR}/corpus/lookup_log.cc
   ${SRCDIR}/corpus/published_corpus.cc
   ${SRCDIR}/corpus/base64.cc
