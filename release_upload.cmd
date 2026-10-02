@@ -34,6 +34,7 @@ REM  the .deb (specs/026-linux-port/contracts/update-manifest.md).
 REM
 REM  Usage:  release_upload.cmd                    -> next number, build, publish all
 REM          release_upload.cmd 50                 -> build number 50 (must be above the last tag)
+REM          release_upload.cmd 47                 -> resume 47, when v0.70.47 is on HEAD and nothing went out
 REM          release_upload.cmd 7 nocorpus         -> skip the corpus
 REM          release_upload.cmd 7 nocorpus nodeb   -> Windows only (no Docker here)
 REM

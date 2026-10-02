@@ -14,8 +14,11 @@ given by hand must be above it, and a tag is never moved or reused.
 
 release_upload.cmd tags and pushes the number before it builds, so a build
 that fails later has still spent it: numbers are cheap, and a version that
-was ever built is never handed out twice. Pushing a tag publishes nothing
-(no workflow starts on one; release.yml runs by hand).
+was ever built is never handed out twice. The one exception is a release
+resumed on the commit it was tagged on: the latest number may be given again
+while its tag is on HEAD, since the same commit makes the same version.
+Pushing a tag publishes nothing (no workflow starts on one; release.yml runs
+by hand).
 """
 from __future__ import annotations
 
@@ -52,14 +55,26 @@ def latest() -> int | None:
     return numbers[-1] if numbers else None
 
 
+def tag_on_head(number: int) -> bool:
+    """v<base>.<number> exists and names HEAD's commit."""
+    name = f"v{base()}.{number}"
+    try:
+        return git("rev-list", "-n", "1", name).strip() == git("rev-parse", "HEAD").strip()
+    except subprocess.CalledProcessError:
+        return False
+
+
 def next_number(given: str | int | None = None) -> int:
-    """The number the next build takes: given, if above every tagged one."""
+    """The number the next build takes: given, if above every tagged one,
+    or the latest again to resume a release on the commit it was tagged on."""
     last = latest()
     if given is None or str(given) == "":
         return (last or 0) + 1
     if not re.fullmatch(r"[0-9]+", str(given)):
         raise ValueError(f"build number {given!r} is not a number")
     number = int(given)
+    if last is not None and number == last and tag_on_head(number):
+        return number
     if last is not None and number <= last:
         raise ValueError(f"build number {number} is not above v{base()}.{last}: numbers only go up")
     return number
@@ -69,7 +84,10 @@ def tag(number: int) -> str:
     """Tag HEAD v<base>.<number> and push the tag. Refuses a number not above the latest."""
     number = next_number(number)
     name = f"v{base()}.{number}"
-    git("tag", "-a", name, "-m", f"KaiwaLens {base()}.{number}")
+    if not tag_on_head(number):
+        git("tag", "-a", name, "-m", f"KaiwaLens {base()}.{number}")
+    # Pushed even when it was already here: a run that tagged but could not
+    # push is resumed by pushing.
     git("push", "-q", "origin", name)
     return name
 
