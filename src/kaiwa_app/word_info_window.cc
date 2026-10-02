@@ -10,6 +10,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <set>
 #include <optional>
 #include <thread>
 #include <unordered_set>
@@ -36,6 +37,7 @@
 #include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/parts_of_speech.hh"
 #include "known_words.hh"
+#include "user_notes.hh"
 #include "nihongo/sentence_search.hh"
 #include "nihongo/unidic_search.hh"
 #include "nihongo/grammar/constructions.hh"
@@ -160,6 +162,20 @@ static uint32_t s_cardConjugationEntry = 0;
 static std::vector<ExampleSentence> s_examplesForTests;
 static std::vector<ExampleToken> s_exampleMarksForTests;
 #endif
+
+/// The learner's word list, as entry ids: read once, kept with the list
+/// as the card changes it (spec 032 T062). User 0, as the word list's other
+/// callers.
+static std::set<uint32_t> &myWords()
+{
+    RECORD_CALL();
+    static std::set<uint32_t> ids = []
+    {
+        const auto listed = Notes::notesGetUserWordNotesList(0);
+        return std::set<uint32_t>(listed.begin(), listed.end());
+    }();
+    return ids;
+}
 
 /// The order SentenceSearch.rank gives each entry's examples (spec 032
 /// T061), by entry id; computed again when the word, the known set or the
@@ -809,7 +825,8 @@ void drawKaiwa_wordInfoWindow()
         for (const auto &wordInfo : info.getWords())
         {
             view.entries.push_back({wordInfo.getId(), wordInfo.getSurface(), wordInfo.getKanji(),
-                                    wordInfo.getReadings(), wordInfo.getMeanings(), wordInfo.getExamples()});
+                                    wordInfo.getReadings(), wordInfo.getMeanings(), wordInfo.getExamples(),
+                                    myWords().contains(wordInfo.getId())});
         }
         // i+1 first (spec 032 T061): each entry's fetched examples, in the
         // order SentenceSearch.rank gives them against the known words, once
@@ -985,6 +1002,23 @@ void drawKaiwa_wordInfoWindow()
     // of it, so the row and its panels reset.
     sink.openWord = [](const std::string &other) { SnippetProcessor::get().addSnippet(other); };
     sink.exampleWords = [] { SnippetProcessor::get().requestExampleWords(); };
+    sink.myWords = [](uint32_t entryId, bool add)
+    {
+        const bool done = add ? Notes::notesAddWord(entryId, 0) : Notes::notesRmWord(entryId, 0);
+        if (done)
+        {
+            if (add)
+            {
+                myWords().insert(entryId);
+            }
+            else
+            {
+                myWords().erase(entryId);
+            }
+            // The examples mark it known from the next frame.
+            Notes::KnownWords::shared().refresh();
+        }
+    };
     sink.iPlusOneChanged = [](bool on)
     {
         Settings::SettingsManager::get().setBool("card.examples.i_plus_one", on);

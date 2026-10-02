@@ -87,6 +87,8 @@ struct Entry
     std::vector<std::string> readings;
     std::vector<std::string> meanings;
     std::vector<ExampleSentence> examples;
+    /// On the learner's word list ("My words", spec 032 T062).
+    bool inMyWords = false;
 };
 
 enum class Voices
@@ -170,6 +172,8 @@ struct Sink
     std::function<void()> exampleWords;
     /// The i+1 switch was turned.
     std::function<void(bool on)> iPlusOneChanged;
+    /// "Add to my words" (@p add true) or its undoing, for entry @p entryId.
+    std::function<void(uint32_t entryId, bool add)> myWords;
 
     /// For the tour (spec 031 T026): a page was opened, the pitch line or a
     /// stroke diagram is pointed at.

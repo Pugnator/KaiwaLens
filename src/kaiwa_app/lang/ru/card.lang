@@ -114,6 +114,14 @@ card.kanji.no_stroke_order = Для этого знака нет порядка 
 card.pos.both = Словарь: {dictionary} · Разбивка на слова: {splitting}
 # en: The dictionary and the word-splitting data class this word differently.
 card.pos.disagree_tip = Словарь и данные для разбивки на слова относят это слово к разным частям речи.
+# en: Add to my words
+card.my_words.add = Добавить в мои слова
+# en: In my words
+card.my_words.in = В моих словах
+# en: Words in your list count as known in example sentences.
+card.my_words.add_tip = Слова из вашего списка считаются знакомыми в примерах.
+# en: Press to take it off your list.
+card.my_words.in_tip = Нажмите, чтобы убрать слово из списка.
 # en: One new word first
 card.examples.i_plus_one = Сначала с одним новым словом
 # en: Sentences where you know every word but one come first.

@@ -45,6 +45,7 @@
 #include "card_body.hh"
 #include "nihongo/kanji_similarity.hh"
 #include "known_words.hh"
+#include "user_notes.hh"
 #include "kanji_stroke_draw.hh"
 #include "kanji_stroke_widget.hh"
 
@@ -2343,6 +2344,68 @@ void registerTests(ImGuiTestEngine *engine)
 
         settings.setBool("card.examples.i_plus_one", before);
         Notes::KnownWords::shared().build(); // the learner's own lists again
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
+    // Spec 032 T062 (spec 012 D003): "Add to my words" on 食べる's Word
+    // page puts it on the list, and its examples mark 食べる known from then
+    // on; pressed again, it comes off. The list is the learner's own, so the
+    // test leaves it as it found it.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "adding_a_word_marks_it_known_in_examples");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        const char *taberu = "\xE9\xA3\x9F\xE3\x81\xB9\xE3\x82\x8B"; // 食べる
+        showWordCardForTest(taberu);
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        const auto info = SnippetProcessor::get().snapshot();
+        IM_CHECK_NO_RET(info && !info->getWords().empty());
+        if (!info || info->getWords().empty())
+        {
+            return;
+        }
+        const uint32_t id = info->getWords().front().getId();
+        const bool listedBefore = Notes::notesIsWordAdded(id, 0);
+        ctx->SetRef("//###KaiwaLensWordInfo");
+        // The button is under the readings; the page is scrolled to its top
+        // in case an earlier press left it elsewhere.
+        const auto press = [ctx]
+        {
+            if (ImGuiWindow *page = ctx->WindowInfo("//###KaiwaLensWordInfo/##card_page_content").Window)
+            {
+                ctx->ScrollToTop(page->ID);
+            }
+            ctx->ItemClick("**/###card.my_words");
+        };
+        ctx->ItemClick("**/###card.tab.word");
+        if (listedBefore)
+        {
+            press(); // off, to start from a word not listed
+        }
+        IM_CHECK_NO_RET(!Notes::notesIsWordAdded(id, 0));
+
+        press();
+        IM_CHECK_NO_RET(Notes::notesIsWordAdded(id, 0));
+        IM_CHECK_NO_RET(Notes::KnownWords::shared().contains(taberu));
+
+        ctx->ItemClick("**/###card.tab.examples");
+        bool known = false;
+        for (int frame = 0; frame < 1800 && !known; ++frame)
+        {
+            ctx->Yield();
+            known = std::ranges::any_of(cardExampleMarksForTests(), [taberu](const ExampleToken &token)
+                                        { return token.counted && token.word == taberu && token.known; });
+        }
+        IM_CHECK_NO_RET(known);
+
+        ctx->ItemClick("**/###card.tab.word");
+        press();
+        IM_CHECK_NO_RET(!Notes::notesIsWordAdded(id, 0));
+        if (listedBefore)
+        {
+            press(); // as it was
+        }
+        IM_CHECK_EQ_NO_RET(Notes::notesIsWordAdded(id, 0), listedBefore);
         hideWordCardForTest();
         ctx->Yield(2);
     };

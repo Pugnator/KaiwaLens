@@ -672,7 +672,10 @@ void drawConjugation(const View &view, const Entry &entry)
     {
         return;
     }
-    const bool marks = std::ranges::any_of(view.conjugation, &ConjugationRow::highlighted);
+    // Open by itself when it marks a form the word was met in; the
+    // dictionary form marked is the word looked up as written.
+    const bool marks =
+        std::ranges::any_of(view.conjugation.begin() + 1, view.conjugation.end(), &ConjugationRow::highlighted);
     ImGui::Spacing();
     const std::string title = std::string(ui::tr("card.conjugation.title")) + "###card.conjugation";
     if (!ImGui::CollapsingHeader(title.c_str(), marks ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None))
@@ -703,7 +706,7 @@ void drawConjugation(const View &view, const Entry &entry)
     ImGui::EndTable();
 }
 
-void drawWordPage(const View &view, State &state)
+void drawWordPage(const View &view, State &state, const Sink &sink)
 {
     // ONE entry at a time (#338 Q3): ranked direct-hit first (#337), so page
     // 1 is the entry the header summarised; the し-style pile-up of 30
@@ -771,6 +774,15 @@ void drawWordPage(const View &view, State &state)
             ImGui::PopID();
         }
     }
+    // My words (spec 032 T062): a word kept here counts as known in every
+    // example from then on. Pressed again, it leaves the list.
+    const std::string myWords =
+        std::string(ui::tr(entry.inMyWords ? "card.my_words.in" : "card.my_words.add")) + "###card.my_words";
+    if (ImGui::SmallButton(myWords.c_str()))
+    {
+        call(sink.myWords, entry.id, !entry.inMyWords);
+    }
+    ImGui::SetItemTooltip("%s", ui::tr(entry.inMyWords ? "card.my_words.in_tip" : "card.my_words.add_tip"));
     ImGui::Separator();
 
     bool hasMeaning = false;
@@ -1224,7 +1236,7 @@ void drawBody(const View &view, State &state, const Sink &sink)
     switch (state.page)
     {
     case Page::Word:
-        drawWordPage(view, state);
+        drawWordPage(view, state, sink);
         break;
     case Page::Kanji:
         drawKanjiPage(view, state, sink);

@@ -79,6 +79,11 @@ card.kanji.no_stroke_order = No stroke order for this character
 # (grammar.term.*).
 card.pos.both = Dictionary: {dictionary} · Word splitting: {splitting}
 card.pos.disagree_tip = The dictionary and the word-splitting data class this word differently.
+# The Word page's button for the learner's own word list (spec 032).
+card.my_words.add = Add to my words
+card.my_words.in = In my words
+card.my_words.add_tip = Words in your list count as known in example sentences.
+card.my_words.in_tip = Press to take it off your list.
 # The examples page's switch (spec 032): sentences with exactly one new
 # word first. The note shows when the learner has no known words yet.
 card.examples.i_plus_one = One new word first
