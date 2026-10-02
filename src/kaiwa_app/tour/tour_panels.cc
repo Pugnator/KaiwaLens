@@ -209,13 +209,10 @@ void drawSettings(const PretendScreen &screen, const Canvas &canvas, const Scree
         place(geometry, canvas, "settings.theme");
         ImGui::Checkbox(ui::label("settings.strip.enabled"), &state.stripSwitch);
 
-        // Label-value pairs in a table, as the real Settings set them.
+        // The status line the real Settings shows when nothing newer is out.
         kaiwaSectionHeader(ui::tr("settings.dictionaries"), 1.0f);
-        if (ImGui::BeginTable("##tour_dictionaries", 2, ImGuiTableFlags_SizingFixedFit))
-        {
-            kaiwaLabelValue(ui::tr("settings.dictionaries.sources"), "kaiwalens.org");
-            ImGui::EndTable();
-        }
+        kaiwaStatusText(KaiwaStatus::Success,
+                        ui::fill("settings.dictionaries.up_to_date", {{"installed", "2026-10-02"}}));
 
         // The shortcuts, listed as the real Settings list them: they are
         // changed in the settings file, not here.

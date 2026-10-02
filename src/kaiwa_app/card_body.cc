@@ -636,6 +636,12 @@ void drawSummary(const View &view, State &state, const Sink &sink)
             call(sink.pitchPointed);
         }
     }
+    // The reading in letters, under the kana (the learner's choice in
+    // Settings; off by default).
+    if (!view.romanizedReading.empty())
+    {
+        ImGui::TextDisabled("%s", view.romanizedReading.c_str());
+    }
     if (!cardModel.gloss.empty())
     {
         ImGui::TextWrapped("%s", cardModel.gloss.c_str());

@@ -312,13 +312,16 @@ bool SettingsManager::setDictionarySettings(const std::string &dictionaryName, c
 
 RomanizationEntry SettingsManager::getRomanizationSettings() const
 {
+    // card.romanization: off, hepburn or polivanov, off until the learner
+    // chooses (2026-10-02). The old romanization.mode said "hepburn" in
+    // every config as a default nothing read, so it is not carried over.
     RomanizationEntry entry;
     std::shared_lock lock(configMutex);
-    if (!config_["romanization"])
+    entry.mode = "off";
+    if (config_["card"] && config_["card"]["romanization"])
     {
-        return entry;
+        entry.mode = config_["card"]["romanization"].as<std::string>();
     }
-    entry.mode = config_["romanization"]["mode"].as<std::string>();
     return entry;
 }
 

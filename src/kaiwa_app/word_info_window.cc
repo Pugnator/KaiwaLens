@@ -37,6 +37,7 @@
 #include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/parts_of_speech.hh"
 #include "known_words.hh"
+#include "kana_proc.hh"
 #include "user_notes.hh"
 #include "nihongo/sentence_search.hh"
 #include "nihongo/unidic_search.hh"
@@ -810,6 +811,12 @@ void drawKaiwa_wordInfoWindow()
     view.loading = isLoading;
     view.hasEntry = hasWordInfo;
     view.header = cardModel;
+    // The reading in letters, in the system chosen in Settings.
+    if (const std::string mode = Settings::getRomanizationMode(); mode != "off" && !cardModel.dictionaryReading.empty())
+    {
+        view.romanizedReading = mode == "polivanov" ? KanaProc::toKiriji(cardModel.dictionaryReading)
+                                                    : KanaProc::toRomaji(cardModel.dictionaryReading);
+    }
     if (!s_cardPartsOfSpeech.agree)
     {
         view.posJmdict = s_cardPartsOfSpeech.jmdict;

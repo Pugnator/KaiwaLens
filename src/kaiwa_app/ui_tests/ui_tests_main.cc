@@ -1440,6 +1440,62 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // 2026-10-02: an install that is behind hears of the newer dictionaries
+    // in Settings, with the one action that follows; one that is current is
+    // told so and offered nothing; and nothing there draws a progress bar
+    // or a status line while no job runs. The build from sources is under
+    // Advanced. Captured for a person to look at.
+    test = IM_REGISTER_TEST(engine, "kaiwa_settings", "the_dictionaries_say_where_they_stand");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        CorpusOfferView newer;
+        newer.checked = true;
+        newer.newer = true;
+        newer.installed = "20260925";
+        newer.published = "20261002";
+        newer.downloadBytes = 277000000;
+        setCorpusOfferForTests(newer);
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(4);
+        ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
+        IM_CHECK_NO_RET(content != nullptr);
+        if (content != nullptr)
+        {
+            const std::string language(KaiwaUI::Text::currentCode());
+            ctx->SetRef(content);
+            (void)captureHostWindow(ctx, language, "settings_top");
+            IM_CHECK_NO_RET(ctx->ItemInfo("###settings.reload", ImGuiTestOpFlags_NoError).ID == 0);
+
+            ctx->ScrollToItemY("###settings.download_dictionaries");
+            ctx->Yield(2);
+            IM_CHECK_NO_RET(ctx->ItemInfo("###settings.download_dictionaries", ImGuiTestOpFlags_NoError).ID != 0);
+            (void)captureHostWindow(ctx, language, "settings_dictionaries_newer");
+
+            CorpusOfferView current;
+            current.checked = true;
+            current.installed = "20261002";
+            current.published = "20261002";
+            setCorpusOfferForTests(current);
+            ctx->Yield(3);
+            if (!firstRunSetupNeeded())
+            {
+                IM_CHECK_NO_RET(ctx->ItemInfo("###settings.download_dictionaries", ImGuiTestOpFlags_NoError).ID == 0);
+            }
+
+            ctx->ItemOpen("###dict_advanced");
+            ctx->Yield(2);
+            ctx->ScrollToBottom(content->ID);
+            ctx->Yield(2);
+            IM_CHECK_NO_RET(ctx->ItemInfo("**/###settings.build_from_source", ImGuiTestOpFlags_NoError).ID != 0);
+            (void)captureHostWindow(ctx, language, "settings_dictionaries_advanced");
+            ctx->ItemClose("###dict_advanced");
+            ctx->ScrollToTop(content->ID);
+        }
+        setCorpusOfferForTests(CorpusOfferView{});
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
     // Spec 026 T064: with no tray to put it in, the tray menu is a window.
     // Every entry the tray would hold is a button there, in the tray's
     // order; Escape puts it away. No entry is pressed: each one opens a
@@ -1854,6 +1910,35 @@ void registerTests(ImGuiTestEngine *engine)
     // always says something - the words, or that none are recorded - rather
     // than an empty space. Save is never pressed here: with Anki running on
     // this machine it would add a real note to the owner's collection.
+    // 2026-10-02: the reading in letters, under the kana, in the system the
+    // learner chose in Settings; none while it is off (the default). Set
+    // in memory only: the host's config is the owner's.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_reading_in_letters_follows_the_setting");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::string before = settings.getString("card.romanization", "off");
+        settings.setString("card.romanization", "off");
+        showWordCardForTest("\xE5\xAE\x89\xE5\x85\xA8"); // 安全
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->Yield(4);
+        ImGuiWindow *header = ctx->WindowInfo("//###KaiwaLensWordInfo/##card_header").Window;
+        IM_CHECK_NO_RET(header != nullptr);
+        if (header != nullptr)
+        {
+            const float off = header->ContentSize.y;
+            settings.setString("card.romanization", "polivanov");
+            ctx->Yield(4);
+            ctx->LogInfo("header content: %.0f off, %.0f with Polivanov", static_cast<double>(off),
+                         static_cast<double>(header->ContentSize.y));
+            IM_CHECK_GT_NO_RET(header->ContentSize.y, off);
+            (void)captureHostWindow(ctx, std::string(KaiwaUI::Text::currentCode()), "card_polivanov");
+        }
+        settings.setString("card.romanization", before);
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_card", "the_card_has_its_action_row");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

@@ -7,11 +7,13 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <cstdint>
+#include <cstdlib>
 #include <ctime>
-#include <iomanip>
+#include <filesystem>
 #include <mutex>
-#include <sstream>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -26,7 +28,6 @@
 #include "welcome_window.hh"
 #include "kaiwalens.hh"
 #include "settings/manager.hh"
-#include "kaiwa_snippet.hh"
 #include "ui_text.hh"
 #include "update/model_updater.hh"
 #include "metrics/profiler.hh"
@@ -38,15 +39,31 @@
 
 namespace ui = KaiwaUI::Text;
 
+// Settings, laid out by the UI oracle (docs/ui/oracle, 2026-10-02): one body
+// size throughout, one heading painter, sections in the order a learner
+// meets them, and what only an expert would touch under an "Advanced" fold
+// inside its own section. A job's status sits with the job that has it, and
+// a progress bar is drawn only while something is in progress.
+
 namespace
 {
+/// The body size: the atlas is built at 2x, so 0.5 is normal text.
+constexpr float kBody = 0.5f;
+
 struct DictionaryDisplayEntry
 {
     std::string name;
-    size_t sourceCount;
     bool enabled;
     time_t lastUpdate;
 };
+
+/// A dictionary as the learner knows it: "Words (JMdict)", not JMDICT. The
+/// registry's name when no phrase has been written for it yet.
+std::string dictionaryLabel(const std::string &name)
+{
+    const std::string key = ui::keyFor("settings.dictionaries.name.", ui::slug(name));
+    return ui::has(key) ? std::string(ui::tr(key)) : name;
+}
 
 std::string formatTimestamp(time_t timestamp)
 {
@@ -62,6 +79,16 @@ std::string formatTimestamp(time_t timestamp)
         return ui::tr("settings.dictionaries.unknown");
     }
     return buffer;
+}
+
+/// A published corpus version, 20261002, as the date it is: 2026-10-02.
+std::string versionDate(const std::string &version)
+{
+    if (version.size() == 8 && std::ranges::all_of(version, [](char c) { return c >= '0' && c <= '9'; }))
+    {
+        return version.substr(0, 4) + "-" + version.substr(4, 2) + "-" + version.substr(6, 2);
+    }
+    return version;
 }
 
 /// Saves the interface language the learner chose; "" means Windows'.
@@ -120,13 +147,12 @@ void drawLanguageList()
         ImGui::EndCombo();
     }
 }
-} // namespace
 
 /// A text setting, saved when its field loses focus rather than per
 /// keystroke: a half-typed deck name or address is not a setting.
 /// @p allowEmpty: empty is a value (it switches the translator off);
 /// otherwise an emptied field keeps what was saved.
-static void drawTextSetting(const char *labelKey, const char *key, const char *fallback, bool allowEmpty)
+void drawTextSetting(const char *labelKey, const char *key, const char *fallback, bool allowEmpty)
 {
     RECORD_CALL();
     auto &settings = Settings::SettingsManager::get();
@@ -146,15 +172,831 @@ static void drawTextSetting(const char *labelKey, const char *key, const char *f
     }
 }
 
+/// A job's progress: the bar, and on the same row the one button that
+/// stops it, or "Cancelling…" once that has been asked. @p fraction below
+/// zero is a step with no total, drawn as motion rather than a bar stuck
+/// at 0. True when the button was pressed.
+bool drawProgressRow(float fraction, const char *buttonKey, bool cancelling, const char *id)
+{
+    const char *button = cancelling ? ui::label("setup.cancelling", id) : ui::label(buttonKey, id);
+    const float buttonWidth = ImGui::CalcTextSize(button, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+    const float barWidth = (std::max)(ImGui::GetFontSize() * 6.0f,
+                                      ImGui::GetContentRegionAvail().x - buttonWidth - ImGui::GetStyle().ItemSpacing.x);
+    if (fraction < 0.0f)
+    {
+        ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), ImVec2(barWidth, 0), "");
+    }
+    else
+    {
+        const std::string percent =
+            ui::fill("common.percent", {{"value", ui::number(static_cast<long long>(fraction * 100.0f + 0.5f))}});
+        ImGui::ProgressBar(fraction, ImVec2(barWidth, 0), percent.c_str());
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(cancelling);
+    const bool pressed = kaiwaSecondaryButton(button);
+    ImGui::EndDisabled();
+    return pressed && !cancelling;
+}
+
+/// A button that cannot run while another job does, and says why.
+bool jobButton(const char *label, bool primary, bool otherJobRunning)
+{
+    ImGui::BeginDisabled(otherJobRunning);
+    const bool pressed = primary ? kaiwaPrimaryButton(label) : kaiwaSecondaryButton(label);
+    ImGui::EndDisabled();
+    if (otherJobRunning)
+    {
+        ImGui::SetItemTooltip("%s", ui::tr("settings.another_job"));
+    }
+    return pressed && !otherJobRunning;
+}
+
+/// What went wrong, folded: a copyable text the learner can paste into a
+/// report, out of the way of anyone who will just press Retry.
+void drawDetails(const std::string &detail, const char *id)
+{
+    if (detail.empty())
+    {
+        return;
+    }
+    if (ImGui::TreeNodeEx(ui::label("settings.details", id)))
+    {
+        static std::unordered_map<std::string, std::string> shown;
+        std::string &text = shown[id];
+        text = detail;
+        ImGui::InputTextMultiline("##detail", &text, ImVec2(-FLT_MIN, ImGui::GetTextLineHeight() * 4.0f),
+                                  ImGuiInputTextFlags_ReadOnly);
+        ImGui::TreePop();
+    }
+}
+
+/// The reading in latin or cyrillic letters under the card's kana: off,
+/// Hepburn or Polivanov. Off until chosen; the system the interface's
+/// language reads in is offered first (Polivanov for Russian).
+void drawRomanizationChoice()
+{
+    auto &sm = Settings::SettingsManager::get();
+    const std::string current = Settings::getRomanizationMode();
+    std::vector<std::string> modes = {"off", "hepburn", "polivanov"};
+    if (ui::currentCode() == "ru")
+    {
+        modes = {"off", "polivanov", "hepburn"};
+    }
+    const auto labelOf = [](const std::string &mode)
+    { return std::string(ui::tr(ui::keyFor("settings.romanization.", mode))); };
+    const std::string shown = std::ranges::find(modes, current) != modes.end() ? current : "off";
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::BeginCombo(ui::label("settings.romanization"), labelOf(shown).c_str()))
+    {
+        for (const auto &mode : modes)
+        {
+            if (ImGui::Selectable(labelOf(mode).c_str(), mode == shown))
+            {
+                sm.setString("card.romanization", mode);
+                sm.save();
+            }
+        }
+        ImGui::EndCombo();
+    }
+    kaiwaHint(ui::tr("settings.romanization.hint"));
+}
+
+void drawAppearance()
+{
+    kaiwaSectionHeader(ui::tr("settings.appearance"), kBody);
+    // Applied on the spot rather than on restart: a theme you cannot see
+    // until next launch is a theme nobody picks correctly first time.
+    // applyKaiwaTheme only rewrites ImGuiStyle, which is safe between frames.
+    int current = (kaiwaThemeMode() == KaiwaThemeMode::Dark) ? 1 : 0;
+    ImGui::TextUnformatted(ui::tr("settings.theme"));
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(180.0f);
+    const char *themes[] = {ui::tr("settings.theme.light"), ui::tr("settings.theme.dark")};
+    if (ImGui::Combo("##kaiwa_theme", &current, themes, 2))
+    {
+        setKaiwaTheme(current == 1 ? KaiwaThemeMode::Dark : KaiwaThemeMode::Light);
+    }
+
+    ImGui::TextUnformatted(ui::tr("settings.language"));
+    ImGui::SameLine();
+    drawLanguageList();
+    if (ui::currentCode() != "en")
+    {
+        kaiwaHint(ui::tr("settings.language.content_note"));
+    }
+}
+
+void drawWordCard()
+{
+    kaiwaSectionHeader(ui::tr("settings.card"), kBody);
+    drawRomanizationChoice();
+}
+
+/// The reading strip's colours (spec 022, FR-004): after how many different
+/// days a word counts as learning, and as known. Known always needs more
+/// days than learning; each is saved on change, and Watch uses them from
+/// the next line it builds.
+void drawReadingStrip()
+{
+    kaiwaSectionHeader(ui::tr("settings.strip"), kBody);
+    auto &settings = Settings::SettingsManager::get();
+    int learningDays = settings.getInt("strip.familiarity.learning_days", 2);
+    int knownDays = settings.getInt("strip.familiarity.known_days", 5);
+    // The switch the 0.40.32 notes sent learners here for (spec 023 FR-025,
+    // #388). Watch re-reads it on its capture tick, so it takes effect
+    // without leaving Watch.
+    bool stripOn = settings.getBool("strip.enabled", true);
+    if (ImGui::Checkbox(ui::label("settings.strip.enabled"), &stripOn))
+    {
+        settings.setBool("strip.enabled", stripOn);
+        settings.save();
+    }
+    kaiwaHint(ui::tr("settings.strip.hint"));
+    ImGui::SetNextItemWidth(160.0f);
+    if (ImGui::InputInt(ui::label("settings.strip.learning_days"), &learningDays))
+    {
+        learningDays = std::clamp(learningDays, 1, 364);
+        settings.setInt("strip.familiarity.learning_days", learningDays);
+        if (knownDays <= learningDays)
+        {
+            settings.setInt("strip.familiarity.known_days", learningDays + 1);
+        }
+        settings.save();
+    }
+    ImGui::SetNextItemWidth(160.0f);
+    if (ImGui::InputInt(ui::label("settings.strip.known_days"), &knownDays))
+    {
+        knownDays = std::clamp(knownDays, 2, 365);
+        settings.setInt("strip.familiarity.known_days", knownDays);
+        if (learningDays >= knownDays)
+        {
+            settings.setInt("strip.familiarity.learning_days", knownDays - 1);
+        }
+        settings.save();
+    }
+    // An external translator, off unless an address is set: with none, no
+    // line is sent anywhere (FR-009). Folded: most learners never set one.
+    if (ImGui::TreeNodeEx(ui::label("settings.strip.translator", "strip_translator")))
+    {
+        kaiwaHint(ui::tr("settings.strip.translator.hint"));
+        drawTextSetting(ui::key("settings.strip.translator_endpoint"), "strip.translator.endpoint", "", true);
+        drawTextSetting(ui::key("settings.strip.translator_name"), "strip.translator.name", "", true);
+        ImGui::TreePop();
+    }
+}
+
+/// Where the card's Save puts a word (spec 022, US3): an Anki deck, made if
+/// missing, and a note type that must exist.
+void drawAnki()
+{
+    kaiwaSectionHeader(ui::tr("settings.flashcards"), kBody);
+    kaiwaHint(ui::tr("settings.flashcards.hint"));
+    drawTextSetting(ui::key("settings.flashcards.deck"), "anki.save.deck", "KaiwaLens", false);
+    drawTextSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", "Basic", false);
+}
+
+#ifdef KAIWA_HAS_PADDLEOCR
+/// The model set in use, and a check for a newer one where a manifest is
+/// published (#281). Under Advanced: the set changes with the program.
+void drawModelSet(Settings::SettingsManager &sm)
+{
+    const std::string modelsDir = Settings::getModelsDir() + "/ppocr";
+    std::string installedVersion = Update::installedModelVersion(modelsDir);
+    if (installedVersion.empty())
+    {
+        // Nothing downloaded: the bundle the program shipped with, which an
+        // installed copy keeps apart from its downloads.
+        installedVersion = Update::installedModelVersion(Settings::getResourcesDir() + "/models/ppocr");
+    }
+    ImGui::TextUnformatted(
+        ui::fill("settings.recognition.bundle",
+                 {{"version", installedVersion.empty() ? std::string(ui::tr("settings.recognition.unversioned"))
+                                                       : installedVersion}})
+            .c_str());
+
+    static std::atomic<bool> modelUpdateRunning{false};
+    static std::mutex modelUpdateMutex;
+    static std::string modelUpdateStatus;
+
+    // Models are welded to the build (#281). Offering a remote check when no
+    // manifest is published would invite the user to wait on a request that
+    // cannot succeed, so the button appears only if a URL is set.
+    const std::string manifestUrl = sm.getString("ocr.models.manifest_url", "");
+    if (manifestUrl.empty())
+    {
+        return;
+    }
+    if (modelUpdateRunning.load(std::memory_order_acquire))
+    {
+        ImGui::TextUnformatted(ui::tr("settings.recognition.checking_models"));
+    }
+    else if (kaiwaSecondaryButton(ui::label("settings.recognition.check_models")))
+    {
+        modelUpdateRunning.store(true, std::memory_order_release);
+        std::thread(
+            [manifestUrl, modelsDir]()
+            {
+                std::string message;
+                auto status = Update::ModelUpdateStatus::DownloadFailed;
+                try
+                {
+                    status = Update::updateModels(manifestUrl, modelsDir, message);
+                }
+                catch (const std::exception &e)
+                {
+                    message = ui::fill("settings.recognition.update_failed", {{"detail", e.what()}});
+                }
+                {
+                    std::lock_guard<std::mutex> lock(modelUpdateMutex);
+                    modelUpdateStatus = message;
+                }
+                if (status == Update::ModelUpdateStatus::Updated)
+                {
+                    Kaiwa::OCR::OCRManager::get().requestEngineReload();
+                }
+                modelUpdateRunning.store(false, std::memory_order_release);
+            })
+            .detach();
+    }
+    std::lock_guard<std::mutex> lock(modelUpdateMutex);
+    if (!modelUpdateStatus.empty())
+    {
+        ImGui::TextWrapped("%s", modelUpdateStatus.c_str());
+    }
+}
+#endif
+
+void drawTextRecognition()
+{
+    kaiwaSectionHeader(ui::tr("settings.recognition"), kBody);
+#ifdef KAIWA_HAS_PADDLEOCR
+    auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+    auto &sm = Settings::SettingsManager::get();
+    // Said only when it is a problem; "Ready" told nobody anything.
+    if (!ocrMgr.isReady())
+    {
+        kaiwaStatusText(KaiwaStatus::Warning, ui::tr("settings.recognition.unavailable"));
+    }
+
+    // The page's own furigana, read as lines of their own. Hidden by
+    // default; the owner asked for it to stay switchable for now.
+    bool hideFurigana = sm.getBool("ocr.hide_printed_furigana", true);
+    if (ImGui::Checkbox(ui::label("settings.recognition.hide_furigana"), &hideFurigana))
+    {
+        sm.setBool("ocr.hide_printed_furigana", hideFurigana);
+        sm.save();
+    }
+    kaiwaHint(ui::tr("settings.recognition.hide_furigana.hint"));
+
+    // ── Speed and accuracy ──────────────────────────────────────────────
+    // One choice for everyone: how large the screen is read. Larger finds
+    // small text and takes longer. The numbers behind it are under
+    // Advanced, for someone who knows what they do.
+    static constexpr std::array<int, 4> kSides = {640, 960, 1280, 1600}; // [H] 960 is the default
+    static const std::array<const char *, 4> kSteps = {
+        ui::key("settings.recognition.speed.fastest"), ui::key("settings.recognition.speed.balanced"),
+        ui::key("settings.recognition.speed.accurate"), ui::key("settings.recognition.speed.most_accurate")};
+    const int side = ocrMgr.maxSide();
+    std::size_t nearest = 0;
+    for (std::size_t i = 1; i < kSides.size(); ++i)
+    {
+        if (std::abs(kSides[i] - side) < std::abs(kSides[nearest] - side))
+        {
+            nearest = i;
+        }
+    }
+    ImGui::Spacing();
+    ImGui::TextUnformatted(ui::tr("settings.recognition.speed"));
+    for (std::size_t i = 0; i < kSides.size(); ++i)
+    {
+        if (i > 0)
+        {
+            ImGui::SameLine();
+        }
+        if (ImGui::RadioButton(ui::label(kSteps[i]), nearest == i && kSides[i] == side) && kSides[i] != side)
+        {
+            ocrMgr.setMaxSide(kSides[i]);
+            sm.setInt("ocr.paddleocr.max_side", kSides[i]);
+            sm.save();
+        }
+    }
+    kaiwaHint(ui::tr("settings.recognition.speed.tip"));
+
+    if (ImGui::TreeNodeEx(ui::label("settings.advanced", "ocr_advanced")))
+    {
+        kaiwaHint(ui::tr("settings.recognition.advanced.hint"));
+        if (ImGui::BeginTable("##recognition", 2, ImGuiTableFlags_SizingFixedFit))
+        {
+            kaiwaLabelValue(ui::tr("settings.recognition.engine"), ocrMgr.engineName());
+            ImGui::EndTable();
+        }
+
+        // Read live each frame: the speed choice above and Restore defaults
+        // change the same numbers. Saved when a slider is let go.
+        float detThresh = ocrMgr.detThreshold();
+        if (ImGui::SliderFloat(ui::label("settings.recognition.det_threshold"), &detThresh, 0.05f, 0.95f, "%.2f"))
+        {
+            ocrMgr.setDetThreshold(detThresh);
+            sm.setFloat("ocr.det_threshold", detThresh);
+        }
+        const bool detLetGo = ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.det_threshold.tip"));
+
+        float recThresh = ocrMgr.recThreshold();
+        if (ImGui::SliderFloat(ui::label("settings.recognition.rec_threshold"), &recThresh, 0.05f, 0.95f, "%.2f"))
+        {
+            ocrMgr.setRecThreshold(recThresh);
+            sm.setFloat("ocr.rec_threshold", recThresh);
+        }
+        const bool recLetGo = ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.rec_threshold.tip"));
+
+        int maxSide = ocrMgr.maxSide();
+        if (ImGui::SliderInt(ui::label("settings.recognition.max_side"), &maxSide, 320, 1920))
+        {
+            ocrMgr.setMaxSide(maxSide);
+            sm.setInt("ocr.paddleocr.max_side", maxSide);
+        }
+        const bool sideLetGo = ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.max_side.tip"));
+
+        int timeoutMs = ocrMgr.timeoutMs();
+        if (ImGui::SliderInt(ui::label("settings.recognition.timeout"), &timeoutMs, 1000, 15000))
+        {
+            ocrMgr.setTimeoutMs(timeoutMs);
+            sm.setInt("ocr.timeout_ms", timeoutMs); // persist like the neighbours (#284)
+        }
+        const bool timeoutLetGo = ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.timeout.tip"));
+        if (detLetGo || recLetGo || sideLetGo || timeoutLetGo)
+        {
+            sm.save();
+        }
+
+        // The defaults the engine is built with (ocr_engine_factory.cc,
+        // ocr_manager.cc).
+        if (kaiwaSecondaryButton(ui::label("settings.recognition.restore_defaults")))
+        {
+            ocrMgr.setDetThreshold(0.3f);
+            ocrMgr.setRecThreshold(0.3f);
+            ocrMgr.setMaxSide(960);
+            ocrMgr.setTimeoutMs(5000);
+            sm.setFloat("ocr.det_threshold", 0.3f);
+            sm.setFloat("ocr.rec_threshold", 0.3f);
+            sm.setInt("ocr.paddleocr.max_side", 960);
+            sm.setInt("ocr.timeout_ms", 5000);
+            sm.save();
+        }
+
+        ImGui::Spacing();
+        drawModelSet(sm);
+        ImGui::TreePop();
+    }
+#else
+    ImGui::TextUnformatted(ui::tr("settings.recognition.not_built"));
+#endif
+}
+
+/// The published dictionaries: what is installed, whether a newer set is
+/// out, and the one action that follows from that. While the download
+/// runs, its step and progress; after, what happened and what to do next.
+void drawCorpusBlock(const PublishedCorpusView &corpus, bool buildRunning)
+{
+    static bool restartFailed = false;
+    if (corpus.running)
+    {
+        // The stage is a token the download reports; its sentence is the
+        // one the setup screen shows (research R17 F11).
+        const std::string stageKey = ui::keyFor("update.corpus.", corpus.stage);
+        ImGui::TextWrapped("%s", !corpus.stage.empty() && ui::has(stageKey) ? ui::tr(stageKey)
+                                                                            : ui::tr("setup.stage.default"));
+        const float fraction = corpus.percent >= 0 ? static_cast<float>(corpus.percent) / 100.0f : -1.0f;
+        if (drawProgressRow(fraction, ui::key("setup.cancel"), corpus.cancelRequested, "corpus_cancel"))
+        {
+            requestPublishedCorpusCancel();
+        }
+        return;
+    }
+    if (corpus.hasResult && corpus.success && corpus.restartNeeded)
+    {
+        // Not "installed": it is staged, and goes in at the next start.
+        kaiwaStatusText(KaiwaStatus::Success, ui::tr("settings.dictionaries.downloaded"));
+        if (kaiwaPrimaryButton(ui::label("settings.install_now")))
+        {
+            restartFailed = !restartKaiwaLens();
+        }
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("%s", ui::tr("settings.install_now.hint"));
+        if (restartFailed)
+        {
+            kaiwaStatusText(KaiwaStatus::Danger, ui::tr("setup.status.restart_failed"));
+        }
+        return;
+    }
+    if (corpus.hasResult && !corpus.success && !corpus.error.empty())
+    {
+        kaiwaStatusText(KaiwaStatus::Danger, ui::tr("settings.dictionaries.failed"));
+        if (jobButton(ui::label("setup.retry", "corpus_retry"), true, buildRunning))
+        {
+            startPublishedCorpusFetch();
+        }
+        drawDetails(corpus.error, "corpus_details");
+        return;
+    }
+
+    // At rest: what is here, and whether there is anything newer.
+    const CorpusOfferView offer = getCorpusOfferView();
+    const auto downloadRow = [&](bool primary, const std::string &size)
+    {
+        if (jobButton(ui::label("settings.download_dictionaries"), primary, buildRunning))
+        {
+            startPublishedCorpusFetch();
+        }
+        if (!size.empty())
+        {
+            ImGui::SameLine();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextDisabled("%s", size.c_str());
+        }
+    };
+    const std::string offerSize =
+        offer.downloadBytes > 0
+            ? ui::fill("settings.dictionaries.download_size",
+                       {{"size", ui::number(static_cast<long long>((offer.downloadBytes + 500000) / 1000000))}})
+            : std::string();
+    const std::string installed = versionDate(offer.installed);
+    if (firstRunSetupNeeded())
+    {
+        kaiwaStatusText(KaiwaStatus::Warning, ui::tr("settings.dictionaries.not_installed"));
+        downloadRow(true, ui::tr("setup.size"));
+    }
+    else if (offer.checked && offer.newer)
+    {
+        ImGui::TextWrapped(
+            "%s", installed.empty()
+                      ? ui::fill("settings.dictionaries.newer_only", {{"latest", versionDate(offer.published)}}).c_str()
+                      : ui::fill("settings.dictionaries.newer",
+                                 {{"installed", installed}, {"latest", versionDate(offer.published)}})
+                            .c_str());
+        downloadRow(true, offerSize);
+    }
+    else if (offer.checked)
+    {
+        kaiwaStatusText(KaiwaStatus::Success, ui::fill("settings.dictionaries.up_to_date", {{"installed", installed}}));
+    }
+    else
+    {
+        // Not asked yet, or kaiwalens.org did not answer: what is known,
+        // and the download for whoever wants it anyway.
+        ImGui::TextUnformatted(installed.empty()
+                                   ? ui::tr("settings.dictionaries.installed_unknown")
+                                   : ui::fill("settings.dictionaries.installed", {{"installed", installed}}).c_str());
+        downloadRow(false, offerSize);
+    }
+}
+
+/// The two large optional downloads (#335, #342): more accurate word
+/// splitting, and pitch accent marks. Each shows only while it is missing.
+void drawOptionalDownloads(bool otherJobRunning)
+{
+    const auto engineView = getTokenizerEngineView();
+    const auto accentView = getAccentDataView();
+    if (accentView.fetching)
+    {
+        ImGui::TextDisabled("%s", ui::tr("settings.accent.adding"));
+    }
+    else if (accentView.refetchable)
+    {
+        // One fetch, not two (#342): the forced re-import also retains the
+        // MeCab files, so while it is on the table the separate MeCab offer
+        // stays hidden. Two whole sentences, not one with a clause spliced
+        // in (F9).
+        ImGui::Spacing();
+        kaiwaHint(engineView.mecabFetchable ? ui::tr("settings.accent.missing_with_splitting")
+                                            : ui::tr("settings.accent.missing"));
+        if (jobButton(ui::label("settings.accent.add"), false, otherJobRunning))
+        {
+            startAccentDataRefetch();
+        }
+    }
+    else if (engineView.fetching)
+    {
+        ImGui::TextDisabled("%s", ui::tr("settings.splitting.downloading"));
+    }
+    else if (engineView.mecabFetchable)
+    {
+        ImGui::Spacing();
+        kaiwaHint(ui::tr("settings.splitting.available"));
+        if (jobButton(ui::label("settings.splitting.download"), false, otherJobRunning))
+        {
+            startMeCabDictionaryFetch();
+        }
+    }
+    if (!engineView.messageKey.empty())
+    {
+        ImGui::TextWrapped("%s", ui::tr(engineView.messageKey));
+    }
+    if (!accentView.messageKey.empty())
+    {
+        ImGui::TextWrapped("%s", ui::tr(accentView.messageKey));
+    }
+}
+
+/// Building the dictionaries here from their original sources: its own
+/// button and status, and which dictionaries go in.
+void drawSourceBuild(const DictionaryUpdateView &build, bool corpusRunning,
+                     std::vector<DictionaryDisplayEntry> &dictionaries)
+{
+    if (build.running)
+    {
+        if (!build.messageKey.empty())
+        {
+            ImGui::TextWrapped("%s", ui::tr(build.messageKey));
+        }
+        const float fraction = static_cast<float>((std::max)(0, (std::min)(build.progress, 100))) / 100.0f;
+        if (drawProgressRow(fraction, ui::key("settings.stop"), build.cancelRequested, "build_stop"))
+        {
+            requestDictionaryUpdateCancel();
+        }
+    }
+    else
+    {
+        if (jobButton(ui::label("settings.build_dictionaries"), false, corpusRunning))
+        {
+            startDictionaryUpdate();
+        }
+        if (build.hasResult)
+        {
+            // Three outcomes, not two (#318): a run that skipped
+            // dictionaries did not fail, and is not complete either.
+            if (!build.success)
+            {
+                kaiwaStatusText(KaiwaStatus::Danger, ui::tr("update.dict.result_failed"));
+                if (!build.failed.empty())
+                {
+                    kaiwaHint(ui::fill("update.dict.failed_list", {{"names", ui::list(build.failed)}}));
+                }
+            }
+            else if (build.complete)
+            {
+                kaiwaStatusText(KaiwaStatus::Success, ui::tr("update.dict.result_complete"));
+            }
+            else
+            {
+                kaiwaStatusText(KaiwaStatus::Warning, ui::tr("update.dict.result_skipped"));
+                if (!build.disabled.empty())
+                {
+                    kaiwaHint(ui::fill("update.dict.skipped_list", {{"names", ui::list(build.disabled)}}));
+                }
+            }
+        }
+    }
+
+    if (ImGui::BeginTable("DictionariesTable", 3,
+                          ImGuiTableFlags_BordersOuter | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit))
+    {
+        // No fixed widths: the headers size the columns, in whatever
+        // language they are in (spec 024, FR-009).
+        ImGui::TableSetupColumn(ui::tr("settings.dictionaries.name"));
+        ImGui::TableSetupColumn(ui::tr("settings.dictionaries.include"));
+        ImGui::TableSetupColumn(ui::tr("settings.dictionaries.last_built"));
+        ImGui::TableHeadersRow();
+        for (auto &entry : dictionaries)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(dictionaryLabel(entry.name).c_str());
+            ImGui::TableSetColumnIndex(1);
+            ImGui::PushID(entry.name.c_str());
+            ImGui::BeginDisabled(build.running);
+            if (ImGui::Checkbox("##include", &entry.enabled))
+            {
+                Settings::setDictionaryEnabled(entry.name, entry.enabled);
+            }
+            ImGui::EndDisabled();
+            ImGui::PopID();
+            ImGui::TableSetColumnIndex(2);
+            ImGui::TextUnformatted(formatTimestamp(entry.lastUpdate).c_str());
+        }
+        ImGui::EndTable();
+    }
+    if (dictionaries.empty())
+    {
+        ImGui::TextUnformatted(ui::tr("settings.dictionaries.none"));
+    }
+}
+
+void drawDictionaries(std::vector<DictionaryDisplayEntry> &dictionaries)
+{
+    kaiwaSectionHeader(ui::tr("settings.dictionaries"), kBody);
+    const PublishedCorpusView corpus = getPublishedCorpusView();
+    const DictionaryUpdateView build = getDictionaryUpdateView();
+    drawCorpusBlock(corpus, build.running);
+    drawOptionalDownloads(corpus.running || build.running);
+
+    if (ImGui::TreeNodeEx(ui::label("settings.advanced", "dict_advanced")))
+    {
+        // Which engine splits the words: the first thing a report about a
+        // wrong split needs (#317/#335).
+        ImGui::TextUnformatted(
+            ui::fill("settings.engine", {{"engine", ui::term("settings.engine.", getTokenizerEngineView().engine)}})
+                .c_str());
+
+        // Where the dictionaries come from. A checkbox rather than a YAML
+        // edit: the case for the source build is one a learner discovers at
+        // a bad moment - the published set is behind the entry they are
+        // looking at, or the host is down.
+        auto &settings = Settings::SettingsManager::get();
+        bool fromSource = corpusBuildFromSourceEnabled();
+        if (ImGui::Checkbox(ui::label("settings.build_from_source"), &fromSource))
+        {
+            settings.setBool("corpus.build_from_source", fromSource);
+            settings.save();
+        }
+        kaiwaHint(ui::tr("settings.build_from_source.hint"));
+        if (fromSource || build.running || build.hasResult)
+        {
+            drawSourceBuild(build, corpus.running, dictionaries);
+        }
+        ImGui::TreePop();
+    }
+}
+
+/// Where your files are (spec 027 FR-014, T017). Nothing the program writes
+/// is beside it any more, so the learner is told where it went: to back it
+/// up, to attach a log to a report, or to find a crash dump.
+void drawFolders()
+{
+    if (!ImGui::CollapsingHeader(ui::label("settings.folders")))
+    {
+        return;
+    }
+    using Kaiwa::Platform::LocationRole;
+    namespace Locations = Kaiwa::Platform::Locations;
+    const std::string logs = Locations::get(LocationRole::State).string();
+    // Shown as a path reads, not as the system joined it:
+    // "C:\...\KaiwaLens\./db/corpus.db3" looked like a mistake.
+    static const std::string dictionaryFile =
+        std::filesystem::path(Settings::getMainDatabasePath()).lexically_normal().make_preferred().string();
+    if (ImGui::BeginTable("##folders", 2, ImGuiTableFlags_SizingFixedFit))
+    {
+        kaiwaLabelValue(ui::tr("settings.folders.settings"), Locations::get(LocationRole::Config).string());
+        kaiwaLabelValue(ui::tr("settings.folders.data"), Locations::get(LocationRole::Data).string());
+        kaiwaLabelValue(ui::tr("settings.folders.dictionary_file"), dictionaryFile);
+        kaiwaLabelValue(ui::tr("settings.folders.logs"), logs);
+        kaiwaLabelValue(ui::tr("settings.folders.crash_dumps"), Locations::get(LocationRole::CrashDumps).string());
+        // On the Mac that folder is the system's (spec 028 T037): macOS
+        // writes crash reports, KaiwaLens writes none.
+        if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::MacOS)
+        {
+            ImGui::SetItemTooltip("%s", ui::tr("settings.folders.crash_dumps_macos_tip"));
+        }
+        ImGui::EndTable();
+    }
+    if (kaiwaSecondaryButton(ui::label("settings.folders.open_logs")))
+    {
+        (void)Kaiwa::Platform::Process::openFolder(logs); // a failure is logged
+    }
+}
+
+void drawHotkeys()
+{
+    if (!ImGui::CollapsingHeader(ui::label("settings.hotkeys")))
+    {
+        return;
+    }
+    // A table, not "%-14s" padding: that only lined up in a fixed-width
+    // font, in English (spec 024, research R17 F14).
+    if (ImGui::BeginTable("##hotkeys", 2, ImGuiTableFlags_SizingFixedFit))
+    {
+        for (const auto &[combo, description] : activeHotkeys())
+        {
+            kaiwaLabelValue(combo.c_str(), ui::tr(description));
+        }
+        ImGui::EndTable();
+    }
+    kaiwaHint(ui::tr("settings.hotkeys.rebind"));
+}
+
+/// Both screens are shown once and then never again by design, which makes
+/// them impossible to reread and impossible to check. This is the way back.
+void drawGettingStarted()
+{
+    if (!ImGui::CollapsingHeader(ui::label("settings.getting_started")))
+    {
+        return;
+    }
+    // The tour takes this window; Settings is left (spec 031 TD-1).
+    if (kaiwaSecondaryButton(ui::label("settings.show_tour")))
+    {
+        Tour::Window::startWhereLeft();
+    }
+    ImGui::SameLine();
+    if (kaiwaSecondaryButton(ui::label("settings.whats_new")))
+    {
+        KaiwaUI::Welcome::showWhatsNew();
+        kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
+    }
+    // Each chapter of the tour, where the learner is in it, and the way
+    // into it (spec 031 FR-016).
+    if (ImGui::BeginTable("##tour_chapters", 3, ImGuiTableFlags_SizingFixedFit))
+    {
+        for (const Tour::Chapter &chapter : Tour::pretendScript())
+        {
+            const char *key = Tour::chapterKey(chapter.id);
+            const Tour::ChapterState state = Tour::stateFromString(
+                Settings::SettingsManager::get().getString(std::string("tour.") + key, "not_started"));
+            ImGui::PushID(key);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(ui::tr(chapter.title.c_str()));
+            ImGui::TableNextColumn();
+            switch (state.status)
+            {
+            case Tour::ChapterStatus::NotStarted:
+                ImGui::TextDisabled("%s", ui::tr("settings.tour.not_started"));
+                break;
+            case Tour::ChapterStatus::InProgress:
+                ImGui::TextDisabled("%s",
+                                    ui::fill("settings.tour.in_progress",
+                                             {{"index", ui::number(static_cast<long long>(state.step) + 1)},
+                                              {"count", ui::number(static_cast<long long>(chapter.steps.size()))}})
+                                        .c_str());
+                break;
+            case Tour::ChapterStatus::Done:
+                ImGui::TextDisabled("%s", ui::tr("settings.tour.done"));
+                break;
+            case Tour::ChapterStatus::Skipped:
+                ImGui::TextDisabled("%s", ui::tr("settings.tour.skipped"));
+                break;
+            }
+            ImGui::TableNextColumn();
+            if (ImGui::SmallButton(ui::label("settings.tour.open")))
+            {
+                Tour::Window::start(chapter.id);
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+}
+
+/// Licences & acknowledgements (#292). The dictionary data is CC BY-SA /
+/// CC BY; EDRDG asks that applications using JMdict and KANJIDIC
+/// acknowledge them visibly. This section is that acknowledgement - it is
+/// not optional decoration.
+void drawLicences()
+{
+    if (!ImGui::CollapsingHeader(ui::label("settings.licences")))
+    {
+        return;
+    }
+    ImGui::TextWrapped("%s", ui::tr("settings.licences.intro"));
+    ImGui::Spacing();
+
+    /// name and licence are phrase keys; the address is an address.
+    struct DataSource
+    {
+        const char *name;
+        const char *licence;
+        const char *url;
+    };
+    static const DataSource kSources[] = {
+        {ui::key("setup.source.jmdict"), ui::key("setup.licence.jmdict"), "https://www.edrdg.org/"},
+        {ui::key("setup.source.kanjidic"), ui::key("setup.licence.kanjidic"), "https://www.edrdg.org/"},
+        // BSD-3-Clause arm, not the copyleft ones: KaiwaLens reads the
+        // published data and links no UniDic code (#292).
+        {ui::key("setup.source.unidic"), ui::key("setup.licence.unidic"), "https://clrd.ninjal.ac.jp/unidic/"},
+        {ui::key("setup.source.tatoeba"), ui::key("setup.licence.tatoeba"), "https://tatoeba.org/"},
+        {ui::key("setup.source.kanjivg"), ui::key("setup.licence.kanjivg"), "https://kanjivg.tagaini.net/"},
+        {ui::key("setup.source.wordnet"), ui::key("setup.licence.wordnet"), "https://bond-lab.github.io/wnja/"},
+        {ui::key("settings.source.models"), ui::key("settings.licence.models"),
+         "https://github.com/PaddlePaddle/PaddleOCR"},
+        {ui::key("settings.source.font"), ui::key("settings.licence.font"), "https://fonts.google.com/noto"},
+    };
+    for (const auto &source : kSources)
+    {
+        ImGui::Bullet();
+        ImGui::SameLine();
+        ImGui::TextUnformatted(ui::tr(source.name));
+        ImGui::Indent();
+        ImGui::TextDisabled("%s", ui::tr(source.licence));
+        ImGui::TextDisabled("%s", source.url);
+        ImGui::Unindent();
+    }
+    ImGui::Spacing();
+    ImGui::TextWrapped("%s", ui::tr("settings.licences.libraries"));
+}
+} // namespace
+
 void drawKaiwa_settingsWindow()
 {
     RECORD_CALL();
     static bool initialized = false;
     static std::vector<DictionaryDisplayEntry> cachedDictionaries;
-    // The status line as a phrase key and the one value it may carry, put
-    // together when drawn, so it follows a change of language (spec 024).
-    static std::string statusKey;
-    static std::string statusValue;
     static bool lastUpdateResultApplied = false;
 
     auto refreshDictionaries = []()
@@ -164,13 +1006,9 @@ void drawKaiwa_settingsWindow()
         refreshed.reserve(dictionaryNames.size());
         for (const auto &name : dictionaryNames)
         {
-            DictionaryDisplayEntry entry;
-            entry.name = name;
-            entry.enabled = Settings::isDictionaryEnabled(name);
-            auto urls = Settings::getDictionaryUrls(name);
-            entry.sourceCount = urls.size();
-            entry.lastUpdate = Settings::getDictionaryLastUpdate(name);
-            refreshed.emplace_back(std::move(entry));
+            refreshed.push_back(DictionaryDisplayEntry{.name = name,
+                                                       .enabled = Settings::isDictionaryEnabled(name),
+                                                       .lastUpdate = Settings::getDictionaryLastUpdate(name)});
         }
         cachedDictionaries = std::move(refreshed);
     };
@@ -178,11 +1016,14 @@ void drawKaiwa_settingsWindow()
     if (!initialized)
     {
         refreshDictionaries();
-        statusKey = ui::key("settings.status.ready");
+        // Asked at start-up already; this covers a Settings opened before
+        // that check ran (it runs once either way).
+        startCorpusOfferCheck();
         initialized = true;
     }
 
-    DictionaryUpdateView updateView = getDictionaryUpdateView();
+    // A finished source build changes the "Last built" column.
+    const DictionaryUpdateView updateView = getDictionaryUpdateView();
     if (!updateView.hasResult)
     {
         lastUpdateResultApplied = false;
@@ -190,7 +1031,6 @@ void drawKaiwa_settingsWindow()
     else if (!lastUpdateResultApplied && !updateView.running)
     {
         refreshDictionaries();
-        statusKey = updateView.messageKey;
         lastUpdateResultApplied = true;
     }
 
@@ -238,7 +1078,9 @@ void drawKaiwa_settingsWindow()
     if (ImGui::BeginChild("SettingsContent", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None,
                           ImGuiWindowFlags_None))
     {
+        ImGui::SetWindowFontScale(kBody * 1.5f);
         ImGui::TextUnformatted(ui::tr("settings.heading"));
+        ImGui::SetWindowFontScale(kBody);
         // The version, where a screenshot of Settings catches it: a bug
         // report then carries it without the reporter being asked to hover
         // over the tray (spec 017 T023).
@@ -246,687 +1088,26 @@ void drawKaiwa_settingsWindow()
             const std::string version = ui::fill("settings.version", {{"version", KAIWA_VERSION}});
             const float right = ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(version.c_str()).x;
             ImGui::SameLine(std::max(ImGui::GetCursorPosX(), right));
+            ImGui::AlignTextToFramePadding();
             ImGui::TextDisabled("%s", version.c_str());
         }
-        ImGui::Separator();
 
-        // Headed the way this window heads its other sections (Dictionaries,
-        // OCR Engine) rather than with the new painter: a settings screen with
-        // two competing heading styles reads worse than one with a plain one.
-        ImGui::Spacing();
-        ImGui::TextUnformatted(ui::tr("settings.appearance"));
-        {
-            ImGui::SetWindowFontScale(0.5f);
-            // Applied on the spot rather than on restart: a theme you cannot
-            // see until next launch is a theme nobody picks correctly first
-            // time. applyKaiwaTheme only rewrites ImGuiStyle, which is safe
-            // between frames.
-            int current = (kaiwaThemeMode() == KaiwaThemeMode::Dark) ? 1 : 0;
-            ImGui::TextUnformatted(ui::tr("settings.theme"));
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(180.0f);
-            const char *themes[] = {ui::tr("settings.theme.light"), ui::tr("settings.theme.dark")};
-            if (ImGui::Combo("##kaiwa_theme", &current, themes, 2))
-            {
-                setKaiwaTheme(current == 1 ? KaiwaThemeMode::Dark : KaiwaThemeMode::Light);
-            }
-
-            ImGui::TextUnformatted(ui::tr("settings.language"));
-            ImGui::SameLine();
-            drawLanguageList();
-            if (ui::currentCode() != "en")
-            {
-                kaiwaHint(ui::tr("settings.language.content_note"));
-            }
-            ImGui::SetWindowFontScale(1.0f);
-        }
-
-        // The reading strip's colours (spec 022, FR-004): after how many
-        // different days a word counts as learning, and as known. Known
-        // always needs more days than learning; each is saved on change,
-        // and Watch uses them from the next line it builds.
-        ImGui::Spacing();
-        ImGui::TextUnformatted(ui::tr("settings.strip"));
-        {
-            ImGui::SetWindowFontScale(0.5f);
-            auto &settings = Settings::SettingsManager::get();
-            int learningDays = settings.getInt("strip.familiarity.learning_days", 2);
-            int knownDays = settings.getInt("strip.familiarity.known_days", 5);
-            // The switch the 0.40.32 notes sent learners here for (spec 023
-            // FR-025, #388). Watch re-reads it on its capture tick, so it
-            // takes effect without leaving Watch.
-            bool stripOn = settings.getBool("strip.enabled", true);
-            if (ImGui::Checkbox(ui::label("settings.strip.enabled"), &stripOn))
-            {
-                settings.setBool("strip.enabled", stripOn);
-                settings.save();
-            }
-            kaiwaHint(ui::tr("settings.strip.hint"));
-            ImGui::SetNextItemWidth(160.0f);
-            if (ImGui::InputInt(ui::label("settings.strip.learning_days"), &learningDays))
-            {
-                learningDays = std::clamp(learningDays, 1, 364);
-                settings.setInt("strip.familiarity.learning_days", learningDays);
-                if (knownDays <= learningDays)
-                {
-                    settings.setInt("strip.familiarity.known_days", learningDays + 1);
-                }
-                settings.save();
-            }
-            ImGui::SetNextItemWidth(160.0f);
-            if (ImGui::InputInt(ui::label("settings.strip.known_days"), &knownDays))
-            {
-                knownDays = std::clamp(knownDays, 2, 365);
-                settings.setInt("strip.familiarity.known_days", knownDays);
-                if (learningDays >= knownDays)
-                {
-                    settings.setInt("strip.familiarity.learning_days", knownDays - 1);
-                }
-                settings.save();
-            }
-            // An external translator, off unless an address is set: with
-            // none, no line is sent anywhere (FR-009).
-            kaiwaHint(ui::tr("settings.strip.translator.hint"));
-            drawTextSetting(ui::key("settings.strip.translator_endpoint"), "strip.translator.endpoint", "", true);
-            drawTextSetting(ui::key("settings.strip.translator_name"), "strip.translator.name", "", true);
-            ImGui::SetWindowFontScale(1.0f);
-        }
-
-        // Where the card's Save puts a word (spec 022, US3): an Anki deck,
-        // made if missing, and a note type that must exist. Saved when the
-        // field loses focus, not per keystroke: a half-typed deck name is
-        // not a setting.
-        ImGui::Spacing();
-        ImGui::TextUnformatted(ui::tr("settings.flashcards"));
-        {
-            ImGui::SetWindowFontScale(0.5f);
-            kaiwaHint(ui::tr("settings.flashcards.hint"));
-            drawTextSetting(ui::key("settings.flashcards.deck"), "anki.save.deck", "KaiwaLens", false);
-            drawTextSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", "Basic", false);
-            ImGui::SetWindowFontScale(1.0f);
-        }
-
-        // Resolved once rather than per frame. getMainDatabasePath memoises
-        // now, but a display string has no business asking the settings
-        // singleton anything sixty times a second.
-        static std::string cachedDbPath;
-        if (cachedDbPath.empty())
-        {
-            cachedDbPath = Settings::getMainDatabasePath();
-        }
-        // A table, not "Label: %s": the pairs line up in any language and
-        // the translator owns the label (spec 024, research R17 F2).
-        if (ImGui::BeginTable("##paths", 2, ImGuiTableFlags_SizingFixedFit))
-        {
-            kaiwaLabelValue(ui::tr("settings.database_path"), cachedDbPath);
-            kaiwaLabelValue(ui::tr("settings.romanization"), Settings::getRomanizationMode());
-            ImGui::EndTable();
-        }
+        drawAppearance();
+        drawWordCard();
+        drawReadingStrip();
+        drawAnki();
+        drawTextRecognition();
+        drawDictionaries(cachedDictionaries);
 
         ImGui::Spacing();
-        const PublishedCorpusView corpusView = getPublishedCorpusView();
-        const bool anyJobRunning = updateView.running || corpusView.running;
-        ImGui::SetWindowFontScale(0.5f);
-        if (ImGui::Button(ui::label("settings.reload")))
-        {
-            // A pooled card was built under the old settings - which senses
-            // to hide, for one - and would keep showing them.
-            SnippetProcessor::get().clearPool();
-            refreshDictionaries();
-            statusKey = ui::key("settings.status.reloaded");
-        }
-        ImGui::SameLine();
-        if (anyJobRunning)
-        {
-            ImGui::BeginDisabled();
-        }
-        // The ordinary way to get, or refresh, the dictionaries: one
-        // published file. What "Update dictionaries" used to mean is now
-        // the button beside it, and only when it has been asked for.
-        if (ImGui::Button(ui::label("settings.download_dictionaries")))
-        {
-            statusKey = startPublishedCorpusFetch() ? ui::key("settings.status.downloading")
-                                                    : ui::key("settings.status.job_running");
-        }
-        if (corpusBuildFromSourceEnabled())
-        {
-            ImGui::SameLine();
-            if (ImGui::Button(ui::label("settings.update_dictionaries")))
-            {
-                bool launched = startDictionaryUpdate();
-                statusKey = ui::key("settings.status.updating");
-                if (launched)
-                {
-                    lastUpdateResultApplied = false;
-                }
-            }
-        }
-        if (anyJobRunning)
-        {
-            ImGui::EndDisabled();
-        }
-        ImGui::SetWindowFontScale(1.0f);
-
-        // Where the corpus comes from. A checkbox rather than a YAML edit
-        // because the case for the source build is one a user discovers at
-        // a bad moment - the published corpus is a week behind the JMdict
-        // entry they are looking at, or the host is down - and "edit this
-        // file by hand" is not an answer at that moment.
-        {
-            auto &settings = Settings::SettingsManager::get();
-            bool fromSource = corpusBuildFromSourceEnabled();
-            if (ImGui::Checkbox(ui::label("settings.build_from_source"), &fromSource))
-            {
-                settings.setBool("corpus.build_from_source", fromSource);
-                settings.save();
-                statusKey = fromSource ? ui::key("settings.status.source_build_on")
-                                       : ui::key("settings.status.source_build_off");
-            }
-            kaiwaHint(ui::tr("settings.build_from_source.hint"));
-        }
-
-        // The download reports here, the same way the source build reports
-        // through drawDictionaryUpdateContent below.
-        if (corpusView.running || corpusView.hasResult)
-        {
-            ImGui::Spacing();
-            if (corpusView.running)
-            {
-                if (corpusView.percent >= 0)
-                {
-                    ImGui::ProgressBar(static_cast<float>(corpusView.percent) / 100.0f, ImVec2(-FLT_MIN, 0));
-                }
-                // The stage is a token the download reports; its sentence is
-                // the one the setup screen shows (research R17 F11).
-                const std::string stageKey = ui::keyFor("update.corpus.", corpusView.stage);
-                ImGui::TextUnformatted(!corpusView.stage.empty() && ui::has(stageKey) ? ui::tr(stageKey)
-                                                                                      : ui::tr("setup.stage.default"));
-                ImGui::SetWindowFontScale(0.5f);
-                if (corpusView.cancelRequested)
-                {
-                    ImGui::TextDisabled("%s", ui::tr("settings.cancelling"));
-                }
-                else if (ImGui::Button(ui::label("settings.cancel_download")))
-                {
-                    requestPublishedCorpusCancel();
-                }
-                ImGui::SetWindowFontScale(1.0f);
-            }
-            else if (corpusView.success && corpusView.restartNeeded)
-            {
-                // Not "installed": it is staged, and goes in at the next
-                // start. Saying it is in use from the next lookup would be
-                // exactly the kind of claim this download used to make.
-                ImGui::TextWrapped("%s", ui::tr("settings.downloaded"));
-                ImGui::SetWindowFontScale(0.5f);
-                if (ImGui::Button(ui::label("settings.restart_now")) && !restartKaiwaLens())
-                {
-                    statusKey = ui::key("settings.status.restart_failed");
-                }
-                ImGui::SetWindowFontScale(1.0f);
-            }
-            else if (corpusView.success)
-            {
-                ImGui::TextUnformatted(ui::tr("settings.installed"));
-            }
-            else if (!corpusView.error.empty())
-            {
-                ImGui::TextWrapped("%s", ui::fill("settings.download_failed", {{"detail", corpusView.error}}).c_str());
-            }
-        }
+        ImGui::Spacing();
+        drawGettingStarted();
+        drawHotkeys();
+        drawFolders();
+        drawLicences();
 
         ImGui::Spacing();
-        if (updateView.running && !updateView.messageKey.empty())
-        {
-            ImGui::TextWrapped("%s", ui::tr(updateView.messageKey));
-        }
-        else if (!statusKey.empty())
-        {
-            ImGui::TextWrapped("%s", ui::fill(statusKey, {{"name", statusValue}}).c_str());
-        }
-
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-        drawDictionaryUpdateContent(false);
-
-        // Segmentation engine (#317/#335). Shown always, not only when
-        // something is wrong: which engine produced a segmentation is the
-        // first thing a bug report needs, and it was previously invisible.
-        {
-            const auto engineView = getTokenizerEngineView();
-            const auto accentView = getAccentDataView();
-            ImGui::Spacing();
-            // The engine is reported as a token ("maxmatch", "mecab"); the
-            // learner reads what it means for them (constitution IV).
-            ImGui::TextUnformatted(
-                ui::fill("settings.engine", {{"engine", ui::term("settings.engine.", engineView.engine)}}).c_str());
-
-            if (accentView.refetchable)
-            {
-                // One fetch, not two (#342): the forced re-import also
-                // retains the MeCab files, so while it is on the table the
-                // separate MeCab offer stays hidden.
-                // Two whole sentences, not one with a clause spliced in (F9).
-                ImGui::TextWrapped("%s", engineView.mecabFetchable ? ui::tr("settings.accent.missing_with_splitting")
-                                                                   : ui::tr("settings.accent.missing"));
-                ImGui::SetWindowFontScale(0.5f);
-                if (ImGui::Button(ui::label("settings.accent.add")))
-                {
-                    startAccentDataRefetch();
-                }
-                ImGui::SetWindowFontScale(1.0f);
-            }
-            else if (engineView.mecabFetchable)
-            {
-                ImGui::TextWrapped("%s", ui::tr("settings.splitting.available"));
-                ImGui::SetWindowFontScale(0.5f);
-                if (ImGui::Button(ui::label("settings.splitting.download")))
-                {
-                    startMeCabDictionaryFetch();
-                }
-                ImGui::SetWindowFontScale(1.0f);
-            }
-            if (engineView.fetching)
-            {
-                ImGui::TextDisabled("%s", ui::tr("settings.splitting.downloading"));
-            }
-            if (accentView.fetching)
-            {
-                ImGui::TextDisabled("%s", ui::tr("settings.accent.adding"));
-            }
-            if (!engineView.messageKey.empty())
-            {
-                ImGui::TextWrapped("%s", ui::tr(engineView.messageKey));
-            }
-            if (!accentView.messageKey.empty())
-            {
-                ImGui::TextWrapped("%s", ui::tr(accentView.messageKey));
-            }
-        }
-
-        ImGui::Spacing();
-        ImGui::TextUnformatted(ui::tr("settings.dictionaries"));
-        if (ImGui::BeginTable("DictionariesTable", 4,
-                              ImGuiTableFlags_BordersOuter | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable))
-        {
-            // No fixed widths: the headers size the columns, in whatever
-            // language they are in (spec 024, FR-009).
-            ImGui::TableSetupColumn(ui::tr("settings.dictionaries.name"));
-            ImGui::TableSetupColumn(ui::tr("settings.dictionaries.enabled"), ImGuiTableColumnFlags_WidthFixed);
-            ImGui::TableSetupColumn(ui::tr("settings.dictionaries.sources"), ImGuiTableColumnFlags_WidthFixed);
-            ImGui::TableSetupColumn(ui::tr("settings.dictionaries.last_update"));
-            ImGui::TableHeadersRow();
-
-            for (auto &entry : cachedDictionaries)
-            {
-                ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0);
-                ImGui::TextUnformatted(entry.name.c_str());
-                ImGui::TableSetColumnIndex(1);
-                ImGui::PushID(entry.name.c_str());
-                if (updateView.running)
-                {
-                    ImGui::BeginDisabled();
-                }
-                bool changed = ImGui::Checkbox("##Enabled", &entry.enabled);
-                if (updateView.running)
-                {
-                    ImGui::EndDisabled();
-                }
-                if (changed)
-                {
-                    Settings::setDictionaryEnabled(entry.name, entry.enabled);
-                    statusKey = entry.enabled ? ui::key("settings.status.dictionary_on")
-                                              : ui::key("settings.status.dictionary_off");
-                    statusValue = entry.name;
-                }
-                ImGui::PopID();
-                ImGui::TableSetColumnIndex(2);
-                ImGui::TextUnformatted(ui::number(static_cast<long long>(entry.sourceCount)).c_str());
-                ImGui::TableSetColumnIndex(3);
-                std::string formattedTime = formatTimestamp(entry.lastUpdate);
-                ImGui::TextUnformatted(formattedTime.c_str());
-            }
-
-            ImGui::EndTable();
-        }
-        else if (cachedDictionaries.empty())
-        {
-            ImGui::TextUnformatted(ui::tr("settings.dictionaries.none"));
-        }
-
-        // ── OCR Engine Section ───────────────────────────────────────────
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-        ImGui::TextUnformatted(ui::tr("settings.recognition"));
-
-#ifdef KAIWA_HAS_PADDLEOCR
-        {
-            auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
-            std::string engineName = ocrMgr.engineName();
-            bool ready = ocrMgr.isReady();
-            if (ImGui::BeginTable("##recognition", 2, ImGuiTableFlags_SizingFixedFit))
-            {
-                kaiwaLabelValue(ui::tr("settings.recognition.engine"), engineName);
-                kaiwaLabelValue(ui::tr("settings.recognition.status"),
-                                ready ? ui::tr("settings.recognition.ready")
-                                      : ui::tr("settings.recognition.unavailable"));
-                ImGui::EndTable();
-            }
-
-            auto &sm = Settings::SettingsManager::get();
-
-            // The page's own furigana, read as lines of their own. Hidden by
-            // default; the owner asked for it to stay switchable for now.
-            bool hideFurigana = sm.getBool("ocr.hide_printed_furigana", true);
-            if (ImGui::Checkbox(ui::label("settings.recognition.hide_furigana"), &hideFurigana))
-            {
-                sm.setBool("ocr.hide_printed_furigana", hideFurigana);
-                sm.save();
-            }
-            kaiwaHint(ui::tr("settings.recognition.hide_furigana.hint"));
-
-            // ── Tuneable OCR parameters ──────────────────────────────────
-            ImGui::Spacing();
-            ImGui::TextUnformatted(ui::tr("settings.recognition.tuning"));
-
-            // Detection threshold  (default 0.3)
-            static float detThresh = ocrMgr.detThreshold();
-            if (ImGui::SliderFloat(ui::label("settings.recognition.det_threshold"), &detThresh, 0.05f, 0.95f, "%.2f"))
-            {
-                ocrMgr.setDetThreshold(detThresh);
-                sm.setFloat("ocr.det_threshold", detThresh);
-            }
-            if (ImGui::IsItemHovered())
-            {
-                ImGui::SetTooltip("%s", ui::tr("settings.recognition.det_threshold.tip"));
-            }
-
-            // Recognition threshold (default 0.3)
-            static float recThresh = ocrMgr.recThreshold();
-            if (ImGui::SliderFloat(ui::label("settings.recognition.rec_threshold"), &recThresh, 0.05f, 0.95f, "%.2f"))
-            {
-                ocrMgr.setRecThreshold(recThresh);
-                sm.setFloat("ocr.rec_threshold", recThresh);
-            }
-            if (ImGui::IsItemHovered())
-            {
-                ImGui::SetTooltip("%s", ui::tr("settings.recognition.rec_threshold.tip"));
-            }
-
-            // Max detection side length (default 960)
-            static int maxSide = ocrMgr.maxSide();
-            if (ImGui::SliderInt(ui::label("settings.recognition.max_side"), &maxSide, 320, 1920))
-            {
-                ocrMgr.setMaxSide(maxSide);
-                sm.setInt("ocr.paddleocr.max_side", maxSide);
-            }
-            if (ImGui::IsItemHovered())
-            {
-                ImGui::SetTooltip("%s", ui::tr("settings.recognition.max_side.tip"));
-            }
-
-            // Inference timeout
-            static int timeoutMs = ocrMgr.timeoutMs();
-            if (ImGui::SliderInt(ui::label("settings.recognition.timeout"), &timeoutMs, 1000, 15000))
-            {
-                ocrMgr.setTimeoutMs(timeoutMs);
-                sm.setInt("ocr.timeout_ms", timeoutMs); // persist like the neighbours (#284)
-            }
-            if (ImGui::IsItemHovered())
-            {
-                ImGui::SetTooltip("%s", ui::tr("settings.recognition.timeout.tip"));
-            }
-
-            // Model paths (read-only)
-            ImGui::Spacing();
-            ImGui::TextUnformatted(ui::tr("settings.recognition.models"));
-            std::string detPath = sm.getString("ocr.paddleocr.det_model", "models/ppocr/det.onnx");
-            std::string recPath = sm.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx");
-            std::string dictPath = sm.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt");
-
-            if (ImGui::BeginTable("##models", 2, ImGuiTableFlags_SizingFixedFit))
-            {
-                kaiwaLabelValue(ui::tr("settings.recognition.det_model"), detPath);
-                kaiwaLabelValue(ui::tr("settings.recognition.rec_model"), recPath);
-                kaiwaLabelValue(ui::tr("settings.recognition.char_list"), dictPath);
-                ImGui::EndTable();
-            }
-
-            // ── Runtime model updates (issue #281) ─────────────────────────
-            ImGui::Spacing();
-            const std::string modelsDir = Settings::getModelsDir() + "/ppocr";
-            std::string installedVersion = Update::installedModelVersion(modelsDir);
-            if (installedVersion.empty())
-            {
-                // Nothing downloaded: the bundle the program shipped with,
-                // which an installed copy keeps apart from its downloads.
-                installedVersion = Update::installedModelVersion(Settings::getResourcesDir() + "/models/ppocr");
-            }
-            ImGui::TextUnformatted(
-                ui::fill("settings.recognition.bundle",
-                         {{"version", installedVersion.empty() ? std::string(ui::tr("settings.recognition.unversioned"))
-                                                               : installedVersion}})
-                    .c_str());
-
-            static std::atomic<bool> modelUpdateRunning{false};
-            static std::mutex modelUpdateMutex;
-            static std::string modelUpdateStatus;
-
-            // Models are welded to the build (#281). Offering a remote check when
-            // no manifest is published would invite the user to wait on a request
-            // that cannot succeed, so the button appears only if a URL is set.
-            const std::string manifestUrl = sm.getString("ocr.models.manifest_url", "");
-
-            if (manifestUrl.empty())
-            {
-                kaiwaHint(ui::tr("settings.recognition.models_fixed"));
-            }
-            else if (modelUpdateRunning.load(std::memory_order_acquire))
-            {
-                ImGui::TextUnformatted(ui::tr("settings.recognition.checking_models"));
-            }
-            else if (ImGui::Button(ui::label("settings.recognition.check_models")))
-            {
-                modelUpdateRunning.store(true, std::memory_order_release);
-                std::thread(
-                    [manifestUrl, modelsDir]()
-                    {
-                        std::string message;
-                        auto status = Update::ModelUpdateStatus::DownloadFailed;
-                        try
-                        {
-                            status = Update::updateModels(manifestUrl, modelsDir, message);
-                        }
-                        catch (const std::exception &e)
-                        {
-                            message = ui::fill("settings.recognition.update_failed", {{"detail", e.what()}});
-                        }
-                        {
-                            std::lock_guard<std::mutex> lock(modelUpdateMutex);
-                            modelUpdateStatus = message;
-                        }
-                        if (status == Update::ModelUpdateStatus::Updated)
-                        {
-                            Kaiwa::OCR::OCRManager::get().requestEngineReload();
-                        }
-                        modelUpdateRunning.store(false, std::memory_order_release);
-                    })
-                    .detach();
-            }
-            {
-                std::lock_guard<std::mutex> lock(modelUpdateMutex);
-                if (!modelUpdateStatus.empty())
-                {
-                    ImGui::TextWrapped("%s", modelUpdateStatus.c_str());
-                }
-            }
-        }
-#else
-        ImGui::TextUnformatted(ui::tr("settings.recognition.not_built"));
-#endif
-
-        // ── Where your files are (spec 027 FR-014, T017) ────────────────
-        // Nothing the program writes is beside it any more, so the learner
-        // is told where it went: to back it up, to attach a log to a
-        // report, or to find a crash dump.
-        ImGui::Spacing();
-        if (ImGui::CollapsingHeader(ui::label("settings.folders")))
-        {
-            using Kaiwa::Platform::LocationRole;
-            namespace Locations = Kaiwa::Platform::Locations;
-            const std::string logs = Locations::get(LocationRole::State).string();
-            if (ImGui::BeginTable("##folders", 2, ImGuiTableFlags_SizingFixedFit))
-            {
-                kaiwaLabelValue(ui::tr("settings.folders.settings"), Locations::get(LocationRole::Config).string());
-                kaiwaLabelValue(ui::tr("settings.folders.data"), Locations::get(LocationRole::Data).string());
-                kaiwaLabelValue(ui::tr("settings.folders.logs"), logs);
-                kaiwaLabelValue(ui::tr("settings.folders.crash_dumps"),
-                                Locations::get(LocationRole::CrashDumps).string());
-                // On the Mac that folder is the system's (spec 028 T037):
-                // macOS writes crash reports, KaiwaLens writes none.
-                if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::MacOS)
-                {
-                    ImGui::SetItemTooltip("%s", ui::tr("settings.folders.crash_dumps_macos_tip"));
-                }
-                ImGui::EndTable();
-            }
-            if (ImGui::Button(ui::label("settings.folders.open_logs")))
-            {
-                (void)Kaiwa::Platform::Process::openFolder(logs); // a failure is logged
-            }
-        }
-
-        // ── Hotkeys (#283) ───────────────────────────────────────────────
-        ImGui::Spacing();
-        if (ImGui::CollapsingHeader(ui::label("settings.hotkeys")))
-        {
-            // A table, not "%-14s" padding: that only lined up in a
-            // fixed-width font, in English (spec 024, research R17 F14).
-            if (ImGui::BeginTable("##hotkeys", 2, ImGuiTableFlags_SizingFixedFit))
-            {
-                for (const auto &[combo, description] : activeHotkeys())
-                {
-                    kaiwaLabelValue(combo.c_str(), ui::tr(description));
-                }
-                ImGui::EndTable();
-            }
-            kaiwaHint(ui::tr("settings.hotkeys.rebind"));
-        }
-
-        // ── Getting started ──────────────────────────────────────────────
-        // Both screens are shown once and then never again by design, which
-        // makes them impossible to reread and impossible to check. This is
-        // the way back to them.
-        ImGui::Spacing();
-        if (ImGui::CollapsingHeader(ui::label("settings.getting_started")))
-        {
-            // The tour takes this window; Settings is left (spec 031 TD-1).
-            if (ImGui::Button(ui::label("settings.show_tour")))
-            {
-                Tour::Window::startWhereLeft();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button(ui::label("settings.whats_new")))
-            {
-                KaiwaUI::Welcome::showWhatsNew();
-                kaiwaCurrentMode.store(KaiwaMode::Welcome, std::memory_order_relaxed);
-            }
-            // Each chapter of the tour, where the learner is in it, and the
-            // way into it (spec 031 FR-016).
-            if (ImGui::BeginTable("##tour_chapters", 3, ImGuiTableFlags_SizingFixedFit))
-            {
-                for (const Tour::Chapter &chapter : Tour::pretendScript())
-                {
-                    const char *key = Tour::chapterKey(chapter.id);
-                    const Tour::ChapterState state = Tour::stateFromString(
-                        Settings::SettingsManager::get().getString(std::string("tour.") + key, "not_started"));
-                    ImGui::PushID(key);
-                    ImGui::TableNextRow();
-                    ImGui::TableNextColumn();
-                    ImGui::TextUnformatted(ui::tr(chapter.title.c_str()));
-                    ImGui::TableNextColumn();
-                    switch (state.status)
-                    {
-                    case Tour::ChapterStatus::NotStarted:
-                        ImGui::TextDisabled("%s", ui::tr("settings.tour.not_started"));
-                        break;
-                    case Tour::ChapterStatus::InProgress:
-                        ImGui::TextDisabled(
-                            "%s", ui::fill("settings.tour.in_progress",
-                                           {{"index", ui::number(static_cast<long long>(state.step) + 1)},
-                                            {"count", ui::number(static_cast<long long>(chapter.steps.size()))}})
-                                      .c_str());
-                        break;
-                    case Tour::ChapterStatus::Done:
-                        ImGui::TextDisabled("%s", ui::tr("settings.tour.done"));
-                        break;
-                    case Tour::ChapterStatus::Skipped:
-                        ImGui::TextDisabled("%s", ui::tr("settings.tour.skipped"));
-                        break;
-                    }
-                    ImGui::TableNextColumn();
-                    if (ImGui::SmallButton(ui::label("settings.tour.open")))
-                    {
-                        Tour::Window::start(chapter.id);
-                    }
-                    ImGui::PopID();
-                }
-                ImGui::EndTable();
-            }
-        }
-
-        // ── Licences & acknowledgements (#292) ───────────────────────────
-        // The dictionary data is CC BY-SA / CC BY; EDRDG asks that applications
-        // using JMdict and KANJIDIC acknowledge them visibly. This section is
-        // that acknowledgement — it is not optional decoration.
-        ImGui::Spacing();
-        if (ImGui::CollapsingHeader(ui::label("settings.licences")))
-        {
-            ImGui::TextWrapped("%s", ui::tr("settings.licences.intro"));
-            ImGui::Spacing();
-
-            /// name and licence are phrase keys; the address is an address.
-            struct DataSource
-            {
-                const char *name;
-                const char *licence;
-                const char *url;
-            };
-            static const DataSource kSources[] = {
-                {ui::key("setup.source.jmdict"), ui::key("setup.licence.jmdict"), "https://www.edrdg.org/"},
-                {ui::key("setup.source.kanjidic"), ui::key("setup.licence.kanjidic"), "https://www.edrdg.org/"},
-                // BSD-3-Clause arm, not the copyleft ones: KaiwaLens reads the
-                // published data and links no UniDic code (#292).
-                {ui::key("setup.source.unidic"), ui::key("setup.licence.unidic"), "https://clrd.ninjal.ac.jp/unidic/"},
-                {ui::key("setup.source.tatoeba"), ui::key("setup.licence.tatoeba"), "https://tatoeba.org/"},
-                {ui::key("setup.source.kanjivg"), ui::key("setup.licence.kanjivg"), "https://kanjivg.tagaini.net/"},
-                {ui::key("setup.source.wordnet"), ui::key("setup.licence.wordnet"), "https://bond-lab.github.io/wnja/"},
-                {ui::key("settings.source.models"), ui::key("settings.licence.models"),
-                 "https://github.com/PaddlePaddle/PaddleOCR"},
-                {ui::key("settings.source.font"), ui::key("settings.licence.font"), "https://fonts.google.com/noto"},
-            };
-
-            for (const auto &source : kSources)
-            {
-                ImGui::Bullet();
-                ImGui::SameLine();
-                ImGui::TextUnformatted(ui::tr(source.name));
-                ImGui::Indent();
-                ImGui::TextDisabled("%s", ui::tr(source.licence));
-                ImGui::TextDisabled("%s", source.url);
-                ImGui::Unindent();
-            }
-
-            ImGui::Spacing();
-            ImGui::TextWrapped("%s", ui::tr("settings.licences.libraries"));
-        }
-
-        ImGui::Spacing();
-        ImGui::SetWindowFontScale(0.5f);
-        if (ImGui::Button(ui::label("settings.close")))
+        if (kaiwaSecondaryButton(ui::label("settings.close")))
         {
             kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
             glfwSetWindowOpacity(overlayWindow, 0.0f);

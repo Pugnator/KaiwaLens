@@ -31,7 +31,6 @@ update.corpus.installing_retry = Installing the dictionaries… Waiting for a fi
 update.corpus.ready = Dictionaries downloaded.
 
 # == Dictionary update ==
-update.dict.ready = Ready to update.
 update.dict.preparing = Preparing the dictionary update…
 update.dict.success = Dictionaries updated.
 update.dict.skipped = Dictionaries updated. Some were skipped.

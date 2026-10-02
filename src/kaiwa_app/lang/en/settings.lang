@@ -7,6 +7,17 @@ settings.heading = Settings
 # Beside the heading, so a screenshot of Settings carries it. {version} is the running version, such as 0.70.43.
 settings.version = Version {version}
 settings.appearance = Appearance
+settings.card = Word card
+settings.advanced = Advanced
+settings.details = Details
+settings.another_job = Another download is running
+settings.stop = Stop
+settings.install_now = Install now
+settings.install_now.hint = Restarts KaiwaLens
+settings.build_dictionaries = Build dictionaries
+settings.strip.translator = Translator
+settings.recognition.restore_defaults = Restore defaults
+settings.folders.dictionary_file = Dictionary file
 settings.theme = Theme
 settings.theme.light = Light
 settings.theme.dark = Dark
@@ -36,32 +47,32 @@ settings.flashcards = Anki
 settings.flashcards.hint = “Save to Anki” adds words to this deck, as this note type, and creates the deck if it is missing.
 settings.flashcards.deck = Anki deck
 settings.flashcards.note_type = Note type
-settings.database_path = Dictionary file
 settings.romanization = Romanization
-settings.reload = Reload settings
+settings.dictionaries.name.jmdict = Words (JMdict)
+settings.dictionaries.name.kanjidict = Kanji (KANJIDIC2)
+settings.dictionaries.name.tatoeba = Example sentences (Tatoeba)
+settings.dictionaries.name.tatoeba_audio = Recorded sentences (Tatoeba)
+settings.dictionaries.name.kanji_vg = Stroke order (KanjiVG)
+settings.dictionaries.name.unidic = Word splitting and pitch accent
+settings.dictionaries.name.wordnet_syn = Synonyms (Japanese WordNet)
+settings.dictionaries.name.jlpt = JLPT levels
+settings.dictionaries.name.conjugations = Conjugation tables
+settings.romanization.off = Off
+settings.romanization.hepburn = Hepburn (taberu)
+settings.romanization.polivanov = Polivanov (табэру)
+settings.romanization.hint = Shown under the reading on the word card.
+settings.recognition.speed = Speed and accuracy
+settings.recognition.speed.fastest = Fastest
+settings.recognition.speed.balanced = Balanced (default)
+settings.recognition.speed.accurate = More accurate
+settings.recognition.speed.most_accurate = Most accurate
+settings.recognition.speed.tip = Faster may miss small text. More accurate finds it and takes longer.
+settings.recognition.advanced.hint = For tuning recognition by hand. Speed and accuracy above sets the largest side.
 settings.download_dictionaries = Download dictionaries
-settings.update_dictionaries = Update dictionaries
 settings.build_from_source = Build dictionaries from their original sources
 settings.build_from_source.hint = Downloads about 800 MB instead of 280 MB and takes longer, but gets entries newer than the last published dictionaries.
-settings.cancelling = Cancelling…
-settings.cancel_download = Cancel download
-settings.downloaded = Dictionaries downloaded. They are used from the next start.
-settings.restart_now = Restart now
-settings.installed = Dictionaries installed and in use.
 # {detail} is the download's own error, in English.
-settings.download_failed = Dictionary download failed: {detail}
 
-# The status line under the buttons. {name} is a dictionary's name.
-settings.status.ready = Ready
-settings.status.reloaded = Settings reloaded
-settings.status.downloading = Downloading dictionaries…
-settings.status.job_running = Dictionaries are already being updated
-settings.status.updating = Updating dictionaries…
-settings.status.source_build_on = Update dictionaries now builds them from their sources
-settings.status.source_build_off = New installs download the finished dictionaries
-settings.status.restart_failed = KaiwaLens did not restart. Choose Exit in the tray menu, then open KaiwaLens again.
-settings.status.dictionary_on = {name} enabled
-settings.status.dictionary_off = {name} disabled
 
 # == Word splitting and pitch accent ==
 # {engine} is one of the settings.engine.* phrases below.
@@ -78,10 +89,20 @@ settings.splitting.downloading = Downloading more accurate word splitting…
 
 # == The dictionaries table ==
 settings.dictionaries = Dictionaries
-settings.dictionaries.name = Name
-settings.dictionaries.enabled = Enabled
-settings.dictionaries.sources = Sources
-settings.dictionaries.last_update = Last update
+# The Dictionaries status block. {installed} and {latest} are dates of
+# published dictionaries, such as 2026-10-02; {size} is a number.
+settings.dictionaries.not_installed = Dictionaries not installed
+settings.dictionaries.installed = Installed: {installed}
+settings.dictionaries.installed_unknown = Dictionaries installed
+settings.dictionaries.newer = Installed: {installed} · Newer: {latest}
+settings.dictionaries.newer_only = Newer dictionaries: {latest}
+settings.dictionaries.up_to_date = Up to date: {installed}
+settings.dictionaries.download_size = About {size} MB to download
+settings.dictionaries.downloaded = Downloaded. Installs when KaiwaLens next starts
+settings.dictionaries.failed = Dictionaries not downloaded
+settings.dictionaries.include = Include
+settings.dictionaries.last_built = Last built
+settings.dictionaries.name = Dictionary
 settings.dictionaries.never = Never
 settings.dictionaries.unknown = Unknown
 settings.dictionaries.none = No dictionaries in the settings.
@@ -89,12 +110,9 @@ settings.dictionaries.none = No dictionaries in the settings.
 # == Text recognition ==
 settings.recognition = Text recognition
 settings.recognition.engine = Engine
-settings.recognition.status = Status
-settings.recognition.ready = Ready
-settings.recognition.unavailable = Not available
+settings.recognition.unavailable = Text recognition is not available
 settings.recognition.hide_furigana = Skip furigana printed over kanji
 settings.recognition.hide_furigana.hint = Leaves the page’s own furigana out of the text, where it is often misread. The kanji under it can still be looked up.
-settings.recognition.tuning = Detection and recognition
 settings.recognition.det_threshold = Detection threshold
 settings.recognition.det_threshold.tip = Lower: finds more text, and more noise.\nHigher: finds less text, with fewer mistakes.
 settings.recognition.rec_threshold = Recognition threshold
@@ -103,14 +121,9 @@ settings.recognition.max_side = Largest side (px)
 settings.recognition.max_side.tip = Higher: reads small text better, but slower.\nLower: faster, but may miss small text.
 settings.recognition.timeout = Time limit (ms)
 settings.recognition.timeout.tip = Raise it if large boxes run out of time
-settings.recognition.models = Model files
-settings.recognition.det_model = Detection model
-settings.recognition.rec_model = Recognition model
-settings.recognition.char_list = Character list
 # {version} is the model set's version, or settings.recognition.unversioned.
 settings.recognition.bundle = Model set: {version}
 settings.recognition.unversioned = (unversioned)
-settings.recognition.models_fixed = Models change only with a KaiwaLens update.
 settings.recognition.checking_models = Checking for model updates…
 settings.recognition.check_models = Check for model updates
 # The model update stopped on an error; {detail} is the error as the program has it.

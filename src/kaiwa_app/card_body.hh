@@ -112,6 +112,9 @@ struct View
     /// disagree (spec 015 C003): "Na-adjective", "Noun".
     std::string posJmdict;
     std::string posUnidic;
+    /// The dictionary reading in letters, as the learner chose in Settings
+    /// (Hepburn or Polivanov); empty when off.
+    std::string romanizedReading;
     /// UniDic accent types of the dictionary form.
     std::vector<int> accents;
     /// How often the word was looked up, and since when (#368).

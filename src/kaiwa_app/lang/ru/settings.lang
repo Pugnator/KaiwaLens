@@ -10,58 +10,82 @@ settings.heading = Настройки
 settings.version = Версия {version}
 # en: Appearance
 settings.appearance = Оформление
+# en: Word card
+settings.card = Карточка слова
+# en: Advanced
+settings.advanced = Дополнительно
+# en: Details
+settings.details = Подробности
+# en: Another download is running
+settings.another_job = Уже идёт другая загрузка
+# en: Stop
+settings.stop = Остановить
+# en: Install now
+settings.install_now = Установить сейчас
+# en: Restarts KaiwaLens
+settings.install_now.hint = KaiwaLens перезапустится
+# en: Build dictionaries
+settings.build_dictionaries = Собрать словари
+# en: Translator
+settings.strip.translator = Переводчик
+# en: Restore defaults
+settings.recognition.restore_defaults = Вернуть значения по умолчанию
+# en: Dictionary file
+settings.folders.dictionary_file = Файл словарей
 # en: Theme
 settings.theme = Тема
 # en: Light
 settings.theme.light = Светлая
 # en: Dark
 settings.theme.dark = Тёмная
-# en: Dictionary file
-settings.database_path = Файл словарей
 # en: Romanization
 settings.romanization = Запись латиницей
-# en: Reload settings
-settings.reload = Перечитать настройки
+# en: Words (JMdict)
+settings.dictionaries.name.jmdict = Слова (JMdict)
+# en: Kanji (KANJIDIC2)
+settings.dictionaries.name.kanjidict = Кандзи (KANJIDIC2)
+# en: Example sentences (Tatoeba)
+settings.dictionaries.name.tatoeba = Примеры предложений (Tatoeba)
+# en: Recorded sentences (Tatoeba)
+settings.dictionaries.name.tatoeba_audio = Озвученные предложения (Tatoeba)
+# en: Stroke order (KanjiVG)
+settings.dictionaries.name.kanji_vg = Порядок черт (KanjiVG)
+# en: Word splitting and pitch accent
+settings.dictionaries.name.unidic = Разбивка на слова и тональное ударение
+# en: Synonyms (Japanese WordNet)
+settings.dictionaries.name.wordnet_syn = Синонимы (Japanese WordNet)
+# en: JLPT levels
+settings.dictionaries.name.jlpt = Уровни JLPT
+# en: Conjugation tables
+settings.dictionaries.name.conjugations = Таблицы спряжения
+# en: Off
+settings.romanization.off = Нет
+# en: Hepburn (taberu)
+settings.romanization.hepburn = Хэпбёрн (taberu)
+# en: Polivanov (табэру)
+settings.romanization.polivanov = Поливанов (табэру)
+# en: Shown under the reading on the word card.
+settings.romanization.hint = Показывается под чтением на карточке слова.
+# en: Speed and accuracy
+settings.recognition.speed = Скорость и точность
+# en: Fastest
+settings.recognition.speed.fastest = Быстрее всего
+# en: Balanced (default)
+settings.recognition.speed.balanced = Сбалансированно (по умолчанию)
+# en: More accurate
+settings.recognition.speed.accurate = Точнее
+# en: Most accurate
+settings.recognition.speed.most_accurate = Точнее всего
+# en: Faster may miss small text. More accurate finds it and takes longer.
+settings.recognition.speed.tip = Быстрее — может пропустить мелкий текст. Точнее — находит его, но дольше.
+# en: For tuning recognition by hand. Speed and accuracy above sets the largest side.
+settings.recognition.advanced.hint = Для ручной настройки распознавания. «Скорость и точность» выше задаёт наибольшую сторону.
 # en: Download dictionaries
 settings.download_dictionaries = Скачать словари
-# en: Update dictionaries
-settings.update_dictionaries = Обновить словари
 # en: Build dictionaries from their original sources
 settings.build_from_source = Собирать словари из первоисточников
 # en: Downloads about 800 MB instead of 280 MB and takes longer, but gets entries newer than the last published dictionaries.
 settings.build_from_source.hint = Скачивает около 800 МБ вместо 280 МБ и работает дольше, зато даёт записи новее последних опубликованных словарей.
-# en: Cancelling…
-settings.cancelling = Отмена…
-# en: Cancel download
-settings.cancel_download = Отменить загрузку
-# en: Dictionaries downloaded. They are used from the next start.
-settings.downloaded = Словари скачаны. Они начнут работать после перезапуска.
-# en: Restart now
-settings.restart_now = Перезапустить
-# en: Dictionaries installed and in use.
-settings.installed = Словари установлены и уже работают.
-# en: Dictionary download failed: {detail}
-settings.download_failed = Не удалось скачать словари: {detail}
-# en: Ready
-settings.status.ready = Готово
-# en: Settings reloaded
-settings.status.reloaded = Настройки перечитаны
-# en: Downloading dictionaries…
-settings.status.downloading = Скачивание словарей…
-# en: Dictionaries are already being updated
-settings.status.job_running = Словари уже обновляются
-# en: Updating dictionaries…
-settings.status.updating = Обновление словарей…
-# en: Update dictionaries now builds them from their sources
-settings.status.source_build_on = «Обновить словари» теперь собирает их из первоисточников
-# en: New installs download the finished dictionaries
-settings.status.source_build_off = Новые установки скачивают готовые словари
-# en: KaiwaLens did not restart. Choose Exit in the tray menu, then open KaiwaLens again.
-settings.status.restart_failed = KaiwaLens не перезапустился. Выберите «Выход» в меню значка в области уведомлений, затем снова откройте KaiwaLens.
-# en: {name} enabled
-settings.status.dictionary_on = Словарь {name} включён
-# en: {name} disabled
-settings.status.dictionary_off = Словарь {name} выключен
 # en: Word splitting: {engine}
 settings.engine = Разбивка на слова: {engine}
 # en: basic
@@ -84,14 +108,32 @@ settings.splitting.download = Скачать более точную разби�
 settings.splitting.downloading = Скачивание более точной разбивки на слова…
 # en: Dictionaries
 settings.dictionaries = Словари
-# en: Name
-settings.dictionaries.name = Название
-# en: Enabled
-settings.dictionaries.enabled = Включён
-# en: Sources
-settings.dictionaries.sources = Источники
-# en: Last update
-settings.dictionaries.last_update = Обновлён
+# The Dictionaries status block. {installed} and {latest} are dates of
+# published dictionaries, such as 2026-10-02; {size} is a number.
+# en: Dictionaries not installed
+settings.dictionaries.not_installed = Словари не установлены
+# en: Installed: {installed}
+settings.dictionaries.installed = Установлены: {installed}
+# en: Dictionaries installed
+settings.dictionaries.installed_unknown = Словари установлены
+# en: Installed: {installed} · Newer: {latest}
+settings.dictionaries.newer = Установлены: {installed} · Есть новее: {latest}
+# en: Newer dictionaries: {latest}
+settings.dictionaries.newer_only = Есть новее: {latest}
+# en: Up to date: {installed}
+settings.dictionaries.up_to_date = Последняя версия: {installed}
+# en: About {size} MB to download
+settings.dictionaries.download_size = Около {size} МБ для загрузки
+# en: Downloaded. Installs when KaiwaLens next starts
+settings.dictionaries.downloaded = Скачаны. Установятся при следующем запуске KaiwaLens
+# en: Dictionaries not downloaded
+settings.dictionaries.failed = Словари не скачаны
+# en: Include
+settings.dictionaries.include = Включать
+# en: Last built
+settings.dictionaries.last_built = Последняя сборка
+# en: Dictionary
+settings.dictionaries.name = Словарь
 # en: Never
 settings.dictionaries.never = Никогда
 # en: Unknown
@@ -102,18 +144,12 @@ settings.dictionaries.none = В настройках нет словарей.
 settings.recognition = Распознавание текста
 # en: Engine
 settings.recognition.engine = Модуль
-# en: Status
-settings.recognition.status = Состояние
-# en: Ready
-settings.recognition.ready = Готово
-# en: Not available
-settings.recognition.unavailable = Недоступно
+# en: Text recognition is not available
+settings.recognition.unavailable = Распознавание текста недоступно
 # en: Skip furigana printed over kanji
 settings.recognition.hide_furigana = Пропускать фуригану над кандзи
 # en: Leaves the page’s own furigana out of the text, where it is often misread. The kanji under it can still be looked up.
 settings.recognition.hide_furigana.hint = Не распознаёт фуригану самой страницы — её часто читают с ошибками. Кандзи под ней по-прежнему можно найти в словаре.
-# en: Detection and recognition
-settings.recognition.tuning = Поиск и распознавание текста
 # en: Detection threshold
 settings.recognition.det_threshold = Порог обнаружения
 # en: Lower: finds more text, and more noise.\nHigher: finds less text, with fewer mistakes.
@@ -130,20 +166,10 @@ settings.recognition.max_side.tip = Больше: лучше читает мел
 settings.recognition.timeout = Лимит времени (мс)
 # en: Raise it if large boxes run out of time
 settings.recognition.timeout.tip = Увеличьте, если на больших рамках не хватает времени
-# en: Model files
-settings.recognition.models = Файлы моделей
-# en: Detection model
-settings.recognition.det_model = Модель обнаружения
-# en: Recognition model
-settings.recognition.rec_model = Модель распознавания
-# en: Character list
-settings.recognition.char_list = Список символов
 # en: Model set: {version}
 settings.recognition.bundle = Набор моделей: {version}
 # en: (unversioned)
 settings.recognition.unversioned = (без версии)
-# en: Models change only with a KaiwaLens update.
-settings.recognition.models_fixed = Модели меняются только вместе с обновлением KaiwaLens.
 # en: Checking for model updates…
 settings.recognition.checking_models = Проверка обновлений моделей…
 # en: Check for model updates
