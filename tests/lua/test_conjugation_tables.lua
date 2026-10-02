@@ -211,4 +211,18 @@ function test_MalformedTableIsRefused()
     lu.assertTrue(tables.check())
 end
 
+-- Spec 032 T052: the part of speech an entry conjugates by, from all of its
+-- JMdict parts of speech in order.
+function test_EntryPosIsTheFirstThatConjugates()
+    lu.assertEquals(tables.entryPos({ "Ichidan verb", "transitive verb" }), "Ichidan verb")
+    lu.assertEquals(tables.entryPos({ "noun (common) (futsuumeishi)", "suru verb - included" }), "Irregular verb")
+    lu.assertEquals(tables.entryPos({ "adjective (keiyoushi)" }), "I-adjective")
+    lu.assertEquals(tables.entryPos({ "adjectival nouns or quasi-adjectives (keiyodoshi)", "noun (common) (futsuumeishi)" }),
+        "Na-adjective")
+    lu.assertNil(tables.entryPos({ "noun (common) (futsuumeishi)" }))
+    lu.assertNil(tables.entryPos({ "pre-noun adjectival (rentaishi)" }))
+    lu.assertNil(tables.entryPos({}))
+    lu.assertNil(tables.entryPos(nil))
+end
+
 os.exit(lu.LuaUnit.run())

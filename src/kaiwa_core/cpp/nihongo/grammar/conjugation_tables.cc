@@ -113,6 +113,43 @@ WordClass classOf(const std::string &pos)
     return result;
 }
 
+std::string entryPos(const std::vector<std::string> &posTexts)
+{
+    RECORD_CALL();
+    std::string result;
+    LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+    auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
+    const int top = lua_gettop(L);
+    // The facade passes only scalars, and this takes a list.
+    lua_getglobal(L, "require");
+    lua_pushstring(L, kModule);
+    if (lua_pcall(L, 1, 1, 0) == LUA_OK && lua_istable(L, -1))
+    {
+        lua_getfield(L, -1, "entryPos");
+        lua_createtable(L, static_cast<int>(posTexts.size()), 0);
+        for (std::size_t i = 0; i < posTexts.size(); ++i)
+        {
+            lua_pushlstring(L, posTexts[i].data(), posTexts[i].size());
+            lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+        }
+        if (lua_pcall(L, 1, 1, 0) == LUA_OK)
+        {
+            if (lua_type(L, -1) == LUA_TSTRING)
+            {
+                size_t len = 0;
+                const char *value = lua_tolstring(L, -1, &len);
+                result.assign(value, len);
+            }
+        }
+        else
+        {
+            LOG_DEBUG("ConjugationTables.entryPos: {}\n", lua_isstring(L, -1) ? lua_tostring(L, -1) : "error");
+        }
+    }
+    lua_settop(L, top);
+    return result;
+}
+
 std::vector<Row> rows(const std::string &className, const std::string &purpose)
 {
     RECORD_CALL();

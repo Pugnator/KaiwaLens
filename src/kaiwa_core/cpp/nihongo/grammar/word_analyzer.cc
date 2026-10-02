@@ -1149,6 +1149,7 @@ std::vector<ConjugationForm> WordAnalyzer::Impl::generateConjugationTable(const 
     for (const auto &form : forms)
     {
         table.emplace_back(form.row.label, form.value);
+        table.back().method = form.row.method;
     }
     LOG_DEBUG("WordAnalyzer::generateConjugationTable - generated {} forms for '{}'", table.size(), dictionaryForm);
     return table;

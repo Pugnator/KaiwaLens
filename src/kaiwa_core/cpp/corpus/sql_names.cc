@@ -44,6 +44,7 @@ const std::map<TableName, std::string> tableNames = {
     {TableName::UniDic, "UniDic"},
     {TableName::JLPT, "JLPT"},
     {TableName::WordNetSynonyms, "WordNetSynonyms"},
+    {TableName::ConjugatedForms, "ConjugatedForms"},
 };
 
 const std::map<TableName, std::map<ColumnKey, std::string>> SQLBuilder::tableColumnNames = {
@@ -186,6 +187,11 @@ const std::map<TableName, std::map<ColumnKey, std::string>> SQLBuilder::tableCol
       {TatoebaIndicesColumn::good_example, "good_example"},
       {TatoebaIndicesColumn::TatoebaID, "TatoebaID"}}},
     {TableName::JLPT, {{JLPTColumn::ID, "ID"}, {JLPTColumn::level, "level"}, {JLPTColumn::word, "word"}}},
+    {TableName::ConjugatedForms,
+     {{ConjugatedFormsColumn::ID, "ID"},
+      {ConjugatedFormsColumn::entry_id, "entry_id"},
+      {ConjugatedFormsColumn::method, "method"},
+      {ConjugatedFormsColumn::form, "form"}}},
     {TableName::WordNetSynonyms,
      {{WordNetSynonymsColumn::ID, "ID"},
       {WordNetSynonymsColumn::wordID, "wordID"},

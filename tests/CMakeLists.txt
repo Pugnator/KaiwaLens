@@ -115,6 +115,7 @@ set(TESTCASE_GRAMMAR
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_constructions.cc
     # One surface, three lemmas: stemmer, analyzer, card (GRAMMAR-CPP-SWEEP 2026-09-29).
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_lemma_parity.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_conjugated_forms.cc
     # The grammar corpus against the analyzer and the card (spec 030); the Lua half is test_grammar_corpus.lua.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/grammar/tst_grammar_corpus.cc
     # The conjugation table and the generated-form match, row by row, with no

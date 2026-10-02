@@ -278,6 +278,22 @@ function ConjugationTables.classOf(pos)
     return {}
 end
 
+--- The part of speech an entry conjugates by, from all its JMdict parts of
+--- speech in order: the first whose class conjugates, as PartsOfSpeech
+--- names it ("Godan verb"), or nil when none does (spec 032 T052). 勉強,
+--- "noun" then "suru verb", conjugates as an irregular verb; 食べる,
+--- "Ichidan verb" then "transitive verb", as an ichidan one.
+function ConjugationTables.entryPos(posTexts)
+    local PartsOfSpeech = require("PartsOfSpeech")
+    for _, text in ipairs(posTexts or {}) do
+        local label = PartsOfSpeech.fromJmdict(text)
+        if ConjugationTables.classOf(label).conjugates then
+            return label
+        end
+    end
+    return nil
+end
+
 --- The rows of @p class for @p purpose ("detect" or "table"), each with its
 --- method, label, tense, polarity, formality and whether it is the
 --- dictionary form. Empty for a class or purpose that has none.

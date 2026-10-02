@@ -147,4 +147,6 @@ KAIWA_API bool isTatoebaAudioEmpty();
 KAIWA_API bool isJLPTdictEmpty();
 KAIWA_API bool isUniDicEmpty();
 KAIWA_API bool isWordNetSynonymsEmpty();
+/// ConjugatedForms (spec 032 T052) holds no row, or is not in the corpus.
+KAIWA_API bool isConjugationsEmpty();
 } // namespace DictManagement

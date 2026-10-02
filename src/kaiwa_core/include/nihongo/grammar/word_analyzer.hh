@@ -32,6 +32,9 @@ struct ConjugationForm
 {
     std::string form_label;  ///< Human-readable form name (e.g., "te-form", "polite past")
     std::string conjugation; ///< The conjugated Japanese word (e.g., "食べて")
+    /// The generator's method that made it ("pastSimpleForm"): the row's
+    /// name in ConjugatedForms (spec 032 T052).
+    std::string method;
 
     /**
      * @brief Construct a conjugation form entry

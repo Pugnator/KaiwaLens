@@ -14,6 +14,7 @@
 #include "jlpt_dict_compiler.hh"
 #include "kanji_vg_dict_compiler_v2.hh"
 #include "uni_dict_compiler.hh"
+#include "conjugations_compiler.hh"
 #include "nihongo/tokenizer_factory.hh"
 
 #include "logger/log.hpp"
@@ -45,6 +46,9 @@ struct DictionaryFactoryEntry
     std::string displayName;
     std::vector<std::string> aliases;
     std::function<std::unique_ptr<BaseDictCompiler>()> factory;
+    /// Built here, from data compiled in or already in the corpus: nothing
+    /// to download, and so no settings entry to enable it by.
+    bool builtLocally = false;
 };
 
 std::string normalizeDictionaryName(const std::string &name)
@@ -69,8 +73,10 @@ const std::vector<DictionaryFactoryEntry> dictionaryRegistry = {
     {"TATOEBA", {}, []() { return TatoebaDictCompiler::TatoebaCompilerPtr(); }},
     {"TATOEBA_AUDIO", {}, []() { return TatoebaAudioCompiler::TatoebaAudioCompilerPtr(); }},
     {"WORDNET_SYN", {"WORDNETSYNONYMS"}, []() { return WordNetSynonymsCompiler::WordNetSynonymsCompilerPtr(); }},
-    {"JLPT", {}, []() { return JlptDictCompiler::JlptCompilerPtr(); }},
-    {"UNIDIC", {}, []() { return UniDictCompiler::UniDictCompilerPtr(); }}};
+    {"JLPT", {}, []() { return JlptDictCompiler::JlptCompilerPtr(); }, /*builtLocally=*/true},
+    {"UNIDIC", {}, []() { return UniDictCompiler::UniDictCompilerPtr(); }},
+    // Built from the corpus's own JMdict, after it (spec 032 T052).
+    {"CONJUGATIONS", {"CONJUGATEDFORMS"}, []() { return ConjugationsCompiler::Create(); }, /*builtLocally=*/true}};
 
 const DictionaryFactoryEntry *resolveDictionaryEntry(const std::string &dictName)
 {
@@ -118,6 +124,7 @@ constexpr ProgressText kProgressTexts[] = {
     {"dict.kanjivg", "Updating the KanjiVG dict"},
     {"dict.wordnet", "Updating the WordNet synonyms"},
     {"dict.unidic", "Updating the UniDic"},
+    {"dict.conjugations", "Updating the conjugation tables"},
     {"settings", "Updating the settings"},
     {"done", "Update completed"},
     {"cancelling", "Cancelling update..."},
@@ -230,7 +237,7 @@ bool updateOneDictionary(const std::string &dictName, bool force)
     // Check if dictionary is disabled before handing off to updateDictionary,
     // which silently skips disabled dicts (correct for bulk update, wrong for
     // an explicit single-dict request from the user).
-    if (!force)
+    if (!force && !entry->builtLocally)
     {
         auto dictSettings = Settings::SettingsManager::get().getDictionarySettings(entry->displayName);
         if (!dictSettings.enabled)
@@ -373,6 +380,10 @@ bool dictionaryDataPresent(const std::string &dictName)
     if (is("WORDNET_SYN"))
     {
         return !isWordNetSynonymsEmpty();
+    }
+    if (is("CONJUGATIONS"))
+    {
+        return !isConjugationsEmpty();
     }
     return true;
 }
@@ -660,6 +671,12 @@ bool isWordNetSynonymsEmpty()
     return corpusTablesEmpty("WordNet synonyms", "SELECT EXISTS(SELECT 1 FROM WordNetSynonyms)");
 }
 
+bool isConjugationsEmpty()
+{
+    RECORD_CALL();
+    return corpusTablesEmpty("ConjugatedForms", "SELECT EXISTS(SELECT 1 FROM ConjugatedForms)");
+}
+
 bool reindexDatabases()
 {
     RECORD_CALL();
@@ -785,6 +802,10 @@ bool reindexDatabases()
                                 "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",
                                 "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form);"};
                 break;
+            case ConjugatedForms:
+                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_conjugated_entry ON ConjugatedForms(entry_id);",
+                                "CREATE INDEX IF NOT EXISTS idx_conjugated_form ON ConjugatedForms(form);"};
+                break;
             default:
                 break;
             }
@@ -860,7 +881,7 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
         const char *progressMessage;
         const char *dictName;
     };
-    const std::array<DictStep, 8> dictSteps = {{
+    const std::array<DictStep, 9> dictSteps = {{
         {10, "dict.jlpt", "JLPT"},
         {20, "dict.jmdict", "JMDICT"},
         {30, "dict.tatoeba", "TATOEBA"},
@@ -869,6 +890,8 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
         {60, "dict.kanjivg", "KANJI_VG"},
         {70, "dict.wordnet", "WORDNET_SYN"},
         {80, "dict.unidic", "UNIDIC"},
+        // Last: it reads JMdict, and the generators consult the corpus.
+        {85, "dict.conjugations", "CONJUGATIONS"},
     }};
 
     for (const auto &step : dictSteps)

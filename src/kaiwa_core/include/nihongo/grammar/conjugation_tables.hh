@@ -36,6 +36,10 @@ struct WordClass
 /// when no entry matches (Unknown, Prenominal): no rows, no note.
 KAIWA_API WordClass classOf(const std::string &pos);
 
+/// The part of speech an entry conjugates by, from all its JMdict parts of
+/// speech in order ("Godan verb"); empty when none conjugates (spec 032 T052).
+KAIWA_API std::string entryPos(const std::vector<std::string> &posTexts);
+
 /// One form of a class: the inflector method that makes it and the grammar
 /// it carries. `dictionary`: the row is the dictionary form itself, which
 /// needs no inflector.

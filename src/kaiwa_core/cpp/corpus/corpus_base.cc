@@ -299,7 +299,7 @@ void CorpusAccessPoint::ensureIndexes()
     // NOTE: columns store Japanese text in default BINARY collation so
     // indexes must NOT specify COLLATE NOCASE or the query planner will
     // refuse to use them for equality lookups (collation mismatch).
-    static constexpr std::array<const char *, 43> kIndexDDL = {
+    static constexpr std::array<const char *, 45> kIndexDDL = {
         // ── JMdict ──────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
         // (entry_id, ID): gloss_by_id orders by ID to get sense order, and
@@ -367,6 +367,10 @@ void CorpusAccessPoint::ensureIndexes()
         "CREATE INDEX IF NOT EXISTS idx_jlpt_id ON JLPT(ID);",
         "CREATE INDEX IF NOT EXISTS idx_jlpt_level ON JLPT(level);",
         "CREATE INDEX IF NOT EXISTS idx_jlpt_word ON JLPT(word);",
+        // ── ConjugatedForms (spec 032 T052) ─────────────────────────────
+        // The card reads an entry's rows; a form finds its entry.
+        "CREATE INDEX IF NOT EXISTS idx_conjugated_entry ON ConjugatedForms(entry_id);",
+        "CREATE INDEX IF NOT EXISTS idx_conjugated_form ON ConjugatedForms(form);",
     };
 
     // One-time migration: drop indexes that were previously created with

@@ -48,6 +48,8 @@ enum class TableName
     WordNetSynonyms,
     UniDic,
     JLPT,
+    /// Every JMdict verb's and adjective's forms (spec 032 T052).
+    ConjugatedForms,
 };
 
 enum class KanjiElementColumn
@@ -279,6 +281,14 @@ enum class JLPTColumn
     word
 };
 
+enum class ConjugatedFormsColumn
+{
+    ID,
+    entry_id, ///< the JMdict entry
+    method,   ///< the generator's method: "pastSimpleForm"
+    form      ///< the form it made: 食べた
+};
+
 enum class WordNetSynonymsColumn
 {
     ID,
@@ -326,7 +336,7 @@ using ColumnKey =
                  KanjiVGGroupColumn, KanjiVGStrokeColumn, TatoebaJPNExamplesColumn, TatoebaRUSExamplesColumn,
                  TatoebaENGExamplesColumn, TatoebaTranscriptionsColumn, TatoebaJPNRUSLinksColumn,
                  TatoebaJPNENGLinksColumn, TatoebaIndicesColumn, JLPTColumn, WordNetSynonymsColumn, ReadElementColumn,
-                 POSColumn, GLOSSColumn, MISCColumn, TatoebaAudioColumn>;
+                 POSColumn, GLOSSColumn, MISCColumn, TatoebaAudioColumn, ConjugatedFormsColumn>;
 
 class corpus_file_open_error : public std::exception
 {
@@ -504,6 +514,13 @@ class SQLBuilder
         else if constexpr (std::is_same_v<ColT, JLPTColumn>)
         {
             if (col == JLPTColumn::level)
+            {
+                return "INTEGER";
+            }
+        }
+        else if constexpr (std::is_same_v<ColT, ConjugatedFormsColumn>)
+        {
+            if (col == ConjugatedFormsColumn::entry_id)
             {
                 return "INTEGER";
             }

@@ -137,6 +137,7 @@ set(CORPUS_SRCS
   ${SRCDIR}/corpus/kanji_vg/stroke_groups.cc
   ${SRCDIR}/corpus/kanji_vg/update_graphics.cc
   ${SRCDIR}/corpus/jlpt_dict_compiler.cc
+  ${SRCDIR}/corpus/conjugations_compiler.cc
   ${SRCDIR}/corpus/uni_dict_compiler.cc
   ${SRCDIR}/corpus/corpus_base.cc
   ${SRCDIR}/corpus/xml_content.cc
