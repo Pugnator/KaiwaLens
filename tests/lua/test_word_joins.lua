@@ -107,6 +107,22 @@ function test_TheBareWordCasesAreAsRecorded()
     end
 end
 
+-- The analysis spells its input (spec 034 R2): a character no row has as
+-- its surface was answered by a row whose lemma it is, and that row's own
+-- surface came back - チ as 池, 抑 as そもそも, 漫 as すずろ.
+function test_TheAnalysisSpellsItsInput()
+    if not ready() then
+        return
+    end
+    for _, line in ipairs({"パク・チウォン代表は", "抑", "漫画と漫", "チーム"}) do
+        local spelled = {}
+        for _, morpheme in ipairs(Morph.analyze(line)) do
+            spelled[#spelled + 1] = morpheme.surface
+        end
+        lu.assertEquals(table.concat(spelled), line, line .. " was analysed as " .. table.concat(spelled, "|"))
+    end
+end
+
 -- What the word card leads with (the stemmer's answer, which reads the
 -- analyser through the by-the-book check).
 function test_TheCardLeadsWithTheVerb()

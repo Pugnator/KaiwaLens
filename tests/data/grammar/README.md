@@ -288,6 +288,14 @@ never judged.
 | Date | What | Analyser F1 (GSD) | Exact | MeCab | Strip F1 (GSDLUW) | Strip on MeCab | Corpus |
 |---|---|---:|---:|---:|---:|---:|---|
 | 2026-10-02 | before any change (T004), 0.70.49 | 98.38 | 405/543 | 98.88, 421/543 | 82.36 | 82.41 | 48 covered, 11 partial; patterns 10 of 10 |
+| 2026-10-02 | the analysis spells its input (T007): a surface is the text it covers | 98.64 | 405/543 | 98.88, 421/543 | 82.36 | 82.41 | |
+
+Floor raised (T008): analyser 98.64 (98.6432); the strip's stays 82.35.
+The fault: a character no row has as its surface (チ, 抑, 漫 - twelve in the
+corpus) was answered by `lookup_first`, which matches `surface = ? OR lemma
+= ?`, and the row's own surface came back (池, そもそも, すずろ). Test-s119
+then scored no cuts. Tests: `Lemmatizer.SurfaceIsTheTextItCovers`,
+`test_word_joins` `test_TheAnalysisSpellsItsInput`.
 
 The cuts the analyser and MeCab dispute on GSD, by cause
 (`mecab_reference.py --causes`, T004):

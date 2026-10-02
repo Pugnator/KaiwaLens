@@ -202,6 +202,48 @@ TEST(Lemmatizer, AnalyzeOovFallsBackToSingleCodepoint)
     EXPECT_EQ(t[2].lemma, "猫");
 }
 
+// A source that, like the corpus's, finds a word by its lemma when no row
+// has it as a surface: the corpus answers チ with the row 池 (lemma チ), and
+// 抑 with そもそも (spec 034 R2).
+namespace
+{
+class LemmaMatchingUniDic final : public MockUniDic
+{
+  public:
+    using MockUniDic::MockUniDic;
+
+    Search::UniDicEntry lookup(std::string_view surface) const override
+    {
+        if (surface == "チ")
+        {
+            Search::UniDicEntry r;
+            r.surface = "池";
+            r.lemma = "チ";
+            r.lemma_reading = "チ";
+            r.pos1 = "名詞";
+            r.found = true;
+            return r;
+        }
+        return MockUniDic::lookup(surface);
+    }
+};
+} // namespace
+
+// A morpheme's surface is the text it covers, whatever row answered it: the
+// analysis of a line spells the line (spec 034 R2; test-s119, パク・チウォン).
+TEST(Lemmatizer, SurfaceIsTheTextItCovers)
+{
+    LemmaMatchingUniDic d{{"ウォン", {"ウォン", "ウォン", "名詞", "", "", 3000}}};
+    Lemmatizer lem(d);
+    EXPECT_EQ(lem.lemmatize("チ").surface, "チ");
+    std::string spelled;
+    for (const LemmaResult &r : lem.analyze("チウォン"))
+    {
+        spelled += r.surface;
+    }
+    EXPECT_EQ(spelled, "チウォン");
+}
+
 // ════════════════════════════════════════════════════════════
 // Phase 3b — minimum-cost lattice segmentation (Tier 1)
 //

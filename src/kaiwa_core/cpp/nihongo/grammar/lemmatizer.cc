@@ -75,6 +75,10 @@ LemmaResult Lemmatizer::lemmatize(std::string_view surface) const
         return notFound(surface);
     }
     LemmaResult r = fromEntry(e);
+    // The source may answer by lemma (the corpus answers チ with the row 池,
+    // whose lemma is チ); the surface is still the text asked about, or an
+    // analysis stops spelling its line (spec 034 R2).
+    r.surface = std::string(surface);
     // For non-inflectable POS, the lemma is the surface itself (or the lemma field
     // which for nouns often equals the surface).
     if (!isInflectable(e.pos1) && r.lemma.empty())
@@ -257,8 +261,8 @@ std::vector<LemmaResult> Lemmatizer::resultsOf(const std::vector<PathStep> &path
         const MorphCandidate c = joins ? source_.morphemeByContexts(step.surface, step.left_id, step.right_id)
                                        : source_.morpheme(step.surface);
         LemmaResult r;
-        r.surface = c.surface;
-        r.lemma = c.lemma.empty() ? c.surface : c.lemma;
+        r.surface = step.surface; // the text the step covers, as above
+        r.lemma = c.lemma.empty() ? step.surface : c.lemma;
         r.reading = c.reading;
         r.pos = c.pos;
         r.conjugation_type = c.conjugation_type;
