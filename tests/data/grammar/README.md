@@ -239,6 +239,11 @@ because the dictionary has the parts (spec 033 research R10).
 | 2026-10-02 | before joins (T003): the floors | 95.03 | 162/543 | 82.13 | 18/543 | 43 covered, 16 partial (of 59); patterns 10 of 10 |
 | 2026-10-02 | joins on (T010-T014): 1418 x 1317 groups, exact 1000 x 1000 | 98.38 | 405/543 | 82.36 | 18/543 | 48 covered, 11 partial; patterns 10 of 10; no REGRESSION |
 
+Floors raised (T015): analyser 98.38 (98.3817), strip 82.35 (82.3560), each
+the score rounded down. A floor set above its score fails the suite, naming
+it (T017, checked with a copy of the suite at 99.50). Keeping 2,000 contexts
+exact instead of 1,000 scores 98.39 (T016): not worth four times the block.
+
 What the joins moved (T014): past, passive, adj_stem_noun, adj_garu and
 verbal_adjective_ta to covered. One family regressed on the way and was
 mended: desiderative_tagaru, whose したがる the joined reading takes as し
