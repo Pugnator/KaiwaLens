@@ -1066,10 +1066,21 @@ local function unidic_reads_as(word, lemma)
         return nil
     end
     local first = morphemes[1]
-    -- A word UniDic opens with an auxiliary is a word it has misparsed, not
-    -- evidence: せず comes back as せ (the causative せる) + ず (2026-10-02).
+    -- A word does not open with an auxiliary, so a reading that does is no
+    -- reading of the word: せず comes back as せ (the causative せる) + ず
+    -- (2026-10-02). Weighing how words join (spec 033) reads a few more
+    -- that way - したがる as し (the past き) + たがる - which by word costs
+    -- alone UniDic read as 為る: that reading is asked instead. When it too
+    -- opens with an auxiliary, there is no evidence.
     if first.pos == "助動詞" then
-        return nil
+        if type(Morph.analyzeByWordCosts) ~= "function" then
+            return nil
+        end
+        local plain_ok, plain = pcall(Morph.analyzeByWordCosts, word)
+        if not plain_ok or type(plain) ~= "table" or #plain < 2 or plain[1].pos == "助動詞" then
+            return nil
+        end
+        first = plain[1]
     end
     return names_lemma(first.lemma, first.reading, lemma)
 end

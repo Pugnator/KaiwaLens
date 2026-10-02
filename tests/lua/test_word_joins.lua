@@ -1,0 +1,123 @@
+-- ============================================================================
+-- test_word_joins.lua — the analyser reads verbs as verbs once it weighs how
+-- words join (spec 033, US1, research R3).
+--
+-- Without UniDic's joining costs the analyser took 来た as the prefix 来 +
+-- た, 飛んだ as 飛 + ん + だ, される as the particle さ + れる. With them, a
+-- bare word reads as the book reads it. Four bare words do not, even with
+-- UniDic's full table (せず, せん, 来させる, したり): their present reading
+-- is asserted too, so a change to them is a decision someone records, not
+-- a surprise. Corpus-backed; skips without UniDic or without the joining
+-- tables (kaiwa_cli --derive-word-joins).
+--
+-- Run from the repository root: kaiwa_cli --script tests/lua/test_word_joins.lua
+-- ============================================================================
+local lu = require('LuaUnit')
+
+package.preload["Stemmer"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/stemmer.lua")
+end
+package.preload["Inflector"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/main.lua")
+end
+package.preload["GodanInflector"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/godan.lua")
+end
+package.preload["IchidanInflector"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/ichidan.lua")
+end
+package.preload["IrregularInflector"] = function()
+    return dofile("src/kaiwa_core/lua/inflection/irregular.lua")
+end
+package.preload["IAdjectiveInflector"] = function()
+    return {}
+end
+package.preload["NaAdjectiveInflector"] = function()
+    return {}
+end
+package.preload["JapaneseTransforms"] = function()
+    return dofile("src/kaiwa_core/lua/deinflection/transforms_ja.lua")
+end
+package.preload["Deinflector"] = function()
+    return dofile("src/kaiwa_core/lua/deinflection/main.lua")
+end
+local stemmer = require("Stemmer")
+
+local function ready()
+    local ok, ids = pcall(function()
+        return JmdictSearch.IDbyKanji("食べる")
+    end)
+    if not (ok and type(ids) == "table" and #ids > 0 and type(Morph) == "table") then
+        print("SKIP: the dictionaries are not available")
+        return false
+    end
+    if not Morph.hasJoins() then
+        print("SKIP: this corpus has no joining tables; run kaiwa_cli --derive-word-joins")
+        return false
+    end
+    return true
+end
+
+--- The analyser's units for @p word, as "surface(lemma)" pieces.
+local function units(word)
+    local out = {}
+    for _, morpheme in ipairs(Morph.analyze(word)) do
+        out[#out + 1] = morpheme.surface .. "(" .. morpheme.lemma .. ")"
+    end
+    return table.concat(out, " + ")
+end
+
+-- The book's reading, unit by unit (research R3).
+local AS_THE_BOOK = {
+    {"来た", "来(来る) + た(た)"},
+    {"来て", "来(来る) + て(て)"},
+    {"来たら", "来(来る) + たら(た)"},
+    {"来たり", "来(来る) + たり(たり)"},
+    {"飛んだ", "飛ん(飛ぶ) + だ(た)"},
+    {"曲がった", "曲がっ(曲がる) + た(た)"},
+    {"高さ", "高(高い) + さ(さ)"},
+    {"される", "さ(為る) + れる(れる)"},
+}
+
+-- Not fixed by joining costs: UniDic's own preference for the bare word.
+-- What they read as today (2026-10-02), so that a change is seen.
+local NOT_BY_JOINS = {
+    {"せず", "せ(せる) + ず(ず)"},
+    {"せん", "せ(せる) + ん(んー)"},
+    {"来させる", "来さ(来す) + せる(せる)"},
+    {"したり", "し(き) + たり(たり)"},
+}
+
+function test_VerbsReadAsTheBookReadsThem()
+    if not ready() then
+        return
+    end
+    for _, case in ipairs(AS_THE_BOOK) do
+        lu.assertEquals(units(case[1]), case[2], case[1])
+    end
+end
+
+function test_TheBareWordCasesAreAsRecorded()
+    if not ready() then
+        return
+    end
+    for _, case in ipairs(NOT_BY_JOINS) do
+        lu.assertEquals(units(case[1]), case[2], case[1] ..
+            " reads differently now: if it is the book's reading, move it to AS_THE_BOOK and record it")
+    end
+end
+
+-- What the word card leads with (the stemmer's answer, which reads the
+-- analyser through the by-the-book check).
+function test_TheCardLeadsWithTheVerb()
+    if not ready() then
+        return
+    end
+    for _, case in ipairs({{"来た", "来る"}, {"飛んだ", "飛ぶ"}, {"曲がった", "曲がる"}, {"される", "する"}}) do
+        local book = stemmer.bookLemma(case[1])
+        local lemma = book ~= "" and book or stemmer.getBestPlainForm(case[1])
+        lu.assertEquals(lemma, case[2], case[1])
+    end
+end
+
+os.exit(lu.LuaUnit.run())

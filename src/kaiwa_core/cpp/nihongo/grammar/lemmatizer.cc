@@ -84,7 +84,7 @@ LemmaResult Lemmatizer::lemmatize(std::string_view surface) const
     return r;
 }
 
-std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text) const
+std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bool useJoins) const
 {
     // Codepoint view for exact position/length math.
     const std::u32string cp = UnicodeConvert::detail::utf8ToUtf32(text);
@@ -105,7 +105,7 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text) co
     // MeCab keeps it. Without them every row folds to its surface's lowest
     // cost and one state a position - the unigram search this always was,
     // step for step (an old corpus keeps its answers).
-    const bool joins = source_.hasJoins();
+    const bool joins = useJoins && source_.hasJoins();
     constexpr std::int32_t kUnknownContext = -1; // an unknown codepoint joins at no cost
 
     struct State
@@ -236,9 +236,18 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::analyzeContexts(std::string_view t
 
 std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
 {
-    const bool joins = source_.hasJoins();
+    return resultsOf(bestPath(text), source_.hasJoins());
+}
+
+std::vector<LemmaResult> Lemmatizer::analyzeByWordCosts(std::string_view text) const
+{
+    return resultsOf(bestPath(text, false), false);
+}
+
+std::vector<LemmaResult> Lemmatizer::resultsOf(const std::vector<PathStep> &path, bool joins) const
+{
     std::vector<LemmaResult> out;
-    for (const PathStep &step : bestPath(text))
+    for (const PathStep &step : path)
     {
         if (step.unknown)
         {

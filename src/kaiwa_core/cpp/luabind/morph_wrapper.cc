@@ -6,6 +6,10 @@
  *   - `Morph.lemma(word)`    → string (dictionary form, or word itself if OOV)
  *   - `Morph.analyze(text)`  → array of { surface, lemma, reading, pos,
  *                               conj_type, conj_form, found, via_fallback }
+ *   - `Morph.hasJoins()`     → whether the corpus carries UniDic's joining
+ *                               costs, which analyze() then weighs (spec 033)
+ *   - `Morph.analyzeByWordCosts(text)` → analyze() by word costs alone, as it
+ *                               chose before them
  */
 
 #include "dict_search.hh"
@@ -105,7 +109,32 @@ static int Morph_analyze(lua_State *L)
     return 1;
 }
 
-static const luaL_Reg MorphMethodsLib[] = {{"lemma", Morph_lemma}, {"analyze", Morph_analyze}, {nullptr, nullptr}};
+static int Morph_analyzeByWordCosts(lua_State *L)
+{
+    RECORD_CALL();
+    const char *text = luaL_checkstring(L, 1);
+    const std::vector<Grammar::LemmaResult> results = getLemmatizer().analyzeByWordCosts(text);
+    lua_createtable(L, static_cast<int>(results.size()), 0);
+    for (std::size_t i = 0; i < results.size(); ++i)
+    {
+        pushLemmaResult(L, results[i]);
+        lua_rawseti(L, -2, static_cast<int>(i + 1));
+    }
+    return 1;
+}
+
+static int Morph_hasJoins(lua_State *L)
+{
+    RECORD_CALL();
+    lua_pushboolean(L, getUniDicSource().hasJoins() ? 1 : 0);
+    return 1;
+}
+
+static const luaL_Reg MorphMethodsLib[] = {{"lemma", Morph_lemma},
+                                           {"analyze", Morph_analyze},
+                                           {"analyzeByWordCosts", Morph_analyzeByWordCosts},
+                                           {"hasJoins", Morph_hasJoins},
+                                           {nullptr, nullptr}};
 
 void registerMorph(lua_State *L)
 {

@@ -112,7 +112,7 @@ return {
         {surface = "陽気さ", lemma = "陽気", class = "adj-na", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"adj_derivation", "na_adjective"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "rule:adj_derivation", "rule:na_adjective"}, checked = "2026-10-02"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:adj_derivation", "rule:na_adjective"}, checked = "2026-10-02"},
       confirmed = "2026-09-29",
     },
     {
@@ -130,7 +130,7 @@ return {
         {surface = "不思議がる", lemma = "不思議", class = "adj-na", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"adj_derivation", "na_adjective"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "rule:adj_derivation", "rule:na_adjective"}, checked = "2026-10-02"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:adj_derivation", "rule:na_adjective"}, checked = "2026-10-02"},
       confirmed = "2026-09-29",
     },
     {
@@ -264,7 +264,7 @@ return {
         {surface = "知れた", lemma = "知れる", class = "v1", origin = "read", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"ta"}, generators = {"pastSimpleForm"}, patterns = {}, dictionary = true},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ta"}, checked = "2026-10-02"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta"}, checked = "2026-10-02"},
       confirmed = "2026-09-29",
     },
     {
@@ -488,7 +488,7 @@ return {
         {surface = "来た", lemma = "来る", class = "vk", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"ta"}, generators = {"pastSimpleForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "card", "rule:ta"}, checked = "2026-10-02"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:ta"}, checked = "2026-10-02"},
       confirmed = "2026-09-29",
     },
     {
@@ -1005,7 +1005,7 @@ return {
         {surface = "書かれていた", lemma = "書く", class = "v5", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"passive"}, generators = {"passiveForm"}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "stemmer", "analyzer", "rule:passive", "rule:potential", "rule:ta", "rule:te", "rule:teiru"}, checked = "2026-10-02"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:passive", "rule:potential", "rule:ta", "rule:te", "rule:teiru"}, checked = "2026-10-02"},
       confirmed = "2026-09-29",
     },
     {

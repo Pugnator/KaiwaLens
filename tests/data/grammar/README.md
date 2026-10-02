@@ -237,6 +237,25 @@ because the dictionary has the parts (spec 033 research R10).
 | Date | What | Analyser F1 (GSD) | Exact | Strip F1 (GSDLUW) | Exact | Corpus |
 |---|---|---:|---:|---:|---:|---|
 | 2026-10-02 | before joins (T003): the floors | 95.03 | 162/543 | 82.13 | 18/543 | 43 covered, 16 partial (of 59); patterns 10 of 10 |
+| 2026-10-02 | joins on (T010-T014): 1418 x 1317 groups, exact 1000 x 1000 | 98.38 | 405/543 | 82.36 | 18/543 | 48 covered, 11 partial; patterns 10 of 10; no REGRESSION |
+
+What the joins moved (T014): past, passive, adj_stem_noun, adj_garu and
+verbal_adjective_ta to covered. One family regressed on the way and was
+mended: desiderative_tagaru, whose したがる the joined reading takes as し
+(the past auxiliary き) + たがる. A word does not open with an auxiliary, so
+the stemmer now asks the word-cost reading (`Morph.analyzeByWordCosts`) when
+the joined one does (stemmer.lua, `unidic_reads_as`).
+
+With joins on, the analyser (Morph) reads 来た, 来て, 来たら, 来たり, 飛んだ,
+曲がった, 高さ and される as the book does, with or without MeCab's
+dictionary (`test_word_joins`). The 11 still partial, by cause:
+
+| Cause | Families: example -> what the path answered |
+|---|---|
+| A headword of its own leads (dictionary-first, #290) | aspect_compound: 飛び出した -> 飛び出す; potential: できる; potential_uru: ありえない -> ありえる; causative / causative_passive: させる, させられる (card, stemmer) |
+| The analyzer (WordAnalyzer) prefers a headword the lattice no longer reads | representative_tari: 来たり -> 来たる; te_form: 来て -> 来てる |
+| A bare word UniDic itself reads otherwise, joins or not (research R3) | causative / causative_passive: 来させる -> 来す; negative_nu: せん; negative_zu: せずに; representative_tari: したり -> したる (stemmer) |
+| The owner's decision on bare stems (spec 030 T045) | continuative_stem: 話し, 読み, し, 来; imperative: くれ |
 
 ## The corpus's own cases
 

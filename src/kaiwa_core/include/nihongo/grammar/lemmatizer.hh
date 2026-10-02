@@ -242,9 +242,20 @@ class KAIWA_API Lemmatizer
      */
     std::vector<PathStep> analyzeContexts(std::string_view text) const;
 
+    /**
+     * @brief analyze() by word costs alone, as it chose before the joining
+     * costs (spec 033), whatever the corpus carries. The stemmer asks it
+     * when the joined reading of a word on its own is not a reading of a
+     * word (stemmer.lua decides when).
+     */
+    std::vector<LemmaResult> analyzeByWordCosts(std::string_view text) const;
+
   private:
-    /// The search behind analyze() and analyzeContexts().
-    std::vector<PathStep> bestPath(std::string_view text) const;
+    /// The search behind analyze() and analyzeContexts(); @p useJoins false
+    /// chooses by word costs alone.
+    std::vector<PathStep> bestPath(std::string_view text, bool useJoins = true) const;
+    /// The kept rows of @p path, as analyze() returns them.
+    std::vector<LemmaResult> resultsOf(const std::vector<PathStep> &path, bool joins) const;
 
     const IUniDicSource &source_;
     OovFallback fallback_;
