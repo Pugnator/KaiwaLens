@@ -28,8 +28,8 @@ on screen.
   販売. Take the newer dictionaries when KaiwaLens offers them.
 - The 1 GB word-splitting download is no longer needed and no longer
   offered: KaiwaLens now splits as well without it. If you downloaded it,
-  the folder unidic-mecab beside your dictionaries can be deleted to free
-  about 724 MB.
+  its folder of about 724 MB beside your dictionaries can be deleted
+  (Settings, Help, Where your files are).
 
 ## 0.70.49 — Words read as the book reads them
 
