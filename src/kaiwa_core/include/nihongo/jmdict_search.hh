@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 #include "dicts/corpus_base.hh"
 #include "dicts/query_cache.hh"
 #include "search_request.hh"
@@ -62,6 +64,9 @@ class JmdictSearch
     std::vector<std::string> fields_list() const;
     std::vector<std::string> pos_list() const;
     std::vector<std::string> pos_by_id(uint32_t id);
+    /// The entry's stored conjugation table, (method, form) in table order
+    /// (ConjugatedForms, spec 032 T052); empty without one.
+    std::vector<std::pair<std::string, std::string>> conjugated_forms_by_id(uint32_t id);
 
     std::vector<uint32_t> id_by_kanji(const std::string &word);
     std::vector<uint32_t> id_by_reading(const std::string &word);

@@ -1,3 +1,4 @@
+#include <mutex>
 #include "nihongo/jmdict_search.hh"
 #include "nihongo/nihongo.hh"
 #include "nihongo/unicode_convert.hh"
@@ -751,6 +752,31 @@ std::vector<std::string> JmdictSearch::pos_by_id(uint32_t id)
         return {};
     }
     posCache_.put(id, result);
+    return result;
+}
+
+std::vector<std::pair<std::string, std::string>> JmdictSearch::conjugated_forms_by_id(uint32_t id)
+{
+    RECORD_CALL();
+    std::vector<std::pair<std::string, std::string>> result;
+    try
+    {
+        static constexpr const char SQL[] = "SELECT method, form FROM ConjugatedForms WHERE entry_id=? ORDER BY ID;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, id);
+        while (stmt.executeStep())
+        {
+            result.emplace_back(stmt.getColumn(0).getString(), stmt.getColumn(1).getString());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        // No table: a corpus built before spec 032. Not handled - it is
+        // rebuilt (contracts/corpus-changes.md) - but said once, not per word.
+        static std::once_flag said;
+        std::call_once(said, [&e] { LOG_INFO("ConjugatedForms: {}; the card shows no tables\n", e.what()); });
+        return {};
+    }
     return result;
 }
 

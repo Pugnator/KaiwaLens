@@ -56,6 +56,7 @@ class WordAnalyzer::Impl
 
     std::optional<ConjugationInfo> detectConjugation(const std::string &input, const std::string &dictionaryForm,
                                                      const std::string &pos) const;
+    std::vector<ConjugationForm> storedTable(uint32_t entryId) const;
     std::vector<ConjugationForm> generateConjugationTable(const std::string &dictionaryForm,
                                                           const std::string &pos) const;
 
@@ -87,6 +88,8 @@ class WordAnalyzer::Impl
         std::string surface;
         std::string lemma;
         int score = 0;
+        /// The JMdict entry it validated through; 0 for UniDic.
+        uint32_t entry_id = 0;
     };
 
     std::vector<Candidate> collectCandidates(const Grammar::Stemmer &stemmer, const std::string &word) const;
@@ -400,6 +403,7 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
             result.pos = validation.pos.empty() ? "Unknown" : validation.pos;
             result.note = "Validated via " + validation.source;
             result.confidence = 1.0f;
+            result.entry_id = validation.entry_id; // the table's entry, unless the form moves on
 
             normalizeIrregularResults(word, result);
 
@@ -1024,6 +1028,7 @@ std::optional<ConjugationInfo> WordAnalyzer::Impl::detectConjugation(const std::
             LOG_INFO("WordAnalyzer::detectConjugation - matched form '{}' for '{}'", form.row.label, input);
             ConjugationInfo info{form.row.tense, form.row.polarity, form.row.formality, form.row.label};
             info.dictionary_form = form.row.dictionary;
+            info.method = form.row.method;
             return info;
         }
     }
@@ -1275,6 +1280,7 @@ std::optional<ConjugationInfo> WordAnalyzer::Impl::conjugationFromStemmer(const 
         {
             info = ConjugationInfo{description.tense, description.polarity, description.formality, description.label};
             info->dictionary_form = description.dictionary;
+            info->method = method;
         }
         else if (info->form_type.find(description.label) == std::string::npos)
         {
@@ -1347,8 +1353,68 @@ void WordAnalyzer::Impl::applyConjugationDetection(const Grammar::Stemmer &stemm
         }
     }
 
-    // Generate conjugation table for verbs and adjectives
-    result.conjugation_table = generateConjugationTable(result.dictionary_form, result.pos);
+    // The table is the entry's stored one (spec 032 T054): the entry it
+    // validated through when that entry spells the dictionary form, else
+    // the first entry spelled so that has a table. Nothing is generated
+    // here: a corpus without ConjugatedForms shows no table.
+    result.conjugation_table.clear();
+    const uint32_t validated = result.entry_id;
+    result.entry_id = 0;
+    std::vector<uint32_t> entries;
+    if (validated != 0)
+    {
+        const auto kanji = dictSearch_->jmdict->kanji_by_id(validated);
+        const auto readings = dictSearch_->jmdict->reading_by_id(validated);
+        if (std::ranges::find(kanji, result.dictionary_form) != kanji.end() ||
+            std::ranges::find(readings, result.dictionary_form) != readings.end())
+        {
+            entries.push_back(validated);
+        }
+    }
+    for (const uint32_t id : dictSearch_->jmdict->id_by_kanji(result.dictionary_form))
+    {
+        entries.push_back(id);
+    }
+    for (const uint32_t id : dictSearch_->jmdict->id_by_reading(result.dictionary_form))
+    {
+        entries.push_back(id);
+    }
+    for (const uint32_t id : entries)
+    {
+        if (auto table = storedTable(id); !table.empty())
+        {
+            result.conjugation_table = std::move(table);
+            result.entry_id = id;
+            break;
+        }
+    }
+}
+
+std::vector<ConjugationForm> WordAnalyzer::Impl::storedTable(uint32_t entryId) const
+{
+    std::vector<ConjugationForm> table;
+    if (entryId == 0 || !dictSearch_ || !dictSearch_->jmdict)
+    {
+        return table;
+    }
+    const auto stored = dictSearch_->jmdict->conjugated_forms_by_id(entryId);
+    if (stored.empty())
+    {
+        return table;
+    }
+    // The labels are the class's rows' (inflection/conjugation_tables.lua),
+    // as the generator gives them; the store keeps the method only.
+    const auto wordClass =
+        ConjugationTables::classOf(ConjugationTables::entryPos(dictSearch_->jmdict->pos_by_id(entryId)));
+    const auto rows = ConjugationTables::rows(wordClass.name, "table");
+    table.reserve(stored.size());
+    for (const auto &[method, form] : stored)
+    {
+        const auto row = std::ranges::find(rows, method, &ConjugationTables::Row::method);
+        table.emplace_back(row != rows.end() ? row->label : method, form);
+        table.back().method = method;
+    }
+    return table;
 }
 
 // ── Extracted helpers: validateCandidate() ──────────────────────────────────
@@ -1484,6 +1550,7 @@ WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::resolveJmdictEntry(cons
     result.source = "JMdict";
     result.surface = candidate.form;
     result.lemma.clear();
+    result.entry_id = chosenId;
     return result;
 }
 
@@ -1609,6 +1676,33 @@ std::vector<ConjugationForm> WordAnalyzer::conjugationTable(const std::string &d
                                                             const std::string &pos) const
 {
     return pImpl->generateConjugationTable(dictionaryForm, pos);
+}
+
+std::vector<ConjugationForm> WordAnalyzer::storedTable(uint32_t entryId) const
+{
+    return pImpl->storedTable(entryId);
+}
+
+int conjugationHighlight(const std::vector<ConjugationForm> &rows, const std::string &surface,
+                         const std::string &chainMethod)
+{
+    int first = -1;
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        if (rows[i].conjugation != surface)
+        {
+            continue;
+        }
+        if (!chainMethod.empty() && rows[i].method == chainMethod)
+        {
+            return static_cast<int>(i);
+        }
+        if (first < 0)
+        {
+            first = static_cast<int>(i);
+        }
+    }
+    return first;
 }
 
 std::optional<ConjugationInfo> WordAnalyzer::conjugationByGeneration(const std::string &surface,

@@ -15,6 +15,7 @@
 
 #include "kaiwa_api.hh"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <memory>
@@ -67,6 +68,10 @@ struct ConjugationInfo
     /// The form is the dictionary form itself. Set from the Lua tables'
     /// own flag, so nothing compares form_type's wording (AGENTS.md).
     bool dictionary_form = false;
+    /// The generator method that makes the form ("pastSimpleNegativeForm"),
+    /// when one named it; empty for a form found through a rule chain. What
+    /// the card's table highlight prefers when a form appears twice.
+    std::string method;
 
     /**
      * @brief Construct conjugation information
@@ -104,8 +109,11 @@ struct WordAnalysisResult
     std::string pos;                                ///< Part of speech classification
     std::optional<ConjugationInfo> conjugation;     ///< Conjugation details (null for nouns/particles)
     std::vector<ConjugationForm> conjugation_table; ///< Reference table of possible conjugations
-    std::optional<float> confidence;                ///< Analysis confidence 0.0-1.0 (for ambiguous words)
-    std::string note;                               ///< Additional information or warnings
+    /// The JMdict entry conjugation_table is the stored table of
+    /// (ConjugatedForms, spec 032 T054); 0 when there is none.
+    uint32_t entry_id = 0;
+    std::optional<float> confidence; ///< Analysis confidence 0.0-1.0 (for ambiguous words)
+    std::string note;                ///< Additional information or warnings
 
     /**
      * @brief Construct an analysis result
@@ -147,6 +155,15 @@ struct WordAnalysisResult
  * }
  * @endcode
  */
+/**
+ * @brief Which row of a conjugation table to highlight for @p surface (spec
+ * 032 T054, data-model.md "Highlight rule"): the row whose form is the
+ * surface; of several, the one @p chainMethod names, else the first.
+ * @return the row's index, or -1 when no row is the surface.
+ */
+KAIWA_API int conjugationHighlight(const std::vector<ConjugationForm> &rows, const std::string &surface,
+                                   const std::string &chainMethod);
+
 class KAIWA_API WordAnalyzer
 {
   public:
@@ -204,6 +221,15 @@ class KAIWA_API WordAnalyzer
      * rule does (AGENTS.md).
      */
     std::vector<ConjugationForm> conjugationTable(const std::string &dictionaryForm, const std::string &pos) const;
+
+    /**
+     * @brief The stored conjugation table of JMdict entry @p entryId
+     * (ConjugatedForms, spec 032 T054): what analyze() puts in
+     * conjugation_table, labelled as conjugationTable() labels its rows.
+     * Empty for an entry with no table, and on a corpus without the table:
+     * there is no generated fallback (owner, 2026-10-01).
+     */
+    std::vector<ConjugationForm> storedTable(uint32_t entryId) const;
 
     /**
      * @brief Which form @p surface is of @p dictionaryForm (class @p pos),

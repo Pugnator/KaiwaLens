@@ -125,6 +125,9 @@ class KAIWA_API DictSearch
         std::vector<std::string> sense_info_by_id(uint32_t id) const;
         std::vector<std::string> kanji_by_id(uint32_t id);
         std::vector<std::string> pos_by_id(uint32_t id);
+        /// The entry's stored conjugation table, (method, form) in table
+        /// order; empty without one (spec 032 T052).
+        std::vector<std::pair<std::string, std::string>> conjugated_forms_by_id(uint32_t id);
         std::vector<uint32_t> cross_refs_by_id(uint32_t origId) const;
         std::vector<uint32_t> homophones_by_reading(const std::string &reb);
         std::vector<Search::AntonymRef> antonyms_by_id(uint32_t id) const;

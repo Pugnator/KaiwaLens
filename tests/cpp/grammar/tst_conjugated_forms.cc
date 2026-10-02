@@ -7,6 +7,10 @@
  * stored rows to the generators, so a table built before a rule changed
  * cannot quietly disagree with what the rules now say.
  *
+ * The card reads the stored rows (WordAnalyzer::storedTable, through
+ * analyze()), and highlights the row a looked-up form is: checked over the
+ * grammar corpus's covered families (SC-009), without a window.
+ *
  * Needs the corpus with the table; skips without it, saying how to build it.
  */
 
@@ -14,12 +18,14 @@
 
 #include "../dict_requirements.hh"
 #include "dict_search.hh"
+#include "luabind/lua_context.hh"
 #include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/word_analyzer.hh"
 #include "settings/manager.hh"
 
 #include <SQLiteCpp/SQLiteCpp.h>
 
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
@@ -29,6 +35,80 @@
 namespace
 {
 using Rows = std::vector<std::pair<std::string, std::string>>; // method, form
+
+/// A grammar-corpus example: its surface, and whether its family is covered
+/// (the corpus records a path by which the engine resolves it).
+struct CorpusExample
+{
+    std::string family;
+    std::string surface;
+    bool covered = false;
+};
+
+/// tests/data/grammar/lavrentiev.lua's examples, read through the shared
+/// Lua state as tst_grammar_corpus.cc reads them.
+std::vector<CorpusExample> lavrentievExamples()
+{
+    std::filesystem::path file;
+    for (const char *root : {".", "..", "../.."})
+    {
+        const auto candidate = std::filesystem::path(root) / "tests" / "data" / "grammar" / "lavrentiev.lua";
+        if (std::filesystem::exists(candidate))
+        {
+            file = candidate;
+            break;
+        }
+    }
+    std::vector<CorpusExample> out;
+    if (file.empty())
+    {
+        return out;
+    }
+    LuaScripting::LuaLock lock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+    auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
+    const int top = lua_gettop(L);
+    if (luaL_dofile(L, file.string().c_str()) != LUA_OK)
+    {
+        lua_settop(L, top);
+        return out;
+    }
+    lua_getfield(L, -1, "families");
+    const int families = lua_absindex(L, -1);
+    for (lua_Integer f = 1; lua_rawgeti(L, families, f) == LUA_TTABLE; ++f)
+    {
+        const int family = lua_absindex(L, -1);
+        lua_getfield(L, family, "id");
+        const std::string id = lua_isstring(L, -1) ? lua_tostring(L, -1) : "";
+        lua_pop(L, 1);
+        lua_getfield(L, family, "coverage");
+        bool covered = false;
+        if (lua_istable(L, -1))
+        {
+            lua_getfield(L, -1, "by");
+            covered = lua_istable(L, -1) && lua_rawlen(L, -1) > 0;
+            lua_pop(L, 1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, family, "examples");
+        if (lua_istable(L, -1))
+        {
+            const int examples = lua_absindex(L, -1);
+            for (lua_Integer e = 1; lua_rawgeti(L, examples, e) == LUA_TTABLE; ++e)
+            {
+                lua_getfield(L, -1, "surface");
+                if (lua_isstring(L, -1))
+                {
+                    out.push_back({id, lua_tostring(L, -1), covered});
+                }
+                lua_pop(L, 2);
+            }
+            lua_pop(L, 1);
+        }
+        lua_pop(L, 2);
+    }
+    lua_settop(L, top);
+    return out;
+}
 
 class ConjugatedForms : public ::testing::Test
 {
@@ -134,4 +214,70 @@ TEST_F(ConjugatedForms, StoredMatchesGenerated)
     {
         EXPECT_EQ(checked[pos], kPerClass) << pos << ": too few entries to sample";
     }
+}
+
+/// What analyze() shows is the entry's stored table, row for row.
+TEST_F(ConjugatedForms, TheCardReadsStoredRows)
+{
+    const auto result = analyzer.analyze("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x81\xaa\xe3\x81\x8b\xe3\x81\xa3"
+                                         "\xe3\x81\x9f"); // 食べなかった
+    ASSERT_NE(result.entry_id, 0U) << "no stored table for " << result.dictionary_form;
+    Rows shown;
+    for (const auto &row : result.conjugation_table)
+    {
+        shown.emplace_back(row.method, row.conjugation);
+        EXPECT_FALSE(row.form_label.empty()) << row.method << " has no label";
+    }
+    EXPECT_EQ(shown, stored(result.entry_id));
+    EXPECT_GE(shown.size(), 9U);
+    // And the looked-up form is the past negative row.
+    const int row = Grammar::conjugationHighlight(result.conjugation_table,
+                                                  "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x81"
+                                                  "\xaa\xe3\x81\x8b\xe3\x81\xa3\xe3\x81\x9f",
+                                                  result.conjugation ? result.conjugation->method : "");
+    ASSERT_GE(row, 0);
+    EXPECT_EQ(result.conjugation_table[static_cast<std::size_t>(row)].method, "pastSimpleNegativeForm");
+}
+
+/// SC-009: for every covered family of the grammar corpus whose example is a
+/// form its word's table shows, that row is the one highlighted; an example
+/// the table does not show (a construction, a polite past) highlights none.
+TEST_F(ConjugatedForms, EveryCoveredFamilyHighlightsItsForm)
+{
+    const auto examples = lavrentievExamples();
+    ASSERT_FALSE(examples.empty()) << "tests/data/grammar/lavrentiev.lua not found from "
+                                   << std::filesystem::current_path();
+    int highlighted = 0;
+    int withTable = 0;
+    for (const auto &example : examples)
+    {
+        if (!example.covered)
+        {
+            continue;
+        }
+        const auto result = analyzer.analyze(example.surface);
+        if (result.conjugation_table.empty())
+        {
+            continue;
+        }
+        ++withTable;
+        const bool shown = std::ranges::any_of(result.conjugation_table, [&example](const auto &row)
+                                               { return row.conjugation == example.surface; });
+        const int row = Grammar::conjugationHighlight(result.conjugation_table, example.surface,
+                                                      result.conjugation ? result.conjugation->method : "");
+        if (shown)
+        {
+            ASSERT_GE(row, 0) << example.family << ": " << example.surface;
+            EXPECT_EQ(result.conjugation_table[static_cast<std::size_t>(row)].conjugation, example.surface)
+                << example.family;
+            ++highlighted;
+        }
+        else
+        {
+            EXPECT_EQ(row, -1) << example.family << ": " << example.surface << " highlights a row it is not";
+        }
+    }
+    std::printf("[conjugated] %d covered examples have a table; %d of them highlight their form\n", withTable,
+                highlighted);
+    EXPECT_GT(highlighted, 0);
 }

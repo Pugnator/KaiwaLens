@@ -176,6 +176,12 @@ std::vector<std::string> DictSearch::JMDICT::pos_by_id(uint32_t id)
     return jmdict_->pos_by_id(id);
 }
 
+std::vector<std::pair<std::string, std::string>> DictSearch::JMDICT::conjugated_forms_by_id(uint32_t id)
+{
+    RECORD_CALL();
+    return jmdict_->conjugated_forms_by_id(id);
+}
+
 std::vector<uint32_t> DictSearch::JMDICT::id_by_fieldOfApplication(const std::string &field) const
 {
     RECORD_CALL();
