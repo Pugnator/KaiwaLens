@@ -44,6 +44,15 @@ namespace Segmenter
 KAIWA_API std::vector<Tokenizer::Token> words(std::string_view utf8, Search::DictSearch &search);
 
 /**
+ * @brief The short units UniDic cuts @p utf8 into (自動販売機: 自動|販売|機),
+ * each with the entry id JMdict gives it as written, for offering a
+ * compound's parts after the compound (spec 015 B003, spec 032 T051).
+ * Empty when @p utf8 is one unit, and without the MeCab dictionary a normal
+ * install keeps (<db>/unidic-mecab) or a build without MeCab.
+ */
+KAIWA_API std::vector<Tokenizer::Token> parts(std::string_view utf8, Search::DictSearch &search);
+
+/**
  * @brief The tokenizer engine, configured once: what words() falls back to,
  * and what kaiwa_cli --engine-tokens and the Lua `Tokenizer` table expose
  * for comparing engines. Not a second way to show a line; use words().

@@ -268,6 +268,7 @@ set(TESTCASE_TOKENIZER
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_integration.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_corpus.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_segmenter.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_tokenizer_compounds.cc
 )
 
 # AnkiConnect internal sources compiled directly into the test binary.

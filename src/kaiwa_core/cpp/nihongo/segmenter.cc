@@ -11,7 +11,11 @@
 #include "nihongo/grammar/unidic_lemmatizer_source.hh"
 #include "nihongo/tokenizer_dicts.hh"
 #include "nihongo/unicode_convert.hh"
+#ifdef KAIWA_HAS_MECAB
+#include "nihongo/mecab_tokenizer.hh"
+#endif
 
+#include <string>
 #include <utility>
 
 namespace Segmenter
@@ -60,6 +64,61 @@ class ConfiguredEngine final : public Tokenizer::ITokenizer
 std::unique_ptr<Tokenizer::ITokenizer> engine(const Tokenizer::ITokenizerDict &dict, Search::DictSearch &search)
 {
     return std::make_unique<ConfiguredEngine>(dict, search);
+}
+
+std::vector<Tokenizer::Token> parts(std::string_view utf8, Search::DictSearch &search)
+{
+    RECORD_CALL();
+    std::vector<Tokenizer::Token> out;
+#ifdef KAIWA_HAS_MECAB
+    if (utf8.empty() || !search.jmdict)
+    {
+        return out;
+    }
+    const std::string dicdir = Tokenizer::mecabDictionaryDir();
+    if (dicdir.empty())
+    {
+        return out;
+    }
+    // A tagger maps the dictionary in, which is not per-lookup work: one per
+    // thread (a tagger is not thread-safe), made again only if the dictionary
+    // moved. No JMdict behind it: ids are looked up below, against the
+    // caller's search, so the tagger outlives any one DictSearch.
+    thread_local std::string taggerFor;
+    thread_local std::unique_ptr<Tokenizer::MeCabTokenizer> tagger;
+    if (!tagger || taggerFor != dicdir)
+    {
+        Tokenizer::MeCabTokenizer::Options options;
+        options.dicdir = dicdir;
+        options.merge_compounds = false;
+        tagger = std::make_unique<Tokenizer::MeCabTokenizer>(options);
+        taggerFor = dicdir;
+    }
+    if (!tagger->ok())
+    {
+        return out;
+    }
+    out = tagger->tokenize(utf8);
+    if (out.size() < 2)
+    {
+        out.clear();
+        return out;
+    }
+    const Tokenizer::JMDictTokenizerDict dict(search.jmdict.get());
+    for (Tokenizer::Token &token : out)
+    {
+        const std::u32string codepoints = UnicodeConvert::detail::utf8ToUtf32(token.text);
+        token.known = dict.contains(codepoints);
+        if (token.known)
+        {
+            token.dict_id = dict.lookupId(codepoints);
+        }
+    }
+#else
+    (void)utf8;
+    (void)search;
+#endif
+    return out;
 }
 
 std::vector<Tokenizer::Token> words(std::string_view utf8, Search::DictSearch &search)

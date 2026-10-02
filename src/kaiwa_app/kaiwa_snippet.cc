@@ -552,6 +552,7 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
         DirectHit,    ///< The tokenizer resolved this token to this entry.
         ExactSurface, ///< The entry is spelled/read exactly as written.
         StemDerived,  ///< Reached by deinflecting or stemming the token.
+        CompoundPart, ///< A part of the compound, as UniDic cuts it (自動 of 自動販売機; spec 032 T051).
     };
 
     struct Candidate
@@ -771,6 +772,24 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
         }
     }
 
+    // ── A compound's parts, after it (spec 032 T051) ──
+    //
+    // The scan reads 自動販売機 as one word, and that is the word the card
+    // leads with; but a learner meeting it is often after 販売. When the
+    // span is one word that UniDic cuts into several, each part with an
+    // entry follows everything else, in its order in the word.
+    if (tokens.size() == 1 && tokens.front().known)
+    {
+        const std::vector<Tokenizer::Token> pieces = Segmenter::parts(snippetText, search);
+        for (std::size_t i = 0; i < pieces.size(); ++i)
+        {
+            if (pieces[i].known && pieces[i].dict_id.has_value())
+            {
+                remember(MatchRank::CompoundPart, tokens.size() + i, *pieces[i].dict_id, pieces[i].text);
+            }
+        }
+    }
+
     // Rank, then frequency, then cap. DirectHit and ExactSurface compare
     // as ONE tier: for kana homographs the tokenizer's id pick among
     // same-surface entries is essentially arbitrary (lowest id), and とき
@@ -802,6 +821,10 @@ SnippetInfo buildSnippetCard(Search::DictSearch &search, const std::string &snip
         if (r == MatchRank::WholeSpanStem)
         {
             return 2;
+        }
+        if (r == MatchRank::CompoundPart)
+        {
+            return 5;
         }
         return r == MatchRank::StemDerived ? 4 : 3;
     };
