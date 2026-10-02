@@ -2214,6 +2214,9 @@ void registerTests(ImGuiTestEngine *engine)
         }
         IM_CHECK_EQ(marked, 1);
         ctx->SetRef("//###KaiwaLensWordInfo");
+        // The card keeps its page across words: an earlier test may have left
+        // it on another.
+        ctx->ItemClick("**/###card.tab.word");
         IM_CHECK_NO_RET(ctx->ItemInfo("**/###card.conjugation", ImGuiTestOpFlags_NoError).ID != 0);
         hideWordCardForTest();
         ctx->Yield(2);
