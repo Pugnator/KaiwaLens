@@ -266,7 +266,35 @@ local COVERAGE = {
     {"imperative_negative", "行くな", "行く", "v5"},
     {"ee_dialect", "知らねえ", "知る", "v5"},
     {"literary", "高き", "高い", "adj-i"},
+    -- 2026-10-02, the Yomitan cross-check made whole.
+    {"mashite", "食べまして", "食べる", "v1"},
+    {"mashitara", "行きましたら", "行く", "v5"},
+    {"masureba", "行きますれば", "行く", "v5"},
+    {"masumai", "行きますまい", "行く", "v5"},
+    {"volitional_historical", "行かう", "行く", "v5"},
+    {"classical_mu", "行かむ", "行く", "v5"},
+    {"historical_kana", "思ふ", "思う", "v5"},
+    {"n_katta", "食べんかった", "食べる", "v1"},
+    {"n_slang", "わかんない", "わかる", "v5"},
+    {"u_onbin", "のたもうた", "のたまう", "v5"},
 }
+
+-- The derived spellings (transforms_ja.lua, end of file): 來 for 来, 為 for
+-- the kana of する, the ～ずる verbs on する's forms, and the historical は
+-- row of the う-verbs. Each is made from the rules above, so one case per
+-- kind proves the derivation runs; the Yomitan cross-check covers the rest.
+function test_DerivedSpellings()
+    assertResolves("來ませんでした", "來る", "vk")
+    assertResolves("為させられない", "為る", "vs")
+    assertResolves("論じませんでした", "論ずる", "vz")
+    assertResolves("論ぜず", "論ずる", "vz")
+    assertResolves("思はれる", "思う", "v5")
+    assertResolves("思ひます", "思う", "v5")
+    -- The stem kana of する is never a stem by itself (Yomitan's invalid
+    -- cases): すます and すない are not する.
+    lu.assertIsNil(findBase(deinflector.deinflect("すます"), "する", "vs"))
+    lu.assertIsNil(findBase(deinflector.deinflect("すない"), "する", "vs"))
+end
 
 local function chainWithGroup(results, base, class, group)
     for _, result in ipairs(results) do

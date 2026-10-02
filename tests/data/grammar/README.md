@@ -258,15 +258,12 @@ Procedure:
     build/bin/kaiwa_cli --script tests/lua/test_yomitan_cases.lua
 
 The script pins the commit it fetches (`COMMIT` in it). The test deinflects
-every valid case's surface and counts the ones that reach their headword in
-a class we name; it holds that count at `PASSED_AT_LEAST` in the test, so a
-rule change that loses a case fails, and one that gains cases raises the
-floor deliberately. Yomitan's reason names are not compared: the two tables
-name things differently. Cases in classes we do not have (`vz`, the ～ずる
-verbs) are counted apart. Their invalid cases (forms that must not resolve)
-are reported, not asserted: without a dictionary our engine over-generates by
-design. The failures of the last run are written beside the fetched file,
-`failures.txt`, as the backlog.
+every valid case's surface and requires every one to reach its headword in
+its class (since 2026-10-02; until then it held a floor on the count).
+Yomitan's reason names are not compared: the two tables name things
+differently. Their invalid cases (すます for する, くない for くる: forms
+that must not resolve) are asserted too: none may. A run writes its failures
+beside the fetched file, `failures.txt`.
 
 The corpus's own case list, `cases.lua`, is generated from the families
 (`tools/grammar_corpus.py cases`, research R11) and run by
@@ -292,3 +289,30 @@ Rerun 2026-09-29 after the S1 backlog went into the rule table (the kanji
 727; the floor in `tests/lua/test_yomitan_cases.lua` is raised to 837. The
 gaps left are mostly the historical kana, the honorific ます verbs, n-slang
 and the irregular-verb group's kanji spellings.
+
+Made whole 2026-10-02 (owner: "we need to pass these tests in full"):
+**1330 of 1330**, the 73 ～ずる verbs included, and none of the 34 invalid
+cases resolves. What it took, all in `transforms_ja.lua`:
+
+- a `vz` class for the ～ずる verbs (論ずる), matched to JMdict's "zuru
+  verb" in the stemmer;
+- spellings derived at load from the rules already there, so a form added
+  for one is had by all: 來 for 来, 為る for する (為ます, 為れる, 為させる),
+  ～ずる on する's forms (論じます, 論ぜず), and the historical は row of the
+  う-verbs (思はない, 思ひます, 思へば);
+- new groups: the polite ～まして, ～ましたら, ～ますれば, ～ますまい; the
+  historical volitional (行かう, 食べやう) and dictionary form (思ふ); the
+  classical ～む; ～んかった; the ら・れ to ん contraction (わかんない);
+  the ウ音便 with its own て and た states (のたもうた, 思うたら);
+- forms added to their groups: the honorific godan verbs' い stem
+  (いらっしゃいます, ございます), ませんかった, ゐる, いじゃう, 来ちゃう,
+  出来る, 為られる, ぜられる, なぬ, なざる, ～にゃ, 話さす, 来さす, 気,
+  からう, ～や for ～えば, ～っか after the clipped volitional, the rough
+  ～え adjectives from one table (すげえ, さみい, つええ, まっぜえ);
+- two conditions corrected: すぎる and ～んとする conjugate, so they take
+  their own forms (食べすぎた, 食べんとしません).
+
+| Date | Yomitan commit | Valid cases | Passed | Rate |
+|---|---|---:|---:|---:|
+| 2026-10-01 | 77e20042 | 1257 (the 73 ～ずる apart) | 845 | 67.2% |
+| 2026-10-02 | 77e20042 | 1330 | 1330 | 100% |

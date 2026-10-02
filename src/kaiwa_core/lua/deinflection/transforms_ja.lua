@@ -36,6 +36,18 @@
     `source_note` saying why the books have none (a dialect contraction, a
     chapter not yet read). The shape is checked at load; that every cited
     family exists and names the group back is tests/lua/test_grammar_corpus.lua's.
+
+    Some spellings are derived rather than written out, at the end of this
+    file (2026-10-02), so a form added for one is had by all:
+      * 來る, the old form of 来る: every rule that names 来 has a 來 twin;
+      * 為る, する written in kanji: every する rule has a 為 twin (します ->
+        為ます, される -> 為れる, させる -> 為せる and 為させる);
+      * ～ずる verbs (論ずる, class vz) conjugate as する with the voiced
+        stem (論じます, 論ぜず, 論ずれば): every する rule has a ずる twin;
+      * historical kana (歴史的仮名遣い) for う-verbs, whose stem was written
+        in the は row: every う-verb rule on わ/い/う/え has a は/ひ/ふ/へ twin
+        (思はない, 思ひます, 思へば), leading to the modern 思う.
+    The twins join the group of the rule they copy, so they carry its grammar.
 ]] local M = {}
 
 M.conditions = {
@@ -52,6 +64,10 @@ M.conditions = {
         isDictionaryForm = true
     },
     ["vs"] = {
+        isDictionaryForm = true
+    },
+    -- ～ずる verbs (論ずる, 感ずる): する's conjugation on a voiced stem.
+    ["vz"] = {
         isDictionaryForm = true
     },
     ["adj-i"] = {
@@ -93,7 +109,15 @@ M.transforms = {
             r("ります", "る", {"masu"}, {"v5"}),
             r("します", "する", {"masu"}, {"vs"}),
             r("きます", "くる", {"masu"}, {"vk"}),
-            r("来ます", "来る", {"masu"}, {"vk"})
+            r("来ます", "来る", {"masu"}, {"vk"}),
+            -- The five honorific godan verbs take い, not り, before ます:
+            -- いらっしゃいます, おっしゃいます, なさいます, くださいます,
+            -- ございます.
+            r("ゃいます", "ゃる", {"masu"}, {"v5"}),
+            r("さいます", "さる", {"masu"}, {"v5"}),
+            r("ざいます", "ざる", {"masu"}, {"v5"}),
+            r("仰います", "仰る", {"masu"}, {"v5"}),
+            r("仰有います", "仰有る", {"masu"}, {"v5"})
         }
     }, {
         -- One group per form: a group's tense and polarity are the grammar of
@@ -119,13 +143,50 @@ M.transforms = {
         polarity = "negative",
         formality = "polite",
         name = "～ませんでした (polite past negative)",
-        rules = {r("ませんでした", "ます", {}, {"masu"})}
+        rules = {
+            r("ませんでした", "ます", {}, {"masu"}),
+            -- The colloquial past of ません, ない's かった on ません.
+            r("ませんかった", "ます", {}, {"masu"})
+        }
     }, {
         id = "mashou",
         source = {"lavrentiev:volitional"},
         formality = "polite",
         name = "～ましょう (polite volitional)",
-        rules = {r("ましょう", "ます", {}, {"masu"})}
+        rules = {
+            r("ましょう", "ます", {}, {"masu"}),
+            r("ませう", "ます", {}, {"masu"}), -- historical kana
+            r("ましょっか", "ます", {}, {"masu"}) -- ましょうか, clipped
+        }
+    }, {
+        id = "mashite",
+        source = {},
+        source_note = "The polite て form ～まして is in none of the books' morphology chapters read so far.",
+        formality = "polite",
+        name = "～まして (polite te-form)",
+        rules = {r("まして", "ます", {"te"}, {"masu"})}
+    }, {
+        id = "mashitara",
+        source = {},
+        source_note = "The polite conditional ～ましたら is in none of the books' morphology chapters read so far.",
+        formality = "polite",
+        name = "～ましたら (polite conditional)",
+        rules = {r("ましたら", "ます", {}, {"masu"})}
+    }, {
+        id = "masureba",
+        source = {},
+        source_note = "The polite ～ますれば is formal speech, in none of the books' morphology chapters read so far.",
+        formality = "polite",
+        name = "～ますれば (polite conditional, formal)",
+        rules = {r("ますれば", "ます", {}, {"masu"})}
+    }, {
+        id = "masumai",
+        source = {},
+        source_note = "The polite negative volitional ～ますまい is in none of the books' morphology chapters read so far.",
+        polarity = "negative",
+        formality = "polite",
+        name = "～ますまい (polite negative volitional)",
+        rules = {r("ますまい", "ます", {}, {"masu"})}
     }, -- ── te-form and the auxiliary hub ───────────────────────────────────
     {
         id = "te",
@@ -159,7 +220,9 @@ M.transforms = {
         r("ている", "て", {"v1p"}, {"te"}), r("でいる", "で", {"v1p"}, {"te"}), r("てる", "て", {"v1p"}, {"te"}),
         r("でる", "で", {"v1p"}, {"te"}), -- direct casual conjugations of the contracted stem (てた/てます…)
         -- arrive here via the v1 rules because てる conjugates as ichidan.
-        r("ておる", "て", {"v5"}, {"te"}), r("でおる", "で", {"v5"}, {"te"})}
+        r("ておる", "て", {"v5"}, {"te"}), r("でおる", "で", {"v5"}, {"te"}),
+        -- ゐる, いる in historical kana.
+        r("てゐる", "て", {"v1p"}, {"te"}), r("でゐる", "で", {"v1p"}, {"te"})}
     }, {
         id = "teshimau",
         source = {"lavrentiev:completive_teshimau"},
@@ -180,7 +243,10 @@ M.transforms = {
             -- 行く takes 行って, not *行いて, so its contraction needs naming
             -- outright — the っ-rules above all reconstruct う/つ/る.
             r("行っちゃう", "行く", {"v5"}, {"v5"}),
-            r("いっちゃう", "いく", {"v5"}, {"v5"})
+            r("いっちゃう", "いく", {"v5"}, {"v5"}),
+            r("いじゃう", "ぐ", {"v5"}, {"v5"}), -- 泳いじゃう
+            r("来ちゃう", "来る", {"v5"}, {"vk"}),
+            r("きちゃう", "くる", {"v5"}, {"vk"})
         }
     }, {
         id = "teoku",
@@ -350,6 +416,7 @@ M.transforms = {
             r("める", "む", {"v1"}, {"v5"}),
             r("れる", "る", {"v1"}, {"v5"}),
             r("できる", "する", {"v1"}, {"vs"}),
+            r("出来る", "する", {"v1"}, {"vs"}),
             r("せる", "する", {"v1"}, {"vs"}),
             r("こられる", "くる", {"v1"}, {"vk"}),
             r("来られる", "来る", {"v1"}, {"vk"})
@@ -370,6 +437,10 @@ M.transforms = {
             r("まれる", "む", {"v1"}, {"v5"}),
             r("られる", "る", {"v1"}, {"v5"}),
             r("される", "する", {"v1"}, {"vs"}),
+            r("為られる", "為る", {"v1"}, {"vs"}),
+            r("ぜられる", "ずる", {"v1"}, {"vz"}), -- 論ぜられる
+            r("じされる", "ずる", {"v1"}, {"vz"}),
+            r("ぜされる", "ずる", {"v1"}, {"vz"}),
             r("こられる", "くる", {"v1"}, {"vk"}),
             r("来られる", "来る", {"v1"}, {"vk"})
         }
@@ -389,6 +460,8 @@ M.transforms = {
             r("ませる", "む", {"v1"}, {"v5"}),
             r("らせる", "る", {"v1"}, {"v5"}),
             r("させる", "する", {"v1"}, {"vs"}),
+            r("じさせる", "ずる", {"v1"}, {"vz"}), -- 論じさせる
+            r("ぜさせる", "ずる", {"v1"}, {"vz"}),
             r("こさせる", "くる", {"v1"}, {"vk"}),
             r("来させる", "来る", {"v1"}, {"vk"})
         }
@@ -433,6 +506,52 @@ M.transforms = {
             r("来よう", "来る", {}, {"vk"})
         }
     }, {
+        id = "volitional_historical",
+        source = {},
+        source_note = "Historical kana (歴史的仮名遣い) spellings of the volitional; the books use the modern ones.",
+        name = "volitional, historical kana (～やう/～かう)",
+        description = "Before 1946 the volitional was written as it once sounded: 食べやう, 行かう, 思はう.",
+        rules = {
+            r("やう", "る", {}, {"v1"}),
+            r("はう", "う", {}, {"v5"}),
+            r("かう", "く", {}, {"v5"}),
+            r("がう", "ぐ", {}, {"v5"}),
+            r("さう", "す", {}, {"v5"}),
+            r("たう", "つ", {}, {"v5"}),
+            r("なう", "ぬ", {}, {"v5"}),
+            r("ばう", "ぶ", {}, {"v5"}),
+            r("まう", "む", {}, {"v5"}),
+            r("らう", "る", {}, {"v5"}),
+            r("しやう", "する", {}, {"vs"}),
+            r("こやう", "くる", {}, {"vk"}),
+            r("来やう", "来る", {}, {"vk"})
+        }
+    }, {
+        id = "classical_mu",
+        source = {},
+        source_note = "The classical volitional ～む is in none of the books' morphology chapters read so far.",
+        name = "～む (classical volitional)",
+        description = "The written volitional and conjecture on the irrealis stem: 思はむ, 行かむ.",
+        rules = {
+            r("かむ", "く", {}, {"v5"}),
+            r("がむ", "ぐ", {}, {"v5"}),
+            r("さむ", "す", {}, {"v5"}),
+            r("たむ", "つ", {}, {"v5"}),
+            r("なむ", "ぬ", {}, {"v5"}),
+            r("ばむ", "ぶ", {}, {"v5"}),
+            r("まむ", "む", {}, {"v5"}),
+            r("らむ", "る", {}, {"v5"}),
+            r("わむ", "う", {}, {"v5"}),
+            r("はむ", "う", {}, {"v5"})
+        }
+    }, {
+        id = "historical_kana",
+        source = {},
+        source_note = "Historical kana (歴史的仮名遣い): the books use the modern spelling.",
+        name = "historical kana (～ふ)",
+        description = "A う-verb's dictionary form in historical kana: 思ふ, しまふ. The other forms are derived at the end of this file.",
+        rules = {r("ふ", "う", {}, {"v5"})}
+    }, {
         id = "masu_stem",
         source = {"lavrentiev:continuative_stem"},
         name = "continuative stem (連用形)",
@@ -465,7 +584,10 @@ M.transforms = {
         polarity = "negative",
         formality = "polite",
         name = "～くありませんでした (adjective, polite negative past)",
-        rules = {r("くありませんでした", "い", {}, {"adj-i"})}
+        rules = {
+            r("くありませんでした", "い", {}, {"adj-i"}),
+            r("くありませんかった", "い", {}, {"adj-i"})
+        }
     }, {
         id = "ra_nuki",
         source = {"lavrentiev:potential"},
@@ -546,9 +668,14 @@ M.transforms = {
         source_note = "S1 treats すぎる among the function words after §97, outside the morphology slice; cite when that slice is read.",
         name = "～すぎる (excess)",
         rules = {
-            r("すぎる", "", {}, {"masu"}),
-            r("過ぎる", "", {}, {"masu"}),
-            r("すぎ", "", {}, {"masu"})
+            -- すぎる conjugates as ichidan: 食べすぎた, 食べすぎない.
+            r("すぎる", "", {"v1"}, {"masu"}),
+            r("過ぎる", "", {"v1"}, {"masu"}),
+            r("すぎ", "", {}, {"masu"}),
+            -- On an adjective's stem: 高すぎる, 愛し過ぎる.
+            r("すぎる", "い", {"v1"}, {"adj-i"}),
+            r("過ぎる", "い", {"v1"}, {"adj-i"}),
+            r("すぎ", "い", {}, {"adj-i"})
         }
     }, -- ── Evidentials / hearsay / appearance ─────────────────────────────
     {
@@ -573,6 +700,8 @@ M.transforms = {
             r("そう", "", {"masu"}, {"masu"}),
             r("そうな", "", {"masu"}, {"masu"}),
             r("そうに", "", {"masu"}, {"masu"}),
+            r("さう", "", {"masu"}, {"masu"}), -- historical kana: 食べさう
+            r("さう", "い", {}, {"adj-i"}),
             r("なさそう", "ない", {}, {"nai"}),
             r("よさそう", "いい", {}, {"adj-i"}),
             -- After an adjective's stem: 高そう, おいしそうな, 静かそうに. The
@@ -660,6 +789,18 @@ M.transforms = {
             r("へん", "ない", {}, {"nai"})
         }
     }, {
+        id = "n_katta",
+        source = {},
+        source_note = "The western past negative ～んかった (= なかった): in none of the books.",
+        tense = "past",
+        polarity = "negative",
+        name = "～んかった (colloquial past negative)",
+        description = "The contracted negative ん takes かった: 食べんかった, 行かんかった.",
+        rules = {
+            r("んかった", "ない", {}, {"nai"}),
+            r("せんかった", "する", {}, {"vs"}) -- する's ん is on せ
+        }
+    }, {
         id = "zaru",
         source = {"lavrentiev:negative_zaru"},
         name = "～ざるを得ない (unavoidable)",
@@ -726,7 +867,12 @@ M.transforms = {
             -- ～ずに / ～ねば route through ない so the negative chain applies.
             r("ずに", "ない", {}, {"nai"}),
             r("ねば", "ない", {}, {"nai"}),
-            r("ねばならない", "ない", {}, {"nai"})
+            r("ねばならない", "ない", {}, {"nai"}),
+            -- ～にゃ, ねば in speech: 食べにゃ, 行かにゃ.
+            r("にゃ", "ない", {}, {"nai"}),
+            -- する's irrealis before ねば is せ: せねば, not *しねば.
+            r("せねば", "する", {}, {"vs"}),
+            r("せにゃ", "する", {}, {"vs"})
         }
     }, {
         id = "nu",
@@ -739,6 +885,7 @@ M.transforms = {
             r("がぬ", "ぐ", {}, {"v5"}),
             r("さぬ", "す", {}, {"v5"}),
             r("たぬ", "つ", {}, {"v5"}),
+            r("なぬ", "ぬ", {}, {"v5"}), -- 死なぬ
             r("ばぬ", "ぶ", {}, {"v5"}),
             r("まぬ", "む", {}, {"v5"}),
             r("らぬ", "る", {}, {"v5"}),
@@ -763,8 +910,13 @@ M.transforms = {
             r("ます", "む", {"v5"}, {"v5"}),
             r("らす", "る", {"v5"}, {"v5"}),
             r("わす", "う", {"v5"}, {"v5"}),
+            r("さす", "す", {"v5"}, {"v5"}), -- 話さす
             r("さす", "る", {"v5"}, {"v1"}),
-            r("さす", "する", {"v5"}, {"vs"})
+            r("さす", "する", {"v5"}, {"vs"}),
+            r("来さす", "来る", {"v5"}, {"vk"}),
+            r("こさす", "くる", {"v5"}, {"vk"}),
+            r("じさす", "ずる", {"v5"}, {"vz"}), -- 論じさす
+            r("ぜさす", "ずる", {"v5"}, {"vz"})
         }
     }, -- ── Adjective derivations (issue #289) ─────────────────────────────
     {
@@ -776,12 +928,14 @@ M.transforms = {
             r("く", "い", {}, {"adj-i"}), -- 高く
             r("さ", "い", {}, {"adj-i"}), -- 高さ
             r("げ", "い", {}, {"adj-i"}), -- 嬉しげ
+            r("気", "い", {}, {"adj-i"}), -- 嬉し気, 可愛気
             r("がる", "い", {}, {"adj-i"}), -- 嬉しがる、～たがる
             r("がる", "い", {"v5"}, {"adj-i"}), -- 嬉しがって: がる conjugates as godan
             r("がり", "い", {}, {"adj-i"}),
             r("くする", "い", {}, {"adj-i"}), -- 高くする
             r("くなる", "い", {}, {"adj-i"}), -- 高くなる
             r("かろう", "い", {}, {"adj-i"}), -- 高かろう
+            r("からう", "い", {}, {"adj-i"}), -- historical kana
             r("けれど", "い", {}, {"adj-i"}) -- 高けれど (literary concessive)
         }
     }, {
@@ -881,13 +1035,27 @@ M.transforms = {
             r("まひょ", "ます", {}, {"masu"}),
             r("とる", "て", {"v5"}, {"te"}), -- 見とる < 見ておる
             r("どる", "で", {"v5"}, {"te"}),
-            r("はる", "", {"v5"}, {"masu"}), -- 行かはる (honorific)
-            -- U-onbin: where Tokyo geminates, the west lengthens. 買うて and
-            -- 買うた for 買って / 買った; the same stem then takes たら and たり.
-            r("うて", "う", {}, {"v5"}), -- 思うて, 言うて
-            r("うた", "う", {}, {"v5"}),
-            r("うたら", "う", {}, {"v5"}),
-            r("うたり", "う", {}, {"v5"})
+            r("はる", "", {"v5"}, {"masu"}) -- 行かはる (honorific)
+        }
+    }, {
+        id = "u_onbin",
+        source = {},
+        source_note = "U-onbin is western and classical speech; in none of the books.",
+        name = "ウ音便 (～うて・～うた)",
+        description = "Where Tokyo geminates, the west and the old language lengthen: 思うて, 買うた "
+            .. "(こうた), のたもうた. An あ-row stem becomes お + う; たら and たり follow.",
+        rules = {
+            r("うて", "う", {"te"}, {"v5"}), -- 思うて, 言うて
+            r("うた", "う", {"ta"}, {"v5"}),
+            r("こうて", "かう", {"te"}, {"v5"}), r("こうた", "かう", {"ta"}, {"v5"}),
+            r("ごうて", "がう", {"te"}, {"v5"}), r("ごうた", "がう", {"ta"}, {"v5"}),
+            r("そうて", "さう", {"te"}, {"v5"}), r("そうた", "さう", {"ta"}, {"v5"}),
+            r("とうて", "たう", {"te"}, {"v5"}), r("とうた", "たう", {"ta"}, {"v5"}),
+            r("のうて", "なう", {"te"}, {"v5"}), r("のうた", "なう", {"ta"}, {"v5"}),
+            r("ぼうて", "ばう", {"te"}, {"v5"}), r("ぼうた", "ばう", {"ta"}, {"v5"}),
+            r("もうて", "まう", {"te"}, {"v5"}), r("もうた", "まう", {"ta"}, {"v5"}),
+            r("ろうて", "らう", {"te"}, {"v5"}), r("ろうた", "らう", {"ta"}, {"v5"}),
+            r("ゆうて", "いう", {"te"}, {"v5"}), r("ゆうた", "いう", {"ta"}, {"v5"})
         }
     }, {
         -- Kansai's negatives, each its own group so the chain says negative.
@@ -922,6 +1090,7 @@ M.transforms = {
             r("がざる", "ぐ", {}, {"v5"}),
             r("さざる", "す", {}, {"v5"}),
             r("たざる", "つ", {}, {"v5"}),
+            r("なざる", "ぬ", {}, {"v5"}), -- 死なざる
             r("ばざる", "ぶ", {}, {"v5"}),
             r("まざる", "む", {}, {"v5"}),
             r("らざる", "る", {}, {"v5"}),
@@ -947,7 +1116,10 @@ M.transforms = {
             r("んじまう", "む", {"v5"}, {"v5"}),
             r("しちまう", "する", {"v5"}, {"vs"}),
             r("行っちまう", "行く", {"v5"}, {"v5"}),
-            r("いっちまう", "いく", {"v5"}, {"v5"})
+            r("いっちまう", "いく", {"v5"}, {"v5"}),
+            r("いじまう", "ぐ", {"v5"}, {"v5"}),
+            r("来ちまう", "来る", {"v5"}, {"vk"}),
+            r("きちまう", "くる", {"v5"}, {"vk"})
         }
     }, {
         id = "rya",
@@ -966,6 +1138,9 @@ M.transforms = {
             r("りゃ", "る", {}, {"v5"}),
             r("すりゃ", "する", {}, {"vs"}),
             r("くりゃ", "くる", {}, {"vk"}),
+            r("来りゃ", "来る", {}, {"vk"}),
+            -- えば after a vowel: 買えば -> 買や.
+            r("や", "う", {}, {"v5"}),
             r("けりゃ", "い", {}, {"adj-i"}), -- 高けりゃ < 高ければ
             r("なけりゃ", "ない", {}, {"nai"})
         }
@@ -987,7 +1162,22 @@ M.transforms = {
             r("ろっ", "る", {}, {"v5"}),
             r("よっ", "る", {}, {"v1"}),
             r("しよっ", "する", {}, {"vs"}),
-            r("こよっ", "くる", {}, {"vk"})
+            r("こよっ", "くる", {}, {"vk"}),
+            r("来よっ", "来る", {}, {"vk"}),
+            -- With the question か: 行こっか, 食べよっか.
+            r("おっか", "う", {}, {"v5"}),
+            r("こっか", "く", {}, {"v5"}),
+            r("ごっか", "ぐ", {}, {"v5"}),
+            r("そっか", "す", {}, {"v5"}),
+            r("とっか", "つ", {}, {"v5"}),
+            r("のっか", "ぬ", {}, {"v5"}),
+            r("ぼっか", "ぶ", {}, {"v5"}),
+            r("もっか", "む", {}, {"v5"}),
+            r("ろっか", "る", {}, {"v5"}),
+            r("よっか", "る", {}, {"v1"}),
+            r("しよっか", "する", {}, {"vs"}),
+            r("こよっか", "くる", {}, {"vk"}),
+            r("来よっか", "来る", {}, {"vk"})
         }
     }, {
         id = "imperative_negative",
@@ -1011,18 +1201,21 @@ M.transforms = {
         source_note = "Rough-speech ee endings: in none of the books.",
         name = "～えぇ (rough speech)",
         description = "Rough/eastern speech flattens a two-mora ending to ee: すげえ, やべえ, 知らねえ.",
-        rules = { -- ～ねえ for ～ない is the one that matters most: it carries the
+        -- ～ねえ for ～ない is the one that matters most: it carries the
         -- entire plain negative into subtitle register (知らねえ, 分かんねえ).
-        r("ねえ", "ない", {}, {"nai"}), r("ねぇ", "ない", {}, {"nai"}), r("けえ", "かい", {}, {"adj-i"}), -- でけえ
-        r("げえ", "がい", {}, {"adj-i"}), r("げえ", "ごい", {}, {"adj-i"}), -- すげえ
-        r("げぇ", "ごい", {}, {"adj-i"}), r("せえ", "さい", {}, {"adj-i"}), -- ちいせえ
-        r("てえ", "たい", {}, {"adj-i"}), -- 食いてえ
-        r("てぇ", "たい", {}, {"adj-i"}), r("べえ", "ばい", {}, {"adj-i"}), -- やべえ
-        r("べぇ", "ばい", {}, {"adj-i"}), r("めえ", "まい", {}, {"adj-i"}), -- うめえ
-        r("めぇ", "まい", {}, {"adj-i"}), r("れえ", "らい", {}, {"adj-i"}), -- つれえ
-        -- はやい -> はええ drops the y outright, so the ending maps back to
-        -- both あい and やい.
-        r("ええ", "あい", {}, {"adj-i"}), r("ええ", "やい", {}, {"adj-i"})}
+        -- The adjective endings follow, made below from one table.
+        rules = {r("ねえ", "ない", {}, {"nai"}), r("ねぇ", "ない", {}, {"nai"})}
+    }, {
+        id = "n_slang",
+        source = {},
+        source_note = "The ら・れ to ん contraction before な is speech; in none of the books.",
+        name = "～んない (ら・れ to ん)",
+        description = "Before な, speech turns ら and れ into ん: わかんない, 食べらんない, やんなさい.",
+        rules = {
+            r("んない", "らない", {"nai"}, {"nai"}), -- わかんない < わからない
+            r("んない", "れない", {"nai"}, {"nai"}), -- くんない < くれない
+            r("んなさい", "る", {}, {"v5"}) -- やんなさい < やりなさい
+        }
     }, {
         id = "literary",
         source = {},
@@ -1035,10 +1228,111 @@ M.transforms = {
             -- ～ん here is the classical negative, so both route through ない
             -- and pick up the rest of the negative chain.
             r("んばかり", "ない", {}, {"nai"}), -- 言わんばかり
-            r("んとする", "ない", {}, {"nai"}), -- 言わんとする
-            r("んとして", "ない", {}, {"nai"})
+            -- とする conjugates: 言わんとした, 食べんとしません.
+            r("んとする", "ない", {"vs"}, {"nai"}), -- 言わんとする
+            r("んとして", "ない", {}, {"nai"}),
+            r("せんばかり", "する", {}, {"vs"}),
+            r("せんとする", "する", {"vs"}, {"vs"})
         }
     }
 }
+
+-- ── Rough-speech adjective endings (ee_dialect) ──────────────────────────
+-- The adjective's last two morae become one long e or i: すごい -> すげえ,
+-- さむい -> さみい, つよい -> つええ. Each pair is written once; the small
+-- ぇ・ぃ spelling of the second mora comes with it.
+do
+    local endings = {
+        -- -ai
+        {"かい", "けえ"}, {"がい", "げえ"}, {"さい", "せえ"}, {"ざい", "ぜえ"}, {"たい", "てえ"},
+        {"だい", "でえ"}, {"ない", "ねえ"}, {"ばい", "べえ"}, {"まい", "めえ"}, {"らい", "れえ"},
+        {"はい", "へえ"}, {"わい", "ええ"}, {"わい", "うぇえ"}, {"やい", "ええ"}, {"あい", "ええ"},
+        {"ちゃい", "ちぇえ"},
+        -- -oi
+        {"こい", "けえ"}, {"ごい", "げえ"}, {"そい", "せえ"}, {"とい", "てえ"}, {"どい", "でえ"},
+        {"のい", "ねえ"}, {"ぼい", "べえ"}, {"もい", "めえ"}, {"ろい", "れえ"}, {"よい", "ええ"},
+        {"よい", "いぇえ"}, {"おい", "ええ"},
+        -- -ui
+        {"くい", "きい"}, {"ぐい", "ぎい"}, {"すい", "せえ"}, {"ずい", "ぜえ"}, {"ずい", "っぜえ"},
+        {"つい", "ちい"}, {"つい", "ちぇえ"}, {"ぶい", "びい"}, {"むい", "みい"}, {"むい", "めえ"},
+        {"るい", "りい"},
+        -- -ii
+        {"いい", "ええ"}
+    }
+    local rules
+    for _, transform in ipairs(M.transforms) do
+        if transform.id == "ee_dialect" then
+            rules = transform.rules
+        end
+    end
+    local small = {["え"] = "ぇ", ["い"] = "ぃ"}
+    for _, ending in ipairs(endings) do
+        local plain, rough = ending[1], ending[2]
+        table.insert(rules, r(rough, plain, {}, {"adj-i"}))
+        local last = rough:sub(-3)
+        if small[last] then
+            table.insert(rules, r(rough:sub(1, -4) .. small[last], plain, {}, {"adj-i"}))
+        end
+    end
+end
+
+-- ── Derived spellings (see the header) ──────────────────────────────────
+-- Each twin goes into the group of the rule it copies. Made after the table
+-- is complete, so a rule added above is twinned without being listed here.
+do
+    local KANA_LENGTH = #"し" -- every kana here is three bytes of UTF-8
+
+    local function names(list, name)
+        for _, value in ipairs(list) do
+            if value == name then
+                return true
+            end
+        end
+        return false
+    end
+
+    -- する's stem kana -> 為 and the voiced ～ずる stem.
+    local suruStem = {["し"] = "じ", ["さ"] = "ざ", ["せ"] = "ぜ", ["す"] = "ず"}
+    -- A う-verb's ending in modern kana -> the は row it was written in.
+    local haRow = {["わ"] = "は", ["い"] = "ひ", ["う"] = "ふ", ["え"] = "へ"}
+
+    for _, transform in ipairs(M.transforms) do
+        local twins = {}
+        for _, rule in ipairs(transform.rules) do
+            local suffixIn, suffixOut, conditionsIn, conditionsOut = rule[1], rule[2], rule[3], rule[4]
+            -- 來る for 来る.
+            if suffixIn:find("来", 1, true) or suffixOut:find("来", 1, true) then
+                table.insert(twins, r((suffixIn:gsub("来", "來")), (suffixOut:gsub("来", "來")), conditionsIn,
+                    conditionsOut))
+            end
+            if suffixOut == "する" and names(conditionsOut, "vs") then
+                local first, rest = suffixIn:sub(1, KANA_LENGTH), suffixIn:sub(KANA_LENGTH + 1)
+                if suruStem[first] then
+                    -- 為る: the stem kana is the kanji (為ます, 為れる, 為せる).
+                    if rest ~= "る" then
+                        table.insert(twins, r("為" .. rest, "為る", conditionsIn, conditionsOut))
+                    end
+                    -- 為させる keeps the さ as well.
+                    if first == "さ" and rest:sub(1, KANA_LENGTH) == "せ" then
+                        table.insert(twins, r("為" .. suffixIn, "為る", conditionsIn, conditionsOut))
+                    end
+                    -- ～ずる: the same forms on the voiced stem.
+                    table.insert(twins, r(suruStem[first] .. rest, "ずる", conditionsIn, {"vz"}))
+                end
+            end
+            -- Historical kana: 思はない, 思ひます, 思へば -> 思う.
+            if suffixOut == "う" and names(conditionsOut, "v5") then
+                local first = suffixIn:sub(1, KANA_LENGTH)
+                if haRow[first] then
+                    table.insert(twins, r(haRow[first] .. suffixIn:sub(KANA_LENGTH + 1), suffixOut, conditionsIn,
+                        conditionsOut))
+                end
+            end
+        end
+        for _, twin in ipairs(twins) do
+            table.insert(transform.rules, twin)
+        end
+    end
+end
 
 return M

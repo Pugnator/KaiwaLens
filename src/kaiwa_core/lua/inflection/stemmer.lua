@@ -523,6 +523,12 @@ local function pos_matches_kuru(pos)
     return pos:find("kuru verb", 1, true) ~= nil
 end
 
+-- JMdict's "Ichidan verb - zuru verb (alternative form of -jiru verbs)":
+-- 論ずる, which conjugates as する on a voiced stem.
+local function pos_matches_zuru(pos)
+    return pos:find("zuru verb", 1, true) ~= nil
+end
+
 local function pos_matches_iadjective(pos)
     return pos:find("keiyoushi", 1, true) ~= nil and pos:find("keiyodoshi", 1, true) == nil
 end
@@ -546,6 +552,7 @@ local chain_class_matchers = {
     ["v5"] = pos_matches_godan,
     ["vs"] = pos_matches_suru,
     ["vk"] = pos_matches_kuru,
+    ["vz"] = pos_matches_zuru,
     ["adj-i"] = pos_matches_iadjective,
     ["adj-na"] = pos_matches_naadjective
 }
@@ -1172,7 +1179,7 @@ function Stemmer.getBestPlainForm(word)
     -- adjective (赤い), an imperative that is also a headword - is its own
     -- plain form; a guessed ichidan base (赤いる) is not (spec 030,
     -- lavrentiev:adj_i_predicative). A noun stays nil: it has no plain form.
-    for _, class in ipairs({"adj-i", "v1", "v5", "vs", "vk"}) do
+    for _, class in ipairs({"adj-i", "v1", "v5", "vs", "vk", "vz"}) do
         if validates_with(chain_class_matchers[class], word) then
             return word
         end
