@@ -20,9 +20,11 @@
 #include "kaiwa_api.hh"
 
 #include <cstddef>
+#include <cstdint>
 #include <mutex>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace Notes
@@ -43,6 +45,11 @@ class KAIWA_API KnownWords
 
     /// Read both lists again from @p sources, replacing the set.
     void build(const Sources &sources = {});
+    /// The set from the two lists themselves: Anki items as (surface,
+    /// reading), and word-list entries as JMdict ids, which are expanded to
+    /// their spellings and readings. What build() does once it has read them.
+    void buildFromLists(const std::vector<std::pair<std::string, std::string>> &ankiItems,
+                        const std::vector<uint32_t> &listed);
     /// Read them again from the sources of the last build.
     void refresh();
 

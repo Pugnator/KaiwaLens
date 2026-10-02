@@ -70,6 +70,22 @@ void KnownWords::build(const Sources &sources)
 {
     RECORD_CALL();
     const Sources from = withDefaults(sources);
+    std::vector<std::pair<std::string, std::string>> ankiItems;
+    readRows(from.ankiDatabase, "SELECT surface, reading FROM study_items;", [&ankiItems](SQLite::Statement &q)
+             { ankiItems.emplace_back(q.getColumn(0).getString(), q.getColumn(1).getString()); });
+    std::vector<uint32_t> listed;
+    readRows(
+        from.userDatabase, "SELECT jmid FROM WordList;", [&listed](SQLite::Statement &q)
+        { listed.push_back(static_cast<uint32_t>(std::strtoul(q.getColumn(0).getString().c_str(), nullptr, 10))); });
+    buildFromLists(ankiItems, listed);
+    std::lock_guard lock(mutex_);
+    sources_ = sources;
+}
+
+void KnownWords::buildFromLists(const std::vector<std::pair<std::string, std::string>> &ankiItems,
+                                const std::vector<uint32_t> &listed)
+{
+    RECORD_CALL();
     std::unordered_set<std::string> words;
     const auto add = [&words](const std::string &word)
     {
@@ -78,20 +94,11 @@ void KnownWords::build(const Sources &sources)
             words.insert(word);
         }
     };
-
-    std::size_t ankiItems = 0;
-    readRows(from.ankiDatabase, "SELECT surface, reading FROM study_items;",
-             [&](SQLite::Statement &q)
-             {
-                 ++ankiItems;
-                 add(q.getColumn(0).getString());
-                 add(q.getColumn(1).getString());
-             });
-
-    std::vector<uint32_t> listed;
-    readRows(
-        from.userDatabase, "SELECT jmid FROM WordList;", [&listed](SQLite::Statement &q)
-        { listed.push_back(static_cast<uint32_t>(std::strtoul(q.getColumn(0).getString().c_str(), nullptr, 10))); });
+    for (const auto &[surface, reading] : ankiItems)
+    {
+        add(surface);
+        add(reading);
+    }
     if (!listed.empty())
     {
         const auto search = Search::DictSearch::sharedInstance();
@@ -110,11 +117,10 @@ void KnownWords::build(const Sources &sources)
             }
         }
     }
-
-    LOG_INFO("KnownWords: {} words from {} Anki items and {} listed entries\n", words.size(), ankiItems, listed.size());
+    LOG_INFO("KnownWords: {} words from {} Anki items and {} listed entries\n", words.size(), ankiItems.size(),
+             listed.size());
     std::lock_guard lock(mutex_);
     words_ = std::move(words);
-    sources_ = sources;
     built_ = true;
 }
 

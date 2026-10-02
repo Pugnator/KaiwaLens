@@ -20,6 +20,12 @@ struct ExampleToken
     std::string reading; ///< Its reading; equal to `word` for a kana word.
     std::string meaning; ///< Its first gloss.
     bool lookup = false;
+    /// It counts toward what the learner knows of the sentence: a word, not
+    /// a particle, the copula or punctuation (SentenceSearch.counted).
+    bool counted = false;
+    /// A counted word the learner knows (KnownWords); filled by the card each
+    /// frame, so a word just added reads as known at once.
+    bool known = false;
 };
 
 /// A corpus sentence with its translation and its words, so the card can

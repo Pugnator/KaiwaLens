@@ -285,6 +285,39 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
         i = j;
     }
 
+    // ── 3b. Each word's own mark: solid or dotted, in soft ink ──────────
+    const ImU32 markColour = colourOf(ColourRole::InkSoft);
+    for (const WordRect &rect : layout.words)
+    {
+        if (rect.token < 0 || rect.token >= static_cast<int>(tokens.size()))
+        {
+            continue;
+        }
+        const WordMark mark = tokens[static_cast<std::size_t>(rect.token)].mark;
+        if (mark == WordMark::None)
+        {
+            continue;
+        }
+        // A row: under the word; a column: down its left edge.
+        const ImVec2 from = vertical ? ImVec2(at.x + rect.min.x + 1.0f, at.y + rect.min.y)
+                                     : ImVec2(at.x + rect.min.x, at.y + rect.max.y - 1.0f);
+        const ImVec2 to = vertical ? ImVec2(at.x + rect.min.x + 1.0f, at.y + rect.max.y)
+                                   : ImVec2(at.x + rect.max.x, at.y + rect.max.y - 1.0f);
+        if (mark == WordMark::Solid)
+        {
+            draw->AddLine(from, to, markColour, 1.5f);
+            continue;
+        }
+        constexpr float kDot = 2.0f; // [H] a dot and the gap after it, in pixels
+        const float length = vertical ? to.y - from.y : to.x - from.x;
+        for (float d = 0.0f; d < length; d += kDot * 2.0f)
+        {
+            const float e = std::min(d + kDot, length);
+            draw->AddLine(vertical ? ImVec2(from.x, from.y + d) : ImVec2(from.x + d, from.y),
+                          vertical ? ImVec2(from.x, from.y + e) : ImVec2(from.x + e, from.y), markColour, 1.5f);
+        }
+    }
+
     // ── 4. The glyphs ───────────────────────────────────────────────────
     ImFontBaked *baked = font->GetFontBaked(layout.fontSize);
     for (std::size_t i = 0; i < layout.cells.size();)

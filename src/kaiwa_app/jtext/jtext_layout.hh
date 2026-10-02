@@ -62,6 +62,15 @@ enum class ColourRole
 };
 
 /// One word as the caller means it. Carries no character positions.
+/// A line under one word, apart from a span's: solid or dotted, so two
+/// kinds of word differ by more than colour (spec 032 T060).
+enum class WordMark
+{
+    None,
+    Solid,
+    Dotted
+};
+
 struct Token
 {
     std::string text; ///< As written on the source.
@@ -75,6 +84,7 @@ struct Token
     int span = -1;           ///< Underline span the word belongs to; contiguous words sharing it share one line.
     bool actionable = false; ///< A dictionary word the learner can hover, click, pin and step to.
     bool pinned = false;     ///< Drawn with the pinned mark; the caller keeps the state.
+    WordMark mark = WordMark::None;
 };
 
 /// How a glyph is drawn in a column (Cell::form).

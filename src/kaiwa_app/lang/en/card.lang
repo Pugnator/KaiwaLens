@@ -79,6 +79,10 @@ card.kanji.no_stroke_order = No stroke order for this character
 # (grammar.term.*).
 card.pos.both = Dictionary: {dictionary} · Word splitting: {splitting}
 card.pos.disagree_tip = The dictionary and the word-splitting data class this word differently.
+# Example sentences (spec 032): the line under each word says whether
+# the learner knows it, and the tip says where known words come from.
+card.examples.legend = Underlined: known words solid, new words dotted
+card.examples.known_tip = Known words are the ones in your Anki cards and the ones you add to My words.
 # The word's conjugation table on the Word page (spec 032). {label} is the
 # form's name (grammar.term.*); the marker shows the form looked up without
 # relying on colour.

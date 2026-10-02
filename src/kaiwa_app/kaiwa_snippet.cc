@@ -1,4 +1,5 @@
 #include "kaiwa_snippet.hh"
+#include "nihongo/sentence_search.hh"
 #include "popup_text.hh"
 #include "lookup_log.hh"
 #include "kana_proc.hh"
@@ -970,6 +971,18 @@ static std::vector<ExampleToken> describeSentenceWords(Search::DictSearch &searc
         {
             words.push_back(std::move(tail));
         }
+    }
+    // Which words count toward the learner's known share (spec 032 T060).
+    std::vector<Nihongo::SentenceSearch::Word> asked;
+    asked.reserve(words.size());
+    for (const auto &word : words)
+    {
+        asked.push_back({word.lookup ? word.word : word.text, word.reading, word.lookup});
+    }
+    const auto counted = Nihongo::SentenceSearch::counted(asked);
+    for (std::size_t i = 0; i < words.size() && i < counted.size(); ++i)
+    {
+        words[i].counted = words[i].lookup && counted[i];
     }
     return words;
 }

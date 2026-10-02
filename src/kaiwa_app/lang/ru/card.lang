@@ -114,6 +114,10 @@ card.kanji.no_stroke_order = Для этого знака нет порядка 
 card.pos.both = Словарь: {dictionary} · Разбивка на слова: {splitting}
 # en: The dictionary and the word-splitting data class this word differently.
 card.pos.disagree_tip = Словарь и данные для разбивки на слова относят это слово к разным частям речи.
+# en: Underlined: known words solid, new words dotted
+card.examples.legend = Подчёркнуто: знакомые слова сплошной линией, новые пунктиром
+# en: Known words are the ones in your Anki cards and the ones you add to My words.
+card.examples.known_tip = Знакомые слова — это слова из ваших карточек Anki и слова, добавленные в «Мои слова».
 # en: Conjugation
 card.conjugation.title = Спряжение
 # en: ▶ {label}

@@ -95,6 +95,11 @@ void drawExampleSentence(const ExampleSentence &example, std::size_t exampleInde
             JText::Token word;
             word.text = token.text;
             word.actionable = token.lookup;
+            // Known solid, new dotted (spec 032 T060): not by colour alone.
+            if (token.counted)
+            {
+                word.mark = token.known ? JText::WordMark::Solid : JText::WordMark::Dotted;
+            }
             word.role = token.lookup
                             ? static_cast<JText::ColourRole>(static_cast<int>(JText::ColourRole::ExampleWord0) +
                                                              (hue++ % KaiwaPalette::kExampleWords))
@@ -1048,6 +1053,21 @@ void drawExamplesPage(const View &view, const Sink &sink)
     bool hasExamples = false;
     bool needsSeparator = false;
     std::string openExampleWord;
+    // What the underlines say, one hover away from saying it.
+    const bool marked = std::ranges::any_of(
+        view.entries,
+        [](const Entry &entry)
+        {
+            return std::ranges::any_of(entry.examples, [](const auto &example)
+                                       { return std::ranges::any_of(example.tokens, &ExampleToken::counted); });
+        });
+    if (marked)
+    {
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("%s", ui::tr("card.examples.legend"));
+        ImGui::PopTextWrapPos();
+        ImGui::SetItemTooltip("%s", ui::tr("card.examples.known_tip"));
+    }
     for (const auto &entry : view.entries)
     {
         const auto &examples = entry.examples;

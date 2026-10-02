@@ -188,6 +188,7 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/grammar/stemmer_base.cc
   ${SRCDIR}/nihongo/grammar/conjugation_tables.cc
   ${SRCDIR}/nihongo/grammar/parts_of_speech.cc
+  ${SRCDIR}/nihongo/sentence_search.cc
   ${SRCDIR}/nihongo/grammar/word_analyzer.cc
   ${SRCDIR}/nihongo/grammar/lemmatizer.cc
   ${SRCDIR}/nihongo/grammar/constructions.cc

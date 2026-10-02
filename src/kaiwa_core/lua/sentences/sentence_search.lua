@@ -52,15 +52,28 @@ function SentenceSearch.counted(word)
     return ok and japanese
 end
 
---- Whether the learner knows @p word: its dictionary form or its reading is
---- in @p known (a set: known[word] = true).
-function SentenceSearch.isKnown(word, known)
-    known = known or {}
-    if known[word.plain_form] then
-        return true
+--- For each of @p words, whether it counts: what C++ asks for a whole
+--- sentence at once (nihongo/sentence_search.hh).
+function SentenceSearch.countedList(words)
+    local out = {}
+    for i, word in ipairs(words or {}) do
+        out[i] = SentenceSearch.counted(word)
     end
-    local reading = word.reading
-    return type(reading) == "string" and reading ~= "" and known[reading] == true
+    return out
+end
+
+--- Whether the learner knows @p word: its dictionary form or its reading is
+--- in @p known (a set: known[word] = true), or, with no set given, in the
+--- learner's KnownWords.
+function SentenceSearch.isKnown(word, known)
+    local reading = type(word.reading) == "string" and word.reading ~= "" and word.reading or nil
+    if known == nil then
+        if not KnownWords then
+            return false
+        end
+        return KnownWords.contains(word.plain_form) or (reading ~= nil and KnownWords.contains(reading))
+    end
+    return known[word.plain_form] == true or (reading ~= nil and known[reading] == true)
 end
 
 --- The share of a sentence's counted words the learner knows.

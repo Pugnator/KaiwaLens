@@ -44,6 +44,7 @@
 #include "ocr_popups.hh"
 #include "card_body.hh"
 #include "nihongo/kanji_similarity.hh"
+#include "known_words.hh"
 #include "kanji_stroke_draw.hh"
 #include "kanji_stroke_widget.hh"
 
@@ -2213,6 +2214,50 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_EQ(marked, 1);
         ctx->SetRef("//###KaiwaLensWordInfo");
         IM_CHECK_NO_RET(ctx->ItemInfo("**/###card.conjugation", ImGuiTestOpFlags_NoError).ID != 0);
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
+    // Spec 032 T060 (spec 012 D002): with 食べる on a word list, the words
+    // of 食べる's examples that are 食べる are marked known and the other
+    // words counted are marked new; particles are not marked. The list is
+    // given to the set directly: the learner's own is not touched.
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "examples_mark_known_words");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        const char *taberu = "\xE9\xA3\x9F\xE3\x81\xB9\xE3\x82\x8B"; // 食べる
+        const auto ids = Search::DictSearch::sharedInstance()->jmdict->id_by_kanji(taberu);
+        IM_CHECK_NO_RET(!ids.empty());
+        Notes::KnownWords::shared().buildFromLists({}, {ids.front()});
+
+        showWordCardForTest(taberu);
+        IM_CHECK_NO_RET(waitForCardContent(ctx));
+        ctx->SetRef("//###KaiwaLensWordInfo");
+        ctx->ItemClick("**/###card.tab.examples");
+        bool marked = false;
+        for (int frame = 0; frame < 1800 && !marked; ++frame)
+        {
+            ctx->Yield();
+            marked = std::ranges::any_of(cardExampleMarksForTests(), &ExampleToken::counted);
+        }
+        IM_CHECK_NO_RET(marked);
+        int known = 0;
+        int unknown = 0;
+        for (const auto &token : cardExampleMarksForTests())
+        {
+            if (!token.counted)
+            {
+                IM_CHECK_NO_RET(!token.known);
+                continue;
+            }
+            IM_CHECK_EQ_NO_RET(token.known, token.word == taberu);
+            (token.known ? known : unknown)++;
+        }
+        IM_CHECK_GT_NO_RET(known, 0);
+        IM_CHECK_GT_NO_RET(unknown, 0);
+        ctx->LogInfo("examples: %d known, %d new", known, unknown);
+
+        Notes::KnownWords::shared().build(); // the learner's own lists again
         hideWordCardForTest();
         ctx->Yield(2);
     };

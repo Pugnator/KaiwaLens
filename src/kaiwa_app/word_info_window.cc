@@ -34,6 +34,7 @@
 #include "card_body.hh"
 #include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/parts_of_speech.hh"
+#include "known_words.hh"
 #include "nihongo/unidic_search.hh"
 #include "nihongo/grammar/constructions.hh"
 #include "nihongo/grammar/word_analyzer.hh"
@@ -152,6 +153,10 @@ static Grammar::PartsOfSpeech::Comparison s_cardPartsOfSpeech;
 /// The word's conjugation table and its entry, per word (T055).
 static std::vector<KaiwaUI::Card::ConjugationRow> s_cardConjugation;
 static uint32_t s_cardConjugationEntry = 0;
+#ifdef KAIWA_UI_TESTS
+/// The example words' marks as the card last drew them (T060).
+static std::vector<ExampleToken> s_exampleMarksForTests;
+#endif
 
 #ifdef KAIWA_UI_TESTS
 const KaiwaUI::Card::State &cardStateForTests()
@@ -162,6 +167,11 @@ const KaiwaUI::Card::State &cardStateForTests()
 const std::vector<KaiwaUI::Card::ConjugationRow> &cardConjugationForTests()
 {
     return s_cardConjugation;
+}
+
+const std::vector<ExampleToken> &cardExampleMarksForTests()
+{
+    return s_exampleMarksForTests;
 }
 
 std::pair<std::string, std::string> cardPartsOfSpeechForTests()
@@ -771,6 +781,30 @@ void drawKaiwa_wordInfoWindow()
         {
             view.entries.push_back({wordInfo.getId(), wordInfo.getSurface(), wordInfo.getKanji(),
                                     wordInfo.getReadings(), wordInfo.getMeanings(), wordInfo.getExamples()});
+        }
+        // Which example words the learner knows (spec 032 T060), asked each
+        // frame the examples are open, so a word just added is known at once.
+        if (s_cardState.page == KaiwaUI::Card::Page::Examples)
+        {
+#ifdef KAIWA_UI_TESTS
+            s_exampleMarksForTests.clear();
+#endif
+            const auto &known = Notes::KnownWords::shared();
+            for (auto &entry : view.entries)
+            {
+                for (auto &example : entry.examples)
+                {
+                    for (auto &token : example.tokens)
+                    {
+                        token.known = token.counted && (known.contains(token.word) ||
+                                                        (!token.reading.empty() && known.contains(token.reading)));
+                    }
+#ifdef KAIWA_UI_TESTS
+                    s_exampleMarksForTests.insert(s_exampleMarksForTests.end(), example.tokens.begin(),
+                                                  example.tokens.end());
+#endif
+                }
+            }
         }
         view.exampleWordsPending = info.exampleWordsPending();
         ensureKanjiRows(snippet, info);

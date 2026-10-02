@@ -41,6 +41,11 @@ function test_IsKnown_ByDictionaryFormOrReading()
     lu.assertFalse(SentenceSearch.isKnown(w("犬", ""), { [""] = true }))
 end
 
+function test_CountedList_IsCountedPerWord()
+    lu.assertEquals(SentenceSearch.countedList(SENTENCE), { true, false, true, false, true, false })
+    lu.assertEquals(SentenceSearch.countedList({}), {})
+end
+
 function test_E001_KnownShare()
     local share, counted, unknown, first = SentenceSearch.knownShare(SENTENCE, { ["私"] = true, ["猫"] = true })
     lu.assertEquals(counted, 3)
