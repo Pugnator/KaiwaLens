@@ -22,7 +22,7 @@ This data is downloaded by `kaiwa_cli --update` and imported into
 |---|---|---|
 | **JMdict / JMnedict** — Electronic Dictionary Research and Development Group (EDRDG) | CC BY-SA 4.0 *(declared upstream)* | Attribution required. EDRDG asks that applications using these files acknowledge them visibly. Share-alike applies to the data. |
 | **KANJIDIC2** — EDRDG | CC BY-SA 4.0 *(declared upstream)* | As above. |
-| **UniDic** — National Institute for Japanese Language and Linguistics (NINJAL) | GPL-2.0 / LGPL-2.1 / BSD-3 (triple) *(declared upstream)* | Used under the BSD-3-Clause arm; see the decision below. |
+| **UniDic** — National Institute for Japanese Language and Linguistics (NINJAL) | GPL-2.0 / LGPL-2.1 / BSD-3 (triple) *(declared upstream)* | Used under the BSD-3-Clause arm; see the decision below. Its words, and since spec 033 its joining costs (the connection table in the archive's `matrix.bin`), reduced at build time to context groups and the exact costs among the most-used contexts, are in `corpus.db3`. |
 | **Tatoeba** sentence corpus | CC BY 2.0 FR *(declared upstream)* | Attribution required. |
 | **KanjiVG** — Ulrich Apel | CC BY-SA 3.0 *(declared upstream)* | Attribution and share-alike. |
 | **Japanese WordNet** | own licence, WordNet-derived *(declared upstream)* | Verify terms before redistribution. |
@@ -36,7 +36,11 @@ UniDic is offered under GPL-2.0 **or** LGPL-2.1 **or** BSD-3-Clause. KaiwaLens
 relies on the **BSD-3-Clause** arm.
 
 The choice is available because KaiwaLens does not link any UniDic code: it
-reads the published dictionary *data* and imports it into a SQLite table. No
+reads the published dictionary *data* and imports it into a SQLite table. The
+joining costs (spec 033) are the same data: read from the archive's
+`matrix.bin`, averaged over groups of contexts by a build step in this
+repository (`src/kaiwa_core/cpp/corpus/unidic_joins.cc`), and written into
+three tables beside the words. No
 GPL or LGPL source is compiled, linked, or shipped, so neither copyleft arm is
 triggered by our use. BSD-3-Clause is the least restrictive of the three and is
 compatible with distributing KaiwaLens under MIT.

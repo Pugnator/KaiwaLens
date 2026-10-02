@@ -19,6 +19,16 @@ on screen.
 
 ---
 
+## 0.70.49 — Words read as the book reads them
+
+- Verbs such as 来た, 飛んだ and される are read as verbs on every install,
+  without the larger word-splitting download. Take the newer dictionaries
+  when KaiwaLens offers them.
+- Many more forms find their word: honorific and humble verbs
+  (いらっしゃいます, お願いいたします), giving and receiving (買ってあげる,
+  教えてもらう), older spellings (思ふ, 行かう), Kansai and rough speech
+  (やめてまう, すげえ), and katakana endings (走りマス).
+
 ## 0.70.48 — Settings, in order
 
 - When newer dictionaries are published, KaiwaLens says so once from the
