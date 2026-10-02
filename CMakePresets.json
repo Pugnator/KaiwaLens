@@ -56,7 +56,6 @@
         "CURL_USE_LIBSSH2": "OFF",
         "KAIWA_WITH_PADDLEOCR": "OFF",
         "KAIWA_VENDOR_OPENCV": "OFF",
-        "KAIWA_WITH_MECAB": "OFF",
         "KAIWA_LENS_WITH_APP": "OFF",
         "KAIWA_LENS_WITH_INSTALLER": "OFF"
       }

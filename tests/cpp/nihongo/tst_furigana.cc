@@ -220,11 +220,12 @@ TEST(FuriganaDisplay, AnnotatesTheFormOnScreenRatherThanTheDictionaryForm)
     EXPECT_EQ(shown.front().furigana, "みと");
 }
 
-TEST(FuriganaDisplay, AnnotatesTheShortUnitsMeCabActuallyProduces)
+TEST(FuriganaDisplay, AnnotatesTheShortUnitsTheAnalyserProduces)
 {
-    // The shapes that reach the card in practice, taken from what the shipping
-    // tokenizer engine emits (kaiwa_cli --tokenize --engine-tokens): MeCab
-    // splits 高くて into 高く|て and 食べさせられた into 食べ|させ|られ|た, so
+    // The shapes that reach the card in practice: UniDic's short units, as
+    // the analyser cuts them (kaiwa_cli --morph; MeCab cut them the same
+    // way until spec 034 retired it): 高くて is 高く|て and 食べさせられた is
+    // 食べ|させ|られ|た, so
     // the surface handed to the card is a bare stem, not the full
     // conjugation. Those stems are exactly
     // the tokens the stemmer fallback resolves to a dictionary entry, which is

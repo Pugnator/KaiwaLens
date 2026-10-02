@@ -16,7 +16,6 @@
 #include "logger/log.hpp"
 #include "dicts/dict_mgmt.hh"
 #include "dicts/published_corpus.hh"
-#include "nihongo/tokenizer_factory.hh"
 #include "settings/manager.hh"
 
 #include <atomic>
@@ -297,68 +296,9 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
     return requestClose;
 }
 
-// ── MeCab dictionary recovery (#335) ────────────────────────────────────────
-//
-// An install that imported UniDic before #317 has the lexicon in the corpus
-// and no MeCab dicdir on disk, and a normal update will not fix it: the
-// lexicon is genuinely current, so compile() correctly reports
-// NoUpdateRequired and the retention step never runs. The result is an
-// install permanently on max-match while new installs get MeCab, with nothing
-// on screen to explain the difference.
-//
-// The fetch re-downloads the archive for five files and never opens the
-// corpus. It is offered, not performed: ~1 GB started without asking is not a
-// courtesy, however good the reason.
 namespace
 {
-struct MeCabFetchState
-{
-    std::mutex mutex;
-    bool running = false;
-    std::string messageKey;
-    std::future<bool> worker;
-    // Probing the filesystem every frame for a button that is almost always
-    // hidden would be wasteful; refreshed on demand instead. That has to cover
-    // the engine name too: caching only the fetchable flag still left
-    // mecabDictionaryDir() running per frame — two stat calls and a corpus
-    // path resolve — which put the settings window straight back into the
-    // syscall storm this was meant to avoid.
-    bool fetchableCached = false;
-    bool fetchableKnown = false;
-    std::string engineCached;
-};
-
-MeCabFetchState &mecabState()
-{
-    static MeCabFetchState s;
-    return s;
-}
-} // namespace
-
-TokenizerEngineView getTokenizerEngineView()
-{
-    RECORD_CALL();
-    auto &s = mecabState();
-    std::lock_guard<std::mutex> lock(s.mutex);
-
-    if (!s.fetchableKnown)
-    {
-        s.fetchableCached = DictManagement::meCabDictionaryFetchable();
-        s.engineCached = Tokenizer::mecabDictionaryDir().empty() ? "maxmatch" : "mecab";
-        s.fetchableKnown = true;
-    }
-
-    TokenizerEngineView view;
-    view.engine = s.engineCached;
-    view.mecabFetchable = s.fetchableCached && !s.running;
-    view.fetching = s.running;
-    view.messageKey = s.messageKey;
-    return view;
-}
-
-namespace
-{
-/// #342 mirror of MeCabFetchState: the settings window polls every frame,
+/// The pitch accent download (#342): the settings window polls every frame,
 /// so the missing-columns probe is cached and refreshed only on demand.
 struct AccentFetchState
 {
@@ -415,8 +355,7 @@ bool startAccentDataRefetch()
                              {
                                  // The full update path, forced past the (correct)
                                  // up-to-date verdict: recreates the schema with the
-                                 // accent columns, re-parses, and retains the MeCab
-                                 // files as any UniDic update does.
+                                 // accent columns and re-parses.
                                  const bool ok = DictManagement::updateUniDic(/*force=*/true);
                                  auto &st = accentState();
                                  std::lock_guard<std::mutex> lock(st.mutex);
@@ -704,41 +643,5 @@ bool restartKaiwaLens()
     }
     LOG_INFO("Restart: started a new KaiwaLens to install the staged corpus; exiting\n");
     isAppRunning.store(false);
-    return true;
-}
-
-bool startMeCabDictionaryFetch()
-{
-    RECORD_CALL();
-    auto &s = mecabState();
-    {
-        std::lock_guard<std::mutex> lock(s.mutex);
-        if (s.running)
-        {
-            return false;
-        }
-        s.running = true;
-        s.messageKey = ui::key("update.engine.downloading");
-    }
-
-    auto worker = std::async(std::launch::async,
-                             []()
-                             {
-                                 const bool ok = DictManagement::fetchMeCabDictionary();
-                                 auto &st = mecabState();
-                                 std::lock_guard<std::mutex> lock(st.mutex);
-                                 st.running = false;
-                                 // Re-probe rather than assuming: a partial
-                                 // extraction is cleaned up and leaves nothing.
-                                 st.fetchableKnown = false;
-                                 st.messageKey =
-                                     ok ? ui::key("update.engine.installed") : ui::key("update.engine.failed");
-                                 return ok;
-                             });
-
-    {
-        std::lock_guard<std::mutex> lock(s.mutex);
-        s.worker = std::move(worker);
-    }
     return true;
 }

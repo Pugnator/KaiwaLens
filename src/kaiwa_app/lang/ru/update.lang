@@ -72,12 +72,6 @@ update.dict.cancel = Остановить
 update.dict.cancelling = Остановка…
 # en: Close
 update.dict.close = Закрыть
-# en: Downloading the word-splitting dictionary…
-update.engine.downloading = Скачивается словарь для разбивки на слова…
-# en: More accurate word splitting is installed. It is used from the next lookup.
-update.engine.installed = Более точная разбивка на слова установлена. Она используется со следующего поиска.
-# en: Could not download the word-splitting dictionary. Word splitting is unchanged.
-update.engine.failed = Не удалось скачать словарь для разбивки на слова. Разбивка на слова не изменилась.
 # en: Adding pitch accent marks… This takes a few minutes.
 update.accent.adding = Добавляются отметки тонального ударения… Это займёт несколько минут.
 # en: Pitch accent marks installed.

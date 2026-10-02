@@ -662,11 +662,10 @@ void drawCorpusBlock(const PublishedCorpusView &corpus, bool buildRunning)
     }
 }
 
-/// The two large optional downloads (#335, #342): more accurate word
-/// splitting, and pitch accent marks. Each shows only while it is missing.
+/// The large optional download (#342): pitch accent marks, shown only while
+/// they are missing.
 void drawOptionalDownloads(bool otherJobRunning)
 {
-    const auto engineView = getTokenizerEngineView();
     const auto accentView = getAccentDataView();
     if (accentView.fetching)
     {
@@ -674,34 +673,12 @@ void drawOptionalDownloads(bool otherJobRunning)
     }
     else if (accentView.refetchable)
     {
-        // One fetch, not two (#342): the forced re-import also retains the
-        // MeCab files, so while it is on the table the separate MeCab offer
-        // stays hidden. Two whole sentences, not one with a clause spliced
-        // in (F9).
         ImGui::Spacing();
-        kaiwaHint(engineView.mecabFetchable ? ui::tr("settings.accent.missing_with_splitting")
-                                            : ui::tr("settings.accent.missing"));
+        kaiwaHint(ui::tr("settings.accent.missing"));
         if (jobButton(ui::label("settings.accent.add"), false, otherJobRunning))
         {
             startAccentDataRefetch();
         }
-    }
-    else if (engineView.fetching)
-    {
-        ImGui::TextDisabled("%s", ui::tr("settings.splitting.downloading"));
-    }
-    else if (engineView.mecabFetchable)
-    {
-        ImGui::Spacing();
-        kaiwaHint(ui::tr("settings.splitting.available"));
-        if (jobButton(ui::label("settings.splitting.download"), false, otherJobRunning))
-        {
-            startMeCabDictionaryFetch();
-        }
-    }
-    if (!engineView.messageKey.empty())
-    {
-        ImGui::TextWrapped("%s", ui::tr(engineView.messageKey));
     }
     if (!accentView.messageKey.empty())
     {
@@ -803,12 +780,6 @@ void drawDictionaries(std::vector<DictionaryDisplayEntry> &dictionaries)
 
     if (ImGui::TreeNodeEx(ui::label("settings.advanced", "dict_advanced")))
     {
-        // Which engine splits the words: the first thing a report about a
-        // wrong split needs (#317/#335).
-        ImGui::TextUnformatted(
-            ui::fill("settings.engine", {{"engine", ui::term("settings.engine.", getTokenizerEngineView().engine)}})
-                .c_str());
-
         // Where the dictionaries come from. A checkbox rather than a YAML
         // edit: the case for the source build is one a learner discovers at
         // a bad moment - the published set is behind the entry they are

@@ -24,36 +24,13 @@ KAIWA_API bool updateOneDictionary(const std::string &dictName, bool force = fal
 KAIWA_API std::vector<std::string> getAvailableDictionaryNames();
 
 /**
- * @brief Whether the MeCab dictionary is missing but recoverable (#335).
- *
- * True only when fetching it would change something: the corpus already has
- * UniDic (so this is an install that predates #317 rather than a fresh one
- * still downloading), and <dict_dir>/unidic-mecab is absent or incomplete.
- * Callers use it to offer the download rather than to perform it — the
- * archive is large, and starting that unasked is not a courtesy.
- */
-KAIWA_API bool meCabDictionaryFetchable();
-
-/**
- * @brief Download the UniDic archive for its MeCab files alone (#335).
- *
- * The corpus database is never written — no table is created, dropped or
- * rewritten — so an install with a working corpus cannot lose it here, and
- * UniDic's last_update is left alone because the lexicon genuinely is still
- * current. (meCabDictionaryFetchable above does read it, to ask whether
- * UniDic is present at all.)
- *
- * @return true once the dicdir is complete, including when it already was.
- */
-KAIWA_API bool fetchMeCabDictionary();
-
-/**
- * @brief Write UniDic's joining tables into the corpus without re-importing
- * UniDic (spec 033): from the retained MeCab dictionary's matrix.bin when
- * there is one, else from the archive, downloaded for that file alone.
+ * @brief Write UniDic's joining tables and unknown words into the corpus
+ * without re-importing UniDic (spec 033, 034): from @p unidicDir, an unpacked
+ * UniDic folder holding matrix.bin and unk.def, when given, else from the
+ * archive, downloaded for those files alone.
  * @return true once the tables are written.
  */
-KAIWA_API bool deriveWordJoins();
+KAIWA_API bool deriveWordJoins(const std::string &unidicDir = std::string());
 
 /**
  * @brief Whether pitch-accent data is absent from a populated UniDic (#342).

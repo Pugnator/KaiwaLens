@@ -323,21 +323,6 @@ if(WIN32)
   set(KAIWA_REQUIRE_OCR OFF CACHE BOOL "Fail configuration if OCR cannot be built (release builds)")
 endif()
 
-# MeCab tokenizer (#317): vendored engine + MeCabTokenizer, ON by default.
-# Corpus boundary F1 0.992 vs max-match's 0.922 on the same gold sentences,
-# and faster (0.25ms vs 0.57ms/sentence). Building it in does not commit an
-# install to using it — the factory only selects MeCab when the retained
-# dictionary is actually on disk, so max-match stays the fallback.
-# Default ON for the desktop systems. cmake/mecab.cmake sets Windows' or
-# POSIX's feature macros; the two vendored patches are keyed on MECAB_STATIC
-# and change nothing off Windows. Linux ships KaiwaLens now, so it gets the
-# same engine (spec 026 FR-009, T034). Elsewhere (Android) max-match stays.
-if(KAIWA_DESKTOP)
-  set(KAIWA_WITH_MECAB ON CACHE BOOL "Build the vendored MeCab engine and MeCabTokenizer")
-else()
-  set(KAIWA_WITH_MECAB OFF CACHE BOOL "Build the vendored MeCab engine and MeCabTokenizer")
-endif()
-
 if(WIN32)
   add_definitions("-D_WIN32_WINNT_VISTA=0x0600")
   add_definitions("-D_WIN32_WINNT_WIN7=0x0601")
@@ -450,10 +435,6 @@ set(SQLITECPP_RUN_CPPLINT OFF CACHE BOOL "" FORCE)
 add_subdirectory(externals/SQLiteCpp)
 
 add_subdirectory(externals/rapidcsv)
-
-if(KAIWA_WITH_MECAB)
-  include(cmake/mecab.cmake)
-endif()
 
 find_package(OpenSSL REQUIRED)
 # Header-only JSON for the shells and the tests that compile shell sources
@@ -1188,6 +1169,6 @@ endif()
 # Vendored libraries: their headers are system headers in our targets, so
 # our warnings (cmake/strict_warnings.cmake) do not land on upstream code.
 kaiwa_vendored(liblua LibXml2 SQLiteCpp sqlite3 libcurl yaml-cpp tinyLog freetype
-               mecab_engine glfw readerwriterqueue kaiwa_gtest)
+               glfw readerwriterqueue kaiwa_gtest)
 
 install(TARGETS KAIWA_CORE DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})

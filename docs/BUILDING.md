@@ -52,7 +52,6 @@ All cache variables.
 | `KAIWA_WITH_PADDLEOCR` | `ON` (desktop) | Native OCR inference through ONNX Runtime. |
 | `KAIWA_VENDOR_OPENCV` | `ON` (desktop) | Build OpenCV from source, static, rather than use a system package. The first build takes 15-25 minutes; the install is cached in the build tree. |
 | `KAIWA_REQUIRE_OCR` | `OFF` | Fail the configure when OCR cannot be built. Release builds and CI set it, so a package can never ship an application that cannot read. |
-| `KAIWA_WITH_MECAB` | `ON` (desktop) | Build the vendored MeCab engine for the more accurate word splitting. |
 | `KAIWA_LENS_WITH_INSTALLER` | `ON` (Windows) | Build the Inno Setup installer target. |
 | `KAIWA_PROFILING` | `ON` | Record per-call-site timing (`RECORD_CALL`). |
 | `KAIWA_USE_CCACHE` | `ON` | Use ccache when it is installed. |

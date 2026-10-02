@@ -227,9 +227,6 @@ set(TOKENIZER_SRCS
   ${SRCDIR}/nihongo/tokenizer_factory.cc
   ${SRCDIR}/nihongo/segmenter.cc
 )
-if(KAIWA_WITH_MECAB)
-  list(APPEND TOKENIZER_SRCS ${SRCDIR}/nihongo/mecab_tokenizer.cc)
-endif()
 
 # Update Block
 set(UPDATE_SRCS
@@ -293,12 +290,6 @@ if(KAIWA_PROFILING)
   # or half the call graph would be missing from the report (#380).
   target_compile_definitions(KAIWA_CORE PUBLIC PROFILER_ENABLED)
   message(STATUS "Profiling: RECORD_CALL enabled")
-endif()
-if(KAIWA_WITH_MECAB)
-  target_compile_definitions(KAIWA_CORE PRIVATE KAIWA_HAS_MECAB)
-  # PRIVATE: the engine is an implementation detail; MeCabTokenizer is the
-  # exported surface and consumers reach it through kaiwa_core.dll.
-  target_link_libraries(KAIWA_CORE PRIVATE mecab_engine)
 endif()
 if(MSVC)
   target_compile_options(KAIWA_CORE PRIVATE /bigobj)

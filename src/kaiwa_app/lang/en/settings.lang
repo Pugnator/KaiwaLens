@@ -76,18 +76,10 @@ settings.build_from_source.hint = Downloads about 800 MB instead of 280 MB and t
 # {detail} is the download's own error, in English.
 
 
-# == Word splitting and pitch accent ==
-# {engine} is one of the settings.engine.* phrases below.
-settings.engine = Word splitting: {engine}
-settings.engine.maxmatch = basic
-settings.engine.mecab = more accurate
+# == Pitch accent ==
 settings.accent.missing = Pitch accent marks are not installed. The download is about 1 GB and takes a few minutes.
-settings.accent.missing_with_splitting = Pitch accent marks are not installed. The download is about 1 GB, takes a few minutes, and also restores more accurate word splitting.
 settings.accent.add = Add pitch accent marks
 settings.accent.adding = Adding pitch accent marks…
-settings.splitting.available = More accurate word splitting is available: about 1 GB to download, 724 MB on disk.
-settings.splitting.download = Download more accurate word splitting
-settings.splitting.downloading = Downloading more accurate word splitting…
 
 # == The dictionaries table ==
 settings.dictionaries = Dictionaries

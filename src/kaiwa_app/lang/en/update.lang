@@ -47,10 +47,7 @@ update.dict.cancel = Stop
 update.dict.cancelling = Stopping…
 update.dict.close = Close
 
-# == Word splitting and pitch accent downloads ==
-update.engine.downloading = Downloading the word-splitting dictionary…
-update.engine.installed = More accurate word splitting is installed. It is used from the next lookup.
-update.engine.failed = Could not download the word-splitting dictionary. Word splitting is unchanged.
+# == The pitch accent download ==
 update.accent.adding = Adding pitch accent marks… This takes a few minutes.
 update.accent.installed = Pitch accent marks installed.
 update.accent.failed = Could not add the pitch accent marks. The dictionary is unchanged.

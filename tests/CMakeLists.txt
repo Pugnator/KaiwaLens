@@ -437,16 +437,6 @@ if(WIN32)
     target_link_libraries(KaiwaCPP_tests PRIVATE ws2_32 mswsock)
 endif()
 
-if(KAIWA_WITH_MECAB)
-    # MeCabTokenizer is exported from kaiwa_core.dll, so no direct link to the
-    # engine is needed — only the define that compiles the comparison TEST_F,
-    # and psapi for the startup memory measurement.
-    target_compile_definitions(KaiwaCPP_tests PRIVATE KAIWA_HAS_MECAB)
-    if(WIN32)
-        target_link_libraries(KaiwaCPP_tests PRIVATE psapi)
-    endif()
-endif()
-
 # Spec 025 R12: tst_font_tables reads the bundled font and holds the reader
 # against fontTools' reading of it.
 target_compile_definitions(KaiwaCPP_tests PRIVATE

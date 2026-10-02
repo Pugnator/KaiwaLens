@@ -67,7 +67,6 @@ The `msvc` preset deliberately builds a subset (`CMakePresets.json`):
 |---|---|
 | `KAIWA_WITH_PADDLEOCR=OFF` | OpenCV and ONNX Runtime are a second problem; get the engine compiling first |
 | `KAIWA_VENDOR_OPENCV=OFF` | nothing to vendor with OCR off |
-| `KAIWA_WITH_MECAB=OFF` | the vendored MeCab engine has only a GCC arm in `cmake/mecab.cmake` |
 | `KAIWA_LENS_WITH_APP=OFF` | the ImGui shells pull in the whole Win32 surface; they come last |
 | `KAIWA_LENS_WITH_INSTALLER=OFF` | Inno Setup packages a GCC build's DLLs |
 | `KAIWA_USE_CCACHE=OFF` | the only ccache on the machine is MSYS2's, built for GCC |

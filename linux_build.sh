@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build on Linux as the Linux CI job does (.github/workflows/linux.yml,
 # spec 026): the tests, the CLI, the application, its interface test host,
-# kaiwa_bench and the OCR suites, with OCR and MeCab.
+# kaiwa_bench and the OCR suites, with OCR.
 #
 # The baseline the packages are built on is Ubuntu 26.04 with its own GCC
 # (research R13); the CI job lists the packages it installs. Older systems

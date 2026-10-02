@@ -231,30 +231,9 @@ struct DictionaryUpdateView
 
 DictionaryUpdateView getDictionaryUpdateView();
 
-/// Which segmentation engine is live, and whether the better one is one
-/// download away (#335). Read by the settings window every frame, so it is a
-/// cached snapshot rather than a filesystem probe.
-struct TokenizerEngineView
-{
-    /// "mecab" or "maxmatch" — what a tokenizer built right now would be.
-    std::string engine;
-    /// The MeCab dictionary is absent but recoverable without rebuilding the
-    /// corpus. False on a fresh install, whose first update retains it anyway.
-    bool mecabFetchable = false;
-    bool fetching = false;
-    /// A phrase key (spec 024): the screen looks it up when it draws. Empty: nothing to say.
-    std::string messageKey;
-};
-
-TokenizerEngineView getTokenizerEngineView();
-
-/// Start the retain-only UniDic download on a worker thread. Returns false if
-/// one is already running. Large download; never called implicitly.
-bool startMeCabDictionaryFetch();
-
 /// Pitch-accent columns state (#342): missing on installs whose UniDic
-/// predates #341, recoverable by a forced re-import. Cached snapshot, same
-/// per-frame reasoning as TokenizerEngineView.
+/// predates #341, recoverable by a forced re-import. Read by the settings
+/// window every frame, so it is a cached snapshot rather than a corpus probe.
 struct AccentDataView
 {
     /// Accent data is missing and no re-import is running — offer the button.

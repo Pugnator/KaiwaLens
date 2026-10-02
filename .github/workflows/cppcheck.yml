@@ -45,7 +45,7 @@ jobs:
     - name: Configure CMake
       run: |
         cmake -B build -G Ninja \
-          -DKAIWA_LENS_WITH_APP=OFF -DKAIWA_WITH_PADDLEOCR=OFF -DKAIWA_WITH_MECAB=OFF
+          -DKAIWA_LENS_WITH_APP=OFF -DKAIWA_WITH_PADDLEOCR=OFF
 
     - name: Run Cppcheck
       run: cmake --build build --target cppcheck

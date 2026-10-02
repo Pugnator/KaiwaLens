@@ -15,7 +15,6 @@
 #include "kanji_vg_dict_compiler_v2.hh"
 #include "uni_dict_compiler.hh"
 #include "conjugations_compiler.hh"
-#include "nihongo/tokenizer_factory.hh"
 
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
@@ -251,34 +250,7 @@ bool updateOneDictionary(const std::string &dictName, bool force)
     return updateDictionary(compiler.get(), force);
 }
 
-bool meCabDictionaryFetchable()
-{
-    RECORD_CALL();
-    // A fresh install has no UniDic yet, and its first update retains the
-    // MeCab files by itself — there is nothing to offer and saying otherwise
-    // would race the first-run download.
-    if (isUniDicEmpty())
-    {
-        return false;
-    }
-    return Tokenizer::mecabDictionaryDir().empty();
-}
-
-bool fetchMeCabDictionary()
-{
-    RECORD_CALL();
-    // The ~1 GB UniDic archive this downloads is scratch like any other.
-    const Scratch::Job job("mecab");
-    auto compiler = UniDictCompiler::UniDictCompilerPtr();
-    if (!compiler)
-    {
-        LOG_DEBUG("Failed to construct the UniDic compiler for the MeCab fetch\n");
-        return false;
-    }
-    return compiler->retainMeCabDictionaryOnly() == UpdateResult::Success;
-}
-
-bool deriveWordJoins()
+bool deriveWordJoins(const std::string &unidicDir)
 {
     RECORD_CALL();
     const Scratch::Job job("word-joins");
@@ -288,15 +260,14 @@ bool deriveWordJoins()
         LOG_DEBUG("Failed to construct the UniDic compiler for the word joins\n");
         return false;
     }
-    return compiler->deriveWordJoinsOnly() == UpdateResult::Success;
+    return compiler->deriveWordJoinsOnly(unidicDir) == UpdateResult::Success;
 }
 
 bool accentDataMissing()
 {
     RECORD_CALL();
     // A fresh install has no UniDic yet; its first import fills the accent
-    // columns itself, and offering a re-download would race it — the same
-    // guard meCabDictionaryFetchable uses.
+    // columns itself, and offering a re-download would race it.
     if (isUniDicEmpty())
     {
         return false;

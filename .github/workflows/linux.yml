@@ -16,7 +16,7 @@
 # Stage 1 (spec 026 T001): the core library, the CLI and cpp_tests, as the
 # Windows Tests job builds them. Stage 2 (T032, T036): the application,
 # the interface test host, kaiwa_bench and the OCR suites build, with OCR
-# (ONNX Runtime, static OpenCV) and MeCab, and the application prints its
+# (ONNX Runtime, static OpenCV), and the application prints its
 # session report. Stage 4 (T048): the published corpus is fetched, and
 # cpp_tests and the interface tests run against it - the interface tests
 # under Xvfb with software GL.

@@ -4,10 +4,10 @@
  *        E002; spec 032 T051, research R14).
  *
  * UniDic cuts text into short units: 自動販売機 arrives as 自動|販売|機.
- * Spec 013 built the merge that rejoins them into the longest JMdict word
- * (MeCabTokenizer::Options::merge_compounds). These tests check that claim
- * on sentences a learner meets, and what the card then offers for the
- * compound: the whole word first, its parts after (spec 032 US9 scenario 4).
+ * The line a learner reads keeps the compound whole, as JMdict lists it.
+ * These tests check both on sentences a learner meets, and what the card
+ * then offers for the compound: the whole word first, its parts after
+ * (spec 032 US9 scenario 4).
  *
  * What the test found (2026-10-02): the merge works, and the card led with
  * the whole word, but offered none of its parts - 自動販売機 showed only

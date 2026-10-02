@@ -90,26 +90,12 @@ settings.download_dictionaries = Скачать словари
 settings.build_from_source = Собирать словари из первоисточников
 # en: Downloads about 800 MB instead of 280 MB and takes longer, but gets entries newer than the last published dictionaries.
 settings.build_from_source.hint = Скачивает около 800 МБ вместо 280 МБ и работает дольше, зато даёт записи новее последних опубликованных словарей.
-# en: Word splitting: {engine}
-settings.engine = Разбивка на слова: {engine}
-# en: basic
-settings.engine.maxmatch = простая
-# en: more accurate
-settings.engine.mecab = более точная
 # en: Pitch accent marks are not installed. The download is about 1 GB and takes a few minutes.
 settings.accent.missing = Отметки тонального ударения не установлены. Загрузка — около 1 ГБ, несколько минут.
-# en: Pitch accent marks are not installed. The download is about 1 GB, takes a few minutes, and also restores more accurate word splitting.
-settings.accent.missing_with_splitting = Отметки тонального ударения не установлены. Загрузка — около 1 ГБ, несколько минут; заодно вернётся более точная разбивка на слова.
 # en: Add pitch accent marks
 settings.accent.add = Добавить отметки ударения
 # en: Adding pitch accent marks…
 settings.accent.adding = Добавляются отметки ударения…
-# en: More accurate word splitting is available: about 1 GB to download, 724 MB on disk.
-settings.splitting.available = Доступна более точная разбивка на слова: скачать около 1 ГБ, на диске — около 724 МБ.
-# en: Download more accurate word splitting
-settings.splitting.download = Скачать более точную разбивку на слова
-# en: Downloading more accurate word splitting…
-settings.splitting.downloading = Скачивание более точной разбивки на слова…
 # en: Dictionaries
 settings.dictionaries = Словари
 # The Dictionaries status block. {installed} and {latest} are dates of

@@ -130,7 +130,6 @@ UpdateResult UniDictCompiler::compile(bool force)
     }
 
     transaction.commit();
-    retainMeCabDictionary(dict_file, url);
 
     // The archive's own matrix.bin, set aside for the joining tables (spec
     // 033): they are derived once UniDic is in the corpus (afterMerge), where
@@ -490,7 +489,7 @@ bool UniDictCompiler::deriveWordJoins(const std::string &matrixPath, Nihongo::Co
     return true;
 }
 
-UpdateResult UniDictCompiler::deriveWordJoinsOnly()
+UpdateResult UniDictCompiler::deriveWordJoinsOnly(const std::string &unidicDir)
 {
     RECORD_CALL();
     // The corpus itself, not this compiler's scratch database.
@@ -500,24 +499,22 @@ UpdateResult UniDictCompiler::deriveWordJoinsOnly()
         LOG_INFO("Word joins: UniDic is not in the corpus; import it first\n");
         return UpdateResult::Error;
     }
-    namespace fs = std::filesystem;
-    const fs::path retained = fs::path(Settings::getMainDatabasePath()).parent_path() / "unidic-mecab" / "matrix.bin";
-    std::error_code ec;
-    if (fs::exists(retained, ec))
+    if (!unidicDir.empty())
     {
-        LOG_INFO("Word joins: from the retained {}\n", retained.string());
-        // The retained folder holds MeCab's compiled unk.dic, not unk.def; a
-        // unk.def put beside it (UniDic's, from the same archive) is read.
-        const fs::path unknown = retained.parent_path() / "unk.def";
-        if (fs::exists(unknown, ec))
+        // A folder the caller unpacked UniDic's archive into: both files are
+        // read from it, and nothing is downloaded.
+        namespace fs = std::filesystem;
+        const fs::path matrix = fs::path(unidicDir) / "matrix.bin";
+        const fs::path unknown = fs::path(unidicDir) / "unk.def";
+        std::error_code ec;
+        if (!fs::exists(matrix, ec) || !fs::exists(unknown, ec))
         {
-            (void)deriveUnknownWords(unknown.string(), *corpus);
+            LOG_INFO("Word joins: {} lacks matrix.bin or unk.def\n", unidicDir);
+            return UpdateResult::Error;
         }
-        else
-        {
-            LOG_INFO("Unknown words: no unk.def beside {}; UniDicUnknown is left as it is\n", retained.string());
-        }
-        return deriveWordJoins(retained.string(), *corpus) ? UpdateResult::Success : UpdateResult::Error;
+        LOG_INFO("Word joins: from {}\n", unidicDir);
+        const bool ok = deriveUnknownWords(unknown.string(), *corpus);
+        return deriveWordJoins(matrix.string(), *corpus) && ok ? UpdateResult::Success : UpdateResult::Error;
     }
     const auto dict = Settings::SettingsManager::get().getDictionarySettings(DICT_NAME);
     if (dict.urls.empty())
@@ -548,138 +545,6 @@ UpdateResult UniDictCompiler::deriveWordJoinsOnly()
     (void)std::remove(unknown.c_str());
     (void)std::remove(dict_file.c_str());
     return ok ? UpdateResult::Success : UpdateResult::Error;
-}
-
-void UniDictCompiler::retainMeCabDictionary(const std::string &zipPath, const std::string &url, bool force) const
-{
-    RECORD_CALL();
-
-    // Opt-in (#317): the MeCab-format files inside the UniDic zip are the
-    // dictionary the MeCab tokenizer runs on, and we used to throw them away
-    // after extracting the lexicon rows. On by default since #317 made MeCab
-    // the preferred engine: without these files the factory silently falls
-    // back to max-match (boundary F1 0.922 vs 0.988), and a segmentation
-    // difference is the hardest kind of regression for a user to report.
-    // The cost is real — ~724 MB for unidic-cwj-3.1.0, on top of an ~800 MB
-    // install — so the default is a genuine trade, not a free win.
-    // The C++ default matters as much as the YAML one: an install whose
-    // config.yml predates this key falls through to here.
-    if (!force && !Settings::SettingsManager::get().getBool("dictionaries.UNIDIC.keep_mecab_dic", true))
-    {
-        return;
-    }
-
-    // Entry paths inside the zip are "<archive-stem>/<file>". Derive the stem
-    // from the URL basename instead of hardcoding unidic-cwj-3.1.0, so the
-    // commented-out csj variant in basic_settings.yml keeps working if it is
-    // ever switched on.
-    const std::string stem = archiveStem(url);
-
-    namespace fs = std::filesystem;
-    const fs::path targetDir = fs::path(Settings::getMainDatabasePath()).parent_path() / "unidic-mecab";
-
-    std::error_code ec;
-    fs::create_directories(targetDir, ec);
-    if (ec)
-    {
-        LOG_DEBUG("keep_mecab_dic: cannot create {} ({})\n", targetDir.string(), ec.message());
-        return;
-    }
-
-    // A retention failure must not fail the dictionary build — the corpus is
-    // already committed and correct; this is a bonus artefact.
-    static constexpr std::array kFiles = {"sys.dic", "matrix.bin", "char.bin", "unk.dic", "dicrc"};
-    std::size_t kept = 0;
-    for (const char *name : kFiles)
-    {
-        try
-        {
-            DictManagement::ArchiveExtractor extractor(DictManagement::ArchiveFormat::ZIP, zipPath);
-            const std::string entry = stem + "/" + name;
-            const std::string out = (targetDir / name).string();
-            if (extractor.extract(entry, out))
-            {
-                ++kept;
-            }
-            else
-            {
-                LOG_DEBUG("keep_mecab_dic: entry {} not found in {}\n", entry, zipPath);
-                // A partial file left here would pass for part of the MeCab
-                // dictionary.
-                if (std::remove(out.c_str()) != 0 && std::filesystem::exists(out))
-                {
-                    LOG_INFO("keep_mecab_dic: could not remove the partial {}\n", out);
-                }
-            }
-        }
-        catch (const std::exception &e)
-        {
-            LOG_DEBUG("keep_mecab_dic: {} failed: {}\n", name, e.what());
-        }
-    }
-
-    // Partial retention is worse than none: a dicdir missing matrix.bin fails
-    // at tagger creation with an error the user cannot act on. All or nothing.
-    if (kept != kFiles.size())
-    {
-        LOG_INFO("keep_mecab_dic: retained {}/{} files — removing incomplete {}\n", kept, kFiles.size(),
-                 targetDir.string());
-        fs::remove_all(targetDir, ec);
-        return;
-    }
-
-    LOG_INFO("keep_mecab_dic: MeCab dictionary retained at {}\n", targetDir.string());
-}
-
-bool UniDictCompiler::meCabDictionaryPresent()
-{
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    const fs::path dir = fs::path(Settings::getMainDatabasePath()).parent_path() / "unidic-mecab";
-    // Same two-file test the tokenizer factory uses to decide whether MeCab
-    // can start (tokenizer_factory.cc). Kept in agreement deliberately: if
-    // this said "present" for a directory the factory rejects, the offer to
-    // download would vanish while max-match kept running.
-    return fs::exists(dir / "sys.dic", ec) && fs::exists(dir / "matrix.bin", ec);
-}
-
-UpdateResult UniDictCompiler::retainMeCabDictionaryOnly()
-{
-    RECORD_CALL();
-
-    if (meCabDictionaryPresent())
-    {
-        LOG_DEBUG("MeCab dictionary already present; nothing to fetch\n");
-        return UpdateResult::Success;
-    }
-
-    const auto dict = Settings::SettingsManager::get().getDictionarySettings(DICT_NAME);
-    if (dict.urls.empty())
-    {
-        LOG_INFO("No UniDic URL configured; cannot fetch the MeCab dictionary\n");
-        return UpdateResult::Error;
-    }
-    const auto url = dict.urls[0];
-
-    LOG_INFO("Fetching {} for its MeCab dictionary only (the corpus is left untouched)\n", url);
-    const auto dict_file = downloadURL(url, getTempFileName(), true);
-    if (dict_file.empty())
-    {
-        return UpdateResult::NetworkError;
-    }
-
-    retainMeCabDictionary(dict_file, url, true);
-    (void)std::remove(dict_file.c_str());
-
-    // retainMeCabDictionary is best-effort by design (it must never fail a
-    // corpus build). Here it is the entire point of the call, so its outcome
-    // is the return value rather than a log line.
-    if (!meCabDictionaryPresent())
-    {
-        LOG_INFO("MeCab dictionary not recovered from {}\n", url);
-        return UpdateResult::Error;
-    }
-    return UpdateResult::Success;
 }
 
 bool UniDictCompiler::drop()

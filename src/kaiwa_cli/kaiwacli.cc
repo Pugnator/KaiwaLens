@@ -99,7 +99,6 @@ static int runCli(int argc, char *argv[])
     std::string luaScript, dictName, userInput, configOverride, tokenizeInput;
     std::string lemmaInput, morphInput, explainInput;
     bool doUpdate = false, force = false;
-    bool fetchMecabDic = false;
     std::string similarKanjiOut;
     bool similarByLevel = false;
     bool findSentences = false;
@@ -109,6 +108,7 @@ static int runCli(int argc, char *argv[])
     std::size_t sentenceLimit = 20;
     bool doUpdateModels = false;
     bool deriveWordJoins = false;
+    std::string unidicDir;
     std::string modelsManifestUrl;
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
     bool tokenizeEngine = false;
@@ -130,12 +130,12 @@ static int runCli(int argc, char *argv[])
     app.add_option("--models-manifest", modelsManifestUrl, "Override the OCR models manifest URL");
     app.add_option("--dict", dictName, "Input dictionary name to update");
     app.add_flag("-f,--force", force, "Force update");
-    app.add_flag("--fetch-mecab-dic", fetchMecabDic,
-                 "Download the UniDic archive for its MeCab tokenizer files only, without "
-                 "touching the corpus");
     app.add_flag("--derive-word-joins", deriveWordJoins,
-                 "Write UniDic's joining costs into the corpus, from the retained MeCab dictionary or the "
-                 "UniDic archive, without re-importing UniDic (spec 033)");
+                 "Write UniDic's joining costs and unknown words into the corpus, from the UniDic archive, "
+                 "without re-importing UniDic (spec 033)");
+    app.add_option("--unidic-dir", unidicDir,
+                   "With --derive-word-joins: read matrix.bin and unk.def from this unpacked UniDic folder "
+                   "instead of downloading the archive");
     app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
     app.add_option("--corpus", corpusOverride, "Use this corpus file instead of the configured one (#370)");
     app.add_option("--fetch-corpus", fetchCorpusTo,
@@ -848,42 +848,12 @@ static int runCli(int argc, char *argv[])
 
     if (deriveWordJoins)
     {
-        if (!DictManagement::deriveWordJoins())
+        if (!DictManagement::deriveWordJoins(unidicDir))
         {
             std::cerr << "The joining tables were not written; the log says why." << std::endl;
             return 1;
         }
         std::cout << "Joining tables written into the corpus." << std::endl;
-        return 0;
-    }
-
-    if (fetchMecabDic)
-    {
-        // Deliberately not folded into --update: this must not be reachable
-        // by accident, and its whole point is that it does NOT rebuild the
-        // corpus (#335).
-        if (!DictManagement::meCabDictionaryFetchable())
-        {
-            if (DictManagement::isUniDicEmpty())
-            {
-                std::cerr << "UniDic is not installed yet; a normal update will retain the MeCab "
-                             "dictionary on its own.\n"
-                          << "  Run: kaiwa_cli --update --dict=UNIDIC" << std::endl;
-                return 1;
-            }
-            std::cout << "MeCab dictionary is already present; nothing to do." << std::endl;
-            return 0;
-        }
-
-        std::cout << "Downloading the UniDic archive for its MeCab files. The corpus is not "
-                     "modified."
-                  << std::endl;
-        if (!DictManagement::fetchMeCabDictionary())
-        {
-            std::cerr << "Failed to fetch the MeCab dictionary." << std::endl;
-            return 1;
-        }
-        std::cout << "MeCab dictionary installed. The tokenizer will use it from the next run." << std::endl;
         return 0;
     }
 
