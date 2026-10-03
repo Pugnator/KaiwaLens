@@ -170,6 +170,19 @@ function test_ADictionaryKuruVerbIsIrregular()
     lu.assertFalse(irregular("出来た", "出来る"))
 end
 
+-- A word the chains reach only as a bare stem (したり as したる's) does not
+-- beat a chain that reads it as a form: したり is する's ～たり, 来たり 来る's.
+-- Where no such chain exists the stem's verb stands (話し, 読み).
+function test_ABareStemDoesNotBeatAForm()
+    if not ready() then
+        return
+    end
+    for _, case in ipairs({{"したり", "する"}, {"来たり", "来る"}, {"見られ", "見る"}, {"話し", "話す"},
+                           {"読み", "読む"}}) do
+        lu.assertEquals(stemmer.getBestPlainForm(case[1]), case[2], case[1])
+    end
+end
+
 -- What the word card leads with (the stemmer's answer, which reads the
 -- analyser through the by-the-book check). The bare words lead with the
 -- book's verb through the near readings (せず, せずに, せん) and through
@@ -180,7 +193,7 @@ function test_TheCardLeadsWithTheVerb()
     end
     for _, case in ipairs({{"来た", "来る"}, {"飛んだ", "飛ぶ"}, {"曲がった", "曲がる"}, {"される", "する"},
                            {"せず", "する"}, {"せずに", "する"}, {"せん", "する"}, {"したり", "する"},
-                           {"したがる", "する"}, {"来させる", "来る"}, {"来させられる", "来る"}}) do
+                           {"したがる", "する"}, {"来させる", "来る"}, {"来させられる", "来る"}, {"来たり", "来る"}}) do
         local book = stemmer.bookLemma(case[1])
         local lemma = book ~= "" and book or stemmer.getBestPlainForm(case[1])
         lu.assertEquals(lemma, case[2], case[1])

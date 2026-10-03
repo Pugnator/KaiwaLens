@@ -434,8 +434,27 @@ by cause:
 | Cause | Families: example -> what the path answered |
 |---|---|
 | A headword of its own leads (dictionary-first, #290) | aspect_compound: 飛び出した -> 飛び出す; potential: できる; potential_uru: ありえない -> ありえる (stemmer); causative / causative_passive: させる, させられる |
-| A catalog word UniDic knows beats a deeper chain | representative_tari: 来たり -> 来たる; したり -> したる (stemmer; the card leads with する) |
 | The owner's decision on bare stems (spec 030 T045) | continuative_stem: 話し, 読み, し, 来; imperative: くれ |
+
+A word the chains reach only as a bare stem (2026-10-03, after 0.70.52).
+したり and 来たり gave したる and 来たる, each reached only as a masu stem
+(したり as したる's stem), over the chain that reads them as ～たり forms of
+する and 来る. A bare stem is a noun as often as a verb, as the book check
+already holds; `getBestPlainForm` now prefers a validated chain that reads
+the word as a form over a catalog word the chains reach only as its stem.
+Where no such chain exists (話し, 読み) the catalog answer stands.
+
+| UD GSDLUW forms, the card's word right | Before | After |
+|---|---:|---:|
+| training, 5172 | 4579 | 4589 |
+| development, 541 | 474 | 475 |
+| test, 625 | 539 | 542 |
+
+Every change but one is right (見られ -> 見る, 行われ -> 行う, 持たせ ->
+持つ: a passive or causative stem was answered as its headword); 呼ばれ
+went from one wrong answer to another (呼ばれる -> 呼ばる, the imperative
+of 呼ばる, where UD has 呼ぶ). Grammar corpus: representative_tari to
+covered, 52 of 59 families; none regressed.
 
 The strip's speed, three interleaved pairs of the boundary suite, the
 stemmer before and after: 7.03, 6.70, 6.74 ms a line before, 6.84, 7.02,

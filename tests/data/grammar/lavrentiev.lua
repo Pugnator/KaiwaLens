@@ -614,7 +614,7 @@ return {
         {surface = "静かだったり", lemma = "静か", class = "adj-na", origin = "supplied", paths = {"chain", "stemmer", "analyzer", "card"}},
       },
       engine = {rules = {"tari", "ta", "na_adjective"}, generators = {}, patterns = {}, dictionary = false},
-      coverage = {status = "partial", by = {"chain", "card", "rule:na_adjective", "rule:ta", "rule:tari"}, checked = "2026-10-03"},
+      coverage = {status = "covered", by = {"chain", "stemmer", "analyzer", "card", "rule:na_adjective", "rule:ta", "rule:tari"}, checked = "2026-10-03"},
       confirmed = "2026-09-29",
     },
     {

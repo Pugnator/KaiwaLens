@@ -1294,6 +1294,28 @@ function Stemmer.getBestPlainForm(word)
                 break
             end
         end
+        -- A catalog answer the chains reach only as a bare stem - したり as
+        -- the stem of したる, 来たり of 来たる - is no evidence against a chain
+        -- that reads the word as a form (する, 来る, through ～たり): a bare
+        -- stem is a noun as often as a verb, as the book check holds. Where
+        -- no such chain exists (話し, 読み) the catalog answer stands.
+        if catalog then
+            local reached, onlyAsStem = false, true
+            for _, candidate in ipairs(results.chains or {}) do
+                if candidate.base == catalog then
+                    reached = true
+                    onlyAsStem = onlyAsStem and only_masu_stem(candidate)
+                end
+            end
+            if reached and onlyAsStem then
+                for _, entry in ipairs(ranked_chains(results.chains)) do
+                    local candidate = entry.candidate
+                    if candidate.base ~= catalog and not only_masu_stem(candidate) and chain_validates(candidate) then
+                        return candidate.base
+                    end
+                end
+            end
+        end
         if catalog and chain and chain ~= catalog then
             local catalogCost, chainCost = surface_cost(catalog), surface_cost(chain)
             if chainCost ~= nil and (catalogCost == nil or (chainDepth == 1 and chainCost < catalogCost)) then
