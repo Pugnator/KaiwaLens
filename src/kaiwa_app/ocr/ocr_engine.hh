@@ -33,6 +33,12 @@ struct OCRTextResult
     /// the reading order used to re-derive it from the box with the same
     /// ratio, in three places.
     bool vertical = false;
+    /// How big the glyphs are, measured in the captured image (spec 036):
+    /// the extent of the ink across the line - its height for a row, its
+    /// width for a column - in the image's pixels. 0 when it could not be
+    /// measured. The box itself is padded by the detector, so it is not
+    /// this; what KaiwaLens draws at the source's size is sized from this.
+    float glyph_size = 0.f;
 };
 
 /// The one rule for "this region is a column": taller than 1.5x its width.

@@ -325,6 +325,10 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
                 verticalRotated = true;
             }
 
+            // How big the glyphs are, across the line (a column is turned by
+            // now): what KaiwaLens draws at the source's size uses it (spec 036).
+            const float glyphSize = measureGlyphSize(cropped);
+
             // Preprocess for recognition
             auto rec_pre = recPreprocess(cropped, config_.rec_height, config_.rec_width);
             if (rec_pre.tensor.empty())
@@ -365,6 +369,7 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
                 item.text = std::move(rec_result.text);
                 item.confidence = rec_result.confidence;
                 item.vertical = verticalRotated;
+                item.glyph_size = glyphSize;
                 item.polygon.reserve(box.polygon.size());
                 for (auto &p : box.polygon)
                 {

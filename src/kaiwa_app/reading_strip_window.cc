@@ -38,6 +38,53 @@ constexpr float kTranslationGap = 4.0f;
 Line g_line;
 bool g_hasLine = false;
 std::string g_note;
+float g_lastWordSize = 0.0f;
+
+/// How tall this font's ink is per unit of its size: 字's ink at a size large
+/// enough to measure well, divided by that size. From the font itself, so a
+/// change of font changes it (spec 036 FR-003).
+float inkPerSize()
+{
+    static float cached = 0.0f;
+    if (cached <= 0.0f)
+    {
+        constexpr float kProbe = 100.0f;
+        ImFont *font = ImGui::GetFont();
+        if (font != nullptr)
+        {
+            if (ImFontBaked *baked = font->GetFontBaked(kProbe))
+            {
+                if (const ImFontGlyph *glyph = baked->FindGlyph(static_cast<ImWchar>(0x5B57)))
+                {
+                    cached = (glyph->Y1 - glyph->Y0) / kProbe;
+                }
+            }
+        }
+    }
+    return cached;
+}
+
+/// The strip's words at the source's size (spec 036): pushed around both
+/// the measuring and the drawing, so the two agree. Everything the strip
+/// sizes from the font - the words, their ruby, the translation, the
+/// legend - follows.
+class SourceSize
+{
+  public:
+    explicit SourceSize(const Line &line)
+    {
+        const float current = ImGui::GetFontSize();
+        const float target = wordSize(line.glyphSize, inkPerSize(), current);
+        ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * target / current);
+        g_lastWordSize = ImGui::GetFontSize();
+    }
+    ~SourceSize()
+    {
+        ImGui::PopFont();
+    }
+    SourceSize(const SourceSize &) = delete;
+    SourceSize &operator=(const SourceSize &) = delete;
+};
 
 /// The familiarity legend's handle: one swatch per state, before the
 /// translation, at the translation's size. Pointing at it opens the
@@ -226,6 +273,7 @@ Rect desiredSize(float maxWidth)
 
 Rect desiredSize(const Line &line, float maxWidth, const std::string &note)
 {
+    const SourceSize size(line);
     const Measured m = measureLine(line, maxWidth, note);
     Rect out;
     out.w = m.width;
@@ -242,8 +290,14 @@ Hover draw()
     return draw(g_line, g_note);
 }
 
+float lastWordSize()
+{
+    return g_lastWordSize;
+}
+
 Hover draw(const Line &line, const std::string &note)
 {
+    const SourceSize size(line);
     Hover hover;
     // Only this window's own pointer: the strip never takes focus, but it
     // does see the mouse (it is not click-through; research R1).

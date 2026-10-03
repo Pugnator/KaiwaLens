@@ -19,6 +19,12 @@ on screen.
 
 ---
 
+## 0.70.51 — The reading strip at the size of what it reads
+
+- In Watch, the reading strip shows its words as big as the subtitles it
+  reads: large subtitles, a large strip; small ones, a smaller one, never
+  too small to read.
+
 ## 0.70.50 — One way of reading, on every install
 
 - New names and loanwords the dictionary does not know stay whole in the

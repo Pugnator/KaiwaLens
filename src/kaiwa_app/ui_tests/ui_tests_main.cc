@@ -1787,6 +1787,57 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // Spec 036 US1: the strip's words are as big as the words it read. The
+    // glyphs it draws (字's ink at the size it drew at) are within 2 px of
+    // the source's; without a measure it keeps its own size; outside the
+    // limits it draws at the limit.
+    test = IM_REGISTER_TEST(engine, "kaiwa_strip", "the_words_take_the_source_size");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        Strip::Token word;
+        word.surface = "\xe4\xb8\x96\xe7\x95\x8c"; // 世界
+        word.reading = "\xe3\x81\x9b\xe3\x81\x8b\xe3\x81\x84";
+        word.entryId = 1;
+        Strip::Line line;
+        line.text = word.surface;
+        line.tokens = {word};
+        kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+
+        const auto drawnAt = [&](float glyphSize)
+        {
+            line.glyphSize = glyphSize;
+            Strip::setLine(line);
+            ctx->Yield(3);
+            return Strip::lastWordSize();
+        };
+        const auto inkAt = [](float size)
+        {
+            const ImFontGlyph *glyph = ImGui::GetFont()->GetFontBaked(size)->FindGlyph(static_cast<ImWchar>(0x5B57));
+            return glyph->Y1 - glyph->Y0;
+        };
+
+        const float own = drawnAt(0.0f);
+        IM_CHECK_GT(own, 0.0f);
+        for (const float source : {40.0f, 64.0f})
+        {
+            const float size = drawnAt(source);
+            IM_CHECK_LE_NO_RET(std::fabs(inkAt(size) - source), 2.0f);
+        }
+        // Below half the strip's own size, and above three times it.
+        IM_CHECK_LE_NO_RET(std::fabs(drawnAt(4.0f) - own * 0.5f), 0.5f);
+        IM_CHECK_LE_NO_RET(std::fabs(drawnAt(4000.0f) - own * 3.0f), 0.5f);
+        // And the strip grows with its words.
+        line.glyphSize = 30.0f;
+        const float smaller = Strip::desiredSize(line, 1800.0f).h;
+        line.glyphSize = 60.0f;
+        IM_CHECK_GT_NO_RET(Strip::desiredSize(line, 1800.0f).h, smaller);
+
+        Strip::clearLine();
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_strip", "a_line_with_no_words_still_says_something");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

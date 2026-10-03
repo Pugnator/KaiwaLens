@@ -108,7 +108,20 @@ struct Line
     /// True when the line was recognised but nothing in it is a known word:
     /// the strip shows the raw text and says so, rather than rendering blank.
     bool noWordsRecognised = false;
+    /// How big the words are where they were read: the typical glyph size of
+    /// the recognised lines, in screen pixels (spec 036). 0 when nothing was
+    /// measured - a line from the clipboard - and the strip keeps its own size.
+    float glyphSize = 0.0f;
 };
+
+/**
+ * @brief The font size the strip draws its words at (spec 036): the size at
+ * which its own glyphs are @p glyphSize tall, given the font's ink per unit
+ * of size @p inkPerSize (measured from the font). Held between half and
+ * three times @p fallback, the size the strip has without a measure, which
+ * it also returns when @p glyphSize or @p inkPerSize is not positive.
+ */
+float wordSize(float glyphSize, float inkPerSize, float fallback);
 
 /// Distinct days looked up, for one surface. Injected so this file queries
 /// nothing - the caller owns Notes::LookupLog.

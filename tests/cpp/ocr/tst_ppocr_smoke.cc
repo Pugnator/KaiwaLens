@@ -309,6 +309,62 @@ TEST(PPOCRSmoke, EmptyImageReturnsEmpty)
     EXPECT_TRUE(result.items.empty()) << "Empty image should produce no results";
 }
 
+// ──────────────────────────────────────────────────────────────────────
+// Spec 036 US2: every recognised line carries its glyphs' size, measured in
+// the page, and it is plausible: inside its box (which the detector pads),
+// and the lines of one page agree. Printed, so a change shows its numbers.
+// ──────────────────────────────────────────────────────────────────────
+TEST(PPOCRSmoke, GlyphSizesFitTheirLines)
+{
+    SKIP_IF_NO_MODELS();
+    Kaiwa::OCR::PaddleOCRConfig cfg;
+    cfg.det_model_path = kDetModel;
+    cfg.rec_model_path = kRecModel;
+    cfg.dict_path = kDict;
+    cfg.cpu_threads = 2;
+    Kaiwa::OCR::PaddleOCREngine engine(cfg);
+    ASSERT_TRUE(engine.init());
+    int pages = 0;
+    for (const char *page : {"large_text", "large_text2", "subtitle_line", "tategaki", "article_dense"})
+    {
+        const std::string path = kTestData + "/ocr/" + page + "/image.png";
+        cv::Mat img = cv::imread(path, cv::IMREAD_COLOR);
+        if (img.empty())
+        {
+            continue;
+        }
+        ++pages;
+        const auto result = engine.recognize(img);
+        std::vector<float> sizes;
+        for (const auto &item : result.items)
+        {
+            float minX = 1e9f, maxX = -1e9f, minY = 1e9f, maxY = -1e9f;
+            for (const auto &pt : item.polygon)
+            {
+                minX = std::min(minX, pt.x);
+                maxX = std::max(maxX, pt.x);
+                minY = std::min(minY, pt.y);
+                maxY = std::max(maxY, pt.y);
+            }
+            const float across = item.vertical ? maxX - minX : maxY - minY;
+            std::cout << "[  INFO  ] " << page << " \"" << item.text << "\" box " << across << " glyphs "
+                      << item.glyph_size << (item.vertical ? " (column)" : "") << "\n";
+            EXPECT_GT(item.glyph_size, 0.f) << page << ": " << item.text;
+            EXPECT_LE(item.glyph_size, across + 1.f) << page << ": " << item.text;
+            EXPECT_GE(item.glyph_size, across / 3.f) << page << ": " << item.text;
+            sizes.push_back(item.glyph_size);
+        }
+        ASSERT_FALSE(sizes.empty()) << page;
+        if (std::string(page) == "article_dense")
+        {
+            // Six lines of one body text: one glyph size, within 10%.
+            const auto [lo, hi] = std::minmax_element(sizes.begin(), sizes.end());
+            EXPECT_LE(*hi, *lo * 1.1f) << "the article's lines measure " << *lo << " to " << *hi;
+        }
+    }
+    EXPECT_GT(pages, 0) << "no OCR test page found under " << kTestData << "/ocr";
+}
+
 #else // !KAIWA_HAS_PADDLEOCR
 
 #include <gtest/gtest.h>

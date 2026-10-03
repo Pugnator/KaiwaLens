@@ -87,6 +87,16 @@ struct RecResult
 
 RecResult recPostprocess(const float *output, int seq_len, int num_chars, const std::vector<std::string> &dictionary);
 
+/// How tall the glyphs of a recognised line are (spec 036): the extent of
+/// the ink across @p lineCrop, a crop of the line laid horizontally (a
+/// column already turned), in its pixels; 0 when there is no ink to measure.
+/// The ink is the smaller of the two classes Otsu's threshold finds, so dark
+/// text on light and light text on dark measure alike. A row counts as ink
+/// only when enough of it is (stray specks do not), and of the bands of ink
+/// rows, the heaviest is the line: a sliver of the line above or of the
+/// page's furigana at the crop's edge is not counted.
+float measureGlyphSize(const cv::Mat &lineCrop);
+
 /// Load the character dictionary from a file (one character per line).
 /// Index 0 is reserved for blank; dictionary entries start at index 1.
 std::vector<std::string> loadDictionary(const std::string &path);

@@ -227,3 +227,24 @@ TEST(StripModel, TheLogNamesTheTranslationSourceOrItsAbsence)
     const auto named = buildLine("天気", {}, FamiliarityRule{}, nullptr, nullptr, t);
     EXPECT_NE(renderLogLine(named, Placement{}).find("example sentence corpus"), std::string::npos);
 }
+
+// ── Spec 036: the words at the size they were read at ────────────────────
+// A font whose ink is 0.8 of its size: 40 px glyphs ask for size 50.
+TEST(StripWordSize, TheSourcesGlyphsSetIt)
+{
+    EXPECT_FLOAT_EQ(wordSize(40.0f, 0.8f, 42.0f), 50.0f);
+}
+
+TEST(StripWordSize, NothingMeasuredKeepsTheStripsSize)
+{
+    EXPECT_FLOAT_EQ(wordSize(0.0f, 0.8f, 42.0f), 42.0f);
+    EXPECT_FLOAT_EQ(wordSize(40.0f, 0.0f, 42.0f), 42.0f);
+}
+
+TEST(StripWordSize, HeldBetweenReadableAndFitting)
+{
+    // Tiny subtitles: no smaller than half the strip's own size.
+    EXPECT_FLOAT_EQ(wordSize(8.0f, 0.8f, 42.0f), 21.0f);
+    // A title card: no larger than three times it.
+    EXPECT_FLOAT_EQ(wordSize(400.0f, 0.8f, 42.0f), 126.0f);
+}

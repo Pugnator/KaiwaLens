@@ -140,6 +140,9 @@ struct StripState
     /// trips the change gate, and rebuilding an identical line would throw
     /// away the measurement and flicker for nothing.
     std::string lastText;
+    /// How big the last measured lines' glyphs were (spec 036): kept across
+    /// an unchanged line, so the strip does not change size with pixel noise.
+    float glyphSize = 0.0f;
     /// A line was built and has not been logged yet. The log wants the
     /// placement too, and the placement is only known once the strip has
     /// been measured - which happens a few statements later, in the draw.
@@ -179,7 +182,15 @@ int distinctDaysOf(const std::string &surface)
 /// The OCR result's items as one line, in the order the engine returned
 /// them, low-confidence boxes and boxes without Japanese dropped exactly
 /// as the popup path drops them.
-std::string joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
+/// What the strip reads from one OCR result: the line's text, and how big
+/// its glyphs are (spec 036).
+struct Recognised
+{
+    std::string text;
+    float glyphSize = 0.0f; ///< The median of the kept lines' glyph sizes; 0 when none was measured.
+};
+
+Recognised joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
 {
     // In reading order: a two-column vertical subtitle is one line read
     // right column first, whatever order the detector found the boxes in.
@@ -207,7 +218,8 @@ std::string joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
         }
         furigana = PopupText::printedFurigana(boxes, texts);
     }
-    std::string text;
+    Recognised out;
+    std::vector<float> sizes;
     for (const std::size_t index : PopupText::readingOrder(boxes))
     {
         const auto &item = result.items[index];
@@ -215,13 +227,24 @@ std::string joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
         {
             continue;
         }
-        if (!text.empty())
+        if (!out.text.empty())
         {
-            text += ' ';
+            out.text += ' ';
         }
-        text += item.text;
+        out.text += item.text;
+        if (item.glyph_size > 0.0f)
+        {
+            sizes.push_back(item.glyph_size);
+        }
     }
-    return text;
+    // The typical size, not the largest: a title above a subtitle does not
+    // make the strip a title.
+    if (!sizes.empty())
+    {
+        std::nth_element(sizes.begin(), sizes.begin() + static_cast<std::ptrdiff_t>(sizes.size() / 2), sizes.end());
+        out.glyphSize = sizes[sizes.size() / 2];
+    }
+    return out;
 }
 
 /// Tokenize the line and give each word what the strip needs to draw it.
@@ -545,9 +568,14 @@ void drawKaiwa_watchWindow()
     if (ocrMgr.hasResult())
     {
         auto result = ocrMgr.popResult();
-        if (const std::string text = joinRecognised(result); text != g_strip.lastText)
+        const Recognised recognised = joinRecognised(result);
+        if (recognised.glyphSize > 0.0f)
         {
-            rebuild = text;
+            g_strip.glyphSize = recognised.glyphSize;
+        }
+        if (recognised.text != g_strip.lastText)
+        {
+            rebuild = recognised.text;
             kept.reset();
         }
     }
@@ -578,6 +606,7 @@ void drawKaiwa_watchWindow()
                                       // Saved to the flashcards: Anki has it, by the local
                                       // record - never a request to Anki per line.
                                       KaiwaUI::Flashcards::isSaved, translation);
+        line.glyphSize = g_strip.glyphSize; // the words at the size they were read at (spec 036)
         KaiwaUI::Strip::setLine(std::move(line));
         g_strip.pendingLog = true;
     }

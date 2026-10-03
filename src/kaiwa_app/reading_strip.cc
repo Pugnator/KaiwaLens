@@ -133,6 +133,18 @@ std::vector<Row> wrapTokens(const std::vector<float> &tokenWidths, float maxWidt
     return rows;
 }
 
+float wordSize(float glyphSize, float inkPerSize, float fallback)
+{
+    if (!(glyphSize > 0.0f) || !(inkPerSize > 0.0f) || !(fallback > 0.0f))
+    {
+        return fallback;
+    }
+    // Smaller than half the strip's own size is no longer comfortable to
+    // read; larger than three times it, a title card would crowd the
+    // screen. Assumptions of spec 036 the owner may change.
+    return std::clamp(glyphSize / inkPerSize, fallback * 0.5f, fallback * 3.0f);
+}
+
 Line buildLine(const std::string &recognisedText, std::vector<Token> tokens, const FamiliarityRule &rule,
                const DistinctDaysFn &distinctDaysOf, const SavedFn &savedOf, const TranslationLine &translation)
 {

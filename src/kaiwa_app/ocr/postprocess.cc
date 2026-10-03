@@ -555,6 +555,79 @@ std::vector<std::string> loadDictionary(const std::string &path)
     return dict;
 }
 
+float measureGlyphSize(const cv::Mat &lineCrop)
+{
+    if (lineCrop.empty() || lineCrop.rows < 4 || lineCrop.cols < 4)
+    {
+        return 0.f;
+    }
+    cv::Mat gray;
+    if (lineCrop.channels() == 3)
+    {
+        cv::cvtColor(lineCrop, gray, cv::COLOR_BGR2GRAY);
+    }
+    else if (lineCrop.channels() == 4)
+    {
+        cv::cvtColor(lineCrop, gray, cv::COLOR_BGRA2GRAY);
+    }
+    else
+    {
+        gray = lineCrop;
+    }
+    cv::Mat ink;
+    cv::threshold(gray, ink, 0, 255, cv::THRESH_BINARY | cv::THRESH_OTSU);
+    // Text covers less of its box than the ground does, whichever is darker.
+    if (static_cast<std::size_t>(cv::countNonZero(ink)) * 2 > ink.total())
+    {
+        cv::bitwise_not(ink, ink);
+    }
+    const int minPerRow = std::max(2, ink.cols / 50);
+    std::vector<int> perRow(static_cast<std::size_t>(ink.rows), 0);
+    for (int r = 0; r < ink.rows; ++r)
+    {
+        const int n = cv::countNonZero(ink.row(r));
+        perRow[static_cast<std::size_t>(r)] = n >= minPerRow ? n : 0;
+    }
+    // Bands of ink rows, a gap of a few rows inside a glyph line allowed.
+    const int maxGap = std::max(1, ink.rows / 12);
+    int bestFirst = -1, bestLast = -1;
+    long bestWeight = 0;
+    int first = -1, last = -1, gap = 0;
+    long weight = 0;
+    const auto close = [&]()
+    {
+        if (first >= 0 && weight > bestWeight)
+        {
+            bestFirst = first;
+            bestLast = last;
+            bestWeight = weight;
+        }
+        first = last = -1;
+        weight = 0;
+        gap = 0;
+    };
+    for (int r = 0; r < ink.rows; ++r)
+    {
+        const int n = perRow[static_cast<std::size_t>(r)];
+        if (n > 0)
+        {
+            if (first < 0)
+            {
+                first = r;
+            }
+            last = r;
+            weight += n;
+            gap = 0;
+        }
+        else if (first >= 0 && ++gap > maxGap)
+        {
+            close();
+        }
+    }
+    close();
+    return bestFirst < 0 ? 0.f : static_cast<float>(bestLast - bestFirst + 1);
+}
+
 } // namespace Kaiwa::OCR
 
 #endif // KAIWA_HAS_PADDLEOCR

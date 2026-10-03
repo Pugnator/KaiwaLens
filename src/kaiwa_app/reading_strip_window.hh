@@ -74,4 +74,8 @@ Hover draw();
 Hover draw(const Line &line, const std::string &note = {});
 Rect desiredSize(const Line &line, float maxWidth, const std::string &note = {});
 
+/// The font size the strip drew its words at last (spec 036), for the
+/// interface tests: the source's glyph size turned into this font's size.
+float lastWordSize();
+
 } // namespace KaiwaUI::Strip
