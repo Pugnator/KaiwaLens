@@ -103,6 +103,18 @@ class KAIWA_API BaseStemmer
     /// inflection of; empty otherwise. Lua decides (Stemmer.bookLemma,
     /// spec 030 T045); the analyzer and the card lead with it.
     std::string bookLemma() const;
+    /// Whether the word is a passive or causative form by the rule table
+    /// (Stemmer.isVoiceForm): where it is also a headword, the analyzer
+    /// names the inflection (食べられる: 食べる, passive).
+    bool isVoiceForm() const;
+    /// Whether する is worth offering as @p word's dictionary form
+    /// (Stemmer.mayBeSuru).
+    static bool mayBeSuru(const std::string &word);
+    /// する when @p word is a form of する itself or @p lemma is する in any
+    /// spelling; empty otherwise (Stemmer.suruLemma).
+    static std::string suruLemma(const std::string &word, const std::string &lemma);
+    /// The dictionary's spelling of a UniDic lemma (Stemmer.dictionarySpelling).
+    static std::string dictionarySpelling(const std::string &lemma);
     /**
      * @brief What the engine makes of the word, as text for a person: the
      * best plain form, then every rule chain with its ids, the classes it

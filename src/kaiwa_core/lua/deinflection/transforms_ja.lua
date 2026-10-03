@@ -23,7 +23,8 @@
     Each group is checked when the table loads (deinflection/main.lua): a
     stable id, a name, rules of four fields naming known conditions, and
     the grammar it contributes to a chain as data - `tense = "past"`,
-    `polarity = "negative"`, `formality = "polite"` - which the analyzer
+    `polarity = "negative"`, `formality = "polite"`, `voice = "passive"`
+    (or "causative", "potential") - which the analyzer
     reads instead of guessing from the English of the name. A group with
     no such field contributes the default (present, positive, plain).
     Every group has a case in tests/lua/test_deinflect.lua that proves it;
@@ -487,6 +488,7 @@ M.transforms = {
         }
     }, {
         id = "potential",
+        voice = "potential",
         source = {"lavrentiev:potential"},
         name = "potential (～られる/～える)",
         rules = {
@@ -509,6 +511,7 @@ M.transforms = {
         }
     }, {
         id = "passive",
+        voice = "passive",
         source = {"lavrentiev:passive", "lavrentiev:causative_passive"},
         name = "passive (～られる/～れる)",
         rules = {
@@ -533,6 +536,7 @@ M.transforms = {
         }
     }, {
         id = "causative",
+        voice = "causative",
         once = "causative",
         source = {"lavrentiev:causative", "lavrentiev:causative_passive"},
         name = "causative (～させる/～せる)",
@@ -816,6 +820,7 @@ M.transforms = {
         }
     }, {
         id = "ra_nuki",
+        voice = "potential",
         source = {"lavrentiev:potential"},
         name = "ら抜き (ra-less potential)",
         description = "Spoken potential of ichidan verbs and 来る without ら: 食べれる, 見れる, 来れる.",
@@ -1169,6 +1174,7 @@ M.transforms = {
         }
     }, {
         id = "short_causative",
+        voice = "causative",
         once = "causative",
         source = {"lavrentiev:causative_short", "lavrentiev:causative_passive"},
         name = "～す (short causative)",

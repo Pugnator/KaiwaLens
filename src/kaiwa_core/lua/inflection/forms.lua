@@ -12,7 +12,8 @@
     The eight tense-grid labels and "te-form" are the legacy strings the
     interface translates (spec 001 data-model); they stay exactly as they are.
     `dictionary = true` marks the dictionary form itself: C++ asks this flag,
-    not the wording of the label (AGENTS.md).
+    not the wording of the label (AGENTS.md). `stem = true` marks the bare
+    stem (し, 読み), which the card shows as itself (spec 030 T045).
 ]] return {
     presentSimpleForm = {tense = "present", polarity = "positive", formality = "plain", label = "dictionary form", dictionary = true},
     presentPoliteForm = {tense = "present", polarity = "positive", formality = "polite", label = "polite present"},
@@ -25,7 +26,7 @@
     conjunctiveForm = {tense = "present", polarity = "positive", formality = "plain", label = "te-form"},
     gerundForm = {tense = "present", polarity = "positive", formality = "plain", label = "te-form"},
     gerundNegativeForm = {tense = "present", polarity = "negative", formality = "plain", label = "negative te-form (～なくて)"},
-    formalConjunctiveForm = {tense = "present", polarity = "positive", formality = "plain", label = "conjunctive stem (連用形)"},
+    formalConjunctiveForm = {tense = "present", polarity = "positive", formality = "plain", label = "conjunctive stem (連用形)", stem = true},
     conditionalForm = {tense = "present", polarity = "positive", formality = "plain", label = "conditional (～ば)"},
     imperativeForm = {tense = "present", polarity = "positive", formality = "plain", label = "imperative"},
     imperativeNegativeForm = {tense = "present", polarity = "negative", formality = "plain", label = "negative imperative (～な)"},

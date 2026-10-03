@@ -99,7 +99,6 @@ class WordAnalyzer::Impl
     int scoreUniDicEntry(const Candidate &candidate, const Search::UniDicEntry &entry) const;
     std::string sanitizeUniDicLemma(const Candidate &candidate, const Search::UniDicEntry &entry) const;
     bool isLikelySuruConjugation(const std::string &word) const;
-    bool isBareSuruForm(const std::string &word) const;
     void normalizeIrregularResults(const std::string &word, WordAnalysisResult &result) const;
     int jmdictPosPriority(std::string_view normalizedPos) const;
     bool isPosCompatible(CandidateType type, const std::string &pos) const;
@@ -423,23 +422,15 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
                 const bool conjugationUninformative =
                     !result.conjugation.has_value() || result.conjugation->dictionary_form;
 
-                // Restricted to the auxiliary voice endings on purpose. Those
+                // Restricted to passive and causative forms on purpose. Those
                 // are the surfaces JMdict lists *because* they are formed from
                 // another verb (食べられる, 見られる), so the inflection is the
-                // real answer. Without the restriction the rule also fires on
-                // 開ける, which merely happens to look like the potential of
-                // 開く while being a common transitive verb in its own right —
-                // reporting it as "potential of 開く" is worse than saying
-                // nothing.
-                static constexpr std::array kVoiceEndings{"られる", "れる", "させる", "せる"};
-                const bool looksLikeVoiceForm =
-                    std::any_of(kVoiceEndings.begin(), kVoiceEndings.end(),
-                                [&word](const char *ending)
-                                {
-                                    const std::string suffix(ending);
-                                    return word.size() > suffix.size() &&
-                                           word.compare(word.size() - suffix.size(), suffix.size(), suffix) == 0;
-                                });
+                // real answer. A potential is left out: 開ける merely looks
+                // like the potential of 開く while being a common transitive
+                // verb in its own right, and reporting it as "potential of
+                // 開く" is worse than saying nothing. The rule table says
+                // which forms these are (Stemmer.isVoiceForm).
+                const bool looksLikeVoiceForm = stemmer.isVoiceForm();
 
                 if (conjugationUninformative && looksLikeVoiceForm && bestDerived.found &&
                     !bestDerived.dictionary_form.empty() && bestDerived.dictionary_form != result.dictionary_form)
@@ -592,19 +583,12 @@ std::vector<WordAnalyzer::Impl::Candidate> WordAnalyzer::Impl::collectCandidates
     return ordered;
 }
 
-/// する itself, in one of its common forms - not a word that ends in it.
-bool WordAnalyzer::Impl::isBareSuruForm(const std::string &word) const
-{
-    static const std::array<std::string_view, 8> suruForms = {"する",   "した",       "して",   "します",
-                                                              "しない", "しなかった", "しよう", "させる"};
-    return std::find(suruForms.begin(), suruForms.end(), word) != suruForms.end();
-}
-
-/// Worth offering する as a candidate: する itself, or anything ending in it
-/// (勉強する, 愛する). A candidate only - validation and ranking decide.
+/// Worth offering する as a candidate: a form of する itself, or anything
+/// ending in it (勉強する, 愛する). A candidate only - validation and ranking
+/// decide. Lua says which (Stemmer.mayBeSuru).
 bool WordAnalyzer::Impl::isLikelySuruConjugation(const std::string &word) const
 {
-    return !word.empty() && (isBareSuruForm(word) || word.ends_with("する"));
+    return Grammar::BaseStemmer::mayBeSuru(word);
 }
 
 int WordAnalyzer::Impl::scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const
@@ -784,9 +768,10 @@ std::string WordAnalyzer::Impl::sanitizeUniDicLemma(const Candidate &candidate, 
         return candidate.form;
     }
 
-    if (candidate.type == CandidateType::Irregular && (lemma == "スル" || lemma == "する" || lemma == "為る"))
+    // UniDic writes する as 為る and スル (Stemmer.dictionarySpelling).
+    if (candidate.type == CandidateType::Irregular)
     {
-        return "する";
+        return Grammar::BaseStemmer::dictionarySpelling(lemma);
     }
 
     return lemma;
@@ -794,34 +779,17 @@ std::string WordAnalyzer::Impl::sanitizeUniDicLemma(const Candidate &candidate, 
 
 void WordAnalyzer::Impl::normalizeIrregularResults(const std::string &word, WordAnalysisResult &result) const
 {
-    const auto lowerPos = toLowerAscii(result.pos);
-    const bool looksIrregular = lowerPos.contains("irregular");
-    // The bare verb only. A word that merely ends in する keeps the lemma it
-    // was validated with: 愛する and 関する are JMdict headwords, and
-    // turning them into する threw that answer away (GRAMMAR-CPP-SWEEP
-    // 2026-09-29, finding 1).
-    const bool looksSuruInput = isBareSuruForm(word);
-    if (const bool looksSuruDictionary =
-            result.dictionary_form == "スル" || result.dictionary_form == "為る" || result.dictionary_form == "する";
-        looksSuruInput || looksSuruDictionary)
+    // A form of する itself, or する in any spelling, is する. A word that
+    // merely ends in する keeps the lemma it was validated with: 愛する and
+    // 関する are JMdict headwords, and turning them into する threw that
+    // answer away (GRAMMAR-CPP-SWEEP 2026-09-29, finding 1). Lua decides
+    // (Stemmer.suruLemma).
+    if (const std::string suru = Grammar::BaseStemmer::suruLemma(word, result.dictionary_form); !suru.empty())
     {
         LOG_DEBUG("WordAnalyzer::normalizeIrregularResults - normalizing suru irregular for '{}' (dict='{}' pos='{}')",
                   word, result.dictionary_form, result.pos);
         result.pos = "Irregular verb";
-        result.dictionary_form = "する";
-        return;
-    }
-
-    if (!looksIrregular)
-    {
-        return;
-    }
-
-    if (result.dictionary_form == "スル" || result.dictionary_form == "為る")
-    {
-        LOG_DEBUG("WordAnalyzer::normalizeIrregularResults - normalizing katakana/archaic suru form '{}' to 'する'",
-                  result.dictionary_form);
-        result.dictionary_form = "する";
+        result.dictionary_form = suru;
     }
 }
 

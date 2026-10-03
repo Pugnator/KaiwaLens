@@ -125,6 +125,7 @@ local allowedKeys = {
     tense = true,
     polarity = true,
     formality = true,
+    voice = true,
     source = true,
     source_note = true
 }
@@ -137,6 +138,11 @@ local allowedValues = {
     },
     formality = {
         polite = true
+    },
+    voice = {
+        passive = true,
+        causative = true,
+        potential = true
     }
 }
 
@@ -276,6 +282,7 @@ local function compileTransforms(transforms)
             tense = transform.tense,
             polarity = transform.polarity,
             formality = transform.formality,
+            voice = transform.voice,
             source = transform.source,
             source_note = transform.source_note,
             once = onceBit,
@@ -658,7 +665,8 @@ end
 
 --- The grammar a chain carries, from its groups' data: the tense, polarity
 --- and formality of the form, with the defaults where no group says
---- otherwise. Replaces the analyzer's search of the English names for
+--- otherwise, and its voice (passive, causative, potential) when a group
+--- gives one; an active form has none. Replaces the analyzer's search of the English names for
 --- "past", "negative" and "polite" (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
 function Deinflector.features(ids)
     local features = {
@@ -672,6 +680,7 @@ function Deinflector.features(ids)
             features.tense = transform.tense or features.tense
             features.polarity = transform.polarity or features.polarity
             features.formality = transform.formality or features.formality
+            features.voice = transform.voice or features.voice
         end
     end
     return features

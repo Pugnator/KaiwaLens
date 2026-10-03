@@ -431,7 +431,8 @@ function test_FeaturesComeFromTheGroups()
     local plain = assertResolves("食べる", "食べる")
     lu.assertEquals(deinflector.features(plain.ids), {tense = "present", polarity = "positive", formality = "plain"})
     local negative = assertResolves("書かれなかった", "書く", "v5")
-    lu.assertEquals(deinflector.features(negative.ids), {tense = "past", polarity = "negative", formality = "plain"})
+    lu.assertEquals(deinflector.features(negative.ids),
+        {tense = "past", polarity = "negative", formality = "plain", voice = "passive"})
     -- One group held ました, ません, ませんでした and ましょう, and gave them
     -- all its "past" and no polarity (review, 2026-10-01).
     local function features(word, base, class)
@@ -443,6 +444,23 @@ function test_FeaturesComeFromTheGroups()
     lu.assertEquals(features("食べましょう", "食べる", "v1"), {tense = "present", polarity = "positive", formality = "polite"})
     lu.assertEquals(features("行きまへん", "行く", "v5"), {tense = "present", polarity = "negative", formality = "polite"})
     lu.assertEquals(features("行かへんかった", "行く", "v5"), {tense = "past", polarity = "negative", formality = "plain"})
+end
+
+-- The voice a form carries is the rule table's data, as its tense is: the
+-- analyzer asks it (Stemmer.isVoiceForm) instead of a C++ list of endings.
+-- An active form has none.
+function test_VoiceComesFromTheGroups()
+    local function voice(word, base, class)
+        return deinflector.features(assertResolves(word, base, class).ids).voice
+    end
+    lu.assertEquals(voice("書かれる", "書く", "v5"), "passive")
+    lu.assertEquals(voice("読まれた", "読む", "v5"), "passive")
+    lu.assertEquals(voice("読ませる", "読む", "v5"), "causative")
+    lu.assertEquals(voice("待たす", "待つ", "v5"), "causative")
+    lu.assertEquals(voice("させる", "する", "vs"), "causative")
+    lu.assertEquals(voice("読める", "読む", "v5"), "potential")
+    lu.assertEquals(voice("見れる", "見る", "v1"), "potential")
+    lu.assertNil(voice("食べた", "食べる", "v1"))
 end
 
 -- The checker at load: a table with a fault is refused, naming the group
@@ -479,6 +497,10 @@ function test_MalformedTableIsRefused()
 
     ok, err = loadWith({{id = "fine", name = "x", tense = "past", rules = {{"a", "b", {}, {"v1"}}}}})
     lu.assertTrue(ok, tostring(err))
+
+    ok, err = loadWith({{id = "bad", name = "x", voice = "middle", rules = {{"a", "b", {}, {"v1"}}}}})
+    lu.assertFalse(ok)
+    lu.assertStrContains(tostring(err), "voice = 'middle'")
 
     -- Citations of the corpus (spec 030, research R10): "<source>:<family>"
     -- strings, or an empty list with a note. Existence is the corpus test's.

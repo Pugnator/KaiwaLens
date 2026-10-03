@@ -304,6 +304,24 @@ class BaseStemmer::Impl
         return facade_->callFunction<std::string>("bookLemma", input_);
     }
 
+    bool isVoiceForm() const
+    {
+        if (input_.empty())
+        {
+            return false;
+        }
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+        return facade_->callFunction<bool>("isVoiceForm", input_);
+    }
+
+    /// One of the stemmer's answers about text that is not this stemmer's word.
+    template <typename Ret, typename... Args> static Ret ask(const char *function, const Args &...args)
+    {
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+        LuaScripting::LuaTableFacade facade(kDefaultStemmerModule);
+        return facade.callFunction<Ret>(function, args...);
+    }
+
     /// The whole of inflection/forms.lua, walked once; the caller keeps it.
     static std::vector<BaseStemmer::InflectionForm> inflectionForms()
     {
@@ -446,6 +464,26 @@ std::string BaseStemmer::stemIfInflected() const
 std::string BaseStemmer::bookLemma() const
 {
     return pimpl_->bookLemma();
+}
+
+bool BaseStemmer::isVoiceForm() const
+{
+    return pimpl_->isVoiceForm();
+}
+
+bool BaseStemmer::mayBeSuru(const std::string &word)
+{
+    return Impl::ask<bool>("mayBeSuru", word);
+}
+
+std::string BaseStemmer::suruLemma(const std::string &word, const std::string &lemma)
+{
+    return Impl::ask<std::string>("suruLemma", word, lemma);
+}
+
+std::string BaseStemmer::dictionarySpelling(const std::string &lemma)
+{
+    return Impl::ask<std::string>("dictionarySpelling", lemma);
 }
 
 std::vector<BaseStemmer::InflectionForm> BaseStemmer::inflectionForms()

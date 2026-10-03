@@ -1702,6 +1702,75 @@ function Stemmer.inflectionForms()
     return require("InflectionForms")
 end
 
+--- Whether @p word is a form of する itself - した, しない, させる, される -
+--- rather than a word that ends in it (愛する) or its bare stem し, which
+--- the card shows as itself (spec 030 T045): the irregular inflector's
+--- forms of する. The analyzer offers する for it and reads it as する.
+function Stemmer.isSuruForm(word)
+    local methods = irregular_catalog["する"] and irregular_catalog["する"][word]
+    if not methods then
+        return false
+    end
+    local ok, forms = pcall(require, "InflectionForms")
+    for _, method in ipairs(methods) do
+        local form = ok and type(forms) == "table" and forms[method] or nil
+        if not (form and form.stem) then
+            return true
+        end
+    end
+    return false
+end
+
+-- UniDic's lemmas that the dictionary writes otherwise: する as 為る, and in
+-- katakana as スル.
+local dictionary_spellings = {["為る"] = "する", ["スル"] = "する"}
+
+--- The dictionary's spelling of a UniDic lemma: する for 為る and スル; any
+--- other lemma as it is.
+function Stemmer.dictionarySpelling(lemma)
+    return dictionary_spellings[lemma] or lemma
+end
+
+--- Whether する is worth offering as @p word's dictionary form: a form of
+--- する itself, or a word ending in it (勉強する, 愛する). A candidate only;
+--- the dictionary validates.
+function Stemmer.mayBeSuru(word)
+    if type(word) ~= "string" or word == "" then
+        return false
+    end
+    return Stemmer.isSuruForm(word) or word:sub(-#"する") == "する"
+end
+
+--- する when @p word is a form of する itself or @p lemma is する in any
+--- spelling; "" otherwise. A word that merely ends in する keeps the lemma it
+--- was validated with: 愛する and 関する are headwords (GRAMMAR-CPP-SWEEP
+--- 2026-09-29, finding 1).
+function Stemmer.suruLemma(word, lemma)
+    if Stemmer.isSuruForm(word) or Stemmer.dictionarySpelling(lemma or "") == "する" then
+        return "する"
+    end
+    return ""
+end
+
+--- Whether @p word is a passive or causative form by the rule table: one of
+--- its chains passes through a group whose voice is passive or causative
+--- (食べられる, 打たれる, 読ませる). A potential is not one: 開ける looks
+--- like 開く's potential and is a verb in its own right. The analyzer then
+--- names the inflection where the word is also a headword (食べられる is
+--- JMdict's, and a learner needs 食べる, passive).
+function Stemmer.isVoiceForm(word)
+    if not deinflector or type(word) ~= "string" or word == "" then
+        return false
+    end
+    for _, candidate in ipairs(collect_chains(word)) do
+        local voice = deinflector.features(candidate.ids).voice
+        if voice == "passive" or voice == "causative" then
+            return true
+        end
+    end
+    return false
+end
+
 --- The stem of @p text when it can be an inflected form, else "": a word
 --- whose last codepoint is not hiragana (bare kanji, katakana) is not
 --- conjugated, and no stemming is tried on it. The CLI's UniDic fallback

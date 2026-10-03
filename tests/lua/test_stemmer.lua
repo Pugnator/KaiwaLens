@@ -31,6 +31,12 @@ end
 package.preload["InflectionForms"] = function()
     return dofile("src/kaiwa_core/lua/inflection/forms.lua")
 end
+package.preload["JapaneseTransforms"] = function()
+    return dofile("src/kaiwa_core/lua/deinflection/transforms_ja.lua")
+end
+package.preload["Deinflector"] = function()
+    return dofile("src/kaiwa_core/lua/deinflection/main.lua")
+end
 
 local stemmer = require("Stemmer")
 
@@ -241,6 +247,41 @@ function test_StemIfInflected()
     lu.assertEquals(stemmer.stemIfInflected(""), "")
     lu.assertEquals(stemmer.stemIfInflected(nil), "")
     lu.assertNotEquals(stemmer.stemIfInflected("食べた"), "")
+end
+
+-- What the analyzer used to keep as C++ lists (GRAMMAR-CPP-SWEEP, the
+-- disposition's last table): the forms of する itself, UniDic's spellings of
+-- する, and which words are passive or causative forms.
+function test_SuruFormsComeFromTheInflector()
+    for _, word in ipairs({"する", "した", "して", "します", "しない", "しなかった", "しよう", "させる", "される",
+                           "しません"}) do
+        lu.assertTrue(stemmer.isSuruForm(word), word)
+        lu.assertTrue(stemmer.mayBeSuru(word), word)
+        lu.assertEquals(stemmer.suruLemma(word, word), "する", word)
+    end
+    -- The bare stem stays itself (spec 030 T045); a word ending in する is
+    -- offered する but keeps its own lemma.
+    lu.assertFalse(stemmer.isSuruForm("し"))
+    lu.assertFalse(stemmer.isSuruForm("愛する"))
+    lu.assertTrue(stemmer.mayBeSuru("愛する"))
+    lu.assertEquals(stemmer.suruLemma("愛する", "愛する"), "")
+    lu.assertFalse(stemmer.mayBeSuru("食べる"))
+    lu.assertFalse(stemmer.mayBeSuru(""))
+    -- UniDic's spellings.
+    lu.assertEquals(stemmer.dictionarySpelling("為る"), "する")
+    lu.assertEquals(stemmer.dictionarySpelling("スル"), "する")
+    lu.assertEquals(stemmer.dictionarySpelling("来る"), "来る")
+    lu.assertEquals(stemmer.suruLemma("為た", "為る"), "する")
+end
+
+function test_VoiceFormsComeFromTheRuleTable()
+    for _, word in ipairs({"食べられる", "見られる", "書かれる", "打たれる", "読ませる", "させる", "待たす"}) do
+        lu.assertTrue(stemmer.isVoiceForm(word), word)
+    end
+    -- A potential is not one: 開ける is a verb of its own.
+    for _, word in ipairs({"開ける", "読める", "食べる", "した", ""}) do
+        lu.assertFalse(stemmer.isVoiceForm(word), word)
+    end
 end
 
 os.exit(lu.LuaUnit.run())
