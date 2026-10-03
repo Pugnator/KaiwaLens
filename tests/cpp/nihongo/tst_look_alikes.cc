@@ -84,11 +84,24 @@ TEST(LookAlikes, EveryJlptKanjiAnswersWithinATenthOfASecond)
         {
             continue;
         }
-        const auto started = std::chrono::steady_clock::now();
-        (void)pool().find(kanji.codepoint);
-        const auto ms =
-            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
-        slowest = (std::max)(slowest, static_cast<long long>(ms));
+        const auto timed = [&kanji]
+        {
+            const auto started = std::chrono::steady_clock::now();
+            (void)pool().find(kanji.codepoint);
+            return static_cast<long long>(
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
+                    .count());
+        };
+        // A lookup over the bound is timed again and judged by its fastest
+        // run: one that is slow every time is slow, one that was slow once
+        // was descheduled. A single 200 ms stall among 2165 lookups failed a
+        // release check (0.70.52) and passed on every rerun.
+        long long ms = timed();
+        for (int retry = 0; retry < 3 && ms >= 100; ++retry)
+        {
+            ms = (std::min)(ms, timed());
+        }
+        slowest = (std::max)(slowest, ms);
         ++asked;
     }
     EXPECT_GT(asked, 1500u) << "the JLPT kanji are about two thousand";
