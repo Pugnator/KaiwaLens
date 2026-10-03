@@ -21,9 +21,11 @@
 
 #include <SQLiteCpp/SQLiteCpp.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
 using namespace DictManagement;
 
@@ -88,6 +90,29 @@ TEST_F(DictPresenceTest, AnUnreadableCorpusIsNotAnEmptyOne)
     // answer is "present", and `last_update` stays the authority.
     EXPECT_FALSE(isKanjiVGEmpty()) << "an unreadable corpus must not look empty";
     EXPECT_FALSE(isJmDictEmpty()) << "an unreadable corpus must not look empty";
+}
+
+// A corpus held for a moment by another connection - the application
+// creating it on a first run - is waited for, not answered "present": the
+// answer decides whether the first-run screen offers the dictionaries, and
+// it is kept. Seen on a clean Ubuntu 26.04 install of 0.70.52: all four
+// checks met "database is locked", and no dictionaries were offered.
+TEST_F(DictPresenceTest, AMomentaryLockIsWaitedFor)
+{
+    const std::string path = emptyCorpus();
+    Settings::setDatabasePathOverrides(path, "");
+
+    SQLite::Database writer(path, SQLite::OPEN_READWRITE);
+    writer.exec("BEGIN EXCLUSIVE");
+    std::thread release(
+        [&writer]
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            writer.exec("COMMIT");
+        });
+    const bool empty = isJmDictEmpty();
+    release.join();
+    EXPECT_TRUE(empty) << "a corpus locked for 300 ms was answered as holding JMdict";
 }
 
 TEST_F(DictPresenceTest, NoCorpusFileAtAllIsEmpty)

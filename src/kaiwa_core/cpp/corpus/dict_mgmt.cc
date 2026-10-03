@@ -568,9 +568,15 @@ bool corpusTablesEmpty(const char *dictName, const char *sql)
     {
         return true;
     }
+    // A lock held for a moment is waited for: on a first run the corpus is
+    // being created by another connection as the setup screen asks, and an
+    // unanswerable question there, kept, skipped offering the dictionaries
+    // (a clean Ubuntu install of 0.70.52).
+    constexpr int kBusyTimeoutMs = 5000;
     try
     {
-        auto db = std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
+        auto db =
+            std::make_unique<SQLite::Database>(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY, kBusyTimeoutMs);
         SQLite::Statement query(*db, sql);
         query.executeStep();
         return query.getColumn(0).getInt() == 0;
