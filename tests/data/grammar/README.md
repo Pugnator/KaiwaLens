@@ -375,6 +375,15 @@ nothing starts or ends inside it.
 Floor raised: analyser 99.59 (99.5923). The strip does not change: digits
 are not Japanese text to it.
 
+A choice is tuned on GSD's development text, never on the test text it is
+judged by (2026-10-03). `py -3 tools/fetch_grammar_cases.py gsd ud` writes
+both; `KAIWA_BOUNDARY_TEXT=dev` runs `test_word_boundaries.lua` on the
+development text, writes `dev-boundaries-*.txt`, and judges no floor.
+
+| Date | Text | Analyser F1 (GSD) | Exact | Strip F1 (GSDLUW) |
+|---|---|---:|---:|---:|
+| 2026-10-03 | development, a number is one word | 99.30 | 413/507 | 81.76 |
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py
