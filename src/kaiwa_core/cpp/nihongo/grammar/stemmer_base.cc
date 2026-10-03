@@ -486,6 +486,11 @@ std::string BaseStemmer::dictionarySpelling(const std::string &lemma)
     return Impl::ask<std::string>("dictionarySpelling", lemma);
 }
 
+std::string BaseStemmer::compoundPos(const std::string &candidate)
+{
+    return Impl::ask<std::string>("compoundPos", candidate);
+}
+
 std::vector<BaseStemmer::InflectionForm> BaseStemmer::inflectionForms()
 {
     return Impl::inflectionForms();

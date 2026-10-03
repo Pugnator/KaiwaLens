@@ -115,6 +115,10 @@ class KAIWA_API BaseStemmer
     static std::string suruLemma(const std::string &word, const std::string &lemma);
     /// The dictionary's spelling of a UniDic lemma (Stemmer.dictionarySpelling).
     static std::string dictionarySpelling(const std::string &lemma);
+    /// The part of speech of a compound the dictionary lacks, which the
+    /// analyser reads in its parts (闘い抜く, 追加編制する); empty when
+    /// @p candidate is no such compound (Stemmer.compoundPos).
+    static std::string compoundPos(const std::string &candidate);
     /**
      * @brief What the engine makes of the word, as text for a person: the
      * best plain form, then every rule chain with its ids, the classes it

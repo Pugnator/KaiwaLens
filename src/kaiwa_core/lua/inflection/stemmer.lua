@@ -1009,10 +1009,24 @@ local function ranked_chains(chains)
     return ranked
 end
 
+-- The class of a compound the dictionary lacks, read by the analyser;
+-- defined with the analyser's reading below.
+local compound_class
+
 local function chain_validates(candidate)
     for _, class in ipairs(candidate.classes) do
         if validates_with(chain_class_matchers[class], candidate.base) then
             return true
+        end
+    end
+    -- A compound JMdict lacks, which the analyser reads in its parts
+    -- (闘い抜く, 追加編制する): its class is the last part's (2026-10-03).
+    local class = compound_class and compound_class(candidate.base)
+    if class then
+        for _, allowed in ipairs(candidate.classes) do
+            if allowed == class then
+                return true
+            end
         end
     end
     return false
@@ -1054,7 +1068,7 @@ local function hiragana_or_same(text)
 end
 
 local function names_lemma(lemma, reading, wanted)
-    return lemma == wanted or hiragana_or_same(reading) == wanted
+    return lemma == wanted or hiragana_or_same(reading) == hiragana_or_same(wanted)
 end
 
 local function only_masu_stem(candidate)
@@ -1079,6 +1093,102 @@ Stemmer.readingMargin = 8000
 -- What a word looked up on its own cannot open with.
 local not_first = {["助動詞"] = true, ["助詞"] = true, ["接尾辞"] = true}
 
+--- The first unit of the analyser's reading of @p word alone, when the
+--- word is more than one unit: a table with lemma, reading and pos; nil
+--- when the analyser cannot say.
+---
+--- A word does not open with an auxiliary, so a reading that does is no
+--- reading of the word: せず comes back as せ (the causative せる) + ず
+--- (2026-10-02), したがる as し (the past き) + たがる. The analyser's
+--- other readings within the margin are asked instead, cheapest first
+--- (spec 037), and the first that opens with a word - not an auxiliary,
+--- a particle or a suffix - is the reading: したがる's し as 為る costs
+--- 193 more, せず's せ as 為る 7059 more. When none does, there is no
+--- evidence.
+local function analyser_units(word)
+    if type(Morph) ~= "table" or type(Morph.analyze) ~= "function" then
+        return nil
+    end
+    local analysed, morphemes = pcall(Morph.analyze, word)
+    if not analysed or type(morphemes) ~= "table" or #morphemes == 0 then
+        return nil
+    end
+    if morphemes[1].pos ~= "助動詞" then
+        return morphemes
+    end
+    if type(Morph.readings) ~= "function" then
+        return nil
+    end
+    local near_ok, readings = pcall(Morph.readings, word, Stemmer.readingMargin)
+    if not near_ok or type(readings) ~= "table" then
+        return nil
+    end
+    for _, reading in ipairs(readings) do
+        local parts = reading.morphemes
+        if type(parts) == "table" and #parts >= 2 and not not_first[parts[1].pos] then
+            return parts
+        end
+    end
+    return nil
+end
+
+local function analyser_first_unit(word)
+    local units = analyser_units(word)
+    if units == nil or #units < 2 then
+        return nil
+    end
+    return units[1]
+end
+
+--- Every reading of @p word the analyser has within its margin (spec 037),
+--- cheapest first, as lists of units; those opening with an auxiliary, a
+--- particle or a suffix left out. The cheapest alone when the margin is
+--- not to be had.
+local function analyser_readings(word)
+    if type(Morph) ~= "table" or type(Morph.readings) ~= "function" then
+        local units = analyser_units(word)
+        return units and {units} or {}
+    end
+    local ok, readings = pcall(Morph.readings, word, Stemmer.readingMargin)
+    if not ok or type(readings) ~= "table" then
+        return {}
+    end
+    local out = {}
+    for _, reading in ipairs(readings) do
+        local parts = reading.morphemes
+        if type(parts) == "table" and #parts > 0 and not not_first[parts[1].pos] then
+            out[#out + 1] = parts
+        end
+    end
+    return out
+end
+
+--- Whether the analyser's @p units read @p word as @p candidate: the first
+--- unit's word (呼ば of 呼ぶ), or the units joined up to a verb, an adjective
+--- or a suffix that inflects, with no particle or auxiliary between - a
+--- compound (持ち + 続ける, 闘い + 抜く, 追加編制 + する, 分かり + やすい,
+--- 可愛 + がる), which the analyser reads in its parts.
+local function analyser_supports(units, candidate)
+    if names_lemma(units[1].lemma, units[1].reading, candidate) then
+        return true
+    end
+    local wanted = hiragana_or_same(candidate)
+    local prefix = ""
+    for k, unit in ipairs(units) do
+        if k > 1 and (unit.pos == "動詞" or unit.pos == "形容詞" or unit.pos == "接尾辞") then
+            if hiragana_or_same(prefix .. unit.lemma) == wanted
+                or hiragana_or_same(prefix .. (unit.reading or "")) == wanted then
+                return true
+            end
+        end
+        if unit.pos == "助詞" or unit.pos == "助動詞" or unit.pos == "記号" or unit.pos == "補助記号" then
+            return false
+        end
+        prefix = prefix .. unit.surface
+    end
+    return false
+end
+
 -- Whether UniDic reads @p word as a form of @p lemma rather than as itself;
 -- nil when UniDic cannot say.
 local function unidic_reads_as(word, lemma)
@@ -1098,43 +1208,115 @@ local function unidic_reads_as(word, lemma)
             return false
         end
     end
-    if type(Morph) ~= "table" or type(Morph.analyze) ~= "function" then
+    local first = analyser_first_unit(word)
+    if first == nil then
         return nil
-    end
-    local analysed, morphemes = pcall(Morph.analyze, word)
-    if not analysed or type(morphemes) ~= "table" or #morphemes < 2 then
-        return nil
-    end
-    local first = morphemes[1]
-    -- A word does not open with an auxiliary, so a reading that does is no
-    -- reading of the word: せず comes back as せ (the causative せる) + ず
-    -- (2026-10-02), したがる as し (the past き) + たがる. The analyser's
-    -- other readings within the margin are asked instead, cheapest first
-    -- (spec 037), and the first that opens with a word - not an auxiliary,
-    -- a particle or a suffix - is the reading: したがる's し as 為る costs
-    -- 193 more, せず's せ as 為る 7059 more. When none does, there is no
-    -- evidence.
-    if first.pos == "助動詞" then
-        if type(Morph.readings) ~= "function" then
-            return nil
-        end
-        local near_ok, readings = pcall(Morph.readings, word, Stemmer.readingMargin)
-        if not near_ok or type(readings) ~= "table" then
-            return nil
-        end
-        first = nil
-        for _, reading in ipairs(readings) do
-            local parts = reading.morphemes
-            if type(parts) == "table" and #parts >= 2 and not not_first[parts[1].pos] then
-                first = parts[1]
-                break
-            end
-        end
-        if first == nil then
-            return nil
-        end
     end
     return names_lemma(first.lemma, first.reading, lemma)
+end
+
+-- The rule classes of UniDic's conjugation types, for the last part of a
+-- compound: 五段 v5, 上一段 and 下一段 v1, サ行変格 vs, ザ行変格 vz, カ行変格 vk,
+-- 形容詞 adj-i.
+local unidic_classes = {
+    {"^五段", "v5"}, {"^上一段", "v1"}, {"^下一段", "v1"}, {"^サ行変格", "vs"}, {"^ザ行変格", "vz"},
+    {"^カ行変格", "vk"}, {"^形容詞", "adj-i"}
+}
+local function unit_class(unit)
+    local conjugation = unit.conj_type or ""
+    for _, entry in ipairs(unidic_classes) do
+        if conjugation:find(entry[1]) then
+            return entry[2]
+        end
+    end
+    return nil
+end
+
+--- The class of @p candidate when it is a compound the dictionary lacks
+--- and the analyser reads as one of two shapes, its last unit in its
+--- dictionary form (2026-10-03):
+---   - a verb's stem and a verb, an adjective or a suffix that inflects:
+---     闘い抜く, 伝えきる, 分かりやすい, お悔やみ申し上げる, 加速しかねる;
+---   - nouns, or a verb's stem, and する or できる: 追加編制する, 口コミする,
+---     お伝えする.
+--- nil otherwise: 赤いる (赤 + 居る), 実施さる (実施 + 去る) and 併記す
+--- (併 + 記す) are the chains' guesses, not words. JMdict has no entry for
+--- such a compound and its chain was refused for that: 闘い抜いた had no
+--- dictionary form, nor did 154 of UD GSDLUW's 5172 forms. Mirrors
+--- validates_suru_compound for the noun + する compounds JMdict lists the
+--- noun of. Cached: the chains offer a few guesses a word.
+local before_a_verb = {["動詞"] = true, ["名詞"] = true, ["接頭辞"] = true, ["接尾辞"] = true, ["形状詞"] = true}
+local before_suru = {["動詞"] = true, ["名詞"] = true, ["接頭辞"] = true, ["接尾辞"] = true, ["形状詞"] = true}
+local compound_cache = {}
+compound_class = function(candidate)
+    local cached = compound_cache[candidate]
+    if cached ~= nil then
+        if cached then
+            return cached.class, cached.last
+        end
+        return nil
+    end
+    local class = nil
+    local units = analyser_units(candidate)
+    if units and #units >= 2 and not not_first[units[1].pos] then
+        local last, before = units[#units], units[#units - 1]
+        local inflects = last.pos == "動詞" or last.pos == "形容詞" or last.pos == "接尾辞"
+        if inflects and names_lemma(last.lemma, last.reading, last.surface) then
+            local suru = last.pos == "動詞" and (names_lemma(last.lemma, last.reading, "する")
+                or names_lemma(last.lemma, last.reading, "できる"))
+            local allowed = suru and before_suru or (before.pos == "動詞" and before_a_verb) or nil
+            if allowed then
+                for k = 1, #units - 1 do
+                    if not allowed[units[k].pos] then
+                        allowed = nil
+                        break
+                    end
+                end
+            end
+            if allowed then
+                class = unit_class(last)
+            end
+        end
+    end
+    compound_cache[candidate] = class and {class = class, last = units[#units]} or false
+    if class then
+        return class, units[#units]
+    end
+    return nil
+end
+
+--- The part of speech, in the interface's names, of a compound the
+--- dictionary lacks (compound_class), for the card's analysis; "" when
+--- @p candidate is no such compound. C++ asks through BaseStemmer.
+function Stemmer.compoundPos(candidate)
+    if type(candidate) ~= "string" or candidate == "" then
+        return ""
+    end
+    local class, last = compound_class(candidate)
+    if not class then
+        return ""
+    end
+    local ok, parts = pcall(require, "PartsOfSpeech")
+    if not ok or type(parts) ~= "table" or type(parts.fromUnidic) ~= "function" then
+        return ""
+    end
+    return parts.fromUnidic(last.pos, last.conj_type, last.lemma) or ""
+end
+
+--- @p candidate, unless it is a ～ずる verb whose ～じる twin is among
+--- @p chains and validates: UniDic lemmatises 信じる as 信ずる; the books
+--- teach 信じる, and JMdict files 信ずる as its alternative (2026-10-02).
+local function prefer_jiru(candidate, chains)
+    local base = candidate.base
+    if base:sub(-#"ずる") == "ずる" then
+        local jiru = base:sub(1, -#"ずる" - 1) .. "じる"
+        for _, other in ipairs(chains or {}) do
+            if other.base == jiru and chain_validates(other) then
+                return other
+            end
+        end
+    end
+    return candidate
 end
 
 -- Whether @p candidate's chain passes through the short causative (待たす
@@ -1186,18 +1368,7 @@ local function book_reading(word, chains)
         end
         if (headword or (short and unidicVerb)) and candidate.base ~= word and not only_masu_stem(candidate)
             and chain_validates(candidate) and (short or unidic_reads_as(word, candidate.base)) then
-            -- UniDic lemmatises 信じる as 信ずる; the books teach 信じる, and
-            -- JMdict files 信ずる as its alternative (2026-10-02).
-            local base = candidate.base
-            if base:sub(-#"ずる") == "ずる" then
-                local jiru = base:sub(1, -#"ずる" - 1) .. "じる"
-                for _, other in ipairs(chains or {}) do
-                    if other.base == jiru and chain_validates(other) then
-                        return other
-                    end
-                end
-            end
-            return candidate
+            return prefer_jiru(candidate, chains)
         end
     end
     return nil
@@ -1264,6 +1435,165 @@ function Stemmer.getBestPlainForm(word)
         return book and book.base or catalog
     end
 
+    -- A chain through the short causative and the passive names the verb
+    -- the books do, not the short causative a catalog would stop at
+    -- (待たされる is 待つ's, not 待たす's: spec 032 T027) - and only over that
+    -- short causative: it was taken for any word, so いました was 忌む's
+    -- (います + た) before it was 居る's (2026-10-03). The passive is the
+    -- book's case; a す verb's own tenses are its own (明かした is 明かす's,
+    -- 減らして 減らす's), whatever verb it could be the contraction of.
+    do
+        local function passive_of_short_causative(candidate)
+            local short, passive = false, false
+            for _, id in ipairs(candidate.ids or {}) do
+                short = short or id == "short_causative"
+                passive = passive or id == "passive"
+            end
+            return short and passive
+        end
+        local function short_causative_of(verb, base)
+            local ok, found = pcall(function()
+                for _, result in ipairs(deinflector.deinflect(verb)) do
+                    if result.text == base then
+                        for _, id in ipairs(result.ids or {}) do
+                            if id == "short_causative" then
+                                return true
+                            end
+                        end
+                    end
+                end
+                return false
+            end)
+            return ok and found
+        end
+        for _, entry in ipairs(ranked_chains(results.chains)) do
+            local candidate = entry.candidate
+            if passive_of_short_causative(candidate) and chain_validates(candidate)
+                and (catalog == nil or short_causative_of(catalog, candidate.base)) then
+                return candidate.base
+            end
+        end
+    end
+
+    -- Among the readings the dictionary confirms, the one the analyser reads
+    -- the word as wins, when it reads it one way (2026-10-03): いました is
+    -- 居る's polite past, not the past of 忌む's short causative; 呼ばれ is
+    -- 呼ぶ's passive stem, not the imperative of 呼ばる; された is する's,
+    -- where the headword される led. Its cheapest reading names the word;
+    -- where that reading supports two candidates (持ち続けて: 持つ and
+    -- 持ち続ける), or another reading within the margin supports a different
+    -- one (あつかった: 扱う, then 厚い and 暑い; 掛け合わせて: 掛け合う, then
+    -- 掛け合わせる 784 dearer), the word is ambiguous on its own and the
+    -- heuristics below decide, as they do where it supports none (混ぜて,
+    -- which UniDic spells 交ぜる). A headword among the candidates that is a
+    -- lexicalised form of the chosen word keeps the word (向いています is
+    -- 向いている's, 出てきた 出てくる's: dictionary-first, #290), unless the
+    -- form is a voice form, which the books read as the verb's (された is
+    -- する's: T045). The book check already trusts the analyser's reading of
+    -- a headword (unidic_reads_as). A chain of the bare stem alone never
+    -- counts (T045).
+    do
+        local function lexicalised_form_of(headword, base)
+            if not exists_in_jmdict(headword) then
+                return false
+            end
+            local ok, found = pcall(function()
+                for _, result in ipairs(deinflector.deinflect(headword)) do
+                    if result.text == base and deinflector.features(result.ids).voice == nil then
+                        return true
+                    end
+                end
+                return false
+            end)
+            return ok and found
+        end
+        local readings = analyser_readings(word)
+        if readings[1] then
+            -- One entry a word, whichever script it is spelt in; the spelling
+            -- kept is the one that shares most of the word (リンクする for
+            -- リンクしており, not its twin りんくする).
+            local candidates, seen = {}, {}
+            local function shared(base)
+                local n = 0
+                for i = 1, math.min(#base, #word) do
+                    if base:byte(i) ~= word:byte(i) then
+                        break
+                    end
+                    n = i
+                end
+                return n
+            end
+            local function consider(base, candidate)
+                local key = hiragana_or_same(base)
+                local entry = seen[key]
+                if not entry then
+                    entry = {base = base, key = key, candidate = candidate}
+                    seen[key] = entry
+                    candidates[#candidates + 1] = entry
+                elseif shared(base) > shared(entry.base) then
+                    entry.base, entry.candidate = base, candidate
+                end
+            end
+            if catalog then
+                consider(catalog)
+            end
+            for _, entry in ipairs(ranked_chains(results.chains)) do
+                local candidate = entry.candidate
+                if not only_masu_stem(candidate) and chain_validates(candidate) then
+                    consider(candidate.base, candidate)
+                end
+            end
+            local chosen = nil
+            for _, entry in ipairs(candidates) do
+                if analyser_supports(readings[1], entry.base) then
+                    if chosen then
+                        chosen = false
+                        break
+                    end
+                    chosen = entry
+                end
+            end
+            if chosen then
+                local contested = false
+                for i = 2, #readings do
+                    for _, entry in ipairs(candidates) do
+                        if entry.key ~= chosen.key and analyser_supports(readings[i], entry.base) then
+                            contested = true
+                        end
+                    end
+                end
+                local lexicalised = false
+                for _, entry in ipairs(candidates) do
+                    if entry.key ~= chosen.key and lexicalised_form_of(entry.base, chosen.base) then
+                        lexicalised = true
+                    end
+                end
+                if not contested and not lexicalised then
+                    if chosen.candidate then
+                        return prefer_jiru(chosen.candidate, results.chains).base
+                    end
+                    return chosen.base
+                end
+            end
+        end
+    end
+
+    -- The book's reading of a headword carries to its forms (2026-10-03):
+    -- 打たれる leads with 打つ (T045), so 打たれた does; された is する's,
+    -- 行われた 行う's, 知らせない 知る's. For the voice forms only - passive,
+    -- causative, potential - where the books and UD GSDLUW agree; 出てきた
+    -- is 出てくる's unless the analyser reads it otherwise above.
+    if catalog and catalog ~= word and deinflector then
+        local book = book_reading(catalog, collect_chains(catalog))
+        if book and deinflector.features(book.ids).voice ~= nil then
+            for _, candidate in ipairs(results.chains or {}) do
+                if candidate.base == book.base and not only_masu_stem(candidate) and chain_validates(candidate) then
+                    return book.base
+                end
+            end
+        end
+    end
+
     -- Rule-chain candidates (#286): deep auxiliary stacks the catalogs cannot
     -- enumerate. Each candidate is validated against the dictionary classes
     -- its chain's final conditions permit.
@@ -1283,14 +1613,6 @@ function Stemmer.getBestPlainForm(word)
     -- it knows, and at one strip depth the more frequent of the two wins;
     -- deeper chains still lose to a catalog word UniDic knows (来たり → 来たる).
     do
-        -- A chain through the short causative names the verb the books do,
-        -- not the short causative a catalog would stop at (待たされる is 待つ's,
-        -- not 待たす's: spec 032 T027).
-        for _, entry in ipairs(ranked_chains(results.chains)) do
-            if through_short_causative(entry.candidate) and chain_validates(entry.candidate) then
-                return entry.candidate.base
-            end
-        end
         local chain, chainDepth = nil, nil
         for _, entry in ipairs(ranked_chains(results.chains)) do
             if chain_validates(entry.candidate) then

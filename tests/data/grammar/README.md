@@ -476,6 +476,87 @@ stemmer before and after: 7.03, 6.70, 6.74 ms a line before, 6.84, 7.02,
 is unchanged: the near readings are asked only where a word's form is
 decided, and the boundary scores are as above.
 
+## The card's word, after 0.80.1 (2026-10-03)
+
+A measurement first: on UD GSDLUW's verb and adjective forms (each joined
+to the auxiliaries after it, with UniDic's dictionary form), the word the
+card leads with - `Stemmer.bookLemma`, else `getBestPlainForm` - against
+the form's lemma. Before, on the training split: 583 of 5172 wrong (11%).
+By cause: 154 with no dictionary form at all (compound verbs JMdict lacks:
+闘い抜いた, 訴え続けて; honorific expressions); 109 potentials UD files as
+verbs of their own (奪える) where the books read the verb (奪う); 92
+passive and causative headwords leading (された -> される, where UD and the
+books say する); 45 UniDic's ～ずる spelling of a ～じる verb; 24 なって -> なく
+and やった -> やく; a few rare words beating common ones (いました -> 忌む,
+呼ばれ -> 呼ばる). The suite `test_ud_lemmas` now holds it, with the three
+differences that are the book's counted apart (potential, ～ずる, kana
+script) and a floor on the test split (`KAIWA_CASES=train|dev` for the
+others).
+
+What changed, each measured on the training and development splits and
+reported on the test split:
+
+- 行く's って and った stay with the Iku/Yuku class (the godan catalog
+  pooled every sample's suffixes, so なって was offered なく, which as a
+  surface is cheap enough to win): +15 / +5 / +7, nothing broken.
+- Among the readings the dictionary confirms, the one the analyser reads
+  the word as wins, when it reads it one way: its cheapest reading names
+  the word, and the word is ambiguous - the heuristics decide - where that
+  reading supports two candidates (持ち続けて: 持つ and 持ち続ける) or another
+  reading within the margin supports a different one (あつかった: 扱う, then
+  厚い and 暑い; 掛け合わせて: 掛け合う, then 掛け合わせる 784 dearer). A
+  headword among the candidates that is a lexicalised form of the chosen
+  word keeps the word (向いています is 向いている's, 出てきた 出てくる's:
+  dictionary-first, #290) unless the form is a voice form (された is する's:
+  T045). The short-causative shortcut of spec 032 T027 fires only for the
+  passive of a short causative, and only over that short causative
+  (いました was 忌む's through it; 明かした is 明かす's own).
+- The book's reading of a headword carries to its voice forms: 打たれる
+  leads with 打つ (T045), so 打たれた does; された, 行われた, 知らせない,
+  思えない.
+- A compound JMdict lacks is read by the analyser in its parts, and its
+  chain validates by the last part's class (`compound_class`): a verb's
+  stem and a verb, an adjective or a suffix that inflects (闘い抜く,
+  伝えきる, 分かりやすい, お悔やみ申し上げる), or nouns, or a stem, and する or
+  できる (追加編制する, 口コミする, お伝えする). A guess the chains make of the
+  same word is not one (赤いる is 赤 + 居る, 実施さる 実施 + 去る, 併記す
+  併 + 記す): the shapes are the two above, nothing looser. The card's
+  analysis (WordAnalyzer) asks it through `Stemmer.compoundPos`.
+
+| The card's word right | training, 5172 | development, 541 | test, 625 |
+|---|---:|---:|---:|
+| before | 4589 | 475 | 542 |
+| 行く's suffixes | 4604 | 480 | 549 |
+| all of the above | 4873 | 507 | 582 |
+
+On the test split: 582 right, 23 the book's (14 potentials, 9 ～ずる), 20
+wrong. The wrong: honorific patterns with a particle inside (お取りになる),
+ambiguous bare words (いってきました: 言う or 行く), and UD's lemma for a
+lexicalised ている or てくる headword where the card leads with the headword
+(変わっていた: 変わる, ours 変わっている). The strip's splitting is unchanged
+(the scan does not ask getBestPlainForm); its speed, three interleaved pairs
+with the stemmer before and after: 8.26, 8.53, 6.73 ms a line before, 8.30,
+8.43, 6.47 after (0.99x).
+
+Boundaries: a run of Latin letters is one word (`char_classes.lua`, ALPHA
+`whole`): SMBC and GCI were cut a letter at a time, 16 of the 102 cuts GSD's
+test text disputed.
+
+| Date | What | Analyser F1 (GSD) | Exact | Strip F1 (GSDLUW) | Dev F1 | Dev exact |
+|---|---|---:|---:|---:|---:|---:|
+| 2026-10-03 | a run of Latin letters is one word | 99.65 | 481/543 | 82.58 | 99.37 | 420/507 |
+
+Floor raised: analyser 99.64 (99.6480). The katakana middle dot, measured
+and left: GSD cuts パク|・|チウォン, the analyser keeps the name whole (UniDic's
+katakana class holds the dot). Cutting it: analyser 99.67, 484 of 543; the
+strip 82.55 (below its floor) and 81.71 on the development text, a name
+with dots in three "no entry" pieces. The reader's view wins; not changed.
+
+The remaining disputed cuts, by cause: kanji proper names UniDic lacks
+(淳|介, 宝|智山: 32), katakana names made of dictionary words (16), words
+joined in English (BAD|TIMES, Ad|Planner: 8), hiragana names and rare words
+(8), kanji numbers (2).
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py

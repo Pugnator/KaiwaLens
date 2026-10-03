@@ -170,6 +170,55 @@ function test_ADictionaryKuruVerbIsIrregular()
     lu.assertFalse(irregular("出来た", "出来る"))
 end
 
+-- Among the readings the dictionary confirms, the one the analyser reads
+-- the word as wins: いました is 居る's (not 忌む's short causative), 呼ばれ
+-- 呼ぶ's passive stem (not 呼ばる's imperative), され する's (not 去る's);
+-- 信じた stays 信じる, the book's twin of UniDic's 信ずる.
+function test_TheAnalysersReadingChoosesAmongValidatedOnes()
+    if not ready() then
+        return
+    end
+    for _, case in ipairs({{"いました", "いる"}, {"呼ばれ", "呼ぶ"}, {"され", "する"}, {"信じた", "信じる"},
+                           {"行った", "行く"}, {"待たされる", "待つ"}, {"みて", "みる"}, {"モメてる", "モメる"},
+                           {"持ち続けて", "持ち続ける"}, {"向いています", "向いている"},
+                           {"分かりやすくて", "分かりやすい"}, {"可愛がられている", "可愛がる"}}) do
+        lu.assertEquals(stemmer.getBestPlainForm(case[1]), case[2], case[1])
+    end
+end
+
+-- The book's reading of a headword carries to its voice forms: 打たれる leads
+-- with 打つ (T045), so 打たれた does; された is する's, 行われた 行う's.
+function test_TheBooksReadingCarriesToTheForms()
+    if not ready() then
+        return
+    end
+    for _, case in ipairs({{"された", "する"}, {"行われた", "行う"}, {"知らせない", "知る"}, {"打たれた", "打つ"},
+                           {"食べられます", "食べる"}, {"思えない", "思う"}, {"出てきた", "出てくる"}}) do
+        lu.assertEquals(stemmer.getBestPlainForm(case[1]), case[2], case[1])
+    end
+end
+
+-- A compound JMdict lacks is read by the analyser in its parts, and its
+-- chain validates by the last part's class: 闘い抜いた had no dictionary
+-- form at all.
+function test_ACompoundTheDictionaryLacksIsRead()
+    if not ready() then
+        return
+    end
+    for _, case in ipairs({{"闘い抜いた", "闘い抜く"}, {"訴え続けて", "訴え続ける"}, {"追加編制された", "追加編制する"},
+                           {"お悔やみ申し上げます", "お悔やみ申し上げる"}, {"口コミしちゃいます", "口コミする"},
+                           {"伝えきれていない", "伝えきる"}}) do
+        lu.assertEquals(stemmer.getBestPlainForm(case[1]), case[2], case[1])
+    end
+    -- A guess the chains make of the same word is not a compound: 闘い抜いる
+    -- (抜い + る), 赤いる (赤 + 居る), 実施さる (実施 + 去る), 併記す (併 + 記す).
+    lu.assertNil(stemmer.getBestPlainForm("闘い抜いる"))
+    lu.assertEquals(stemmer.getBestPlainForm("赤い"), "赤い")
+    lu.assertEquals(stemmer.getBestPlainForm("実施される"), "実施する")
+    lu.assertEquals(stemmer.getBestPlainForm("併記していた"), "併記する")
+    lu.assertEquals(stemmer.getBestPlainForm("リンクしており"), "リンクする")
+end
+
 -- A word the chains reach only as a bare stem (したり as したる's) does not
 -- beat a chain that reads it as a form: したり is する's ～たり, 来たり 来る's.
 -- Where no such chain exists the stem's verb stands (話し, 読み).

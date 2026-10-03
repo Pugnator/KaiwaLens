@@ -95,6 +95,7 @@ class WordAnalyzer::Impl
     std::vector<Candidate> collectCandidates(const Grammar::Stemmer &stemmer, const std::string &word) const;
     ValidationResult validateCandidate(const Candidate &candidate) const;
     ValidationResult validateSuruCompound(const Candidate &candidate) const;
+    ValidationResult validateViaStemmer(const Candidate &candidate) const;
     int scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const;
     int scoreUniDicEntry(const Candidate &candidate, const Search::UniDicEntry &entry) const;
     std::string sanitizeUniDicLemma(const Candidate &candidate, const Search::UniDicEntry &entry) const;
@@ -815,7 +816,33 @@ WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateCandidate(const
         return compound;
     }
 
+    if (auto compound = validateViaStemmer(candidate); compound.found)
+    {
+        return compound;
+    }
+
     return ValidationResult{};
+}
+
+/// A compound JMdict lacks, which the analyser reads in its parts (闘い抜く,
+/// 追加編制する, お悔やみ申し上げる): Lua says whether it is one and of what
+/// class (Stemmer.compoundPos, 2026-10-03). Its dictionary form is itself.
+/// Without this 闘い抜いた had no dictionary form, and the card said so.
+WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateViaStemmer(const Candidate &candidate) const
+{
+    ValidationResult result;
+    const std::string pos = Grammar::BaseStemmer::compoundPos(candidate.form);
+    if (pos.empty())
+    {
+        return result;
+    }
+    result.found = true;
+    result.dictionary_form = candidate.form;
+    result.pos = pos;
+    result.source = "the analyser (a compound)";
+    result.surface = candidate.form;
+    result.lemma = candidate.form;
+    return result;
 }
 
 /// 勉強する: JMdict has no such headword, only 勉強, a noun marked as taking

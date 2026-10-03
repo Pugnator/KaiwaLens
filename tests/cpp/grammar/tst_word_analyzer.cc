@@ -1107,6 +1107,33 @@ TEST_F(WordAnalyzerTest, SuruVerbsKeepTheirOwnLemma)
 }
 
 /*
+ * A compound JMdict lacks is read by the analyser in its parts, and that
+ * reading validates it (Stemmer.compoundPos, 2026-10-03): 闘い抜いた had no
+ * dictionary form at all, and 154 of UD GSDLUW's 5172 forms were like it.
+ * A guess the chains make of the same word is not a compound (赤 + 居る).
+ */
+TEST_F(WordAnalyzerTest, ACompoundTheDictionaryLacksIsRead)
+{
+    const std::vector<std::tuple<const char *, const char *, const char *>> cases = {
+        {"\xE9\x97\x98\xE3\x81\x84\xE6\x8A\x9C\xE3\x81\x84\xE3\x81\x9F",
+         "\xE9\x97\x98\xE3\x81\x84\xE6\x8A\x9C\xE3\x81\x8F", "Godan verb"}, // 闘い抜いた -> 闘い抜く
+        {"\xE8\xA8\xB4\xE3\x81\x88\xE7\xB6\x9A\xE3\x81\x91\xE3\x81\xA6",
+         "\xE8\xA8\xB4\xE3\x81\x88\xE7\xB6\x9A\xE3\x81\x91\xE3\x82\x8B", "Ichidan verb"}, // 訴え続けて -> 訴え続ける
+        {"\xE8\xBF\xBD\xE5\x8A\xA0\xE7\xB7\xA8\xE5\x88\xB6\xE3\x81\x95\xE3\x82\x8C\xE3\x81\x9F",
+         "\xE8\xBF\xBD\xE5\x8A\xA0\xE7\xB7\xA8\xE5\x88\xB6\xE3\x81\x99\xE3\x82\x8B",
+         "Irregular verb"},                                                      // 追加編制された
+        {"\xE8\xB5\xA4\xE3\x81\x84", "\xE8\xB5\xA4\xE3\x81\x84", "I-adjective"}, // 赤い stays 赤い, not 赤 + 居る
+    };
+    for (const auto &[word, lemma, pos] : cases)
+    {
+        SCOPED_TRACE(word);
+        const auto result = analyzer->analyze(word);
+        EXPECT_EQ(result.dictionary_form, lemma) << "note: " << result.note;
+        EXPECT_EQ(result.pos, pos);
+    }
+}
+
+/*
  * Spec 032 T026: an inflected surface UniDic knows is not the word as
  * written. UniDic files 帰ろう under its lexeme 返る and あつく under 厚い;
  * those matches had taken the as-written tier and beaten the stemmer's 帰る
