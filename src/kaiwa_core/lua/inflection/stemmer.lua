@@ -166,17 +166,28 @@ local function build_godan_catalog()
         return catalog
     end
 
+    -- 行く is the Iku/Yuku class: its って and った are not the く row's
+    -- (書いて). A suffix only that class has is marked, and collect_godan
+    -- confirms a base it makes with the inflector, which knows the class's
+    -- spellings; otherwise every って word was offered a く verb, and なって
+    -- became なく (泣く), やった やく (2026-10-03).
+    local kuSuffixes = {}
     for _, base in ipairs(godan_samples) do
         local instance = inflectors.godan:new(base)
         if instance and instance.getSuffixes then
             local suffixes = instance:getSuffixes()
             local lastKana = utf.getPostfix(base)
+            local iku = base == "行く"
+            if lastKana == "く" and not iku then
+                kuSuffixes = suffixes
+            end
             for methodName, suffix in pairs(suffixes) do
                 if suffix ~= nil and suffix ~= "" then
                     catalog[suffix] = catalog[suffix] or {}
                     table.insert(catalog[suffix], {
                         method = methodName,
-                        ending = lastKana
+                        ending = lastKana,
+                        confirm = iku and kuSuffixes[methodName] ~= suffix or nil
                     })
                 end
             end
@@ -350,7 +361,8 @@ local function collect_godan(word, collection)
                 table.insert(stemCandidates[baseStem], {
                     method = descriptor.method,
                     ending = descriptor.ending,
-                    suffix = suffix
+                    suffix = suffix,
+                    confirm = descriptor.confirm
                 })
             end
         end
@@ -358,10 +370,20 @@ local function collect_godan(word, collection)
 
     -- Every stem here is the word less a suffix it ends with, so each
     -- descriptor's form is the word: an inflector built to confirm it only
-    -- ever agreed (review, 2026-10-01).
+    -- ever agreed (review, 2026-10-01) - except for a suffix only the
+    -- Iku/Yuku class has, which the inflector confirms by the base's class.
     for stem, descriptors in pairs(stemCandidates) do
         for _, descriptor in ipairs(descriptors) do
-            collection_add(collection, stem .. descriptor.ending, descriptor.method)
+            local base = stem .. descriptor.ending
+            local confirmed = true
+            if descriptor.confirm then
+                local instance = get_inflector_instance("godan", base)
+                confirmed = instance ~= nil and instance.getSuffixes ~= nil
+                    and instance:getSuffixes()[descriptor.method] == descriptor.suffix
+            end
+            if confirmed then
+                collection_add(collection, base, descriptor.method)
+            end
         end
     end
 end

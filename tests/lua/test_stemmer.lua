@@ -171,6 +171,25 @@ function test_IrregularStemmer()
     end
 end
 
+-- 行く's って and った belong to the Iku/Yuku class alone: なって is なる's
+-- (or なう's), never なく's; 行って and 持っていって are 行く's.
+function test_IkuSuffixesStayWithIku()
+    local function godan(word)
+        local set = {}
+        for _, base in ipairs(stemmer.getPlainForms(word).godan) do
+            set[base] = true
+        end
+        return set
+    end
+    lu.assertNil(godan("なって")["なく"])
+    lu.assertTrue(godan("なって")["なる"])
+    lu.assertNil(godan("やった")["やく"])
+    lu.assertTrue(godan("やった")["やる"])
+    lu.assertTrue(godan("行って")["行く"])
+    lu.assertTrue(godan("持っていった")["持っていく"])
+    lu.assertTrue(godan("書いて")["書く"])
+end
+
 function test_AllListUniqueness()
     local results = stemmer.getPlainForms("書いている")
     lu.assertTrue(listContains(results.all, "書く"))
