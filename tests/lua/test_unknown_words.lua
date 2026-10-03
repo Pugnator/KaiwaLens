@@ -175,6 +175,17 @@ function test_ANumberIsOneWord()
     lu.assertEquals(units("2,300円"), "2|,|300|円")
 end
 
+-- A run of Latin letters is one word (2026-10-03): SMBC, not S, M, B, C.
+function test_ALatinRunIsOneWord()
+    lu.assertTrue(classes.flags("ALPHA").whole)
+    if not ready() then
+        return
+    end
+    lu.assertEquals(units("SMBC日興証券は"), "SMBC|日興|証券|は")
+    lu.assertEquals(units("GCIキャピタル"), "GCI|キャピタル")
+    lu.assertEquals(units("AdPlannerも"), "AdPlanner|も")
+end
+
 function test_ADictionaryWordBesideItKeepsItsReading()
     if not ready() then
         return

@@ -135,6 +135,12 @@ M.changed = {
     -- it. Separators (1.5, 2,300) and counters (年) stay words of their own:
     -- they are other classes.
     NUMERIC = {whole = true},
+    -- A run of Latin letters is one word too (2026-10-03). UniDic has rows
+    -- for single letters, and they are cheap enough that SMBC and GCI came
+    -- out a letter at a time (16 of the cuts GSD's test text disputed); GSD
+    -- writes every such run whole, as a reader reads it, and cuts only
+    -- inside words joined in English (Ad|Planner), which no analyser can.
+    ALPHA = {whole = true},
 }
 for _, class in ipairs(M.classes) do
     for flag, value in pairs(M.changed[class.name] or {}) do
