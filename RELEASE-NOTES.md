@@ -19,6 +19,17 @@ on screen.
 
 ---
 
+## 0.80.1 — KaiwaLens reads Japanese its own way
+
+- KaiwaLens now splits and reads Japanese with its own engine, built
+  over the releases since 0.70.50, and it splits more of a sentence
+  the way a reader does than the splitter it replaced.
+- A new install offers the dictionaries on its first start again. Some
+  new installs of 0.70.52 skipped the offer; if yours did, choose
+  Install the dictionaries in the menu.
+- Look up 来たり, したり or 見られ on its own and its card leads with the
+  verb: 来る, する, 見る.
+
 ## 0.70.52 — Numbers whole, and the verb the book names
 
 - A number reads as one word: 2010年 is 2010 and 年, no longer four
