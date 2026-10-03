@@ -87,6 +87,7 @@ struct CharClasses
         bool invoke = false; ///< try an unknown word even where a dictionary word starts
         bool group = false;  ///< offer the whole run of the class as one word
         int length = 0;      ///< also offer words of 1..length characters
+        bool whole = false;  ///< a run of the class is one word: nothing starts or ends inside it (spec 037)
     };
     std::vector<Class> classes;
     std::uint8_t defaultClass = 0;       ///< the index of DEFAULT in classes

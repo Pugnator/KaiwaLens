@@ -358,6 +358,23 @@ The cuts the analyser and MeCab dispute on GSD, by cause
 The strip's timing in the same run: 7.08 ms a line (the machine was busier
 than spec 033's 5.6; later timings are compared within one session).
 
+## Spec 037: the analyser, round two
+
+A run of digits is one word (2026-10-03). UniDic stores each digit as a
+word; GSD writes every run of two or more digits whole (124 of 124 in its
+test text), each separator as a unit of its own (6 of 6) and the counter
+after a number as its own unit (216 of 220). The rule is the numeric class's
+`whole` flag in `char_classes.lua`, and the lattice seals a run so that
+nothing starts or ends inside it.
+
+| Date | What | Analyser F1 (GSD) | Exact | MeCab | Strip F1 (GSDLUW) |
+|---|---|---:|---:|---:|---:|
+| 2026-10-03 | before (spec 034's last) | 99.01 | 422/543 | 98.88, 421/543 | 82.58 |
+| 2026-10-03 | a number is one word | 99.59 | 476/543 | 98.88, 421/543 | 82.58 |
+
+Floor raised: analyser 99.59 (99.5923). The strip does not change: digits
+are not Japanese text to it.
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py

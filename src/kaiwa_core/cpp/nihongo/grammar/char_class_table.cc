@@ -45,6 +45,9 @@ CharClasses readTable(lua_State *L, int module)
                 lua_getfield(L, -1, "length");
                 c.length = static_cast<int>(lua_tointeger(L, -1));
                 lua_pop(L, 1);
+                lua_getfield(L, -1, "whole");
+                c.whole = lua_toboolean(L, -1) != 0;
+                lua_pop(L, 1);
                 index[c.name] = static_cast<std::uint8_t>(table.classes.size());
                 table.classes.push_back(std::move(c));
             }

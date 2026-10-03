@@ -284,6 +284,19 @@ class UnknownWordsUniDic final : public MockUniDic
         return rows_[cls];
     }
 
+    /// Add a NUMERIC class for ASCII digits whose run is one word.
+    void makeDigitsWhole()
+    {
+        classes_.classes.push_back({"NUMERIC", true, true, 0, true});
+        const auto numeric = static_cast<std::uint8_t>(classes_.classes.size() - 1);
+        for (char32_t c = U'0'; c <= U'9'; ++c)
+        {
+            classes_.classOfCp[c] = numeric;
+            classes_.kindsOf[c] = 1u << numeric;
+        }
+        rows_.push_back({{3, 3, 8000, "名詞"}});
+    }
+
   private:
     Grammar::CharClasses classes_;
     std::vector<std::vector<Grammar::UnknownRow>> rows_;
@@ -339,6 +352,21 @@ TEST(Lemmatizer, NoInvokeAddsNothingWhereAWordStarts)
     ASSERT_EQ(t.size(), 1u);
     EXPECT_EQ(t[0].surface, "ねこ");
     EXPECT_TRUE(t[0].found);
+}
+
+// Spec 037: a class whose run is one word (digits). Each digit is a cheap
+// dictionary word, and still the run is not cut.
+TEST(Lemmatizer, AWholeRunIsNotCut)
+{
+    UnknownWordsUniDic d{{{"2", {"2", "ニ", "名詞", "", "", 100}},
+                          {"0", {"0", "ゼロ", "名詞", "", "", 100}},
+                          {"1", {"1", "イチ", "名詞", "", "", 100}},
+                          {"年", {"年", "ネン", "名詞", "", "", 3000}}},
+                         6000,
+                         9000};
+    d.makeDigitsWhole();
+    Lemmatizer lem(d);
+    EXPECT_EQ(joined(lem.analyze("2010年")), "2010|年");
 }
 
 // ════════════════════════════════════════════════════════════

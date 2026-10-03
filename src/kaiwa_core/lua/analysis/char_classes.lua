@@ -8,7 +8,9 @@
 -- Each class says:
 --   invoke  try an unknown word here even where a dictionary word starts;
 --   group   offer the whole run of the class as one word;
---   length  also offer words of 1..length characters of the class.
+--   length  also offer words of 1..length characters of the class;
+--   whole   (KaiwaLens's, optional) a run of the class is one word: nothing
+--           starts or ends inside it.
 -- The classes, their flags and their ranges are UniDic's own (UniDic 3.1.0,
 -- unidic-cwj, char.def), taken from MeCab's compiled char.bin by
 -- tools/decode_char_bin.py: char.def's ranges overlap and later lines win
@@ -127,6 +129,12 @@ M.changed = {
     -- だろうよ read as は|し|ゃぐこと...よ, by MeCab too - and the strip loses
     -- はしゃぐ. Words of one or two characters (length) are still offered.
     HIRAGANA = {group = false},
+    -- A run of digits is one number (spec 037). UniDic stores each digit as
+    -- a word, so 2010 came out as 2, 0, 1, 0; UD Japanese GSD writes every
+    -- run of digits whole (124 of 124 in its test text), as a reader reads
+    -- it. Separators (1.5, 2,300) and counters (年) stay words of their own:
+    -- they are other classes.
+    NUMERIC = {whole = true},
 }
 for _, class in ipairs(M.classes) do
     for flag, value in pairs(M.changed[class.name] or {}) do
@@ -148,6 +156,9 @@ function M.check(classes, ranges)
         end
         if math.type(class.length) ~= "integer" or class.length < 0 or class.length > 15 then
             error("char_classes: " .. class.name .. "'s length must be an integer 0-15")
+        end
+        if class.whole ~= nil and type(class.whole) ~= "boolean" then
+            error("char_classes: " .. class.name .. "'s whole must be a boolean")
         end
         if declared[class.name] then
             error("char_classes: " .. class.name .. " is declared twice")

@@ -135,9 +135,26 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
     const CharClasses *classes = source_.charClasses();
     constexpr std::size_t kMaxGroup = 24; // MeCab's max-grouping-size
 
+    // A run of a class that is one word (spec 037: digits; 2010 is a number,
+    // not 2, 0, 1, 0) is sealed: no word starts or ends inside it, so only
+    // the run as a whole crosses it. Only where the corpus gives the class
+    // a cost, or nothing could cross it at all.
+    std::vector<char> sealed(n + 1, 0);
+    if (classes)
+    {
+        for (std::size_t j = 1; j < n; ++j)
+        {
+            const std::uint8_t cls = classes->classOf(cp[j]);
+            if (classes->classes[cls].whole && classes->isKindOf(cp[j - 1], cls) && !source_.unknownRows(cls).empty())
+            {
+                sealed[j] = 1;
+            }
+        }
+    }
+
     for (std::size_t i = 0; i < n; ++i)
     {
-        if (states[i].empty())
+        if (states[i].empty() || sealed[i])
         {
             continue;
         }
@@ -161,6 +178,10 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
         auto relax = [&](std::size_t j, std::int32_t leftId, std::int32_t rightId, std::int64_t wordCost, bool unknown,
                          std::int32_t unknownClass = -1, std::int32_t unknownRow = -1)
         {
+            if (sealed[j])
+            {
+                return; // it would end inside a run that is one word
+            }
             // The cheapest way into this morpheme from the states at i.
             std::size_t from = kNone;
             std::int64_t best = 0;
@@ -215,8 +236,9 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
             const std::vector<UnknownRow> &unknownRows = source_.unknownRows(cls);
             if (!unknownRows.empty() && (rows.empty() || info.invoke))
             {
+                // A run that is one word is offered whole, however long.
                 std::size_t runEnd = i + 1;
-                while (runEnd < n && runEnd - i <= kMaxGroup && classes->isKindOf(cp[runEnd], cls))
+                while (runEnd < n && (info.whole || runEnd - i <= kMaxGroup) && classes->isKindOf(cp[runEnd], cls))
                 {
                     ++runEnd;
                 }
@@ -228,7 +250,7 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
                         relax(j, u.left_id, u.right_id, u.cost, false, cls, static_cast<std::int32_t>(r));
                     }
                 };
-                const bool grouped = info.group && runEnd - i <= kMaxGroup;
+                const bool grouped = info.group && (info.whole || runEnd - i <= kMaxGroup);
                 if (grouped)
                 {
                     offer(runEnd);

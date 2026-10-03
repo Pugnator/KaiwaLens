@@ -152,6 +152,29 @@ function test_AHiraganaRunDoesNotSwallowTheLine()
     end
 end
 
+-- Spec 037: a run of digits is one number; separators and counters are
+-- words of their own, as UD Japanese GSD has them.
+function test_ANumberIsOneWord()
+    lu.assertTrue(classes.flags("NUMERIC").whole)
+    local ok, err = pcall(classes.check, (function()
+        local copy = {}
+        for i, c in ipairs(classes.classes) do
+            copy[i] = {name = c.name, invoke = c.invoke, group = c.group, length = c.length, whole = c.whole}
+        end
+        copy[5].whole = "yes"
+        return copy
+    end)(), classes.ranges)
+    lu.assertFalse(ok)
+    lu.assertStrContains(err, "whole must be a boolean")
+    if not ready() then
+        return
+    end
+    lu.assertEquals(units("2010年に"), "2010|年|に")
+    lu.assertEquals(units("２０１０年"), "２０１０|年")
+    lu.assertEquals(units("1.5キロ"), "1|.|5|キロ")
+    lu.assertEquals(units("2,300円"), "2|,|300|円")
+end
+
 function test_ADictionaryWordBesideItKeepsItsReading()
     if not ready() then
         return
