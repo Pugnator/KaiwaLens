@@ -7,8 +7,10 @@
 -- bare word reads as the book reads it. Four bare words do not, even with
 -- UniDic's full table (せず, せん, 来させる, したり): their present reading
 -- is asserted too, so a change to them is a decision someone records, not
--- a surprise. Corpus-backed; skips without UniDic or without the joining
--- tables (kaiwa_cli --derive-word-joins).
+-- a surprise. The card leads with the book's verb for them all the same
+-- (spec 037): the grammar engine asks the analyser's near readings.
+-- Corpus-backed; skips without UniDic or without the joining tables
+-- (kaiwa_cli --derive-word-joins).
 --
 -- Run from the repository root: kaiwa_cli --script tests/lua/test_word_joins.lua
 -- ============================================================================
@@ -123,13 +125,62 @@ function test_TheAnalysisSpellsItsInput()
     end
 end
 
+-- The analyser's near readings (spec 037): the first is analyze()'s path,
+-- each costs no less than the one before, and せず's reading as 為る's form
+-- is among them within the stemmer's margin.
+function test_TheNearReadingsHoldTheBooksReading()
+    if not ready() then
+        return
+    end
+    local readings = Morph.readings("せず", stemmer.readingMargin)
+    lu.assertTrue(#readings >= 2)
+    local first = {}
+    for _, morpheme in ipairs(readings[1].morphemes) do
+        first[#first + 1] = morpheme.surface .. "(" .. morpheme.lemma .. ")"
+    end
+    lu.assertEquals(table.concat(first, " + "), units("せず"))
+    local verb = false
+    for index, reading in ipairs(readings) do
+        if index > 1 then
+            lu.assertTrue(reading.cost >= readings[index - 1].cost)
+        end
+        lu.assertTrue(reading.cost - readings[1].cost <= stemmer.readingMargin)
+        verb = verb or (reading.morphemes[1].lemma == "為る" and reading.morphemes[1].pos == "動詞")
+    end
+    lu.assertTrue(verb, "せず has no reading as a form of 為る within the margin")
+end
+
+-- 来させる matches the ichidan endings as 来 + させる, but JMdict files 来る
+-- as a kuru verb: it is listed as irregular, the class the card weighs it in
+-- (spec 037). 出来る, an ichidan verb that ends in 来る, is not.
+function test_ADictionaryKuruVerbIsIrregular()
+    if not ready() then
+        return
+    end
+    local function irregular(word, base)
+        for _, listed in ipairs(stemmer.getPlainForms(word).irregular) do
+            if listed == base then
+                return true
+            end
+        end
+        return false
+    end
+    lu.assertTrue(irregular("来させる", "来る"))
+    lu.assertTrue(irregular("来させられる", "来る"))
+    lu.assertFalse(irregular("出来た", "出来る"))
+end
+
 -- What the word card leads with (the stemmer's answer, which reads the
--- analyser through the by-the-book check).
+-- analyser through the by-the-book check). The bare words lead with the
+-- book's verb through the near readings (せず, せずに, せん) and through
+-- JMdict's class for 来る (来させる), spec 037.
 function test_TheCardLeadsWithTheVerb()
     if not ready() then
         return
     end
-    for _, case in ipairs({{"来た", "来る"}, {"飛んだ", "飛ぶ"}, {"曲がった", "曲がる"}, {"される", "する"}}) do
+    for _, case in ipairs({{"来た", "来る"}, {"飛んだ", "飛ぶ"}, {"曲がった", "曲がる"}, {"される", "する"},
+                           {"せず", "する"}, {"せずに", "する"}, {"せん", "する"}, {"したり", "する"},
+                           {"したがる", "する"}, {"来させる", "来る"}, {"来させられる", "来る"}}) do
         local book = stemmer.bookLemma(case[1])
         local lemma = book ~= "" and book or stemmer.getBestPlainForm(case[1])
         lu.assertEquals(lemma, case[2], case[1])

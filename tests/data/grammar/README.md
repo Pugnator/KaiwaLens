@@ -384,6 +384,65 @@ development text, writes `dev-boundaries-*.txt`, and judges no floor.
 |---|---|---:|---:|---:|
 | 2026-10-03 | development, a number is one word | 99.30 | 413/507 | 81.76 |
 
+The bare words (US2, 2026-10-03). Measured first, the four had two causes,
+not one:
+
+- せん and せずに are JMdict headwords (千, and an adverb), so the card leads
+  with them unless the book check names the verb. It could not: the
+  analyser's cheapest reading opens with the causative auxiliary せ, and so
+  does its reading by word costs. The reading the books give, せ as 為る,
+  is the analyser's too, at 7059 (せず, せずに) and 7710 (せん) more.
+- 来させる is no headword; the card weighed 来る against 来す and refused
+  来る's class. 来させる matched the ichidan suffixes as 来 + させる (来る in
+  kanji is written like an ichidan verb), so 来る came as an ichidan
+  candidate, and JMdict files it as a kuru verb.
+
+`Morph.readings(text, margin)` gives the analyser's readings costing at most
+the margin more than its cheapest, cheapest first
+(`Grammar::Lemmatizer::readings`); the path a line takes is still the
+cheapest. Where the cheapest reading of a word looked up alone opens with an
+auxiliary, the book check (`unidic_reads_as`, stemmer.lua) asks the first
+reading within `Stemmer.readingMargin` that opens with a word: not an
+auxiliary, a particle or a suffix. It replaces the word-costs reading spec
+033 asked (したがる's し as 為る is 193 more). And a base JMdict files as a
+kuru or suru verb is listed as irregular too, whatever matched it
+(`Stemmer.getPlainForms`).
+
+The margin, by `tools/reading_margin.lua`: the word the card leads with
+(`Stemmer.bookLemma`, else `getBestPlainForm`) against UniDic's lemma, for
+every verb and adjective form of UD GSDLUW, chosen on the training and
+development splits:
+
+| Margin | 0 | 1000 | 2000 | 4000 | 6000 | 8000 to 100000 |
+|---|---:|---:|---:|---:|---:|---:|
+| training, 5172 forms | 4576 | 4576 | 4578 | 4578 | 4580 | 4580 |
+| development, 541 forms | 474 | 474 | 475 | 475 | 475 | 475 |
+
+Every change the margin makes is a right one (たった -> たつ, ついている ->
+つく, ぬって -> ぬう, ついてる -> つく) and nothing moves from 6000 to 100000:
+the guards carry the precision (a headword, a chain the dictionary
+confirms, a cheapest reading opening with an auxiliary, a reading opening
+with a word). The margin is 8000, on that plateau and wide enough for せん.
+Reported on the test split: the card leads with the form's lemma for 539 of 625
+(537 before), two right changes and none wrong.
+
+Grammar corpus: 51 of 59 families covered (from 48): negative_zu,
+negative_nu and te_form; causative now resolves on the analyzer path too, and
+causative_passive's 来させられる on every path. None regressed. Still partial,
+by cause:
+
+| Cause | Families: example -> what the path answered |
+|---|---|
+| A headword of its own leads (dictionary-first, #290) | aspect_compound: 飛び出した -> 飛び出す; potential: できる; potential_uru: ありえない -> ありえる (stemmer); causative / causative_passive: させる, させられる |
+| A catalog word UniDic knows beats a deeper chain | representative_tari: 来たり -> 来たる; したり -> したる (stemmer; the card leads with する) |
+| The owner's decision on bare stems (spec 030 T045) | continuative_stem: 話し, 読み, し, 来; imperative: くれ |
+
+The strip's speed, three interleaved pairs of the boundary suite, the
+stemmer before and after: 7.03, 6.70, 6.74 ms a line before, 6.84, 7.02,
+6.46 after, means 6.82 and 6.77 (0.99x; SC-004 allows 1.2x). Its splitting
+is unchanged: the near readings are asked only where a word's form is
+decided, and the boundary scores are as above.
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py

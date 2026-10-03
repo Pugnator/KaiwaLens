@@ -318,10 +318,36 @@ class KAIWA_API Lemmatizer
      */
     std::vector<LemmaResult> analyzeByWordCosts(std::string_view text) const;
 
+    /// One way to read a text: its morphemes and what the path costs.
+    struct Reading
+    {
+        std::int64_t cost = 0;
+        std::vector<LemmaResult> morphemes;
+    };
+
+    /**
+     * @brief The readings of @p text that cost at most @p margin more than
+     * the cheapest, cheapest first (spec 037): analyze()'s path, and for each
+     * other dictionary row the first word can take, the cheapest path that
+     * opens with it. For a word looked up on its own, where the grammar
+     * engine chooses among them (stemmer.lua); analyze() stays the best path.
+     */
+    std::vector<Reading> readings(std::string_view text, std::int64_t margin) const;
+
   private:
+    /// A dictionary row the first word of a path must take.
+    struct FirstWord
+    {
+        std::size_t codepoints = 0;
+        std::int32_t left_id = 0;
+        std::int32_t right_id = 0;
+    };
+
     /// The search behind analyze() and analyzeContexts(); @p useJoins false
-    /// chooses by word costs alone.
-    std::vector<PathStep> bestPath(std::string_view text, bool useJoins = true) const;
+    /// chooses by word costs alone. With @p first, only paths opening with
+    /// that row; @p cost, when given, receives the path's cost.
+    std::vector<PathStep> bestPath(std::string_view text, bool useJoins = true, const FirstWord *first = nullptr,
+                                   std::int64_t *cost = nullptr) const;
     /// The kept rows of @p path, as analyze() returns them.
     std::vector<LemmaResult> resultsOf(const std::vector<PathStep> &path, bool joins) const;
 

@@ -551,6 +551,44 @@ TEST(Lemmatizer, AJoinChangesThePath)
     EXPECT_EQ(t[1].lemma, "た");
 }
 
+// Spec 037 US2: the readings within a margin of the best, cheapest first.
+// せず alone: せ the causative auxiliary + ず is cheapest, as UniDic has it;
+// せ the verb 為る + ず costs a little more; せず as a noun far more.
+TEST(Lemmatizer, ReadingsWithinAMargin)
+{
+    // Contexts: 1 the auxiliary せ, 2 the verb せ, 3 ず, 4 a noun.
+    JoiningUniDic d(
+        {
+            {"せ", 1, 1, 1000, "せる"},
+            {"せ", 2, 2, 1500, "為る"},
+            {"ず", 3, 3, 500, "ず"},
+            {"せず", 4, 4, 5000, "せず"},
+        },
+        {
+            {{1, 3}, 0},
+            {{2, 3}, 200},
+        });
+    Lemmatizer lem(d);
+
+    const auto near = lem.readings("せず", 1000);
+    ASSERT_EQ(near.size(), 2u);
+    EXPECT_EQ(near[0].cost, 1500);
+    ASSERT_EQ(near[0].morphemes.size(), 2u);
+    EXPECT_EQ(near[0].morphemes[0].lemma, "せる");
+    EXPECT_EQ(near[1].cost, 2200);
+    ASSERT_EQ(near[1].morphemes.size(), 2u);
+    EXPECT_EQ(near[1].morphemes[0].lemma, "為る");
+    EXPECT_EQ(near[1].morphemes[1].lemma, "ず");
+
+    // The first is analyze()'s path; a narrower margin keeps only it.
+    const auto best = lem.analyze("せず");
+    ASSERT_EQ(best.size(), 2u);
+    EXPECT_EQ(best[0].lemma, "せる");
+    ASSERT_EQ(lem.readings("せず", 500).size(), 1u);
+    EXPECT_EQ(lem.readings("せず", 100000).size(), 3u);
+    EXPECT_TRUE(lem.readings("", 1000).empty());
+}
+
 // LATT4 — on a cost tie, prefer fewer morphemes (longer match)
 TEST(Lemmatizer, LatticeTieBreaksToFewerMorphemes)
 {

@@ -414,6 +414,10 @@ local function collect_irregular(word, collection)
     end
 end
 
+-- Whether the dictionary files @p base as a kuru or suru verb; defined with
+-- the dictionary checks below.
+local filed_as_irregular
+
 function Stemmer.getPlainForms(word)
     if not word or word == "" then
         return {
@@ -443,6 +447,25 @@ function Stemmer.getPlainForms(word)
     local ichidanList = to_plain_list(results.ichidan)
     local godanList = to_plain_list(results.godan)
     local irregularList = to_plain_list(results.irregular)
+    -- 来させる matches the ichidan suffixes as 来 + させる, and 来る in kanji
+    -- is written like an ichidan verb (来た, 来ない), but the dictionary
+    -- files 来る as a kuru verb and the forms are 来る's. A base it files as
+    -- a kuru or suru verb is listed as irregular too, as the catalog lists
+    -- くる and する; the card weighs it in that class (spec 037).
+    do
+        local listed = {}
+        for _, base in ipairs(irregularList) do
+            listed[base] = true
+        end
+        for _, list in ipairs({ichidanList, godanList}) do
+            for _, base in ipairs(list) do
+                if not listed[base] and filed_as_irregular(base) then
+                    table.insert(irregularList, base)
+                    listed[base] = true
+                end
+            end
+        end
+    end
 
     local all = {}
     local seen = {}
@@ -850,6 +873,10 @@ local function validates_as(group, candidate)
     return validates_with(group_pos_matchers[group], candidate)
 end
 
+filed_as_irregular = function(base)
+    return validates_with(pos_matches_kuru, base) or validates_with(pos_matches_suru, base)
+end
+
 -- UniDic emission cost as a frequency proxy (#322): lower means more likely.
 -- Absent UniDic (or an unknown surface) yields nil, and the caller treats that
 -- as "no evidence" rather than as "infinitely rare".
@@ -1039,6 +1066,15 @@ local function only_masu_stem(candidate)
     return true
 end
 
+-- How much more than the analyser's cheapest reading, in UniDic's costs, a
+-- reading of a word looked up on its own may cost and still be believed
+-- (spec 037). Chosen on UD GSDLUW's development cases and reported on its
+-- test cases (tools/reading_margin.lua, tests/data/grammar/README.md).
+Stemmer.readingMargin = 8000
+
+-- What a word looked up on its own cannot open with.
+local not_first = {["助動詞"] = true, ["助詞"] = true, ["接尾辞"] = true}
+
 -- Whether UniDic reads @p word as a form of @p lemma rather than as itself;
 -- nil when UniDic cannot say.
 local function unidic_reads_as(word, lemma)
@@ -1068,19 +1104,31 @@ local function unidic_reads_as(word, lemma)
     local first = morphemes[1]
     -- A word does not open with an auxiliary, so a reading that does is no
     -- reading of the word: せず comes back as せ (the causative せる) + ず
-    -- (2026-10-02). Weighing how words join (spec 033) reads a few more
-    -- that way - したがる as し (the past き) + たがる - which by word costs
-    -- alone UniDic read as 為る: that reading is asked instead. When it too
-    -- opens with an auxiliary, there is no evidence.
+    -- (2026-10-02), したがる as し (the past き) + たがる. The analyser's
+    -- other readings within the margin are asked instead, cheapest first
+    -- (spec 037), and the first that opens with a word - not an auxiliary,
+    -- a particle or a suffix - is the reading: したがる's し as 為る costs
+    -- 193 more, せず's せ as 為る 7059 more. When none does, there is no
+    -- evidence.
     if first.pos == "助動詞" then
-        if type(Morph.analyzeByWordCosts) ~= "function" then
+        if type(Morph.readings) ~= "function" then
             return nil
         end
-        local plain_ok, plain = pcall(Morph.analyzeByWordCosts, word)
-        if not plain_ok or type(plain) ~= "table" or #plain < 2 or plain[1].pos == "助動詞" then
+        local near_ok, readings = pcall(Morph.readings, word, Stemmer.readingMargin)
+        if not near_ok or type(readings) ~= "table" then
             return nil
         end
-        first = plain[1]
+        first = nil
+        for _, reading in ipairs(readings) do
+            local parts = reading.morphemes
+            if type(parts) == "table" and #parts >= 2 and not not_first[parts[1].pos] then
+                first = parts[1]
+                break
+            end
+        end
+        if first == nil then
+            return nil
+        end
     end
     return names_lemma(first.lemma, first.reading, lemma)
 end

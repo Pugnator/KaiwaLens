@@ -88,7 +88,8 @@ LemmaResult Lemmatizer::lemmatize(std::string_view surface) const
     return r;
 }
 
-std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bool useJoins) const
+std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bool useJoins, const FirstWord *first,
+                                                       std::int64_t *cost) const
 {
     // Codepoint view for exact position/length math.
     const std::u32string cp = UnicodeConvert::detail::utf8ToUtf32(text);
@@ -169,10 +170,22 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
         }
         else
         {
-            for (const auto &[clen, cost] : source_.commonPrefixCosts(remaining))
+            for (const auto &[clen, wordCost] : source_.commonPrefixCosts(remaining))
             {
-                rows.push_back({clen, 0, 0, cost});
+                rows.push_back({clen, 0, 0, wordCost});
             }
+        }
+        // A path that must open with a given row (readings(), spec 037)
+        // takes only that row at the start: no other, and no unknown word.
+        const bool forced = i == 0 && first != nullptr;
+        if (forced)
+        {
+            std::erase_if(rows,
+                          [first](const LatticeRow &row)
+                          {
+                              return row.codepoints != first->codepoints || row.left_id != first->left_id ||
+                                     row.right_id != first->right_id;
+                          });
         }
 
         auto relax = [&](std::size_t j, std::int32_t leftId, std::int32_t rightId, std::int64_t wordCost, bool unknown,
@@ -229,7 +242,7 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
             relax(i + row.codepoints, row.left_id, row.right_id, static_cast<std::int64_t>(row.cost), false);
         }
 
-        if (classes)
+        if (classes && !forced)
         {
             const std::uint8_t cls = classes->classOf(cp[i]);
             const CharClasses::Class &info = classes->classes[cls];
@@ -272,7 +285,10 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
 
         // Unknown fallback node: consume exactly one codepoint. The last
         // resort, priced so that any word above is preferred.
-        relax(i + 1, 0, 0, kUnknownPenalty, true);
+        if (!forced)
+        {
+            relax(i + 1, 0, 0, kUnknownPenalty, true);
+        }
     }
 
     // The end of text is context 0 too.
@@ -289,6 +305,11 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
             lastCost = c;
             lastNodes = s.nodes;
         }
+    }
+
+    if (cost != nullptr && last != kNone)
+    {
+        *cost = lastCost;
     }
 
     // Backtrack from n to 0.
@@ -321,6 +342,71 @@ std::vector<LemmaResult> Lemmatizer::analyze(std::string_view text) const
 std::vector<LemmaResult> Lemmatizer::analyzeByWordCosts(std::string_view text) const
 {
     return resultsOf(bestPath(text, false), false);
+}
+
+std::vector<Lemmatizer::Reading> Lemmatizer::readings(std::string_view text, std::int64_t margin) const
+{
+    const bool joins = source_.hasJoins();
+    std::int64_t bestCost = 0;
+    const std::vector<PathStep> best = bestPath(text, true, nullptr, &bestCost);
+    if (best.empty())
+    {
+        return {};
+    }
+    struct Found
+    {
+        std::int64_t cost;
+        std::vector<PathStep> path;
+    };
+    std::vector<Found> found{{bestCost, best}};
+
+    // Every other row the first word can take, each with the cheapest path
+    // that opens with it (one a row: rows of one surface and contexts are one).
+    std::vector<LatticeRow> rows;
+    if (joins)
+    {
+        rows = source_.commonPrefixRows(text);
+    }
+    else
+    {
+        for (const auto &[clen, wordCost] : source_.commonPrefixCosts(text))
+        {
+            rows.push_back({clen, 0, 0, wordCost});
+        }
+    }
+    const std::size_t bestLength = UnicodeConvert::detail::utf8ToUtf32(best.front().surface).size();
+    std::vector<FirstWord> tried;
+    for (const LatticeRow &row : rows)
+    {
+        const FirstWord word{row.codepoints, row.left_id, row.right_id};
+        const auto same = [&word](const FirstWord &other)
+        {
+            return other.codepoints == word.codepoints && other.left_id == word.left_id &&
+                   other.right_id == word.right_id;
+        };
+        const bool isBest = !best.front().unknown && best.front().unknownRow < 0 && bestLength == word.codepoints &&
+                            best.front().left_id == word.left_id && best.front().right_id == word.right_id;
+        if (isBest || std::any_of(tried.begin(), tried.end(), same))
+        {
+            continue;
+        }
+        tried.push_back(word);
+        std::int64_t pathCost = 0;
+        std::vector<PathStep> path = bestPath(text, true, &word, &pathCost);
+        if (!path.empty() && pathCost - bestCost <= margin)
+        {
+            found.push_back({pathCost, std::move(path)});
+        }
+    }
+    std::stable_sort(found.begin(), found.end(), [](const Found &a, const Found &b) { return a.cost < b.cost; });
+
+    std::vector<Reading> out;
+    out.reserve(found.size());
+    for (const Found &f : found)
+    {
+        out.push_back({f.cost, resultsOf(f.path, joins)});
+    }
+    return out;
 }
 
 std::vector<LemmaResult> Lemmatizer::resultsOf(const std::vector<PathStep> &path, bool joins) const

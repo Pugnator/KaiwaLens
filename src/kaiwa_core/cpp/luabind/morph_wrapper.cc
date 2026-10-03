@@ -10,6 +10,10 @@
  *                               costs, which analyze() then weighs (spec 033)
  *   - `Morph.analyzeByWordCosts(text)` → analyze() by word costs alone, as it
  *                               chose before them
+ *   - `Morph.readings(text, margin)` → the readings costing at most margin
+ *                               more than the best, cheapest first: array of
+ *                               { cost, morphemes = array as analyze() }
+ *                               (spec 037)
  */
 
 #include "dict_search.hh"
@@ -123,6 +127,31 @@ static int Morph_analyzeByWordCosts(lua_State *L)
     return 1;
 }
 
+static int Morph_readings(lua_State *L)
+{
+    RECORD_CALL();
+    const char *text = luaL_checkstring(L, 1);
+    const lua_Integer margin = luaL_checkinteger(L, 2);
+    const std::vector<Grammar::Lemmatizer::Reading> readings =
+        getLemmatizer().readings(text, static_cast<std::int64_t>(margin));
+    lua_createtable(L, static_cast<int>(readings.size()), 0);
+    for (std::size_t i = 0; i < readings.size(); ++i)
+    {
+        lua_createtable(L, 0, 2);
+        lua_pushinteger(L, static_cast<lua_Integer>(readings[i].cost));
+        lua_setfield(L, -2, "cost");
+        lua_createtable(L, static_cast<int>(readings[i].morphemes.size()), 0);
+        for (std::size_t m = 0; m < readings[i].morphemes.size(); ++m)
+        {
+            pushLemmaResult(L, readings[i].morphemes[m]);
+            lua_rawseti(L, -2, static_cast<int>(m + 1));
+        }
+        lua_setfield(L, -2, "morphemes");
+        lua_rawseti(L, -2, static_cast<int>(i + 1));
+    }
+    return 1;
+}
+
 static int Morph_hasJoins(lua_State *L)
 {
     RECORD_CALL();
@@ -130,11 +159,9 @@ static int Morph_hasJoins(lua_State *L)
     return 1;
 }
 
-static const luaL_Reg MorphMethodsLib[] = {{"lemma", Morph_lemma},
-                                           {"analyze", Morph_analyze},
-                                           {"analyzeByWordCosts", Morph_analyzeByWordCosts},
-                                           {"hasJoins", Morph_hasJoins},
-                                           {nullptr, nullptr}};
+static const luaL_Reg MorphMethodsLib[] = {
+    {"lemma", Morph_lemma},       {"analyze", Morph_analyze},   {"analyzeByWordCosts", Morph_analyzeByWordCosts},
+    {"readings", Morph_readings}, {"hasJoins", Morph_hasJoins}, {nullptr, nullptr}};
 
 void registerMorph(lua_State *L)
 {
