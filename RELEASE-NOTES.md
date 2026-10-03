@@ -19,6 +19,13 @@ on screen.
 
 ---
 
+## 0.70.52 — Numbers whole, and the verb the book names
+
+- A number reads as one word: 2010年 is 2010 and 年, no longer four
+  separate digits.
+- Look up せん, せず, せずに or 来させる on its own and its card leads with
+  the verb the textbooks teach: する, or 来る.
+
 ## 0.70.51 — The reading strip at the size of what it reads
 
 - In Watch, the reading strip shows its words as big as the subtitles it
