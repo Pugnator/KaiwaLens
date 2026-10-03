@@ -456,6 +456,20 @@ went from one wrong answer to another (呼ばれる -> 呼ばる, the imperative
 of 呼ばる, where UD has 呼ぶ). Grammar corpus: representative_tari to
 covered, 52 of 59 families; none regressed.
 
+Kanji numbers, measured and left (2026-10-03). GSD cuts a run of kanji
+numerals as BCCWJ does: a coefficient and a small unit are one unit (三十,
+二百, 数千, 何百), a digit after them is its own (十|三, 二十|七), and so is a
+large unit (三百|万, 二|万|五千). The analyser cuts every character (三|百|万):
+every numeral has a dictionary row, so the numeral class never offers a word
+of its own, and offering the whole run (三百万) would not be GSD's either.
+The runs are rare: 37 of two or more characters in the training split, 6 in
+the development text, 4 in the test text, where the analyser differs on 2
+(三百|万, 何百|万: about two more sentences split exactly). Building GSD's
+rule would put a grammar of numerals into the lattice (digits, small and
+large units as kinds of their own, cuts sealed and forced between them) for
+cuts no learner sees: the strip and the card take their words from the
+dictionary. Not built; the measurement is here for whoever weighs it again.
+
 The strip's speed, three interleaved pairs of the boundary suite, the
 stemmer before and after: 7.03, 6.70, 6.74 ms a line before, 6.84, 7.02,
 6.46 after, means 6.82 and 6.77 (0.99x; SC-004 allows 1.2x). Its splitting
