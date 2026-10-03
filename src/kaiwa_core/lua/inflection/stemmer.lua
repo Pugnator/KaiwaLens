@@ -777,24 +777,6 @@ jmdict_ids_uncached = function(candidate)
     return nil, nil, nil
 end
 
---- Why @p text matched the dictionary, when it only matched after a rewrite.
----
---- Returns "" for the ordinary case — found as written, or not found at all —
---- so a caller can append it unconditionally. Exposed for the word card:
---- a hit that required stripping emphasis or composing a voiced mark is a
---- weaker claim than an exact hit, and the user should be able to see which
---- they are looking at (#290).
-function Stemmer.matchNote(text)
-    if type(text) ~= "string" or text == "" then
-        return ""
-    end
-    local ids, why = jmdict_ids_for(text)
-    if not ids or not why then
-        return ""
-    end
-    return why
-end
-
 --- True when @p candidate exists in JMdict at all (any POS).
 local function exists_in_jmdict(candidate)
     return jmdict_ids_for(candidate) ~= nil
