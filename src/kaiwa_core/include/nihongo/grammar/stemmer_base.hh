@@ -32,6 +32,28 @@ struct StemMatch
     std::string formality;
 };
 
+/// One rule chain of a word, as Stemmer.explainChains reports it.
+struct ExplainedChain
+{
+    std::string base;                 ///< the dictionary form the chain reaches
+    std::vector<std::string> ids;     ///< the rules applied, in strip order
+    std::vector<std::string> classes; ///< the classes it may validate as
+    std::string validatedAs;          ///< the class the dictionary confirms; empty when none does
+    std::string tense;
+    std::string polarity;
+    std::string formality;
+    std::string voice; ///< empty when the chain carries none
+};
+
+/// What the engine makes of a word, as data (Stemmer.explainChains): what
+/// explain() says for a person.
+struct Explanation
+{
+    std::string best;                   ///< the best plain form; empty when none
+    bool deinflector = false;           ///< the rule table is loaded
+    std::vector<ExplainedChain> chains; ///< the dictionary's answers first
+};
+
 /**
  * @brief Morphological stemmer for Japanese verbs and adjectives
  *
@@ -126,6 +148,8 @@ class KAIWA_API BaseStemmer
      * (`kaiwa_cli --explain`).
      */
     std::string explain() const;
+    /// The same, as data, for kaiwa_cli explain (spec 038).
+    Explanation explainChains() const;
 
     /**
      * @brief The stem when the word can be an inflected form, else empty:
@@ -134,6 +158,10 @@ class KAIWA_API BaseStemmer
      * this only transports it (spec 030, Phase 8).
      */
     std::string stemIfInflected() const;
+    /// The same answer for @p text, without stemming it first: what the
+    /// analyser asks of a surface it lacks, most of which are not
+    /// inflected at all (Stemmer.stemIfInflected).
+    static std::string stemIfInflected(const std::string &text);
 
     /**
      * @brief One inflector method and the grammar of the form it makes, as

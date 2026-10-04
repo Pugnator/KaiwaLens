@@ -7,6 +7,7 @@
 #include "search_request.hh"
 #include "nihongo.hh"
 #include "nihongo/antonym_ref.hh"
+#include "nihongo/jmdict_sense.hh"
 #include "nihongo/sense_tags.hh"
 #include <iterator>
 #include <unordered_set>
@@ -49,6 +50,12 @@ class JmdictSearch
     std::vector<std::string> read_by_id(uint32_t id);
     std::vector<std::string> misc_by_id(uint32_t id) const;
     std::vector<std::string> sense_info_by_id(uint32_t id) const;
+    /// Every sense with its English glosses and notes, in JMdict's order;
+    /// one sense holding every gloss on a corpus without sense numbers.
+    std::vector<JmdictSense> senses_by_id(uint32_t id);
+    /// Whether one of the entry's forms carries a first-tier priority tag
+    /// (ichi1, news1, spec1, gai1): the core common vocabulary.
+    bool common_by_id(uint32_t id);
     std::vector<std::string> kanji_by_id(uint32_t id);
     uint32_t priority_score_by_id(uint32_t id, const std::string &writtenForm);
 

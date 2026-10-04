@@ -118,6 +118,12 @@ std::vector<std::string> DictSearch::TATOEBA::tatoeba_translation_eng(uint32_t i
     return tatoeba_->tatoeba_translation_eng(id);
 }
 
+std::vector<std::pair<uint32_t, std::string>> DictSearch::TATOEBA::tatoeba_translations_eng(uint32_t id) const
+{
+    RECORD_CALL();
+    return tatoeba_->tatoeba_translations_eng(id);
+}
+
 std::vector<std::string> DictSearch::TATOEBA::tatoeba_translation_rus(uint32_t id) const
 {
     RECORD_CALL();

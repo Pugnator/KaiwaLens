@@ -44,10 +44,10 @@ struct GrammarAnalysisState
 
 static GrammarAnalysisState s_state;
 
-// Constructing a WordAnalyzer opens the corpus and preloads every table —
-// seconds of I/O. Build it on a worker thread when the grammar window is
-// first opened rather than during static initialisation, which charged that
-// cost to every launch before main() had even started.
+// Constructing a WordAnalyzer opens the corpus and loads the Lua modules.
+// Build it on a worker thread when the grammar window is first opened
+// rather than during static initialisation, which charged that cost to
+// every launch before main() had even started.
 static std::unique_ptr<Grammar::WordAnalyzer> s_analyzer;
 static std::future<std::unique_ptr<Grammar::WordAnalyzer>> s_analyzerLoad;
 

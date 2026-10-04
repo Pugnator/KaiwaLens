@@ -84,6 +84,30 @@ StemMatch readSingleStemMatch(lua_State *L, int tableIndex)
     return detail;
 }
 
+/// The strings of the array @p field, in index order (lua_next keeps none).
+std::vector<std::string> readStringArray(lua_State *L, int tableIndex, const char *field)
+{
+    std::vector<std::string> result;
+    lua_getfield(L, tableIndex, field);
+    if (lua_istable(L, -1))
+    {
+        const lua_Integer n = static_cast<lua_Integer>(lua_rawlen(L, -1));
+        for (lua_Integer i = 1; i <= n; ++i)
+        {
+            lua_rawgeti(L, -1, i);
+            if (lua_isstring(L, -1))
+            {
+                size_t len = 0;
+                const char *value = lua_tolstring(L, -1, &len);
+                result.emplace_back(value, len);
+            }
+            lua_pop(L, 1);
+        }
+    }
+    lua_pop(L, 1);
+    return result;
+}
+
 void readMatchDetails(lua_State *L, int detailsIndex, const char *field, std::vector<StemMatch> &out)
 {
     lua_getfield(L, detailsIndex, field);
@@ -284,6 +308,55 @@ class BaseStemmer::Impl
         return facade_->callFunction<std::string>("explainText", input_);
     }
 
+    Explanation explainChains() const
+    {
+        Explanation out;
+        if (input_.empty())
+        {
+            return out;
+        }
+        LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
+        auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
+        const auto tableRef = facade_->callFunction<LuaScripting::TableReference>("explainChains", input_);
+        if (tableRef == LUA_NOREF)
+        {
+            return out;
+        }
+        lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
+        const int tableIndex = lua_gettop(L);
+        out.best = readStringValue(L, tableIndex, "best");
+        lua_getfield(L, tableIndex, "deinflector");
+        out.deinflector = lua_toboolean(L, -1) != 0;
+        lua_pop(L, 1);
+        lua_getfield(L, tableIndex, "chains");
+        if (lua_istable(L, -1))
+        {
+            const lua_Integer n = static_cast<lua_Integer>(lua_rawlen(L, -1));
+            for (lua_Integer i = 1; i <= n; ++i)
+            {
+                lua_rawgeti(L, -1, i);
+                if (lua_istable(L, -1))
+                {
+                    const int chainIndex = lua_absindex(L, -1);
+                    ExplainedChain chain;
+                    chain.base = readStringValue(L, chainIndex, "base");
+                    chain.ids = readStringArray(L, chainIndex, "ids");
+                    chain.classes = readStringArray(L, chainIndex, "classes");
+                    chain.validatedAs = readStringValue(L, chainIndex, "validated");
+                    chain.tense = readStringValue(L, chainIndex, "tense");
+                    chain.polarity = readStringValue(L, chainIndex, "polarity");
+                    chain.formality = readStringValue(L, chainIndex, "formality");
+                    chain.voice = readStringValue(L, chainIndex, "voice");
+                    out.chains.push_back(std::move(chain));
+                }
+                lua_pop(L, 1);
+            }
+        }
+        lua_pop(L, 2);
+        luaL_unref(L, LUA_REGISTRYINDEX, tableRef);
+        return out;
+    }
+
     std::string stemIfInflected() const
     {
         if (input_.empty())
@@ -459,6 +532,22 @@ std::string BaseStemmer::bareStem() const
 std::string BaseStemmer::stemIfInflected() const
 {
     return pimpl_->stemIfInflected();
+}
+
+Explanation BaseStemmer::explainChains() const
+{
+    RECORD_CALL();
+    return pimpl_->explainChains();
+}
+
+std::string BaseStemmer::stemIfInflected(const std::string &text)
+{
+    RECORD_CALL();
+    if (text.empty())
+    {
+        return {};
+    }
+    return Impl::ask<std::string>("stemIfInflected", text);
 }
 
 std::string BaseStemmer::bookLemma() const

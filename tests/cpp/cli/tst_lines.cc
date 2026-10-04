@@ -46,6 +46,25 @@ TEST(Lines, ABomOnlyAtTheStart)
     EXPECT_EQ(line, "\xEF\xBB\xBFtwo") << "a BOM after the start is text, not skipped";
 }
 
+TEST(Lines, AVerbAnswersTheLastLineOfAFile)
+{
+    // A file's last line often has no newline; serve drops such a line (its
+    // client died writing it), a verb reading the file answers it.
+    std::istringstream file("one\r\ntwo");
+    KaiwaCli::LineReader verb(file, std::size_t{1} << 20, true);
+    std::string line;
+    EXPECT_EQ(verb.next(line), KaiwaCli::LineReader::Status::Line);
+    EXPECT_EQ(line, "one");
+    EXPECT_EQ(verb.next(line), KaiwaCli::LineReader::Status::Line);
+    EXPECT_EQ(line, "two");
+    EXPECT_EQ(verb.next(line), KaiwaCli::LineReader::Status::End);
+
+    std::istringstream again("one\r\ntwo");
+    KaiwaCli::LineReader serve(again);
+    EXPECT_EQ(serve.next(line), KaiwaCli::LineReader::Status::Line);
+    EXPECT_EQ(serve.next(line), KaiwaCli::LineReader::Status::End);
+}
+
 TEST(Lines, WriteLineFlushes)
 {
     std::ostringstream out;

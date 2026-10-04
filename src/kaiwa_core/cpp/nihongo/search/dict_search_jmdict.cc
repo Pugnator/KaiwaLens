@@ -127,6 +127,18 @@ std::vector<std::string> DictSearch::JMDICT::sense_info_by_id(uint32_t id) const
     return jmdict_->sense_info_by_id(id);
 }
 
+std::vector<Search::JmdictSense> DictSearch::JMDICT::senses_by_id(uint32_t id)
+{
+    RECORD_CALL();
+    return jmdict_->senses_by_id(id);
+}
+
+bool DictSearch::JMDICT::common_by_id(uint32_t id)
+{
+    RECORD_CALL();
+    return jmdict_->common_by_id(id);
+}
+
 std::vector<std::string> DictSearch::JMDICT::kanji_by_id(uint32_t id)
 {
     RECORD_CALL();

@@ -37,6 +37,10 @@ struct KaiwaCoreConfig
     std::string resourcesDir; ///< read-only files shipped with the program
     std::string modelsDir;    ///< the OCR models folder
     std::string stateDir;     ///< log.txt and metrics.* (created if needed)
+    /// Log to this file of the state folder instead of where the settings
+    /// say, from the first line: a host whose standard output carries its
+    /// answers (kaiwa_cli's verbs, spec 038). Empty: the settings decide.
+    std::string logFileName;
 };
 
 /**

@@ -1,0 +1,5 @@
+[
+{"v":1,"ok":true,"result":{"word":"読める","lemma":"読む","by_the_book":true,"headword":true}},
+{"v":1,"ok":true,"result":{"word":"来させる","lemma":"来る","by_the_book":false,"headword":false}},
+{"v":1,"ok":true,"result":{"word":"食べた","lemma":"食べる","by_the_book":false,"headword":false}}
+]

@@ -17,6 +17,7 @@
  */
 
 #include "dict_search.hh"
+#include "luabind/morph.hh"
 #include "nihongo/grammar/lemmatizer.hh"
 #include "nihongo/grammar/unidic_lemmatizer_source.hh"
 #include "nihongo/grammar/stemmer.hh"
@@ -65,6 +66,10 @@ struct FromLua
 
 static Grammar::Lemmatizer &getLemmatizer()
 {
+    // The fallback for a surface UniDic lacks: the stemmer's, when the
+    // surface can be an inflected form at all. Which surfaces can is Lua's
+    // (Stemmer.stemIfInflected), asked without stemming the surface first;
+    // most such surfaces are names in kanji or katakana, never inflected.
     static Grammar::Lemmatizer lem( // NOSONAR
         getUniDicSource(),
         [](std::string_view s) -> std::string
@@ -73,18 +78,7 @@ static Grammar::Lemmatizer &getLemmatizer()
             {
                 return {};
             }
-            const auto cp32 = UnicodeConvert::detail::utf8ToUtf32(s);
-            if (cp32.empty())
-            {
-                return {};
-            }
-            const char32_t last = cp32.back();
-            if (last < U'\u3040' || last > U'\u309f')
-            {
-                return {};
-            }
-            Grammar::Stemmer st{std::string(s)};
-            return st.getStemmed();
+            return Grammar::BaseStemmer::stemIfInflected(std::string(s));
         });
     return lem;
 }
@@ -111,6 +105,11 @@ static void pushLemmaResult(lua_State *L, const Grammar::LemmaResult &r)
     lua_setfield(L, -2, "via_fallback");
 }
 } // namespace
+
+Grammar::Lemmatizer &sharedLemmatizer()
+{
+    return getLemmatizer();
+}
 
 static int Morph_lemma(lua_State *L)
 {

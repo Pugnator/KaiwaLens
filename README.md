@@ -232,4 +232,6 @@ MIT. Copyright © 2023-2026 Lavrentii Ivanov. See [LICENSE](./LICENSE).
 **Building it yourself, or want to help?** Everything a developer needs is in
 [docs/BUILDING.md](./docs/BUILDING.md), how the code is put together is in
 [ARCHITECTURE.md](./ARCHITECTURE.md), and the rules for working in the
-repository are in [AGENTS.md](./AGENTS.md).
+repository are in [AGENTS.md](./AGENTS.md). To use KaiwaLens's engine from
+another program, `kaiwa_cli` answers in JSON:
+[docs/ENGINE-CLI.md](./docs/ENGINE-CLI.md).

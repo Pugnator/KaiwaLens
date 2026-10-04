@@ -21,8 +21,9 @@ void binaryStandardStreams();
 
 /// Reads lines: a line ends in \n, with one \r before it dropped; a
 /// byte-order mark at the very start of the input is skipped; a line longer
-/// than the limit is skipped to its end and reported; a last line without a
-/// newline is not a line (contracts/protocol.md).
+/// than the limit is skipped to its end and reported. A last line without a
+/// newline is not a line for serve (contracts/protocol.md: the client died
+/// writing it); a verb reading a file answers it (@p lastLineWithoutNewline).
 class LineReader
 {
   public:
@@ -33,7 +34,8 @@ class LineReader
         End,     ///< the input ended
     };
 
-    explicit LineReader(std::istream &in, std::size_t maxBytes = std::size_t{1} << 20);
+    explicit LineReader(std::istream &in, std::size_t maxBytes = std::size_t{1} << 20,
+                        bool lastLineWithoutNewline = false);
 
     /// The next line into @p line, without its line end.
     Status next(std::string &line);
@@ -41,6 +43,7 @@ class LineReader
   private:
     std::istream &in_;
     std::size_t maxBytes_;
+    bool lastLineWithoutNewline_;
     bool atStart_ = true;
 };
 

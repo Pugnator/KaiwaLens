@@ -2142,30 +2142,30 @@ function Stemmer.stemIfInflected(text)
     return forms and forms.all and forms.all[1] or ""
 end
 
---- What the engine makes of @p word, as text for a person: the best plain
---- form, then every chain candidate with its rule ids, the classes it may
---- validate as, and whether the dictionary validates it. For
---- `kaiwa_cli --explain` (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
-function Stemmer.explainText(word)
+--- What the engine makes of @p word, as data: `best`, the best plain form
+--- (nil when none); `deinflector`, whether the rule table is loaded; and
+--- `chains`, every chain candidate with its rule ids in strip order, the
+--- classes it may validate as, `validated` - the class the dictionary
+--- validates it as, nil when none does or there is no dictionary - and the
+--- grammar it carries (tense, polarity, formality, and voice when it has
+--- one). The dictionary's answers first, in the engine's own order (least
+--- stripped first); then everything the engine over-generated, which is
+--- what a person debugging a rule wants to see too. `kaiwa_cli explain`
+--- reads it (spec 038); explainText says it for a person.
+function Stemmer.explainChains(word)
+    local out = {chains = {}, deinflector = deinflector ~= nil}
     if type(word) ~= "string" or word == "" then
-        return ""
+        return out
     end
-    local lines = {word}
     local best = Stemmer.getBestPlainForm(word)
-    table.insert(lines, "  best plain form: " .. (best ~= nil and best ~= "" and best or "(none)"))
+    if best ~= nil and best ~= "" then
+        out.best = best
+    end
     if not deinflector then
-        table.insert(lines, "  (no deinflector loaded)")
-        return table.concat(lines, "\n")
+        return out
     end
-    local chains = collect_chains(word)
-    if #chains == 0 then
-        table.insert(lines, "  no rule chain reaches a dictionary-form state")
-    end
-    -- The dictionary's answers first, in the engine's own order (least
-    -- stripped first); then everything the engine over-generated, which is
-    -- what a person debugging a rule wants to see too.
     local rows = {}
-    for index, candidate in ipairs(chains) do
+    for index, candidate in ipairs(collect_chains(word)) do
         local validated = nil
         for _, class in ipairs(candidate.classes) do
             if validates_with(chain_class_matchers[class], candidate.base) then
@@ -2184,9 +2184,41 @@ function Stemmer.explainText(word)
     for _, row in ipairs(rows) do
         local candidate = row.candidate
         local features = candidate.features or {}
-        table.insert(lines, string.format("  %s %s  <- %s  [%s]  %s %s %s", row.validated and "*" or " ",
-            candidate.base, table.concat(candidate.ids or {}, " <- "), table.concat(candidate.classes, ","),
-            features.tense or "?", features.polarity or "?", features.formality or "?"))
+        table.insert(out.chains, {
+            base = candidate.base,
+            ids = candidate.ids or {},
+            classes = candidate.classes,
+            validated = row.validated,
+            tense = features.tense,
+            polarity = features.polarity,
+            formality = features.formality,
+            voice = features.voice
+        })
+    end
+    return out
+end
+
+--- What the engine makes of @p word, as text for a person: explainChains,
+--- one chain a line, `*` marking what the dictionary validates. For
+--- `kaiwa_cli explain` (GRAMMAR-CPP-SWEEP 2026-09-29, finding 3).
+function Stemmer.explainText(word)
+    if type(word) ~= "string" or word == "" then
+        return ""
+    end
+    local explained = Stemmer.explainChains(word)
+    local lines = {word}
+    table.insert(lines, "  best plain form: " .. (explained.best or "(none)"))
+    if not explained.deinflector then
+        table.insert(lines, "  (no deinflector loaded)")
+        return table.concat(lines, "\n")
+    end
+    if #explained.chains == 0 then
+        table.insert(lines, "  no rule chain reaches a dictionary-form state")
+    end
+    for _, chain in ipairs(explained.chains) do
+        table.insert(lines, string.format("  %s %s  <- %s  [%s]  %s %s %s", chain.validated and "*" or " ",
+            chain.base, table.concat(chain.ids, " <- "), table.concat(chain.classes, ","), chain.tense or "?",
+            chain.polarity or "?", chain.formality or "?"))
     end
     table.insert(lines, "  * = the dictionary validates it")
     return table.concat(lines, "\n")

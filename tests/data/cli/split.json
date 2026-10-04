@@ -1,0 +1,4 @@
+[
+{"v":1,"ok":true,"result":{"words":[{"text":"勉強しています","start":0,"end":7,"base":"勉強","known":true}]}},
+{"v":1,"ok":true,"result":{"words":[{"text":"彼","start":0,"end":1,"base":"彼","known":true},{"text":"が","start":1,"end":2,"base":"が","known":true},{"text":"来たら","start":2,"end":5,"base":"来る","known":true},{"text":"、JLPT","start":5,"end":10,"known":false},{"text":"で","start":10,"end":11,"base":"で","known":true},{"text":"「0","start":11,"end":13,"known":false},{"text":"点","start":13,"end":14,"base":"点","known":true},{"text":"」","start":14,"end":15,"known":false}]}}
+]

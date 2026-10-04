@@ -1,5 +1,8 @@
 #include "logger/log.hpp"
 #include "kaiwalens.hh"
+#include "answers.hh"
+#include "lines.hh"
+#include "verbs.hh"
 #include "kaiwa_runtime.hh"
 #include "kaiwa/platform/fatal.hh"
 #include "kaiwa/platform/locations.hh"
@@ -22,6 +25,8 @@
 #include <map>
 #include <thread>
 #include <chrono>
+#include <optional>
+#include <random>
 #include <CLI/CLI.hpp>
 #include <nihongo/anki/ankiconnect_api.h>
 
@@ -50,6 +55,90 @@ BOOL WINAPI ctrlCHandler(DWORD ctrlType)
 }
 #endif
 
+namespace
+{
+/// The settings of a run with --no-settings: the shipped defaults, in a file
+/// of the run's own, removed when it ends.
+struct DefaultSettings
+{
+    std::string path;
+
+    DefaultSettings() = default;
+    DefaultSettings(const DefaultSettings &) = delete;
+    DefaultSettings &operator=(const DefaultSettings &) = delete;
+    ~DefaultSettings()
+    {
+        if (!path.empty())
+        {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+        }
+    }
+};
+
+/// Answers @p verb: @p text, or each line of the standard input when there
+/// is none (contracts/cli.md). The exit code: 0 when every line was
+/// answered, 3 when the corpus could not be used, 1 otherwise.
+int runVerb(const KaiwaCli::Verb &verb, const std::optional<std::string> &text, const KaiwaCli::Json &options,
+            bool json, const std::string &userDataDir)
+{
+    KaiwaCli::binaryStandardStreams();
+    int exitCode = 0;
+    const auto emit = [&](const KaiwaCli::Answered &answered)
+    {
+        if (json)
+        {
+            KaiwaCli::writeLine(std::cout, KaiwaCli::toLine(answered.answer));
+            if (answered.error)
+            {
+                std::cerr << "kaiwa_cli: " << answered.answer["error"]["message"].get<std::string>() << '\n';
+            }
+        }
+        else
+        {
+            KaiwaCli::printReadable(verb, answered.answer, std::cout, std::cerr);
+        }
+        if (answered.error)
+        {
+            exitCode = std::max(exitCode, KaiwaCli::exitCodeOf(*answered.error));
+        }
+    };
+    try
+    {
+        KaiwaCli::prepare(verb, userDataDir);
+    }
+    catch (const KaiwaCli::VerbError &e)
+    {
+        emit({KaiwaCli::failure(e.code(), e.what()), e.code()});
+        return exitCode;
+    }
+    if (text)
+    {
+        emit(KaiwaCli::answerOf(verb, *text, options));
+        return exitCode;
+    }
+    KaiwaCli::LineReader reader(std::cin, std::size_t{1} << 20, true);
+    std::string line;
+    bool first = true;
+    for (auto status = reader.next(line); status != KaiwaCli::LineReader::Status::End; status = reader.next(line))
+    {
+        if (!json && !first)
+        {
+            std::cout << '\n'; // a blank line between the answers, for eyes
+        }
+        first = false;
+        if (status == KaiwaCli::LineReader::Status::TooLong)
+        {
+            emit({KaiwaCli::failure(KaiwaCli::ErrorCode::BadText, "The line is longer than 1 MiB"),
+                  KaiwaCli::ErrorCode::BadText});
+            continue;
+        }
+        emit(KaiwaCli::answerOf(verb, line, options));
+    }
+    return exitCode;
+}
+} // namespace
+
 static int runCli(int argc, char *argv[])
 {
     // KaiwaLens's own folders (spec 027 T008a): the CLI ships beside the
@@ -61,41 +150,18 @@ static int runCli(int argc, char *argv[])
     // (spec 027 T021), and says so on its own output.
     const auto moved = Kaiwa::Platform::Migration::runAtStart("KaiwaLens");
     const auto folders = Kaiwa::Platform::Locations::coreFolders();
-    KaiwaCoreConfig coreConfig;
-    coreConfig.configPath = folders.configFile;
-    coreConfig.appDir = folders.appDir;
-    coreConfig.resourcesDir = folders.resourcesDir;
-    coreConfig.modelsDir = folders.modelsDir;
-    coreConfig.stateDir = folders.stateDir;
-    // Files still in the old install folder are used there (FR-008).
-    coreConfig.corpusPath = folders.corpusPath;
-    coreConfig.userDataDir = folders.userDataDir;
-    kaiwaCoreInit(coreConfig); // explicit — loading the DLL no longer configures anything (#366)
-    for (const auto &step : moved.steps)
-    {
-        std::cerr << step << "\n";
-    }
-    if (moved.announce)
-    {
-        std::cerr << "Your KaiwaLens files now live in " << folders.appDir << " and " << folders.configFile << "\n";
-    }
-    else if (!moved.finished)
-    {
-        std::cerr << moved.pending << " file(s) stay in the old install folder until the next start\n";
-    }
-    Log::get().configure(TraceType::console);
-    Log::get().set_level(TraceSeverity::debug);
-#if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
-    if (!SetConsoleCtrlHandler(ctrlCHandler, TRUE))
-    {
-        LOG_DEBUG("Error setting Ctrl-C handler.\n");
-    }
-#endif
 
-#ifdef KAIWA_DEBUG
-    LOG_DEBUG("The tool is running in debug mode.\n");
-#endif
-    CLI::App app{"Kaiwa_cli - Japanese language tool"};
+    // The command line is read before the library starts (spec 038): where
+    // the library logs and which settings it reads depend on it.
+    CLI::App app{"kaiwa_cli - the KaiwaLens engine from the command line", "kaiwa_cli"};
+    app.footer("Answers are UTF-8; for Japanese on a Windows console, run chcp 65001 first.\n"
+               "'kaiwa_cli <verb> --help' explains a verb with an example; docs/ENGINE-CLI.md lists every field.");
+    app.require_subcommand(0, 1);
+    bool jsonOut = false, noSettings = false, verbose = false, showVersion = false;
+    app.add_flag("--json", jsonOut, "Answer as JSON, one object a line (docs/ENGINE-CLI.md)");
+    app.add_flag("--no-settings", noSettings, "Ignore the settings file: the defaults, as shipped");
+    app.add_flag("--verbose", verbose, "Log at debug level, to the log file (never to the output)");
+    app.add_flag("--version", showVersion, "The engine's version, and the corpus's");
     std::string luaScript, dictName, userInput, configOverride, tokenizeInput;
     std::string lemmaInput, morphInput, explainInput;
     bool doUpdate = false, force = false;
@@ -120,71 +186,133 @@ static int runCli(int argc, char *argv[])
     std::string fetchCorpusTo;
     bool toKatakana = false, toHiragana = false, toRomaji = false, toKiriji = false;
 
-    app.add_option("--script", luaScript, "Run a Lua script from a file");
-    app.add_option("--string", userInput, "Input string for conversion");
-    app.add_flag("--katakana", toKatakana, "Convert input to katakana");
-    app.add_flag("--hiragana", toHiragana, "Convert input to hiragana");
-    app.add_flag("--romaji", toRomaji, "Convert input to romaji");
-    app.add_flag("--kiriji", toKiriji, "Convert input to kiriji");
-    app.add_flag("-u,--update", doUpdate, "Update databases");
-    app.add_flag("--update-models", doUpdateModels, "Update OCR models from the bundle manifest");
-    app.add_option("--models-manifest", modelsManifestUrl, "Override the OCR models manifest URL");
-    app.add_option("--dict", dictName, "Input dictionary name to update");
-    app.add_flag("-f,--force", force, "Force update");
-    app.add_flag("--derive-word-joins", deriveWordJoins,
-                 "Write UniDic's joining costs and unknown words into the corpus, from the UniDic archive, "
-                 "without re-importing UniDic (spec 033)");
-    app.add_flag("--derive-engine-tables", deriveEngineTables,
-                 "Derive the engine's tables into the corpus from its dictionaries (spec 038): the analyser's "
-                 "surface index and the dictionary's surface map, loaded at start instead of built there");
-    app.add_option("--unidic-dir", unidicDir,
-                   "With --derive-word-joins: read matrix.bin and unk.def from this unpacked UniDic folder "
-                   "instead of downloading the archive");
-    app.add_flag("--list-dicts", listDictionaries, "List available dictionaries and exit");
-    app.add_option("--corpus", corpusOverride, "Use this corpus file instead of the configured one (#370)");
-    app.add_option("--fetch-corpus", fetchCorpusTo,
-                   "Download a published corpus to this path (the same artifact the apps use)");
-    app.add_option("--corpus-manifest", corpusManifestUrl,
-                   "Which corpus --fetch-corpus downloads (default: KaiwaLens's corpus manifest)");
-    app.add_option("--make-reader-corpus", readerCorpusOut,
-                   "Write the reader's published corpus - everything, verified - to this path");
-    app.add_option("--config", configOverride, "Override configuration file path");
-    app.add_option("--tokenize", tokenizeInput,
-                   "Split a Japanese string into words, as the overlay, the strip and the card show it");
-    app.add_flag("--engine-tokens", tokenizeEngine,
-                 "Tokenize: the tokenizer engine's tokens instead, to compare engine profiles");
-    app.add_flag("--bidirectional", tokenizeBidirectional,
-                 "Engine tokens: run forward+backward and keep the cleaner result");
-    app.add_flag("--frequency-weighted,--freq-weighted", tokenizeFreqWeighted,
-                 "Engine tokens: prefer higher-frequency words on ties");
-    app.add_flag("--morph-recheck", tokenizeMorphRecheck,
-                 "Engine tokens: re-segment all-hiragana tokens before verb auxiliaries using UniDic");
-    app.add_option("--similar-kanji-pack", similarKanjiOut,
-                   "Generate a YAML pack of visually similar kanji (KanjiVG component overlap) to the given file");
-    app.add_flag("--by-level", similarByLevel,
-                 "With --similar-kanji-pack: the given path is a folder; write n1.yaml ... n4.yaml by KANJIDIC's JLPT "
-                 "level");
-    app.add_flag("--find-sentences", findSentences,
-                 "Search Tatoeba example sentences by criteria (#138); combine with the options below");
-    app.add_option("--containing", sentenceKanji, "Find sentences: every given character must appear");
-    app.add_option("--jlpt-floor", sentenceJlptFloor,
-                   "Find sentences: treat words of JLPT level >= N as known (5 = N5 only, 1 = everything listed)");
-    app.add_option("--known-ratio", sentenceKnownRatio,
-                   "Find sentences: minimum fraction of dictionary words that are known (0..1, needs --jlpt-floor)");
-    app.add_option("--max-results", sentenceLimit, "Find sentences: stop after this many matches (default 20)");
-    app.add_option("--lemma", lemmaInput, "Lemmatize a single Japanese word (UniDic surface → dictionary form)");
-    app.add_option("--morph", morphInput, "Morpheme-segment and lemmatize a Japanese phrase");
-    app.add_option("--explain", explainInput,
-                   "Show every rule chain the deinflector finds for a word: its rule ids, the classes it may "
-                   "validate as, and what the dictionary validates");
+    app.add_option("--corpus", corpusOverride, "Use this corpus file instead of the configured one");
+    app.add_option("--config", configOverride, "Use this settings file instead of the configured one");
+
+    // The flags the commands replaced (spec 038): hidden, still working, each
+    // saying what it is now, until its last caller has moved (research R7).
+    app.add_option("--script", luaScript)->group("");
+    app.add_option("--string", userInput)->group("");
+    app.add_flag("--katakana", toKatakana)->group("");
+    app.add_flag("--hiragana", toHiragana)->group("");
+    app.add_flag("--romaji", toRomaji)->group("");
+    app.add_flag("--kiriji", toKiriji)->group("");
+    app.add_flag("-u,--update", doUpdate)->group("");
+    app.add_flag("--update-models", doUpdateModels)->group("");
+    app.add_option("--models-manifest", modelsManifestUrl)->group("");
+    app.add_option("--dict", dictName)->group("");
+    app.add_flag("-f,--force", force)->group("");
+    app.add_flag("--derive-word-joins", deriveWordJoins)->group("");
+    app.add_flag("--derive-engine-tables", deriveEngineTables)->group("");
+    app.add_option("--unidic-dir", unidicDir)->group("");
+    app.add_flag("--list-dicts", listDictionaries)->group("");
+    app.add_option("--fetch-corpus", fetchCorpusTo)->group("");
+    app.add_option("--corpus-manifest", corpusManifestUrl)->group("");
+    app.add_option("--make-reader-corpus", readerCorpusOut)->group("");
+    app.add_option("--tokenize", tokenizeInput)->group("");
+    app.add_flag("--engine-tokens", tokenizeEngine)->group("");
+    app.add_flag("--bidirectional", tokenizeBidirectional)->group("");
+    app.add_flag("--frequency-weighted,--freq-weighted", tokenizeFreqWeighted)->group("");
+    app.add_flag("--morph-recheck", tokenizeMorphRecheck)->group("");
+    app.add_option("--similar-kanji-pack", similarKanjiOut)->group("");
+    app.add_flag("--by-level", similarByLevel)->group("");
+    app.add_flag("--find-sentences", findSentences)->group("");
+    app.add_option("--containing", sentenceKanji)->group("");
+    app.add_option("--jlpt-floor", sentenceJlptFloor)->group("");
+    app.add_option("--known-ratio", sentenceKnownRatio)->group("");
+    app.add_option("--max-results", sentenceLimit)->group("");
+    app.add_option("--lemma", lemmaInput)->group("");
+    app.add_option("--morph", morphInput)->group("");
+    app.add_option("--explain", explainInput)->group("");
+
+    // ──────── The verbs (spec 038, contracts/cli.md) ────────
+    std::map<std::string_view, std::vector<std::string>> verbTexts;
+    std::map<std::string_view, std::map<std::string_view, std::int64_t>> verbOptions;
+    for (const auto &verb : KaiwaCli::verbs())
+    {
+        auto *command = app.add_subcommand(std::string(verb.name), std::string(verb.summary));
+        command->fallthrough();
+        command->add_option("text", verbTexts[verb.name],
+                            std::string(verb.text) + "; without it, each line of the standard input is one");
+        for (const auto &option : verb.options)
+        {
+            command
+                ->add_option("--" + std::string(option.name), verbOptions[verb.name][option.name],
+                             std::string(option.help))
+                ->check(CLI::NonNegativeNumber);
+        }
+        command->footer("Example: " + std::string(verb.example));
+    }
+
+    // ──────── The management groups (contracts/cli.md) ────────
+    // Each sets what its old flag set, and the same code below runs it.
+    auto *dictCmd = app.add_subcommand("dict", "The dictionaries: import, list, derive, publish, fetch");
+    dictCmd->require_subcommand(1);
+    auto *dictUpdate =
+        dictCmd->add_subcommand("update", "Import the dictionaries from their sources: all, or one with --dict");
+    dictUpdate->add_option("--dict", dictName, "One dictionary, as 'kaiwa_cli dict list' names it");
+    dictUpdate->add_flag("-f,--force", force, "Import even a dictionary that is current");
+    auto *dictList = dictCmd->add_subcommand("list", "The dictionaries the settings configure");
+    auto *dictJoins = dictCmd->add_subcommand(
+        "derive-joins", "Write UniDic's joining costs and unknown words into the corpus, without importing UniDic");
+    dictJoins->add_option("--unidic-dir", unidicDir,
+                          "Read matrix.bin and unk.def from this unpacked UniDic folder, not the downloaded archive");
+    auto *dictTables = dictCmd->add_subcommand(
+        "derive-tables", "Derive the engine's tables into the corpus from its dictionaries (after an import by hand)");
+    auto *dictMake =
+        dictCmd->add_subcommand("make-corpus", "Write the published corpus - everything, verified - to a file");
+    dictMake->add_option("path", readerCorpusOut, "Where to write it")->required();
+    auto *dictFetch =
+        dictCmd->add_subcommand("fetch-corpus", "Download the published corpus, as the application does, to a file");
+    dictFetch->add_option("path", fetchCorpusTo, "Where to put it")->required();
+    dictFetch->add_option("--manifest", corpusManifestUrl, "Which corpus (default: KaiwaLens's)");
+
+    auto *modelsCmd = app.add_subcommand("models", "The text recognition models");
+    modelsCmd->require_subcommand(1);
+    auto *modelsUpdate = modelsCmd->add_subcommand("update", "Download the current models, verified, over these");
+    modelsUpdate->add_option("--manifest", modelsManifestUrl, "Which models (default: KaiwaLens's)");
+
+    auto *scriptCmd = app.add_subcommand("script", "Run a Lua script with the engine loaded: the test suites");
+    scriptCmd->add_option("file", luaScript, "The script")->required();
+
+    auto *toolsCmd = app.add_subcommand("tools", "Tools for the corpus and the engine");
+    toolsCmd->require_subcommand(1);
+    auto *toolsSimilar = toolsCmd->add_subcommand(
+        "similar-kanji", "Write a YAML pack of visually similar kanji, by KanjiVG's component overlap");
+    toolsSimilar->add_option("file", similarKanjiOut, "Where to write it; a folder with --by-level")->required();
+    toolsSimilar->add_flag("--by-level", similarByLevel, "n1.yaml ... n4.yaml in the folder, by KANJIDIC's JLPT level");
+    auto *toolsSentences = toolsCmd->add_subcommand("find-sentences", "Tatoeba sentences by what they hold (#138)");
+    toolsSentences->add_option("--containing", sentenceKanji, "Every one of these characters appears");
+    toolsSentences->add_option("--jlpt-floor", sentenceJlptFloor,
+                               "Words of JLPT level N and easier are known (5: N5 only; 1: every one listed)");
+    toolsSentences->add_option("--known-ratio", sentenceKnownRatio,
+                               "At least this share of the dictionary words is known (0 to 1; needs --jlpt-floor)");
+    toolsSentences->add_option("--max-results", sentenceLimit, "At most this many sentences (default 20)");
+    auto *toolsTokens = toolsCmd->add_subcommand(
+        "tokens", "The tokenizer engine's own tokens, for comparing its profiles ('split' is what a reader sees)");
+    toolsTokens->add_option("text", tokenizeInput, "The line")->required();
+    toolsTokens->add_flag("--bidirectional", tokenizeBidirectional, "Forward and backward, the cleaner kept");
+    toolsTokens->add_flag("--frequency-weighted,--freq-weighted", tokenizeFreqWeighted,
+                          "The more frequent word on a tie");
+    toolsTokens->add_flag("--morph-recheck", tokenizeMorphRecheck,
+                          "Split all-hiragana tokens before verb auxiliaries again, by UniDic");
+
+    auto *convertCmd = app.add_subcommand("convert", "Romaji to kana, and kana to romaji or kiriji");
+    convertCmd->add_option("text", userInput, "The text")->required();
+    auto *convertInto = convertCmd->add_option_group("into", "Into which");
+    convertInto->add_flag("--katakana", toKatakana, "Katakana, from romaji");
+    convertInto->add_flag("--hiragana", toHiragana, "Hiragana, from romaji");
+    convertInto->add_flag("--romaji", toRomaji, "Romaji (Hepburn)");
+    convertInto->add_flag("--kiriji", toKiriji, "Kiriji (Polivanov)");
+    convertInto->require_option(1);
 
     // ──────── Anki subcommand ────────
     auto *ankiCmd = app.add_subcommand("anki", "AnkiConnect integration commands");
     ankiCmd->require_subcommand(1);
 
-    std::string ankiDbPath =
-        (std::filesystem::path(Settings::getMainDatabasePath()).parent_path() / "ankiconnect.db3").string();
-    ankiCmd->add_option("--db", ankiDbPath, "AnkiConnect database path");
+    // Its default is beside the corpus, known once the library has started.
+    std::string ankiDbPath;
+    ankiCmd->add_option("--db", ankiDbPath, "AnkiConnect database path (default: ankiconnect.db3 beside the corpus)");
 
     // anki check
     auto *ankiCheck = ankiCmd->add_subcommand("check", "Check AnkiConnect connection");
@@ -230,7 +358,137 @@ static int runCli(int argc, char *argv[])
     auto *ankiCreateDeck = ankiCmd->add_subcommand("create-deck", "Create a new deck in Anki");
     ankiCreateDeck->add_option("name", ankiNewDeckName, "Deck name (use :: for nesting)")->required();
 
-    CLI11_PARSE(app, argc, argv);
+    try
+    {
+        app.parse(argc, argv);
+    }
+    catch (const CLI::ParseError &e)
+    {
+        // --help is no error; anything the tool does not have is a usage
+        // error, 2 (contracts/cli.md).
+        return app.exit(e) == 0 ? 0 : 2;
+    }
+    if (argc < 2)
+    {
+        // Nothing asked: what can be, before anything starts.
+        std::cout << app.help();
+        return 0;
+    }
+    const KaiwaCli::Verb *verb = nullptr;
+    CLI::App *verbCommand = nullptr;
+    for (const auto &candidate : KaiwaCli::verbs())
+    {
+        if (auto *command = app.get_subcommand(std::string(candidate.name)); command->parsed())
+        {
+            verb = &candidate;
+            verbCommand = command;
+        }
+    }
+
+    KaiwaCoreConfig coreConfig;
+    coreConfig.configPath = folders.configFile;
+    coreConfig.appDir = folders.appDir;
+    coreConfig.resourcesDir = folders.resourcesDir;
+    coreConfig.modelsDir = folders.modelsDir;
+    coreConfig.stateDir = folders.stateDir;
+    // Files still in the old install folder are used there (FR-008).
+    coreConfig.corpusPath = folders.corpusPath;
+    coreConfig.userDataDir = folders.userDataDir;
+    DefaultSettings defaults;
+    if (noSettings)
+    {
+        // Read from the embedded defaults into a file no one else reads.
+        std::random_device random;
+        defaults.path =
+            (std::filesystem::temp_directory_path() / std::format("kaiwa_cli-{:08x}{:08x}.yml", random(), random()))
+                .string();
+        coreConfig.configPath = defaults.path;
+    }
+    // Who logs where. The old flags, the suites, anki and the imports keep the
+    // console, where their progress has always been; every other command's
+    // output is its answer, and the library logs to a file of its own from
+    // its first line (contracts/cli.md).
+    const bool consoleLog = (app.get_subcommands().empty() && !showVersion) || scriptCmd->parsed() ||
+                            dictUpdate->parsed() || dictJoins->parsed() || ankiCmd->parsed();
+    const bool outputIsTheAnswer = !consoleLog;
+    if (outputIsTheAnswer)
+    {
+        coreConfig.logFileName = "log.cli.txt";
+    }
+    kaiwaCoreInit(coreConfig); // explicit — loading the DLL no longer configures anything (#366)
+    for (const auto &step : moved.steps)
+    {
+        std::cerr << step << "\n";
+    }
+    if (moved.announce)
+    {
+        std::cerr << "Your KaiwaLens files now live in " << folders.appDir << " and " << folders.configFile << "\n";
+    }
+    else if (!moved.finished)
+    {
+        std::cerr << moved.pending << " file(s) stay in the old install folder until the next start\n";
+    }
+    if (outputIsTheAnswer)
+    {
+        Log::get().set_level(verbose ? TraceSeverity::debug : TraceSeverity::info);
+    }
+    else
+    {
+        Log::get().configure(TraceType::console);
+        Log::get().set_level(TraceSeverity::debug);
+    }
+#if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
+    if (!SetConsoleCtrlHandler(ctrlCHandler, TRUE))
+    {
+        LOG_DEBUG("Error setting Ctrl-C handler.\n");
+    }
+#endif
+
+#ifdef KAIWA_DEBUG
+    LOG_DEBUG("The tool is running in debug mode.\n");
+#endif
+    if (ankiDbPath.empty())
+    {
+        ankiDbPath =
+            (std::filesystem::path(Settings::getMainDatabasePath()).parent_path() / "ankiconnect.db3").string();
+    }
+
+    // The groups set what their flags set; the code below runs them.
+    doUpdate = doUpdate || dictUpdate->parsed();
+    listDictionaries = listDictionaries || dictList->parsed();
+    deriveWordJoins = deriveWordJoins || dictJoins->parsed();
+    deriveEngineTables = deriveEngineTables || dictTables->parsed();
+    doUpdateModels = doUpdateModels || modelsUpdate->parsed();
+    findSentences = findSentences || toolsSentences->parsed();
+    tokenizeEngine = tokenizeEngine || toolsTokens->parsed();
+    // The flags, still answered, each saying what it is now (contracts/cli.md).
+    {
+        const bool tokenize = app.get_option("--tokenize")->count() > 0;
+        const std::pair<const char *, const char *> aliases[] = {
+            {"--update", "kaiwa_cli dict update"},
+            {"--list-dicts", "kaiwa_cli dict list"},
+            {"--derive-word-joins", "kaiwa_cli dict derive-joins"},
+            {"--derive-engine-tables", "kaiwa_cli dict derive-tables"},
+            {"--make-reader-corpus", "kaiwa_cli dict make-corpus <path>"},
+            {"--fetch-corpus", "kaiwa_cli dict fetch-corpus <path>"},
+            {"--update-models", "kaiwa_cli models update"},
+            {"--script", "kaiwa_cli script <file>"},
+            {"--similar-kanji-pack", "kaiwa_cli tools similar-kanji <file>"},
+            {"--find-sentences", "kaiwa_cli tools find-sentences"},
+            {"--tokenize", tokenizeEngine ? "kaiwa_cli tools tokens <text>" : "kaiwa_cli split <text>"},
+            {"--lemma", "kaiwa_cli lemma <word>"},
+            {"--morph", "kaiwa_cli analyze <line>"},
+            {"--explain", "kaiwa_cli explain <word>"},
+            {"--string", "kaiwa_cli convert --katakana|--hiragana|--romaji|--kiriji <text>"},
+        };
+        for (const auto &[flag, now] : aliases)
+        {
+            if (app.get_option(flag)->count() > 0 && (std::string_view(flag) != "--tokenize" || tokenize))
+            {
+                std::cerr << "kaiwa_cli: " << flag << " is now '" << now << "'\n";
+            }
+        }
+    }
 
     if (!configOverride.empty())
     {
@@ -254,12 +512,50 @@ static int runCli(int argc, char *argv[])
     // settings surgery.
     if (!corpusOverride.empty())
     {
-        if (!std::filesystem::exists(corpusOverride))
+        // A verb says what a missing corpus means for it (no_corpus, or
+        // none needed); the other commands stop here, as they always have.
+        if (verb == nullptr && !std::filesystem::exists(corpusOverride))
         {
             std::cerr << "Corpus '" << corpusOverride << "' not found." << std::endl;
             return 1;
         }
-        Settings::setDatabasePathOverrides(corpusOverride, "");
+        Settings::setDatabasePathOverrides(corpusOverride, folders.userDataDir);
+    }
+
+    if (showVersion)
+    {
+        const std::string corpus = Settings::getMainDatabasePath();
+        const std::string corpusVersion = DictManagement::installedCorpusVersion(corpus);
+        std::cout << "kaiwa_cli " << KAIWA_VERSION << "\ncorpus "
+                  << (corpusVersion.empty() ? "(version not recorded)" : corpusVersion) << " at " << corpus
+                  << std::endl;
+        return 0;
+    }
+
+    if (verb != nullptr)
+    {
+        std::optional<std::string> text;
+        if (const auto &words = verbTexts[verb->name]; !words.empty())
+        {
+            // Words given apart are one text, as a shell splits them.
+            text.emplace();
+            for (const auto &word : words)
+            {
+                *text += (text->empty() ? "" : " ") + word;
+            }
+        }
+        KaiwaCli::Json options = KaiwaCli::Json::object();
+        for (const auto &option : verb->options)
+        {
+            if (verbCommand->get_option("--" + std::string(option.name))->count() > 0)
+            {
+                options[std::string(option.name)] = verbOptions[verb->name][option.name];
+            }
+        }
+        const int code = runVerb(*verb, text, options, jsonOut, folders.userDataDir);
+        // While logging still works (kaiwa_runtime.cc, afterMain).
+        kaiwaCoreShutdown();
+        return code;
     }
 
     // ──────── Anki subcommand handlers ────────
@@ -1069,25 +1365,22 @@ static int runCli(int argc, char *argv[])
             LOG_DEBUG("Only one conversion type can be specified.\n");
             return 1;
         }
+        // The result on the output: it was only ever in a debug log line.
         else if (toKatakana)
         {
-            LOG_DEBUG("Converting to katakana.\n");
-            LOG_DEBUG("Katakana: {}", KanaProc::fromRomaji(userInput, KanaProc::KanaType::Katakana));
+            std::cout << KanaProc::fromRomaji(userInput, KanaProc::KanaType::Katakana) << std::endl;
         }
         else if (toHiragana)
         {
-            LOG_DEBUG("Converting to hiragana.\n");
-            LOG_DEBUG("Hiragana: {}", KanaProc::fromRomaji(userInput, KanaProc::KanaType::Hiragana));
+            std::cout << KanaProc::fromRomaji(userInput, KanaProc::KanaType::Hiragana) << std::endl;
         }
         else if (toRomaji)
         {
-            LOG_DEBUG("Converting to romaji.\n");
-            LOG_DEBUG("Romaji: {}", KanaProc::toRomaji(userInput, KanaProc::RomanizationType::Hepburn));
+            std::cout << KanaProc::toRomaji(userInput, KanaProc::RomanizationType::Hepburn) << std::endl;
         }
         else if (toKiriji)
         {
-            LOG_DEBUG("Converting to kiriji.\n");
-            LOG_DEBUG("Kiriji: {}", KanaProc::toKiriji(userInput));
+            std::cout << KanaProc::toKiriji(userInput) << std::endl;
         }
         else
         {
@@ -1097,7 +1390,8 @@ static int runCli(int argc, char *argv[])
     }
     else
     {
-        LOG_DEBUG("No command was specified.\n");
+        // Nothing asked: what can be.
+        std::cout << app.help();
     }
 
     // While logging still works (kaiwa_runtime.cc, afterMain).

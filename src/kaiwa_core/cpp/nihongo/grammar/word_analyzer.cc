@@ -183,10 +183,10 @@ WordAnalyzer::Impl::Impl()
     LOG_INFO("WordAnalyzer::Impl initialized");
     const auto dbPath = Settings::getMainDatabasePath();
     Log::get().log(TraceSeverity::debug, "WordAnalyzer::Impl using database '{}'", dbPath);
-    if (dictSearch_)
-    {
-        dictSearch_->preload();
-    }
+    // No preload() here: it reads every table of the corpus, 3.3 s, and ran
+    // for every analyzer built - the card's on the interface thread among
+    // them. The application warms the corpus once, on its warm-up thread
+    // (spec 038).
 }
 
 WordAnalyzer::Impl::~Impl()

@@ -32,6 +32,13 @@ void shutdownAfterMain()
     afterMain.store(true);
     kaiwaCoreShutdown();
 }
+
+/// KaiwaCoreConfig::logFileName, for kaiwaCoreInit() below.
+std::string &logFileOverride()
+{
+    static std::string name;
+    return name;
+}
 } // namespace
 
 bool kaiwaWriteProfile()
@@ -114,6 +121,7 @@ void kaiwaCoreInit(const KaiwaCoreConfig &config)
     {
         Settings::setDatabasePathOverrides(config.corpusPath, config.userDataDir);
     }
+    logFileOverride() = config.logFileName;
     kaiwaCoreInit();
 }
 
@@ -137,16 +145,23 @@ void kaiwaCoreInit()
         .max_file_size = std::size_t{5} * 1024 * 1024, .max_backup_count = 5, .compress = true};
     try
     {
-        switch (Settings::SettingsManager::get().getLoggingTypeSettings())
+        if (!logFileOverride().empty())
         {
-        case 0:
-            Log::get().configure(TraceType::console);
-            break;
-        case 1:
-            Log::get().configure(TraceType::file, Settings::getStatePath("log.txt"), logRotation);
-            break;
-        default:
-            break;
+            Log::get().configure(TraceType::file, Settings::getStatePath(logFileOverride()), logRotation);
+        }
+        else
+        {
+            switch (Settings::SettingsManager::get().getLoggingTypeSettings())
+            {
+            case 0:
+                Log::get().configure(TraceType::console);
+                break;
+            case 1:
+                Log::get().configure(TraceType::file, Settings::getStatePath("log.txt"), logRotation);
+                break;
+            default:
+                break;
+            }
         }
         switch (Settings::SettingsManager::get().getLoggingLevelSettings())
         {

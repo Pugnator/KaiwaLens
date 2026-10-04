@@ -1,0 +1,4 @@
+[
+{"v":1,"ok":false,"error":{"code":"no_corpus","message":"No dictionaries at C:\\Users\\Pugnator\\AppData\\Local\\Temp\\kaiwa_cli_verbs_nowhere.db3: kaiwa_cli dict fetch-corpus \"C:\\Users\\Pugnator\\AppData\\Local\\Temp\\kaiwa_cli_verbs_nowhere.db3\" takes the published ones"}},
+{"v":1,"ok":false,"error":{"code":"bad_text","message":"The text is not UTF-8"}}
+]

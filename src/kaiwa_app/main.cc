@@ -21,6 +21,7 @@
 #include "nihongo/grammar/constructions.hh"
 #include "nihongo/grammar/stemmer_base.hh"
 #include "nihongo/grammar/word_analyzer.hh"
+#include "dict_search.hh"
 #include "speech.hh"
 #include "kaiwa_app.hh"
 #include "kaiwa_theme.hh"
@@ -606,6 +607,9 @@ static int runKaiwaLens(int argc, char **argv)
             try
             {
                 const auto started = std::chrono::steady_clock::now();
+                // The corpus read once into the cache, here, off the screen's
+                // way; every WordAnalyzer did it before (spec 038).
+                Search::DictSearch::sharedInstance()->preload();
                 Grammar::ConstructionFinder().find("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x81\xa6"); // 食べて
                 Grammar::WordAnalyzer().analyze("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");    // 食べる
                 Notes::LookupLog().stats("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");

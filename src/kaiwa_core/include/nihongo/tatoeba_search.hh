@@ -35,6 +35,8 @@ class TatoebaSearch
     std::vector<uint32_t> translated_examples_exactly(const std::string &sentence) const;
     std::string tatoeba_example(uint32_t id) const;
     std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
+    /// tatoeba_translation_eng with each sentence's Tatoeba id.
+    std::vector<std::pair<uint32_t, std::string>> tatoeba_translations_eng(uint32_t id) const;
     std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;
     uint32_t audio_for_example(uint32_t id) const;
     std::string url_for_audio_example(uint32_t id) const;

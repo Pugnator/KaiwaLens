@@ -24,7 +24,8 @@ void binaryStandardStreams()
 #endif
 }
 
-LineReader::LineReader(std::istream &in, std::size_t maxBytes) : in_(in), maxBytes_(maxBytes)
+LineReader::LineReader(std::istream &in, std::size_t maxBytes, bool lastLineWithoutNewline)
+    : in_(in), maxBytes_(maxBytes), lastLineWithoutNewline_(lastLineWithoutNewline)
 {
 }
 
@@ -37,6 +38,10 @@ LineReader::Status LineReader::next(std::string &line)
         const int c = in_.get();
         if (c == std::char_traits<char>::eof())
         {
+            if (lastLineWithoutNewline_ && (!line.empty() || tooLong))
+            {
+                break; // the end of a file: its last line, answered
+            }
             // A last line without its newline was never finished: no line.
             line.clear();
             return Status::End;

@@ -291,6 +291,10 @@ std::vector<AntonymRef> JmdictSearch::antonyms_by_id(uint32_t id) const
 
 namespace
 {
+/// The score of the first tier: priorityCellScore gives at least this to a
+/// form with a tier-1 tag, and less to any other.
+constexpr uint32_t kTierOne = 100;
+
 /// Score one ke_pri/re_pri cell (newline-separated tags, e.g.
 /// "ichi1\nnews1\nnf04"). Tier-1 tags (ichi1/news1/spec1/gai1) mark the
 /// core common vocabulary; tier-2 the next band; nfXX is the wordfreq
@@ -311,7 +315,7 @@ uint32_t priorityCellScore(const std::string &cell)
         const std::string tag = cell.substr(pos, end - pos);
         if (tag == "ichi1" || tag == "news1" || tag == "spec1" || tag == "gai1")
         {
-            tier = (std::max)(tier, 100u);
+            tier = (std::max)(tier, kTierOne);
         }
         else if (tag == "ichi2" || tag == "news2" || tag == "spec2" || tag == "gai2")
         {
@@ -374,6 +378,13 @@ uint32_t JmdictSearch::priority_score_by_id(uint32_t id, const std::string &writ
     // 時 hovered as とき scores its re_pri again, so an entry common AS
     // WRITTEN outranks one merely common in some other spelling.
     return entryBest + formBest;
+}
+
+bool JmdictSearch::common_by_id(uint32_t id)
+{
+    RECORD_CALL();
+    // Without a written form the score is the entry's best form's alone.
+    return priority_score_by_id(id, std::string()) >= kTierOne;
 }
 
 bool JmdictSearch::corpusHasSenseNumbers()
@@ -782,6 +793,62 @@ std::vector<std::pair<std::string, std::string>> JmdictSearch::conjugated_forms_
         return {};
     }
     return result;
+}
+
+std::vector<JmdictSense> JmdictSearch::senses_by_id(uint32_t id)
+{
+    RECORD_CALL();
+    std::vector<JmdictSense> senses;
+    try
+    {
+        const bool numbered = corpusHasSenseNumbers();
+        // In row order, which is JMdict's: a sense opens where its first
+        // gloss is. Without sense numbers, one sense holds them all, as
+        // gloss_by_id gives them.
+        SQLite::Statement glosses(*base_->getDatabase(),
+                                  numbered
+                                      ? "SELECT COALESCE(sense_no, 0), gloss FROM GLOSS "
+                                        "WHERE entry_id=? AND g_lang='eng' ORDER BY ID;"
+                                      : "SELECT 0, gloss FROM GLOSS WHERE entry_id=? AND g_lang='eng' ORDER BY ID;");
+        glosses.bind(1, id);
+        std::map<int, std::size_t> at;
+        std::set<std::pair<int, std::string>> seen;
+        while (glosses.executeStep())
+        {
+            const int number = glosses.getColumn(0).getInt();
+            std::string gloss = glosses.getColumn(1).getString();
+            if (!seen.emplace(number, gloss).second)
+            {
+                continue;
+            }
+            const auto [slot, added] = at.try_emplace(number, senses.size());
+            if (added)
+            {
+                senses.emplace_back();
+            }
+            senses[slot->second].glosses.push_back(std::move(gloss));
+        }
+        SQLite::Statement notes(*base_->getDatabase(),
+                                numbered ? "SELECT COALESCE(sense_no, 0), s_inf FROM SenseElement "
+                                           "WHERE entry_id=? AND s_inf IS NOT NULL AND s_inf<>'' ORDER BY ID;"
+                                         : "SELECT 0, s_inf FROM SenseElement "
+                                           "WHERE entry_id=? AND s_inf IS NOT NULL AND s_inf<>'' ORDER BY ID;");
+        notes.bind(1, id);
+        while (notes.executeStep())
+        {
+            // A note on a sense with no English gloss has no sense to go to.
+            if (const auto slot = at.find(notes.getColumn(0).getInt()); slot != at.end())
+            {
+                senses[slot->second].info.push_back(notes.getColumn(1).getString());
+            }
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    return senses;
 }
 
 std::vector<std::string> JmdictSearch::sense_info_by_id(uint32_t id) const

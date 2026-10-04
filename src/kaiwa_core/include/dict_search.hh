@@ -11,6 +11,7 @@
 #include "search_request.hh"
 #include "kaiwa_api.hh"
 #include "nihongo/antonym_ref.hh"
+#include "nihongo/jmdict_sense.hh"
 
 namespace Nihongo
 {
@@ -140,6 +141,13 @@ class KAIWA_API DictSearch
         uint32_t priority_score_by_id(uint32_t id, const std::string &writtenForm);
         std::vector<std::string> relevantInfo_by_id(uint32_t id) const;
         std::vector<std::string> sense_info_by_id(uint32_t id) const;
+        /// Every sense of the entry with its English glosses and notes, in
+        /// JMdict's order, whatever the settings hide; one sense holding every
+        /// gloss on a corpus without sense numbers (spec 038, kaiwa_cli lookup).
+        std::vector<Search::JmdictSense> senses_by_id(uint32_t id);
+        /// One of the entry's forms carries a first-tier priority tag
+        /// (ichi1, news1, spec1, gai1): JMdict's core common vocabulary.
+        bool common_by_id(uint32_t id);
         std::vector<std::string> kanji_by_id(uint32_t id);
         std::vector<std::string> pos_by_id(uint32_t id);
         /// The entry's stored conjugation table, (method, form) in table
@@ -293,6 +301,9 @@ class KAIWA_API DictSearch
         /// full-table scan, about 25 ms: call it off the UI thread.
         std::vector<uint32_t> translated_examples_exactly(const std::string &sentence) const;
         std::vector<std::string> tatoeba_translation_eng(uint32_t id) const;
+        /// The English translations of sentence @p id, each with its Tatoeba
+        /// id (spec 038, kaiwa_cli examples).
+        std::vector<std::pair<uint32_t, std::string>> tatoeba_translations_eng(uint32_t id) const;
         std::vector<std::string> tatoeba_translation_rus(uint32_t id) const;
         uint32_t audio_for_example(uint32_t id) const;
         std::string url_for_audio_example(uint32_t id) const;

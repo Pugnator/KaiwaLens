@@ -6,7 +6,9 @@ flags, and gives measured figures. Both go stale silently - a rename, a moved
 score - so this tool checks them:
 
   --names     every backticked name exists in the repository; the overview
-              is within its budget; there is one diagram. Every push.
+              is within its budget; there is one diagram. Every push. The
+              names of docs/ENGINE-CLI.md too (spec 038), which has no
+              overview or diagram to keep.
   --figures   every marked figure matches its record. The release checks,
               after the suites have run.
   --self-test the tool's own cases, on fixture documents.
@@ -17,9 +19,15 @@ Names are what the document puts in backticks, checked by shape:
   a qualified name (A.b, A::b, A::B::c)       its first and last parts are
                                               both words of one file
   a bare identifier (word_at, UniDicUnknown)  a word somewhere in the code
-  a flag (--tokenize)                         in src/kaiwa_cli/kaiwacli.cc
+  a flag (--tokenize)                         in src/kaiwa_cli's sources, or
+                                              its name quoted there (a verb's
+                                              option: "readings"); --help is
+                                              CLI11's own
   a CMake option (-DNAME=...)                 NAME in a CMakeLists.txt
-  a command (has spaces)                      its paths and flags as above
+  a command (has spaces)                      its paths as above, its flags
+                                              in the program it runs: the
+                                              Python tool it names, or
+                                              kaiwa_cli
 Non-ASCII tokens (Japanese text) and anything else are not names. A line
 carrying <!-- names: skip --> is not checked; the skips are counted.
 "Code" is the repository without specs/ and docs/, so a name cannot be
@@ -49,10 +57,11 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "docs", "ENGINE.md")
+CLI_DOC = os.path.join(ROOT, "docs", "ENGINE-CLI.md")
 RESULTS = os.path.join(ROOT, "tests", "data", "grammar", "third_party", "results")
 README = os.path.join(ROOT, "tests", "data", "grammar", "README.md")
 CORPUS = os.path.join(ROOT, "tests", "data", "grammar", "lavrentiev.lua")
-CLI = os.path.join(ROOT, "src", "kaiwa_cli", "kaiwacli.cc")
+CLI = os.path.join(ROOT, "src", "kaiwa_cli")
 OVERVIEW_WORDS = 650
 EXTENSIONS = (".lua", ".cc", ".hh", ".h", ".py", ".md", ".cmd", ".yml", ".yaml", ".txt", ".json", ".sh", ".lang",
               ".cmake", ".iss", ".in", ".def")
@@ -112,10 +121,13 @@ def check_name(repo, token, cli_text):
     if not token or not token.isascii():
         return None
     if " " in token:
+        # A tool's flags are the tool's: `tools/check_engine_cli.py --schema`.
+        tool = next((w for w in token.split() if w.endswith(".py") and repo.has_path(w)), None)
+        flags_text = open(os.path.join(ROOT, tool), encoding="utf-8").read() if tool else cli_text
         whys = []
         for word in token.split():
             if word.startswith("--"):
-                why = check_name(repo, word, cli_text)
+                why = check_name(repo, word, flags_text)
             elif looks_like_path(word) and not word.startswith(("-", "<", "[")):
                 why = check_name(repo, word, cli_text)
             else:
@@ -125,7 +137,9 @@ def check_name(repo, token, cli_text):
         return "; ".join(whys) or None
     if token.startswith("--"):
         flag = re.match(r"--[\w-]+", token).group(0)
-        return None if flag in cli_text else f"no such flag in {rel(CLI)}"
+        if flag == "--help" or flag in cli_text or f'"{flag[2:]}"' in cli_text:
+            return None
+        return "no such flag"
     if token.startswith("-D"):
         name = re.match(r"-D(\w+)", token)
         if not name:
@@ -164,12 +178,20 @@ def prose(lines):
     return out
 
 
-def check_names(doc_path, repo, out=print):
+def cli_sources():
+    """The command line's sources as one text: where its flags are."""
+    return "\n".join(open(os.path.join(CLI, name), encoding="utf-8").read()
+                     for name in sorted(os.listdir(CLI)) if name.endswith((".cc", ".hh")))
+
+
+def check_names(doc_path, repo, out=print, structure=True):
+    """The names of @p doc_path; with @p structure, the overview's budget and
+    the one diagram too (docs/ENGINE.md's)."""
     if not os.path.exists(doc_path):
         out(f"{doc_path}: missing")
         return 2
     lines = open(doc_path, encoding="utf-8").read().splitlines()
-    cli_text = open(CLI, encoding="utf-8").read()
+    cli_text = cli_sources()
     shown = rel(doc_path)
     misses = skips = names = 0
     fenced = False
@@ -188,6 +210,9 @@ def check_names(doc_path, repo, out=print):
             if why:
                 misses += 1
                 out(f"{shown}:{number}: {token}: {why}")
+    if not structure:
+        out(f"{shown}: names: {names} checked, {misses} wrong, {skips} line(s) skipped")
+        return 1 if misses else 0
     overview = next(((i, e) for h, i, e in sections(lines) if h.lower().startswith("overview")), None)
     if overview is None:
         out(f"{shown}: no Overview section")
@@ -302,6 +327,21 @@ def self_test():
             code, lines = run_names(doc(overview + f"## Words\n\n`{token}`\n"))
             expect(label, code, 1, lines, needle)
 
+        # A verb's option is a flag by its quoted name; --help is CLI11's.
+        code, lines = run_names(doc(overview + "## Words\n\n`kaiwa_cli analyze --readings 8000`, "
+                                    "`kaiwa_cli lemma --help`.\n"))
+        expect("a verb's option and --help", code, 0, lines)
+        # The command line's page: names only, no overview or diagram owed.
+        lines = []
+        code = check_names(doc("## Verbs\n\n`--json`, `Segmenter::words`.\n", "cli.md"), repo, lines.append,
+                           structure=False)
+        expect("a page of names only", code, 0, lines)
+        # A tool's flag is checked in the tool.
+        code, lines = run_names(doc(overview + "## Words\n\n`tools/check_lang.py --self-test`.\n"))
+        expect("a tool's own flag", code, 0, lines)
+        code, lines = run_names(doc(overview + "## Words\n\n`tools/check_lang.py --no-such-flag-here`.\n"))
+        expect("a flag the tool does not have", code, 1, lines, "no such flag")
+
         code, lines = run_names(doc(overview + "## Words\n\n`src/no/such_file.cc` <!-- names: skip -->\n"))
         expect("a skipped line", code, 0, lines, "1 line(s) skipped")
         code, lines = run_names(doc("## Overview\n\n" + "word " * 700 + "\n\n```mermaid\nflowchart LR\n```\n"))
@@ -359,7 +399,10 @@ def main():
     if args.self_test:
         code = max(code, self_test())
     if args.names:
-        code = max(code, check_names(args.doc, Repo(ROOT)))
+        repo = Repo(ROOT)
+        code = max(code, check_names(args.doc, repo))
+        if args.doc == DOC:
+            code = max(code, check_names(CLI_DOC, repo, structure=False))
     if args.figures:
         code = max(code, check_figures(args.doc, args.results, README, CORPUS))
     return code

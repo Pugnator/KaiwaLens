@@ -651,6 +651,32 @@ std::vector<std::string> TatoebaSearch::tatoeba_translation_eng(uint32_t id) con
     return std::vector<std::string>();
 }
 
+std::vector<std::pair<uint32_t, std::string>> TatoebaSearch::tatoeba_translations_eng(uint32_t id) const
+{
+    RECORD_CALL();
+    std::vector<std::pair<uint32_t, std::string>> result;
+    try
+    {
+        static constexpr const char SQL[] =
+            "SELECT TatoebaENGExamples.ID, TatoebaENGExamples.example "
+            "FROM TatoebaENGExamples "
+            "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
+            "WHERE TatoebaJPNENGLinks.JPNID = ?;";
+        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        stmt.bind(1, id);
+        while (stmt.executeStep())
+        {
+            result.emplace_back(static_cast<uint32_t>(stmt.getColumn(0).getInt64()), stmt.getColumn(1).getString());
+        }
+    }
+    catch (const SQLite::Exception &e)
+    {
+        LOG_EXCEPTION("Exception", e);
+        return {};
+    }
+    return result;
+}
+
 std::vector<std::string> TatoebaSearch::tatoeba_translation_rus(uint32_t id) const
 {
     RECORD_CALL();
