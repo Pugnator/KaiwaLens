@@ -381,7 +381,7 @@ static int runKaiwaLens(int argc, char **argv)
     KaiwaUI::Text::init();
     if (restarted)
     {
-        LOG_INFO("Restart: this copy was started by \"Restart now\"; the previous one {} after {} ms\n",
+        LOG_INFO("Restart: this copy was started to install downloaded dictionaries; the previous one {} after {} ms\n",
                  alreadyRunning ? "had not exited" : "was gone", restartWaitMs);
     }
 
@@ -404,6 +404,11 @@ static int runKaiwaLens(int argc, char **argv)
         if (installed.attempted && !installed.ok)
         {
             LOG_INFO("Staged corpus not installed this start: {}\n", installed.error);
+        }
+        else if (installed.attempted)
+        {
+            // KaiwaLens restarted for them: said once it is up.
+            noteDictionariesInstalled();
         }
     }
 
@@ -737,19 +742,17 @@ static int runKaiwaLens(int argc, char **argv)
         }
         else if (takeCorpusOfferNote())
         {
-            if (!getCorpusOfferView().required.empty())
-            {
-                // This version cannot use the installed corpus (spec 038): a
-                // window of its own with the download, not a balloon that
-                // fades and a line in Settings nobody opens.
-                showDictionariesPrompt();
-            }
-            else
-            {
-                showTrayBalloon(KaiwaUI::Text::tr("tray.dictionaries_newer.title"),
-                                KaiwaUI::Text::tr("tray.dictionaries_newer.body"));
-            }
+            // Dictionaries this version cannot use (spec 038), or newer ones
+            // published: a window of its own with the download, not a balloon
+            // that fades and a line in Settings nobody opens (owner,
+            // 2026-10-04).
+            showDictionariesPrompt();
         }
+
+        // A downloaded corpus goes in at once (owner, 2026-10-04): KaiwaLens
+        // restarts to install it, as soon as the learner is not in the
+        // middle of something.
+        installDownloadedDictionaries();
 
         // A language switch in Settings: ImGui's windows follow on their
         // next frame, and what Windows draws for us is worded again here.

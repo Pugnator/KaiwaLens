@@ -133,3 +133,7 @@ update.prompt.close = Закрыть
 update.dictionaries.title = Словари KaiwaLens
 # en: This version of KaiwaLens needs new dictionaries.
 update.dictionaries.required = Этой версии KaiwaLens нужны новые словари.
+# en: Newer dictionaries are available.
+update.dictionaries.newer = Вышли новые словари.
+# en: Dictionaries installed.
+update.dictionaries.installed = Словари установлены.

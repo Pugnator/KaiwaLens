@@ -104,10 +104,14 @@ void shutdownAppUpdater();
 /// screen, so the render loop's Idle handling leaves the overlay visible.
 bool appUpdateUiActive();
 /// The dictionaries prompt (spec 038): the installed corpus is one this
-/// version cannot use, said in a window of its own with the download that
-/// mends it. Sets a flag only, so any thread may call it; the render loop
-/// draws it, after the update prompt when both are due.
+/// version cannot use, or newer dictionaries are published, said in a
+/// window of its own with the download. Sets a flag only, so any thread may
+/// call it; the render loop draws it in Idle or Settings, after the update
+/// prompt when both are due.
 void showDictionariesPrompt();
+/// A staged corpus went in at this start: a brief notice says so. Sets a
+/// flag only.
+void noteDictionariesInstalled();
 
 #ifdef KAIWA_UI_TESTS
 /// Put the update UI into one of its three states without a network call.
@@ -165,10 +169,14 @@ struct PublishedCorpusView
     std::string stage;
     std::string error;
     /// Downloaded and verified, waiting beside the corpus: it is put in
-    /// place at the next start (DictManagement::CorpusInstall). True
-    /// whenever `success` is, today - kept separate so the screens say
-    /// "restart" because the fetch said so, not because they assume it.
+    /// place at the next start (DictManagement::CorpusInstall), which comes
+    /// at once - KaiwaLens restarts for it (installDownloadedDictionaries).
+    /// True whenever `success` is, today - kept separate so the screens say
+    /// "installing" because the fetch said so, not because they assume it.
     bool restartNeeded = false;
+    /// The restart that installs it could not start a new KaiwaLens: the
+    /// screens say so, and the learner exits and opens it again.
+    bool restartFailed = false;
 };
 
 PublishedCorpusView getPublishedCorpusView();
@@ -193,8 +201,8 @@ struct CorpusOfferView
 void startCorpusOfferCheck();
 CorpusOfferView getCorpusOfferView();
 /// True once per run when the check found a newer corpus, or one the
-/// installed corpus must be replaced by: the tray says so, from the thread
-/// that owns it, and Settings offers the download.
+/// installed corpus must be replaced by: the dictionaries prompt says so,
+/// and Settings offers the download too.
 bool takeCorpusOfferNote();
 #ifdef KAIWA_UI_TESTS
 /// The check's answer, set by the interface tests instead of asked of
@@ -212,6 +220,16 @@ void hideDictionariesPromptForTests();
 /// a staged corpus in place before it opens anything. False when the new
 /// process could not be started; this one then keeps running.
 bool restartKaiwaLens();
+
+/// Whether a downloaded corpus is to go in now (owner, 2026-10-04: "no need
+/// in a separate action 'install dictionaries' - install at once"):
+/// downloaded, staged, not refused a restart, and the learner in Idle, in
+/// Settings or on the first-run screen - not in the middle of a capture, a
+/// card or the reading strip, which it waits out.
+bool dictionariesInstallDue(const PublishedCorpusView &view, KaiwaMode mode);
+/// The render loop's, every frame: restarts KaiwaLens to install a
+/// downloaded corpus when dictionariesInstallDue says so.
+void installDownloadedDictionaries();
 
 /// Whether the source-build mechanism is offered at all (corpus.build_from_source).
 /// Off by default: it is the slow path to the same database, and a first run

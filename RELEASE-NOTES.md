@@ -19,11 +19,13 @@ on screen.
 
 ---
 
-## 0.80.5 — Told when the dictionaries need updating
+## 0.80.5 — New dictionaries, offered where you see them
 
-- If your dictionaries are too old for this version, KaiwaLens now says
-  so in a window when it starts, with a button that downloads them.
-  Before, only Settings said so.
+- When newer dictionaries are out, or yours are too old for this
+  version, KaiwaLens says so in a window when it starts, with a button
+  that downloads them. Before, only Settings said so.
+- Downloaded dictionaries install at once: KaiwaLens restarts by itself
+  to put them in, and says when they are in.
 
 ## 0.80.4 — A quicker start, and KaiwaLens for other programs
 

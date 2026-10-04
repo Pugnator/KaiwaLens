@@ -38,16 +38,6 @@ setup.working = идёт работа
 setup.cancel = Отмена
 # en: Cancelling…
 setup.cancelling = Отмена…
-# en: Ready to install.
-setup.downloaded = Готово к установке.
-# en: Installing restarts KaiwaLens. It opens again in a few seconds.
-setup.restart_explained = Для установки KaiwaLens перезапустится и через несколько секунд откроется снова.
-# en: Install now
-setup.restart_now = Установить сейчас
-# en: Install later
-setup.later = Установить позже
-# en: The dictionaries install the next time KaiwaLens starts.
-setup.later_explained = Словари установятся при следующем запуске KaiwaLens.
 # en: The dictionaries are ready.
 setup.ready = Словари готовы.
 # en: The dictionaries are ready, with some skipped.

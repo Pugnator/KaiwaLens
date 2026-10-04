@@ -24,10 +24,6 @@ settings.details = Подробности
 settings.another_job = Уже идёт другая загрузка
 # en: Stop
 settings.stop = Остановить
-# en: Install now
-settings.install_now = Установить сейчас
-# en: Restarts KaiwaLens
-settings.install_now.hint = KaiwaLens перезапустится
 # en: Build dictionaries
 settings.build_dictionaries = Собрать словари
 # en: Translator
@@ -116,8 +112,6 @@ settings.dictionaries.up_to_date = Последняя версия: {installed}
 settings.dictionaries.required = Словари устарели для этой версии
 # en: About {size} MB to download
 settings.dictionaries.download_size = Около {size} МБ для загрузки
-# en: Downloaded. Installs when KaiwaLens next starts
-settings.dictionaries.downloaded = Скачаны. Установятся при следующем запуске KaiwaLens
 # en: Dictionaries not downloaded
 settings.dictionaries.failed = Словари не скачаны
 # en: Include

@@ -344,6 +344,27 @@ void hidePrompt()
     kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
 }
 
+/// The dictionaries prompt over Settings at one step of its download (spec
+/// 038), as showPromptOverSettings does for the update prompt.
+void showDictionariesOverSettings(const PublishedCorpusView &fetch)
+{
+    CorpusOfferView required;
+    required.required = "the corpus has no engine tables";
+    required.downloadBytes = 318999415;
+    setCorpusOfferForTests(required);
+    setPublishedCorpusForTests(fetch);
+    kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+    showDictionariesPrompt();
+}
+
+void hideDictionaries()
+{
+    hideDictionariesPromptForTests();
+    setPublishedCorpusForTests(PublishedCorpusView{});
+    setCorpusOfferForTests(CorpusOfferView{});
+    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+}
+
 /// What rests between tests: nothing of the product. The game's window was
 /// drawn here until spec 029, and every frame it also put the host back the
 /// way screens leave it - Settings and the Anki browser end at opacity 0, the
@@ -1170,6 +1191,35 @@ void registerTests(ImGuiTestEngine *engine)
              4},
             {"update_failed", [] { showPromptOverSettings(AppUpdateTestState::CheckFailed, ""); }, [] { hidePrompt(); },
              4},
+            {"dictionaries_required", [] { showDictionariesOverSettings(PublishedCorpusView{}); },
+             [] { hideDictionaries(); }, 4},
+            {"dictionaries_downloading",
+             []
+             {
+                 PublishedCorpusView downloading;
+                 downloading.running = true;
+                 downloading.percent = 40;
+                 downloading.stage = "downloading";
+                 showDictionariesOverSettings(downloading);
+             },
+             [] { hideDictionaries(); }, 4},
+            {"dictionaries_failed",
+             []
+             {
+                 PublishedCorpusView failed;
+                 failed.hasResult = true;
+                 failed.stage = "failed";
+                 failed.error = "a failure the test made";
+                 showDictionariesOverSettings(failed);
+             },
+             [] { hideDictionaries(); }, 4},
+            {"dictionaries_installed",
+             [setMode]
+             {
+                 setMode(KaiwaMode::Settings);
+                 noteDictionariesInstalled();
+             },
+             [] { hideDictionaries(); }, 4},
         };
 
         int unbracketed = 0;
@@ -1937,11 +1987,13 @@ void registerTests(ImGuiTestEngine *engine)
     };
 
     // Spec 038, owner 2026-10-04 ("who will visit it? it should be a
-    // popup"): dictionaries this version cannot use are said in a window of
-    // their own, not only in Settings. With the download and Not now; then
-    // each step of the download, which the prompt follows: its progress
-    // with Cancel, the restart that installs it, Try again after a failure.
-    // Nothing is pressed that would download or restart.
+    // popup"): dictionaries this version cannot use, or newer ones, are
+    // said in a window of their own, not only in Settings. With the
+    // download and Not now; then each step of the download, which the
+    // prompt follows: its progress with Cancel, installing at once ("no
+    // need in a separate action"), Try again after a failure. Nothing is
+    // pressed that would download, and the test host never restarts: only
+    // the application's loop calls installDownloadedDictionaries.
     test = IM_REGISTER_TEST(engine, "kaiwa_update", "the_dictionaries_prompt_follows_the_download");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
@@ -1959,8 +2011,16 @@ void registerTests(ImGuiTestEngine *engine)
         {
             const std::string language(KaiwaUI::Text::currentCode());
             ctx->SetRef("###KaiwaLensDictionaries");
-            IM_CHECK_NO_RET(ctx->ItemInfo("###settings.download_dictionaries", ImGuiTestOpFlags_NoError).ID != 0);
-            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.later", ImGuiTestOpFlags_NoError).ID != 0);
+            // Each button there, and whole inside the window: a short
+            // headline once left Not now half outside it.
+            const auto fits = [ctx](const char *id)
+            {
+                const ImGuiTestItemInfo item = ctx->ItemInfo(id, ImGuiTestOpFlags_NoError);
+                const ImGuiWindow *window = ImGui::FindWindowByName("###KaiwaLensDictionaries");
+                return item.ID != 0 && window != nullptr && rectFitsInside(id, item.RectFull, windowRect(window));
+            };
+            IM_CHECK_NO_RET(fits("###update.prompt.download"));
+            IM_CHECK_NO_RET(fits("###update.prompt.later"));
             (void)captureHostWindow(ctx, language, "dictionaries_required");
 
             PublishedCorpusView downloading;
@@ -1969,10 +2029,11 @@ void registerTests(ImGuiTestEngine *engine)
             downloading.stage = "downloading";
             setPublishedCorpusForTests(downloading);
             ctx->Yield(3);
-            IM_CHECK_NO_RET(ctx->ItemInfo("###setup.cancel", ImGuiTestOpFlags_NoError).ID != 0);
-            IM_CHECK_NO_RET(ctx->ItemInfo("###settings.download_dictionaries", ImGuiTestOpFlags_NoError).ID == 0);
+            IM_CHECK_NO_RET(fits("###setup.cancel"));
+            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.download", ImGuiTestOpFlags_NoError).ID == 0);
             (void)captureHostWindow(ctx, language, "dictionaries_downloading");
 
+            // Downloaded, it goes in at once: no step to press.
             PublishedCorpusView downloaded;
             downloaded.hasResult = true;
             downloaded.success = true;
@@ -1980,9 +2041,28 @@ void registerTests(ImGuiTestEngine *engine)
             downloaded.stage = "ready";
             setPublishedCorpusForTests(downloaded);
             ctx->Yield(3);
-            IM_CHECK_NO_RET(ctx->ItemInfo("###settings.install_now", ImGuiTestOpFlags_NoError).ID != 0);
-            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.later", ImGuiTestOpFlags_NoError).ID != 0);
-            (void)captureHostWindow(ctx, language, "dictionaries_downloaded");
+            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.download", ImGuiTestOpFlags_NoError).ID == 0);
+            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.later", ImGuiTestOpFlags_NoError).ID == 0);
+            (void)captureHostWindow(ctx, language, "dictionaries_installing");
+            // When it goes in: at once, unless the learner is in the middle
+            // of something, which it waits out.
+            IM_CHECK_NO_RET(dictionariesInstallDue(downloaded, KaiwaMode::Idle));
+            IM_CHECK_NO_RET(dictionariesInstallDue(downloaded, KaiwaMode::Settings));
+            IM_CHECK_NO_RET(dictionariesInstallDue(downloaded, KaiwaMode::FirstRun));
+            for (const KaiwaMode busy :
+                 {KaiwaMode::OCR, KaiwaMode::OCR_result, KaiwaMode::Lookup, KaiwaMode::WatchSelect, KaiwaMode::Watch,
+                  KaiwaMode::Welcome, KaiwaMode::Tour, KaiwaMode::Menu})
+            {
+                IM_CHECK_NO_RET(!dictionariesInstallDue(downloaded, busy));
+            }
+            // A restart that could not start is said, with Close, and not
+            // tried again.
+            PublishedCorpusView refused = downloaded;
+            refused.restartFailed = true;
+            IM_CHECK_NO_RET(!dictionariesInstallDue(refused, KaiwaMode::Idle));
+            setPublishedCorpusForTests(refused);
+            ctx->Yield(3);
+            IM_CHECK_NO_RET(fits("###update.prompt.close"));
 
             PublishedCorpusView failed;
             failed.hasResult = true;
@@ -1990,12 +2070,24 @@ void registerTests(ImGuiTestEngine *engine)
             failed.error = "a failure the test made";
             setPublishedCorpusForTests(failed);
             ctx->Yield(3);
-            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.try_again", ImGuiTestOpFlags_NoError).ID != 0);
-            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.close", ImGuiTestOpFlags_NoError).ID != 0);
+            IM_CHECK_NO_RET(fits("###update.prompt.try_again"));
+            IM_CHECK_NO_RET(fits("###update.prompt.close"));
+
+            // Newer dictionaries, not required: the same window and download.
+            setPublishedCorpusForTests(PublishedCorpusView{});
+            CorpusOfferView newer;
+            newer.checked = true;
+            newer.newer = true;
+            newer.installed = "20261003";
+            newer.published = "20261004";
+            newer.downloadBytes = 318999415;
+            setCorpusOfferForTests(newer);
+            ctx->Yield(3);
+            IM_CHECK_NO_RET(fits("###update.prompt.download"));
+            IM_CHECK_NO_RET(fits("###update.prompt.later"));
+            (void)captureHostWindow(ctx, language, "dictionaries_newer");
 
             // Not now puts it away.
-            setPublishedCorpusForTests(PublishedCorpusView{});
-            ctx->Yield(2);
             ctx->ItemClick("###update.prompt.later");
             ctx->Yield(2);
             IM_CHECK_NO_RET(!appUpdateUiActive());
@@ -2003,6 +2095,22 @@ void registerTests(ImGuiTestEngine *engine)
         hideDictionariesPromptForTests();
         setPublishedCorpusForTests(PublishedCorpusView{});
         setCorpusOfferForTests(CorpusOfferView{});
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    // After the restart that installed them, a brief notice says they are in.
+    test = IM_REGISTER_TEST(engine, "kaiwa_update", "the_dictionaries_installed_notice_draws");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        noteDictionariesInstalled();
+        ctx->Yield(3);
+        IM_CHECK_NO_RET(appUpdateUiActive());
+        const ImGuiWindow *notice = ImGui::FindWindowByName("##DictionariesInstalled");
+        IM_CHECK_NO_RET(notice != nullptr && (notice->Active || notice->WasActive));
+        (void)captureHostWindow(ctx, std::string(KaiwaUI::Text::currentCode()), "dictionaries_installed");
+        hideDictionariesPromptForTests();
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         ctx->Yield(2);
     };

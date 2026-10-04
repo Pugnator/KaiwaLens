@@ -610,25 +610,21 @@ void drawKaiwa_firstRunWindow()
             // readiness check below would say "missing" here and be right:
             // nothing is installed until the restart, by design. Asking it
             // anyway is how the screen came to report a failure directly
-            // under a bar reading 100% (2026-09-23).
-            kaiwaStatusText(KaiwaStatus::Success, std::string_view(ui::tr("setup.downloaded")));
-            ImGui::Spacing();
-            ImGui::TextWrapped("%s", ui::tr("setup.restart_explained"));
-            ImGui::Spacing();
-            if (kaiwaPrimaryButton(ui::label("setup.restart_now"), ImVec2(200, 40)))
+            // under a bar reading 100% (2026-09-23). It goes in at once:
+            // KaiwaLens restarts to install it (installDownloadedDictionaries).
+            if (corpusView.restartFailed)
             {
-                if (!restartKaiwaLens())
+                kaiwaStatusText(KaiwaStatus::Danger, std::string_view(ui::tr("setup.status.restart_failed")));
+                ImGui::Spacing();
+                if (kaiwaSecondaryButton(ui::label("setup.close"), ImVec2(130, 40)))
                 {
-                    g_statusKey = ui::key("setup.status.restart_failed");
+                    dismiss();
                 }
             }
-            ImGui::SameLine();
-            if (kaiwaSecondaryButton(ui::label("setup.later"), ImVec2(130, 40)))
+            else
             {
-                dismiss();
+                ImGui::TextWrapped("%s", ui::tr("update.corpus.installing"));
             }
-            ImGui::Spacing();
-            kaiwaHint(ui::tr("setup.later_explained"));
         }
         else if (corpusView.hasResult)
         {

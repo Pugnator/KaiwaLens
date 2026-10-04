@@ -403,6 +403,7 @@ struct CorpusFetchState
     bool hasResult = false;
     bool success = false;
     bool restartNeeded = false;
+    bool restartFailed = false;
     std::string stage;
     std::string error;
 };
@@ -545,6 +546,7 @@ bool startPublishedCorpusFetch()
         s.hasResult = false;
         s.success = false;
         s.restartNeeded = false;
+        s.restartFailed = false;
         s.stage = "checking";
         s.error.clear();
     }
@@ -640,6 +642,7 @@ PublishedCorpusView getPublishedCorpusView()
     view.hasResult = s.hasResult;
     view.success = s.success;
     view.restartNeeded = s.restartNeeded;
+    view.restartFailed = s.restartFailed;
     view.stage = s.stage;
     view.error = s.error;
     return view;
@@ -659,6 +662,7 @@ void setPublishedCorpusForTests(const PublishedCorpusView &view)
     s.hasResult = view.hasResult;
     s.success = view.success;
     s.restartNeeded = view.restartNeeded;
+    s.restartFailed = view.restartFailed;
     s.stage = view.stage;
     s.error = view.error;
 }
@@ -681,4 +685,38 @@ bool restartKaiwaLens()
     LOG_INFO("Restart: started a new KaiwaLens to install the staged corpus; exiting\n");
     isAppRunning.store(false);
     return true;
+}
+
+bool dictionariesInstallDue(const PublishedCorpusView &view, KaiwaMode mode)
+{
+    RECORD_CALL();
+    // Downloaded, verified, waiting beside the corpus, and not refused a
+    // restart already; and the learner not in the middle of something. A
+    // capture, a card or the reading strip is waited out.
+    return !view.running && view.hasResult && view.success && view.restartNeeded && !view.restartFailed &&
+           (mode == KaiwaMode::Idle || mode == KaiwaMode::Settings || mode == KaiwaMode::FirstRun);
+}
+
+void installDownloadedDictionaries()
+{
+    RECORD_CALL();
+    // Every frame: the flags, not the strings, are read.
+    auto &s = corpusState();
+    PublishedCorpusView view;
+    view.running = s.running.load();
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        view.hasResult = s.hasResult;
+        view.success = s.success;
+        view.restartNeeded = s.restartNeeded;
+        view.restartFailed = s.restartFailed;
+    }
+    if (!dictionariesInstallDue(view, kaiwaCurrentMode.load(std::memory_order_relaxed)))
+    {
+        return;
+    }
+    LOG_INFO("Corpus: downloaded and staged; restarting to install it\n");
+    const bool started = restartKaiwaLens();
+    std::lock_guard<std::mutex> lock(s.mutex);
+    s.restartFailed = !started;
 }

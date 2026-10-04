@@ -22,8 +22,10 @@
  *   - shutdownAppUpdater()         — stops and joins every worker (exit)
  *   - appUpdateUiActive()          — the render loop asks before hiding the
  *                                    overlay in Idle
- *   - showDictionariesPrompt()     — the dictionaries this version cannot
- *                                    use (spec 038), in a window of its own
+ *   - showDictionariesPrompt()     — dictionaries this version cannot use
+ *                                    (spec 038), or newer ones, in a window
+ *                                    of its own with the download
+ *   - noteDictionariesInstalled()  — the notice after they went in
  *
  * Every worker here is JOINED, never detached. A joinable std::thread that
  * is destroyed - at static teardown, on exit - calls std::terminate(), and
@@ -110,16 +112,20 @@ static std::chrono::steady_clock::time_point g_upToDateTime;
 static std::atomic<bool> g_showCheckFailed{false};
 static std::chrono::steady_clock::time_point g_checkFailedTime;
 /// The dictionaries prompt (spec 038): the installed corpus is one this
-/// version cannot use. Settings says so too, but nobody opens Settings to
-/// find out, and a tray balloon fades (owner, 2026-10-04: "who will visit
-/// it? it should be a popup").
+/// version cannot use, or newer dictionaries are published. Settings says
+/// so too, but nobody opens Settings to find out, and a tray balloon fades
+/// (owner, 2026-10-04: "who will visit it? it should be a popup").
 static std::atomic<bool> g_showDictionariesPrompt{false};
-/// The prompt started the download: when it ends, the prompt comes back to
-/// say what happened, though it was closed while the download ran. The new
-/// dictionaries are used only after a restart, and only the prompt says so.
+/// The prompt started the download: if the download fails, or the restart
+/// that installs it cannot start, the prompt comes back to say so, though
+/// it was closed while the download ran.
 static std::atomic<bool> g_dictionariesFetchFromPrompt{false};
-/// The prompt's Install now could not start a new KaiwaLens.
-static bool g_dictionariesRestartFailed = false;
+/// The dictionaries a download staged went in at this start: said once,
+/// briefly, as the up-to-date notice is. Timed from its first frame, not
+/// from the start, which takes seconds of its own.
+static std::atomic<bool> g_showDictionariesInstalled{false};
+static std::chrono::steady_clock::time_point g_dictionariesInstalledTime;
+static bool g_dictionariesInstalledTimed = false;
 
 /// Where the download lives and how far along it is. The same shape the
 /// game uses: nothing installs until the file is complete AND verified,
@@ -483,7 +489,7 @@ void appUpdateSetStateForTests(AppUpdateTestState state, const char *version)
 bool appUpdateUiActive()
 {
     return g_showUpdatePrompt.load() || g_showUpToDate.load() || g_showCheckFailed.load() ||
-           g_showDictionariesPrompt.load();
+           g_showDictionariesPrompt.load() || g_showDictionariesInstalled.load();
 }
 
 void showDictionariesPrompt()
@@ -495,13 +501,20 @@ void showDictionariesPrompt()
     g_showDictionariesPrompt.store(true);
 }
 
+void noteDictionariesInstalled()
+{
+    RECORD_CALL();
+    g_showDictionariesInstalled.store(true);
+}
+
 #ifdef KAIWA_UI_TESTS
 void hideDictionariesPromptForTests()
 {
     RECORD_CALL();
     g_showDictionariesPrompt.store(false);
     g_dictionariesFetchFromPrompt.store(false);
-    g_dictionariesRestartFailed = false;
+    g_showDictionariesInstalled.store(false);
+    g_dictionariesInstalledTimed = false;
 }
 #endif
 
@@ -828,7 +841,6 @@ static void fitIdleHost()
 static void startDictionariesDownload()
 {
     RECORD_CALL();
-    g_dictionariesRestartFailed = false;
     if (startPublishedCorpusFetch())
     {
         g_dictionariesFetchFromPrompt.store(true);
@@ -853,23 +865,40 @@ static bool drawDictionariesPrompt()
         g_dictionariesFetchFromPrompt.store(false);
     }
 
+    // Too old for this version, or newer ones out: one window, two headlines.
+    const CorpusOfferView offer = getCorpusOfferView();
+    const char *headline =
+        offer.required.empty() ? ui::tr("update.dictionaries.newer") : ui::tr("update.dictionaries.required");
+
     const bool idle = kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle;
     placeUpdateWindow(ImGuiCond_Appearing);
-    // The update prompt's width: as wide as the headline, at least 450 px
-    // and at most twenty font-heights, within the screen when one is up.
+    // The update prompt's width: as wide as the headline, at least 450 px and
+    // at most twenty font-heights, past which it wraps; and never narrower
+    // than its widest row of buttons, which do not wrap - the shorter
+    // headline, "Newer dictionaries are available.", left Not now half
+    // outside the window. One width for every step, so it does not jump.
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const ImVec2 button(130.0f, 30.0f);
+    const auto buttonWidth = [&style, &button](const char *key)
+    { return (std::max)(button.x, ImGui::CalcTextSize(ui::tr(key)).x + style.FramePadding.x * 2.0f); };
+    const float buttons =
+        (std::max)(buttonWidth("update.prompt.download") + style.ItemSpacing.x + buttonWidth("update.prompt.later"),
+                   buttonWidth("update.prompt.try_again") + style.ItemSpacing.x + buttonWidth("update.prompt.close"));
     const float widest = (std::max)(450.0f, ImGui::GetFontSize() * 20.0f);
-    float promptWidth = std::clamp(ImGui::CalcTextSize(ui::tr("update.dictionaries.required")).x +
-                                       ImGui::GetStyle().WindowPadding.x * 2.0f,
-                                   450.0f, widest);
+    float promptWidth =
+        (std::max)(std::clamp(ImGui::CalcTextSize(headline).x + style.WindowPadding.x * 2.0f, 450.0f, widest),
+                   buttons + style.WindowPadding.x * 2.0f);
     if (!idle)
     {
         promptWidth = (std::min)(promptWidth, ImGui::GetIO().DisplaySize.x * 0.9f);
     }
+    // A row of buttons wider than the window can be - a long translation
+    // over a small screen - is stacked rather than cut off.
+    const bool stacked = buttons + style.WindowPadding.x * 2.0f > promptWidth;
     ImGui::SetNextWindowSizeConstraints(ImVec2(promptWidth, 0), ImVec2(promptWidth, FLT_MAX));
 
     bool open = true;
     bool closed = false;
-    const ImVec2 button(130.0f, 30.0f);
     if (ImGui::Begin(ui::label("update.dictionaries.title", "KaiwaLensDictionaries"), &open,
                      ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                          ImGuiWindowFlags_NoSavedSettings | (idle ? ImGuiWindowFlags_NoMove : 0)))
@@ -903,22 +932,20 @@ static bool drawDictionariesPrompt()
         }
         else if (finished && fetch.success && fetch.restartNeeded)
         {
-            // Staged, not installed: it goes in when KaiwaLens next starts.
-            kaiwaStatusText(KaiwaStatus::Success, ui::tr("settings.dictionaries.downloaded"));
-            ImGui::Spacing();
-            if (kaiwaPrimaryButton(ui::label("settings.install_now"), button))
-            {
-                g_dictionariesRestartFailed = !restartKaiwaLens();
-            }
-            ImGui::SameLine();
-            if (kaiwaButton(ui::label("update.prompt.later"), button))
-            {
-                closed = true;
-            }
-            kaiwaHint(ui::tr("settings.install_now.hint"));
-            if (g_dictionariesRestartFailed)
+            // Installed at once: KaiwaLens restarts to put it in
+            // (installDownloadedDictionaries), unless that could not start.
+            if (fetch.restartFailed)
             {
                 kaiwaStatusText(KaiwaStatus::Danger, ui::tr("setup.status.restart_failed"));
+                ImGui::Spacing();
+                if (kaiwaButton(ui::label("update.prompt.close"), button))
+                {
+                    closed = true;
+                }
+            }
+            else
+            {
+                ImGui::TextUnformatted(ui::tr("update.corpus.installing"));
             }
         }
         else if (finished && !fetch.success && !fetch.cancelRequested)
@@ -931,7 +958,10 @@ static bool drawDictionariesPrompt()
             {
                 startDictionariesDownload();
             }
-            ImGui::SameLine();
+            if (!stacked)
+            {
+                ImGui::SameLine();
+            }
             if (kaiwaButton(ui::label("update.prompt.close"), button))
             {
                 closed = true;
@@ -939,10 +969,9 @@ static bool drawDictionariesPrompt()
         }
         else
         {
-            // At rest, or after a cancelled download: what is wrong, and the
-            // download that mends it.
-            ImGui::TextColored(kaiwaTheme().accentText, "%s", ui::tr("update.dictionaries.required"));
-            const CorpusOfferView offer = getCorpusOfferView();
+            // At rest, or after a cancelled download: what is wrong or new,
+            // and the download.
+            ImGui::TextColored(kaiwaTheme().accentText, "%s", headline);
             if (offer.downloadBytes > 0)
             {
                 kaiwaHint(
@@ -950,11 +979,14 @@ static bool drawDictionariesPrompt()
                              {{"size", ui::number(static_cast<long long>((offer.downloadBytes + 500000) / 1000000))}}));
             }
             ImGui::Spacing();
-            if (kaiwaPrimaryButton(ui::label("settings.download_dictionaries"), button))
+            if (kaiwaPrimaryButton(ui::label("update.prompt.download"), button))
             {
                 startDictionariesDownload();
             }
-            ImGui::SameLine();
+            if (!stacked)
+            {
+                ImGui::SameLine();
+            }
             if (kaiwaButton(ui::label("update.prompt.later"), button))
             {
                 closed = true;
@@ -971,15 +1003,16 @@ void drawKaiwa_appUpdatePrompt()
     RECORD_CALL();
 
     // A download the dictionaries prompt started has ended while the prompt
-    // was closed: it comes back to say what happened. A cancelled one says
-    // nothing; the learner stopped it.
+    // was closed. Downloaded, it goes in at once and is said after the
+    // restart; a failure, or a restart that could not start, brings the
+    // prompt back. A cancelled one says nothing: the learner stopped it.
     if (g_dictionariesFetchFromPrompt.load() && !g_showDictionariesPrompt.load())
     {
         const PublishedCorpusView fetch = getPublishedCorpusView();
-        if (!fetch.running && fetch.hasResult)
+        if (!fetch.running && fetch.hasResult && (!fetch.success || fetch.restartFailed))
         {
             g_dictionariesFetchFromPrompt.store(false);
-            if (fetch.success || !fetch.cancelRequested)
+            if (fetch.restartFailed || !fetch.cancelRequested)
             {
                 g_showDictionariesPrompt.store(true);
             }
@@ -989,7 +1022,7 @@ void drawKaiwa_appUpdatePrompt()
     // Nothing to show costs nothing. Checked before a frame is opened
     // because main.cc calls this every iteration, in every mode.
     const bool anythingToShow = g_showUpToDate.load() || g_showCheckFailed.load() || g_showUpdatePrompt.load() ||
-                                g_showDictionariesPrompt.load();
+                                g_showDictionariesPrompt.load() || g_showDictionariesInstalled.load();
     if (!anythingToShow)
     {
         return;
@@ -1069,15 +1102,49 @@ void drawKaiwa_appUpdatePrompt()
         }
     }
 
+    // The dictionaries that went in at this start (they install at once:
+    // KaiwaLens restarted for them). Said briefly, as up to date is.
+    if (g_showDictionariesInstalled.load())
+    {
+        ensureOverlayVisible();
+        if (!g_dictionariesInstalledTimed)
+        {
+            g_dictionariesInstalledTimed = true;
+            g_dictionariesInstalledTime = std::chrono::steady_clock::now();
+        }
+        if (std::chrono::steady_clock::now() - g_dictionariesInstalledTime > std::chrono::seconds(3))
+        {
+            g_showDictionariesInstalled.store(false);
+            returnOverlayToIdle();
+        }
+        else
+        {
+            placeUpdateWindow(ImGuiCond_Always);
+            // A width to start from, not a limit: the line decides (spec 024).
+            ImGui::SetNextWindowSizeConstraints(ImVec2(350, 0), ImVec2(FLT_MAX, FLT_MAX));
+            if (ImGui::Begin("##DictionariesInstalled", nullptr,
+                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                 ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
+            {
+                noteUpdateWindow(350.0f);
+                kaiwaStatusText(KaiwaStatus::Success, std::string_view(ui::tr("update.dictionaries.installed")));
+            }
+            ImGui::End();
+        }
+    }
+
     // Update prompt. The dictionaries prompt waits behind it: one prompt at
-    // a time, and a newer KaiwaLens may want newer dictionaries still.
+    // a time, and a newer KaiwaLens may want newer dictionaries still. It
+    // waits, too, while the learner is in the middle of something - a
+    // capture, a card, the reading strip - and shows in Idle or Settings.
     if (!g_showUpdatePrompt.load())
     {
-        if (g_showDictionariesPrompt.load() && drawDictionariesPrompt())
+        const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+        if (g_showDictionariesPrompt.load() && (mode == KaiwaMode::Idle || mode == KaiwaMode::Settings) &&
+            drawDictionariesPrompt())
         {
-            // Put away after this frame's fitting, as the update prompt's
-            // close is: fitting the window to a prompt that has just closed
-            // would leave it fitted.
+            // Closed: not fitted again to a prompt that is gone, which would
+            // leave the window its size; it goes back to Idle.
             g_showDictionariesPrompt.store(false);
             returnOverlayToIdle();
             return;

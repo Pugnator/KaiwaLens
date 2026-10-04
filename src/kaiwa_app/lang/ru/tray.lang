@@ -52,10 +52,6 @@ tray.migration.old_copy.title = KaiwaLens: предыдущая версия в�
 tray.migration.old_copy.body = Её можно удалить, файлы не пропадут: Параметры > Приложения > Установленные приложения, запись KaiwaLens с более старым номером версии.
 # en: KaiwaLens: the update did not finish
 tray.update_failed.title = KaiwaLens: обновление не завершилось
-# en: KaiwaLens: newer dictionaries
-tray.dictionaries_newer.title = KaiwaLens: вышли новые словари
-# en: Download them in Settings, under “Dictionaries”.
-tray.dictionaries_newer.body = Скачать их можно в Настройках, раздел «Словари».
 # en: You are still on {version}; the next check offers the update again. Details are in the logs folder: Settings, under “Where your files are”.
 tray.update_failed.body = У вас по-прежнему версия {version}; следующая проверка снова предложит обновление. Подробности — в папке журналов: Настройки, раздел «Где хранятся ваши файлы».
 # en: KaiwaLens: the keyboard shortcuts were not set

@@ -568,7 +568,6 @@ void drawTextRecognition()
 /// runs, its step and progress; after, what happened and what to do next.
 void drawCorpusBlock(const PublishedCorpusView &corpus, bool buildRunning)
 {
-    static bool restartFailed = false;
     if (corpus.running)
     {
         // The stage is a token the download reports; its sentence is the
@@ -585,18 +584,15 @@ void drawCorpusBlock(const PublishedCorpusView &corpus, bool buildRunning)
     }
     if (corpus.hasResult && corpus.success && corpus.restartNeeded)
     {
-        // Not "installed": it is staged, and goes in at the next start.
-        kaiwaStatusText(KaiwaStatus::Success, ui::tr("settings.dictionaries.downloaded"));
-        if (kaiwaPrimaryButton(ui::label("settings.install_now")))
-        {
-            restartFailed = !restartKaiwaLens();
-        }
-        ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("%s", ui::tr("settings.install_now.hint"));
-        if (restartFailed)
+        // Installed at once: KaiwaLens restarts to put it in, the one moment
+        // nothing has the corpus open (installDownloadedDictionaries).
+        if (corpus.restartFailed)
         {
             kaiwaStatusText(KaiwaStatus::Danger, ui::tr("setup.status.restart_failed"));
+        }
+        else
+        {
+            ImGui::TextUnformatted(ui::tr("update.corpus.installing"));
         }
         return;
     }
