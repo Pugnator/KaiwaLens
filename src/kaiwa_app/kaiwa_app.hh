@@ -100,9 +100,14 @@ bool launchUpdaterAndExit();
 /// torn down: the workers post to its event loop, and a joinable thread
 /// left for static destruction is std::terminate.
 void shutdownAppUpdater();
-/// True while the update prompt or the up-to-date notice is on screen, so
-/// the render loop's Idle handling leaves the overlay visible.
+/// True while the update prompt, the dictionaries prompt or a notice is on
+/// screen, so the render loop's Idle handling leaves the overlay visible.
 bool appUpdateUiActive();
+/// The dictionaries prompt (spec 038): the installed corpus is one this
+/// version cannot use, said in a window of its own with the download that
+/// mends it. Sets a flag only, so any thread may call it; the render loop
+/// draws it, after the update prompt when both are due.
+void showDictionariesPrompt();
 
 #ifdef KAIWA_UI_TESTS
 /// Put the update UI into one of its three states without a network call.
@@ -195,6 +200,11 @@ bool takeCorpusOfferNote();
 /// The check's answer, set by the interface tests instead of asked of
 /// kaiwalens.org; the tray is not told.
 void setCorpusOfferForTests(const CorpusOfferView &view);
+/// The download's state, set by the interface tests instead of a real
+/// download: Settings and the dictionaries prompt draw it as they would.
+void setPublishedCorpusForTests(const PublishedCorpusView &view);
+/// Put the dictionaries prompt away, whatever it shows.
+void hideDictionariesPromptForTests();
 #endif
 
 /// Start a fresh KaiwaLens and let this one exit through the normal

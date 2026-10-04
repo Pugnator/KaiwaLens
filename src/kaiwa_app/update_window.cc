@@ -466,6 +466,15 @@ void startCorpusOfferCheck()
                 LOG_ERROR("Corpus check: {}\n", DictManagement::EngineTables::refusalMessage(view.required));
             }
             view.installed = DictManagement::installedCorpusVersion(corpus);
+            if (!view.required.empty())
+            {
+                // Said at once: what this version cannot use is known from the
+                // file, and the manifest request can take seconds. The size
+                // to download follows when it answers.
+                auto &st = offerState();
+                std::lock_guard lock(st.mutex);
+                st.view = view;
+            }
             const auto published = DictManagement::readPublishedCorpus(corpusManifestUrl());
             view.checked = published.ok;
             view.published = published.version;
@@ -635,6 +644,25 @@ PublishedCorpusView getPublishedCorpusView()
     view.error = s.error;
     return view;
 }
+
+#ifdef KAIWA_UI_TESTS
+void setPublishedCorpusForTests(const PublishedCorpusView &view)
+{
+    RECORD_CALL();
+    // The download's state without a download: the screens that draw it are
+    // the production ones. Never while a real download runs.
+    auto &s = corpusState();
+    s.running.store(view.running);
+    s.percent.store(view.percent);
+    std::lock_guard<std::mutex> lock(s.mutex);
+    s.cancelRequested = view.cancelRequested;
+    s.hasResult = view.hasResult;
+    s.success = view.success;
+    s.restartNeeded = view.restartNeeded;
+    s.stage = view.stage;
+    s.error = view.error;
+}
+#endif
 
 bool restartKaiwaLens()
 {

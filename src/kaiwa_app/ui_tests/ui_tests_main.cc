@@ -1936,6 +1936,126 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(2);
     };
 
+    // Spec 038, owner 2026-10-04 ("who will visit it? it should be a
+    // popup"): dictionaries this version cannot use are said in a window of
+    // their own, not only in Settings. With the download and Not now; then
+    // each step of the download, which the prompt follows: its progress
+    // with Cancel, the restart that installs it, Try again after a failure.
+    // Nothing is pressed that would download or restart.
+    test = IM_REGISTER_TEST(engine, "kaiwa_update", "the_dictionaries_prompt_follows_the_download");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        CorpusOfferView required;
+        required.installed = "20261003";
+        required.required = "the corpus has no engine tables";
+        required.downloadBytes = 318999415;
+        setCorpusOfferForTests(required);
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        showDictionariesPrompt();
+        ctx->Yield(3);
+        IM_CHECK_NO_RET(appUpdateUiActive());
+        IM_CHECK_NO_RET(ImGui::FindWindowByName("###KaiwaLensDictionaries") != nullptr);
+        if (ImGui::FindWindowByName("###KaiwaLensDictionaries") != nullptr)
+        {
+            const std::string language(KaiwaUI::Text::currentCode());
+            ctx->SetRef("###KaiwaLensDictionaries");
+            IM_CHECK_NO_RET(ctx->ItemInfo("###settings.download_dictionaries", ImGuiTestOpFlags_NoError).ID != 0);
+            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.later", ImGuiTestOpFlags_NoError).ID != 0);
+            (void)captureHostWindow(ctx, language, "dictionaries_required");
+
+            PublishedCorpusView downloading;
+            downloading.running = true;
+            downloading.percent = 40;
+            downloading.stage = "downloading";
+            setPublishedCorpusForTests(downloading);
+            ctx->Yield(3);
+            IM_CHECK_NO_RET(ctx->ItemInfo("###setup.cancel", ImGuiTestOpFlags_NoError).ID != 0);
+            IM_CHECK_NO_RET(ctx->ItemInfo("###settings.download_dictionaries", ImGuiTestOpFlags_NoError).ID == 0);
+            (void)captureHostWindow(ctx, language, "dictionaries_downloading");
+
+            PublishedCorpusView downloaded;
+            downloaded.hasResult = true;
+            downloaded.success = true;
+            downloaded.restartNeeded = true;
+            downloaded.stage = "ready";
+            setPublishedCorpusForTests(downloaded);
+            ctx->Yield(3);
+            IM_CHECK_NO_RET(ctx->ItemInfo("###settings.install_now", ImGuiTestOpFlags_NoError).ID != 0);
+            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.later", ImGuiTestOpFlags_NoError).ID != 0);
+            (void)captureHostWindow(ctx, language, "dictionaries_downloaded");
+
+            PublishedCorpusView failed;
+            failed.hasResult = true;
+            failed.stage = "failed";
+            failed.error = "a failure the test made";
+            setPublishedCorpusForTests(failed);
+            ctx->Yield(3);
+            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.try_again", ImGuiTestOpFlags_NoError).ID != 0);
+            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.close", ImGuiTestOpFlags_NoError).ID != 0);
+
+            // Not now puts it away.
+            setPublishedCorpusForTests(PublishedCorpusView{});
+            ctx->Yield(2);
+            ctx->ItemClick("###update.prompt.later");
+            ctx->Yield(2);
+            IM_CHECK_NO_RET(!appUpdateUiActive());
+        }
+        hideDictionariesPromptForTests();
+        setPublishedCorpusForTests(PublishedCorpusView{});
+        setCorpusOfferForTests(CorpusOfferView{});
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    // At start-up KaiwaLens is in Idle, where the prompt is the window,
+    // fitted to it as the update prompt is, whole, with Not now inside.
+    test = IM_REGISTER_TEST(engine, "kaiwa_update", "the_idle_dictionaries_prompt_is_its_own_window");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        int x0 = 0, y0 = 0, w0 = 0, h0 = 0;
+        glfwGetWindowPos(overlayWindow, &x0, &y0);
+        glfwGetWindowSize(overlayWindow, &w0, &h0);
+
+        CorpusOfferView required;
+        required.required = "the corpus has no engine tables";
+        setCorpusOfferForTests(required);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        showDictionariesPrompt();
+        ctx->Yield(8);
+
+        int w = 0, h = 0;
+        glfwGetWindowSize(overlayWindow, &w, &h);
+        ImGuiWindow *prompt = ImGui::FindWindowByName("###KaiwaLensDictionaries");
+        IM_CHECK_NO_RET(prompt != nullptr);
+        if (prompt != nullptr)
+        {
+            ctx->LogInfo("idle: window %dx%d (was %dx%d), prompt %.0fx%.0f", w, h, w0, h0,
+                         static_cast<double>(prompt->Size.x), static_cast<double>(prompt->Size.y));
+            const ImVec2 pad = ImGui::GetStyle().DisplaySafeAreaPadding;
+            IM_CHECK_LE_NO_RET(std::abs(prompt->Size.x + pad.x * 2.0f - static_cast<float>(w)), 2.0f);
+            IM_CHECK_LE_NO_RET(std::abs(prompt->Size.y + pad.y * 2.0f - static_cast<float>(h)), 2.0f);
+            ctx->SetRef("###KaiwaLensDictionaries");
+            const ImGuiTestItemInfo later = ctx->ItemInfo("###update.prompt.later");
+            IM_CHECK_NO_RET(later.ID != 0);
+            IM_CHECK_LE_NO_RET(later.RectFull.Max.y, static_cast<float>(h));
+            IM_CHECK_LE_NO_RET(later.RectFull.Max.x, static_cast<float>(w));
+            captureHostWindow(ctx, std::string(KaiwaUI::Text::currentCode()), "dictionaries_idle");
+            ctx->ItemClick("###update.prompt.later");
+            ctx->Yield(2);
+            IM_CHECK_NO_RET(!appUpdateUiActive());
+        }
+
+        hideDictionariesPromptForTests();
+        setCorpusOfferForTests(CorpusOfferView{});
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        g_restoreHost[0] = x0;
+        g_restoreHost[1] = y0;
+        g_restoreHost[2] = w0;
+        g_restoreHost[3] = h0;
+        g_restoreHostPending.store(true); // the main loop puts the window back
+        ctx->Yield(4);
+    };
+
     // "Later" must dismiss it. A prompt that cannot be closed is worse
     // than no prompt, and this is the only button a user in a hurry
     // presses.

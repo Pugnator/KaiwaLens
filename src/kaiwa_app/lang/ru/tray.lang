@@ -56,10 +56,6 @@ tray.update_failed.title = KaiwaLens: обновление не завершил
 tray.dictionaries_newer.title = KaiwaLens: вышли новые словари
 # en: Download them in Settings, under “Dictionaries”.
 tray.dictionaries_newer.body = Скачать их можно в Настройках, раздел «Словари».
-# en: KaiwaLens: dictionaries need updating
-tray.dictionaries_required.title = KaiwaLens: словари нужно обновить
-# en: This version needs the current dictionaries. Download them in Settings, under “Dictionaries”.
-tray.dictionaries_required.body = Этой версии нужны новые словари. Скачать их можно в Настройках, раздел «Словари».
 # en: You are still on {version}; the next check offers the update again. Details are in the logs folder: Settings, under “Where your files are”.
 tray.update_failed.body = У вас по-прежнему версия {version}; следующая проверка снова предложит обновление. Подробности — в папке журналов: Настройки, раздел «Где хранятся ваши файлы».
 # en: KaiwaLens: the keyboard shortcuts were not set

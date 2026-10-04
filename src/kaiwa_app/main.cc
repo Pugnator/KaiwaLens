@@ -739,9 +739,10 @@ static int runKaiwaLens(int argc, char **argv)
         {
             if (!getCorpusOfferView().required.empty())
             {
-                // This version cannot use the installed corpus (spec 038).
-                showTrayBalloon(KaiwaUI::Text::tr("tray.dictionaries_required.title"),
-                                KaiwaUI::Text::tr("tray.dictionaries_required.body"));
+                // This version cannot use the installed corpus (spec 038): a
+                // window of its own with the download, not a balloon that
+                // fades and a line in Settings nobody opens.
+                showDictionariesPrompt();
             }
             else
             {

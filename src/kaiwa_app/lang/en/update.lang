@@ -52,6 +52,13 @@ update.accent.adding = Adding pitch accent marks… This takes a few minutes.
 update.accent.installed = Pitch accent marks installed.
 update.accent.failed = Could not add the pitch accent marks. The dictionary is unchanged.
 
+# == Dictionaries this version cannot use ==
+# A window of its own when the dictionaries installed are older than this
+# version can use (spec 038). Its buttons and the download's steps are the
+# phrases Settings and the update window already show.
+update.dictionaries.title = KaiwaLens dictionaries
+update.dictionaries.required = This version of KaiwaLens needs new dictionaries.
+
 # == KaiwaLens update ==
 update.prompt.title = KaiwaLens update
 update.app.available = A new version of KaiwaLens is available.

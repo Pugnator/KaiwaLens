@@ -128,3 +128,8 @@ update.prompt.not_now = Не сейчас
 update.prompt.try_again = Повторить
 # en: Close
 update.prompt.close = Закрыть
+
+# en: KaiwaLens dictionaries
+update.dictionaries.title = Словари KaiwaLens
+# en: This version of KaiwaLens needs new dictionaries.
+update.dictionaries.required = Этой версии KaiwaLens нужны новые словари.

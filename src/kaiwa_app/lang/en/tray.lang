@@ -47,9 +47,6 @@ tray.migration.old_copy.body = It can be removed without losing any files: Setti
 tray.update_failed.title = KaiwaLens: the update did not finish
 tray.dictionaries_newer.title = KaiwaLens: newer dictionaries
 tray.dictionaries_newer.body = Download them in Settings, under “Dictionaries”.
-# Once a run, when this version cannot use the dictionaries installed: they are older than it.
-tray.dictionaries_required.title = KaiwaLens: dictionaries need updating
-tray.dictionaries_required.body = This version needs the current dictionaries. Download them in Settings, under “Dictionaries”.
 tray.update_failed.body = You are still on {version}; the next check offers the update again. Details are in the logs folder: Settings, under “Where your files are”.
 # A Wayland desktop binds the shortcuts itself and may decline (spec 026 US4); {command} still starts a capture.
 tray.hotkey_portal.title = KaiwaLens: the keyboard shortcuts were not set
