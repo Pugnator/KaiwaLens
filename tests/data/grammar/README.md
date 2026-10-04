@@ -688,6 +688,13 @@ UniDic at every position of three lines (54 positions), and
 `id_by_reading` for 200 kebs and 200 rebs. The tokenizer's suites (29
 cases) and `test_cli_words` pass on them.
 
+**Published** with 0.80.4 on 2026-10-04, the corpus 202610041844: 954.4 MB,
+304.2 MB compressed, where 0.70.50's was 904.8 MB and 289.2 MB. The 49.6 MB
+more are the two tables, and the download grows by 15.0 MB. Fetched back
+from kaiwalens.org with `kaiwa_cli dict fetch-corpus` (49 s, its checksum
+the manifest's), it answers `lemma`, `split` and `analyze`, and a one-off
+command starts on it in 284, 241 and 289 ms.
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py
