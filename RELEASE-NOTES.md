@@ -19,6 +19,16 @@ on screen.
 
 ---
 
+## 0.80.2 — The right verb on more cards
+
+- A word's card leads with the verb it belongs to more often: なって is
+  なる's, いました is いる's, された is する's. Before, a rarer verb could
+  win.
+- A verb made of two verbs, like 闘い抜いた or 訴え続けて, has a dictionary
+  form on its card even when the dictionary has no entry for the pair.
+- An abbreviation in Latin letters, like SMBC, reads as one word, not a
+  letter at a time.
+
 ## 0.80.1 — KaiwaLens reads Japanese its own way
 
 - KaiwaLens now splits and reads Japanese with its own engine, built
