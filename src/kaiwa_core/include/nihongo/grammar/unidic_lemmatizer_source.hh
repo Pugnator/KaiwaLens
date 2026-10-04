@@ -111,6 +111,21 @@ class UniDicLemmatizerSource : public IUniDicSource
         return out;
     }
 
+    void appendPrefixRows(std::string_view text, std::vector<LatticeRow> &out) const override
+    {
+        if (!unidict_ || text.empty())
+        {
+            return;
+        }
+        thread_local std::vector<Search::UniDicPrefixRow> found;
+        found.clear();
+        unidict_->append_prefix_rows(text, found);
+        for (const Search::UniDicPrefixRow &row : found)
+        {
+            out.push_back({row.codepoints, row.left_id, row.right_id, row.cost});
+        }
+    }
+
     MorphCandidate morphemeByContexts(std::string_view surface, std::int32_t leftId,
                                       std::int32_t rightId) const override
     {

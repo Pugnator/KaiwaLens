@@ -15,7 +15,8 @@ class ScriptExecutor
     bool loadScriptFromTextFile(const char *fileName);
     bool loadScriptFromBinaryFile(const char *fileName);
     void loadScriptFromResource(const unsigned char *start, const unsigned char *end);
-    void execute();
+    /// Runs what was loaded; false, with the error logged, when it fails.
+    bool execute();
 
   private:
     lua_State *luaPrepare();

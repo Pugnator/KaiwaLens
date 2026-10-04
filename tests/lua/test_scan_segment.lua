@@ -73,6 +73,8 @@ end
 local function last(...)
     return (select(select("#", ...), ...))
 end
+-- Every lookup the stemmer makes is stood in for: one left to the real
+-- binding (through __index) would answer from the real dictionary.
 local realJmdict = JmdictSearch
 JmdictSearch = setmetatable({
     IDbyKanji = function(...)
@@ -80,6 +82,26 @@ JmdictSearch = setmetatable({
     end,
     IDbyReading = function(...)
         return ids[last(...)] or {}
+    end,
+    -- A spelling's ids as a headword and as a reading, in one call.
+    idsOfSpelling = function(...)
+        return ids[last(...)] or {}, {}
+    end,
+    -- Every prefix of the text, up to `most` codepoints, that is a word.
+    idsOfPrefixes = function(text, most)
+        local found, count = {}, 0
+        for at in utf8.codes(text) do
+            count = count + 1
+            if count > most then
+                break
+            end
+            local stop = utf8.offset(text, count + 1)
+            local prefix = text:sub(1, (stop or (#text + 1)) - 1)
+            if ids[prefix] then
+                found[count] = {kanji = ids[prefix], reading = {}}
+            end
+        end
+        return found
     end,
     posByID = function(...)
         return posById[last(...)]

@@ -150,6 +150,12 @@ std::vector<UniDicPrefixRow> DictSearch::UNIDICT::common_prefix_rows(const std::
     return unidict_->common_prefix_rows(text);
 }
 
+// Asked at every position of a lattice: the search it forwards to is timed.
+void DictSearch::UNIDICT::append_prefix_rows(std::string_view text, std::vector<UniDicPrefixRow> &out)
+{
+    unidict_->append_prefix_rows(text, out);
+}
+
 std::optional<UniDicMorpheme> DictSearch::UNIDICT::morpheme_by_contexts(const std::string &surface,
                                                                         std::int32_t left_id, std::int32_t right_id)
 {

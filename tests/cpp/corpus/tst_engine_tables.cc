@@ -310,6 +310,24 @@ TEST_F(EngineTables, SurfaceCostsRoundTrip)
     EXPECT_EQ(unidic.common_prefix_costs(line),
               (std::vector<std::pair<std::size_t, std::int32_t>>{{1, 9000}, {2, 3000}}));
     EXPECT_TRUE(unidic.common_prefix_rows("猫です").empty());
+
+    // T028: each row's word, as the query chose it - the cheapest row of the
+    // contexts, the lower ID of two at one cost (て, not 手).
+    const auto te = unidic.morpheme_by_contexts("て", 30, 30);
+    ASSERT_TRUE(te.has_value());
+    EXPECT_EQ(te->lemma, "て");
+    EXPECT_EQ(te->pos1, "助詞");
+    const auto benkyou = unidic.morpheme_by_contexts("勉強", 10, 10);
+    ASSERT_TRUE(benkyou.has_value());
+    EXPECT_EQ(benkyou->cost, 3000);
+    EXPECT_EQ(benkyou->lemma_reading, "ベンキョウ");
+    const auto shi = unidic.morpheme_by_contexts("し", 20, 21);
+    ASSERT_TRUE(shi.has_value());
+    EXPECT_EQ(shi->lemma, "為る");
+    EXPECT_EQ(shi->conjugation_type, "サ行変格");
+    EXPECT_EQ(shi->conjugation_form, "連用形-一般");
+    EXPECT_FALSE(unidic.morpheme_by_contexts("勉強", 99, 99).has_value());
+    EXPECT_FALSE(unidic.morpheme_by_contexts("猫", 10, 10).has_value());
 }
 
 TEST_F(EngineTables, SurfaceCostsAgreeWithTheCorpus)
@@ -333,6 +351,44 @@ TEST_F(EngineTables, SurfaceCostsAgreeWithTheCorpus)
         }
     }
     EXPECT_EQ(positions, 54u); // 11 + 23 + 20 characters
+
+    // T028: every row those lines reach gives the word the query gave.
+    SQLite::Statement query(db, "SELECT lemma, lemma_reading, POS1, conjugation_type, conjugation_form, "
+                                "CAST(cost AS INTEGER) FROM UniDic WHERE surface = ? AND CAST(left_id AS INTEGER) = ? "
+                                "AND CAST(right_id AS INTEGER) = ? ORDER BY CAST(cost AS INTEGER), ID LIMIT 1;");
+    std::size_t rows = 0;
+    for (const std::string line : {"日本語を勉強しています", "昨日は雨が降っていたので、家で本を読みました。"})
+    {
+        for (std::size_t at = 0; at < line.size(); at += 3)
+        {
+            const std::string rest = line.substr(at);
+            for (const Search::UniDicPrefixRow &row : search->unidict->common_prefix_rows(rest))
+            {
+                std::size_t bytes = 0;
+                for (std::size_t n = 0; n < row.codepoints; ++n)
+                {
+                    const auto lead = static_cast<unsigned char>(rest[bytes]);
+                    bytes += lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+                }
+                const std::string surface = rest.substr(0, bytes);
+                const auto kept = search->unidict->morpheme_by_contexts(surface, row.left_id, row.right_id);
+                ASSERT_TRUE(kept.has_value()) << surface;
+                query.reset();
+                query.bind(1, surface);
+                query.bind(2, row.left_id);
+                query.bind(3, row.right_id);
+                ASSERT_TRUE(query.executeStep()) << surface;
+                EXPECT_EQ(kept->lemma, query.getColumn(0).getString()) << surface;
+                EXPECT_EQ(kept->lemma_reading, query.getColumn(1).getString()) << surface;
+                EXPECT_EQ(kept->pos1, query.getColumn(2).getString()) << surface;
+                EXPECT_EQ(kept->conjugation_type, query.getColumn(3).getString()) << surface;
+                EXPECT_EQ(kept->conjugation_form, query.getColumn(4).getString()) << surface;
+                EXPECT_EQ(kept->cost, query.getColumn(5).getInt()) << surface;
+                ++rows;
+            }
+        }
+    }
+    EXPECT_GT(rows, 100u);
 }
 
 // ──────────────────────────────────────────────────────────────────────

@@ -444,7 +444,10 @@ static int runCli(int argc, char *argv[])
     else
     {
         Log::get().configure(TraceType::console);
-        Log::get().set_level(TraceSeverity::debug);
+        // A script through `script` runs at the application's level, so what
+        // a suite or a profile times is what the application runs (every
+        // lookup's debug line with --verbose); the old flags as they were.
+        Log::get().set_level(scriptCmd->parsed() && !verbose ? TraceSeverity::info : TraceSeverity::debug);
     }
 #if ((defined(WIN32) || defined(__MINGW32__) || defined(__MINGW64__)))
     if (!SetConsoleCtrlHandler(ctrlCHandler, TRUE))

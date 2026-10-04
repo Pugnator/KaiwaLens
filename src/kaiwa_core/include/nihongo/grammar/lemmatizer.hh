@@ -213,6 +213,17 @@ class IUniDicSource
     }
 
     /**
+     * @brief commonPrefixRows, appended to @p out: what the lattice asks at
+     * every position, into a buffer it keeps (spec 038). The default appends
+     * commonPrefixRows.
+     */
+    virtual void appendPrefixRows(std::string_view text, std::vector<LatticeRow> &out) const
+    {
+        const std::vector<LatticeRow> rows = commonPrefixRows(text);
+        out.insert(out.end(), rows.begin(), rows.end());
+    }
+
+    /**
      * @brief The cost of a word with right context @p rightId followed by
      * one with left context @p leftId; lower is more likely. 0 without the
      * joining costs.

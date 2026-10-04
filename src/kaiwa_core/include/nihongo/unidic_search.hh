@@ -248,6 +248,9 @@ class UniDicSearch
      * corpus). Empty when the corpus has no engine tables.
      */
     std::vector<UniDicPrefixRow> common_prefix_rows(const std::string &text);
+    /// The same rows, appended to @p out: the lattice's own buffer, with no
+    /// vector of their own (spec 038).
+    void append_prefix_rows(std::string_view text, std::vector<UniDicPrefixRow> &out);
 
     /**
      * @brief The row common_prefix_morphemes gives for @p surface: its
@@ -256,8 +259,10 @@ class UniDicSearch
     std::optional<UniDicMorpheme> min_cost_morpheme(const std::string &surface);
 
     /**
-     * @brief The lowest-cost row of @p surface with these contexts: the row a
-     * lattice that weighs joins kept. Empty when there is none.
+     * @brief The lowest-cost row of @p surface with these contexts, the
+     * lowest ID among equals: the row a lattice that weighs joins kept.
+     * From the engine table's words, with no query (spec 038). Empty when
+     * there is none.
      */
     std::optional<UniDicMorpheme> morpheme_by_contexts(const std::string &surface, std::int32_t left_id,
                                                        std::int32_t right_id);
@@ -337,6 +342,9 @@ class UniDicSearch
     /// This corpus file's index, read from its engine tables on first use;
     /// null when the corpus has none (never built here).
     std::shared_ptr<const SurfaceCosts> surfaceIndex();
+    /// The index once read, kept here: the lattice asks at every position,
+    /// and the process-wide map is behind a mutex (spec 038).
+    std::shared_ptr<const SurfaceCosts> index_;
     /// This corpus file's joining tables, null when it has none; read once
     /// per file and shared, the pointer cached here for join_cost.
     std::atomic<const DictManagement::WordJoins::Tables *> joins_{nullptr};

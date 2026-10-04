@@ -20,6 +20,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace SQLite
@@ -48,6 +49,11 @@ struct JmdictSurfaces
     }
     /// The index of @p surface, or nothing when JMdict has no such keb or reb.
     std::optional<std::size_t> find(std::string_view surface) const;
+    /// The surfaces among the first 1 to @p maxCodepoints codepoints of
+    /// @p text, shortest first, as (length in codepoints, index): one walk,
+    /// each search starting where the last ended, as UniDic's index is
+    /// walked; it stops where no surface starts with the prefix.
+    std::vector<std::pair<std::size_t, std::size_t>> prefixes(std::string_view text, std::size_t maxCodepoints) const;
     std::span<const std::uint32_t> kanjiEntries(std::size_t i) const
     {
         return std::span<const std::uint32_t>(kanjiIds).subspan(kanjiAt[i], kanjiAt[i + 1] - kanjiAt[i]);

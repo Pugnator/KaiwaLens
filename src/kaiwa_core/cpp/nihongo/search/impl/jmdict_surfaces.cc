@@ -85,6 +85,44 @@ std::optional<std::size_t> JmdictSurfaces::find(std::string_view surface) const
     return std::nullopt;
 }
 
+std::vector<std::pair<std::size_t, std::size_t>> JmdictSurfaces::prefixes(std::string_view text,
+                                                                          std::size_t maxCodepoints) const
+{
+    std::vector<std::pair<std::size_t, std::size_t>> out;
+    std::size_t bytes = 0;
+    std::size_t from = 0;
+    for (std::size_t length = 1; length <= maxCodepoints && bytes < text.size(); ++length)
+    {
+        const auto lead = static_cast<unsigned char>(text[bytes]);
+        bytes = std::min(text.size(), bytes + (lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1));
+        const std::string_view prefix = text.substr(0, bytes);
+        std::size_t lo = from;
+        std::size_t hi = size();
+        while (lo < hi)
+        {
+            const std::size_t mid = lo + (hi - lo) / 2;
+            if (at(mid) < prefix)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+        if (lo == size() || !at(lo).starts_with(prefix))
+        {
+            break; // no surface starts with it, so none with a longer one
+        }
+        if (at(lo) == prefix)
+        {
+            out.emplace_back(length, lo);
+        }
+        from = lo;
+    }
+    return out;
+}
+
 std::string JmdictSurfaces::derive(SQLite::Database &db)
 {
     const auto kanji = collect(db, "SELECT keb, entry_id, COALESCE(ke_inf,''), COALESCE(ke_pri,'') FROM KanjiElement;");

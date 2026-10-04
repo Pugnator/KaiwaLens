@@ -1,9 +1,12 @@
 #include "dict_search.hh"
 #include "nihongo/jmdict_search.hh"
-#include "nihongo/tokenizer_dicts.hh"
+#include "nihongo/search/impl/jmdict_surfaces.hh"
 #include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+
+#include <span>
+#include <string_view>
 
 namespace LuaScripting
 {
@@ -213,41 +216,99 @@ static int DictSearch_JMDICT_all_possible_pos_values(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
+/// Ids as a Lua array.
+static void pushIds(lua_State *L, std::span<const uint32_t> ids)
+{
+    lua_createtable(L, static_cast<int>(ids.size()), 0);
+    for (std::size_t i = 0; i < ids.size(); ++i)
+    {
+        lua_pushinteger(L, static_cast<lua_Integer>(ids[i]));
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+}
+
+// IDbyKanji and IDbyReading answer from the corpus's map of every keb and
+// reb (spec 038): the ids id_by_kanji and id_by_reading give, in their
+// order, with no query and no log line; the scan asks a few hundred a
+// line. A corpus without the map (one being built, or a test's own) is
+// asked as before.
 static int DictSearch_JMDICT_id_by_kanji(lua_State *L)
 {
     RECORD_CALL();
-
-    const char *word = luaL_checkstring(L, -1);
-    std::string searchForWord(word);
-    LOG_DEBUG("[LUA] Possible IDs for the word {}\n", searchForWord);
-
+    std::size_t length = 0;
+    const char *word = luaL_checklstring(L, -1, &length);
     auto &jmdict = getDictSearchInstance()->jmdict;
-    // A spelling that is no keb and no reb has no id: answered from memory.
-    // The scan asks this of every prefix of a line (Stemmer.segment), and
-    // nearly all of them are no word.
-    if (Tokenizer::indexedSurface(jmdict.get(), searchForWord) == false)
+    if (const auto map = jmdict->surfaceMap())
     {
-        return luaPushVectorInt(L, std::vector<uint32_t>{});
+        const auto at = map->find(std::string_view(word, length));
+        pushIds(L, at ? map->kanjiEntries(*at) : std::span<const uint32_t>());
+        return 1;
     }
-    auto result = jmdict->id_by_kanji(searchForWord);
-    return luaPushVectorInt(L, result);
+    return luaPushVectorInt(L, jmdict->id_by_kanji(std::string(word, length)));
 }
 
-// Binding for id_by_reading method
 static int DictSearch_id_by_reading(lua_State *L)
 {
     RECORD_CALL();
-    const char *word = luaL_checkstring(L, -1);
-    std::string searchForWord(word);
-
+    std::size_t length = 0;
+    const char *word = luaL_checklstring(L, -1, &length);
     auto &jmdict = getDictSearchInstance()->jmdict;
-    // As IDbyKanji: no keb and no reb, no id.
-    if (Tokenizer::indexedSurface(jmdict.get(), searchForWord) == false)
+    if (const auto map = jmdict->surfaceMap())
     {
-        return luaPushVectorInt(L, std::vector<uint32_t>{});
+        const auto at = map->find(std::string_view(word, length));
+        pushIds(L, at ? map->readingEntries(*at) : std::span<const uint32_t>());
+        return 1;
     }
-    auto result = jmdict->id_by_reading(searchForWord);
-    return luaPushVectorInt(L, result);
+    return luaPushVectorInt(L, jmdict->id_by_reading(std::string(word, length)));
+}
+
+// A spelling's ids as a keb and as a reb, two arrays, in one crossing where
+// the scan made two (spec 038). Which one counts first is the stemmer's.
+static int DictSearch_JMDICT_ids_of_spelling(lua_State *L)
+{
+    RECORD_CALL();
+    std::size_t length = 0;
+    const char *word = luaL_checklstring(L, 1, &length);
+    auto &jmdict = getDictSearchInstance()->jmdict;
+    if (const auto map = jmdict->surfaceMap())
+    {
+        const auto at = map->find(std::string_view(word, length));
+        pushIds(L, at ? map->kanjiEntries(*at) : std::span<const uint32_t>());
+        pushIds(L, at ? map->readingEntries(*at) : std::span<const uint32_t>());
+        return 2;
+    }
+    const std::string spelling(word, length);
+    luaPushVectorInt(L, jmdict->id_by_kanji(spelling));
+    luaPushVectorInt(L, jmdict->id_by_reading(spelling));
+    return 2;
+}
+
+// Every prefix of the text, up to the given number of codepoints, that is a
+// keb or a reb: {[length] = {kanji = ids, reading = ids}}. The scan asks it
+// once a position, where it asked two lookups a prefix (spec 038); empty
+// without the map.
+static int DictSearch_JMDICT_ids_of_prefixes(lua_State *L)
+{
+    RECORD_CALL();
+    std::size_t length = 0;
+    const char *text = luaL_checklstring(L, 1, &length);
+    const auto most = luaCheckInteger<uint32_t>(L, 2);
+    lua_newtable(L);
+    const auto map = getDictSearchInstance()->jmdict->surfaceMap();
+    if (!map)
+    {
+        return 1;
+    }
+    for (const auto &[codepoints, index] : map->prefixes(std::string_view(text, length), most))
+    {
+        lua_createtable(L, 0, 2);
+        pushIds(L, map->kanjiEntries(index));
+        lua_setfield(L, -2, "kanji");
+        pushIds(L, map->readingEntries(index));
+        lua_setfield(L, -2, "reading");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(codepoints));
+    }
+    return 1;
 }
 
 // Binding for id_by_glossary method
@@ -320,6 +381,8 @@ static const luaL_Reg DictSearchMethodsLib[] = {
     {"allPossiblePOSValues", DictSearch_JMDICT_all_possible_pos_values},
     {"IDbyKanji", DictSearch_JMDICT_id_by_kanji},
     {"IDbyReading", DictSearch_id_by_reading},
+    {"idsOfSpelling", DictSearch_JMDICT_ids_of_spelling},
+    {"idsOfPrefixes", DictSearch_JMDICT_ids_of_prefixes},
     {"IDbyGloss", DictSearch_id_by_gloss},
     {"IDbyField", DictSearch_id_by_field},
     {"IDbyPOS", DictSearch_id_by_pos},

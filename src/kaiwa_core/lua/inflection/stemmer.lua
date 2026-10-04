@@ -705,10 +705,42 @@ local function jmdict_function(name)
     return binding or missing_binding
 end
 
---- JMdict ids for one exact spelling, by headword then by reading.
+-- What the scan has learned of a position's prefixes (see learn_prefixes):
+-- a spelling to its ids, or false for no word. Nil outside a scan, as
+-- scan_memo is.
+local known_spellings = nil
+
+--- The ids of a spelling's two lookups, headword first, then reading.
+local function first_of(kanji, reading)
+    if type(kanji) == "table" and #kanji > 0 then
+        return kanji
+    end
+    if type(reading) == "table" and #reading > 0 then
+        return reading
+    end
+    return nil
+end
+
+--- JMdict ids for one exact spelling, by headword then by reading: in one
+--- crossing (idsOfSpelling, from the corpus's map), or, without it, the
+--- two lookups. A prefix the scan has asked about at its position is
+--- answered from that, with no crossing at all.
 local function ids_by_spelling(text)
     if not text or text == "" then
         return nil
+    end
+    if known_spellings then
+        local known = known_spellings[text]
+        if known ~= nil then
+            return known or nil
+        end
+    end
+    local both = type(JmdictSearch) == "table" and JmdictSearch.idsOfSpelling
+    if both then
+        local ok, kanji, reading = pcall(both, text)
+        if ok then
+            return first_of(kanji, reading)
+        end
     end
     -- No table and no closure per call: the scan asks this a few hundred
     -- times a line.
@@ -1794,10 +1826,35 @@ local function scan_run(run)
     for pos in utf8.codes(run) do
         table.insert(offsets, pos)
     end
-    local state = {length = #offsets, worthy = {}}
+    local state = {length = #offsets, worthy = {}, learned = {}}
     function state.text(first, count)
         local stop = offsets[first + count]
         return run:sub(offsets[first], (stop or (#run + 1)) - 1)
+    end
+    --- Every prefix at @p first up to @p window codepoints, in one
+    --- crossing (JmdictSearch.idsOfPrefixes): each is then known to be a
+    --- word, with its ids, or not to be one, and its lookups as written
+    --- cross no more. Once a position, and only during a scan.
+    function state.learnPrefixes(first, window)
+        if not known_spellings or state.learned[first] then
+            return
+        end
+        state.learned[first] = true
+        local find = type(JmdictSearch) == "table" and JmdictSearch.idsOfPrefixes
+        if not find then
+            return
+        end
+        local ok, found = pcall(find, state.text(first, state.length - first + 1), window)
+        if not ok or type(found) ~= "table" then
+            return
+        end
+        for count = 1, window do
+            local text = state.text(first, count)
+            if known_spellings[text] == nil then
+                local hit = found[count]
+                known_spellings[text] = hit and first_of(hit.kanji, hit.reading) or false
+            end
+        end
     end
     --- The dictionary form that validates the word (see lookup_worthy),
     --- or false.
@@ -1856,6 +1913,7 @@ end
 --- the word is one the dictionary lacks.
 local function word_at(state, first)
     local window = math.min(SCAN_MAX_CODEPOINTS, state.length - first + 1)
+    state.learnPrefixes(first, window)
     for count = window, 1, -1 do
         if state.isBoundary(first - 1 + count) and state.isWorthy(first, count) then
             return count
@@ -1876,10 +1934,11 @@ end
 --- @p fn run with jmdict_ids_for remembering its answers (scan_memo), and
 --- forgetting them after, also when @p fn fails.
 local function with_scan_memo(fn, ...)
-    local outer = scan_memo
+    local outer, outer_spellings = scan_memo, known_spellings
     scan_memo = outer or {}
+    known_spellings = outer_spellings or {}
     local results = table.pack(pcall(fn, ...))
-    scan_memo = outer
+    scan_memo, known_spellings = outer, outer_spellings
     if not results[1] then
         error(results[2], 0)
     end

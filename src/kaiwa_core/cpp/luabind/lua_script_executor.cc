@@ -31,7 +31,7 @@ bool ScriptExecutor::loadScriptFromTextFile(const char *fileName)
     if (result != LUA_OK)
     {
         const char *errorMessage = lua_tostring(luactx, -1);
-        LOG_DEBUG("Lua Load Error: {}\n", errorMessage);
+        LOG_ERROR("Lua Load Error: {}\n", errorMessage != nullptr ? errorMessage : "(no message)");
         return false;
     }
     return true;
@@ -80,21 +80,24 @@ bool ScriptExecutor::isFuncExists(const char *funcName)
     return false;
 }
 
-void ScriptExecutor::execute()
+bool ScriptExecutor::execute()
 {
     int result = lua_pcall(luactx, 0, 0, 0);
     if (result != LUA_OK)
     {
         const char *errorMessage = lua_tostring(luactx, -1);
-        LOG_DEBUG("Lua Error: {}\n", errorMessage);
+        LOG_ERROR("Lua Error: {}\n", errorMessage != nullptr ? errorMessage : "(no message)");
+        return false;
     }
+    return true;
 }
 } // namespace LuaScripting
 
 bool runScriptFromTextFile(const char *fileName)
 {
+    // A script that does not load, or fails as it runs, has failed: a suite
+    // that died before its runner reported was counted as passing, its
+    // error said at debug level only (spec 038).
     auto scripter = std::make_unique<LuaScripting::ScriptExecutor>();
-    bool result = scripter->loadScriptFromTextFile(fileName);
-    scripter->execute();
-    return result;
+    return scripter->loadScriptFromTextFile(fileName) && scripter->execute();
 }

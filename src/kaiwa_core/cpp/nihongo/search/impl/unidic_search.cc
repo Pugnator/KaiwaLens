@@ -803,6 +803,29 @@ struct UniDicSearch::SurfaceCosts
     {
         return std::string_view(strings).substr(stringStarts[i], stringStarts[i + 1] - stringStarts[i]);
     }
+    /// The entry of @p surface, or nothing when UniDic has no such surface.
+    std::optional<std::size_t> find(std::string_view surface) const
+    {
+        std::size_t lo = 0;
+        std::size_t hi = size();
+        while (lo < hi)
+        {
+            const std::size_t mid = lo + (hi - lo) / 2;
+            if (at(mid) < surface)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+        if (lo < size() && at(lo) == surface)
+        {
+            return lo;
+        }
+        return std::nullopt;
+    }
 };
 
 namespace
@@ -1044,6 +1067,10 @@ std::string UniDicSearch::deriveSurfaceTable(SQLite::Database &db)
 
 std::shared_ptr<const UniDicSearch::SurfaceCosts> UniDicSearch::surfaceIndex()
 {
+    if (index_)
+    {
+        return index_;
+    }
     std::lock_guard<std::mutex> lock(g_surfaceCostsMutex);
     const std::string file = base_->getDatabase()->getFilename();
     auto &slot = g_surfaceCosts[file];
@@ -1084,6 +1111,7 @@ std::shared_ptr<const UniDicSearch::SurfaceCosts> UniDicSearch::surfaceIndex()
             g_surfaceCostsRefused.insert(file);
         }
     }
+    index_ = slot;
     return slot;
 }
 
@@ -1093,7 +1121,7 @@ std::shared_ptr<const UniDicSearch::SurfaceCosts> UniDicSearch::surfaceIndex()
 /// ended; and when nothing starts with a prefix, nothing starts with a
 /// longer one.
 template <typename OnMatch>
-static void forEachPrefix(const UniDicSearch::SurfaceCosts &index, const std::string &text, OnMatch onMatch)
+static void forEachPrefix(const UniDicSearch::SurfaceCosts &index, std::string_view text, OnMatch onMatch)
 {
     constexpr std::size_t kMaxMorphemeLen = 20; // as common_prefix_morphemes
     std::size_t from = 0;
@@ -1104,7 +1132,7 @@ static void forEachPrefix(const UniDicSearch::SurfaceCosts &index, const std::st
         {
             break;
         }
-        const std::string_view prefix = std::string_view(text).substr(0, bytes);
+        const std::string_view prefix = text.substr(0, bytes);
         std::size_t lo = from;
         std::size_t hi = index.size();
         while (lo < hi)
@@ -1133,16 +1161,22 @@ static void forEachPrefix(const UniDicSearch::SurfaceCosts &index, const std::st
 
 std::vector<UniDicPrefixRow> UniDicSearch::common_prefix_rows(const std::string &text)
 {
-    RECORD_CALL();
     std::vector<UniDicPrefixRow> result;
+    append_prefix_rows(text, result);
+    return result;
+}
+
+void UniDicSearch::append_prefix_rows(std::string_view text, std::vector<UniDicPrefixRow> &out)
+{
+    RECORD_CALL();
     if (!available() || text.empty())
     {
-        return result;
+        return;
     }
     const std::shared_ptr<const SurfaceCosts> index = surfaceIndex();
     if (!index)
     {
-        return result;
+        return;
     }
     forEachPrefix(*index, text,
                   [&](std::size_t length, std::size_t entry)
@@ -1150,10 +1184,9 @@ std::vector<UniDicPrefixRow> UniDicSearch::common_prefix_rows(const std::string 
                       for (std::uint32_t r = index->rowStarts[entry]; r < index->rowStarts[entry + 1]; ++r)
                       {
                           const SurfaceCosts::Row &row = index->rows[r];
-                          result.push_back({length, row.left, row.right, row.cost});
+                          out.push_back({length, row.left, row.right, row.cost});
                       }
                   });
-    return result;
 }
 
 std::vector<std::pair<std::size_t, std::int32_t>> UniDicSearch::common_prefix_costs(const std::string &text)
@@ -1300,44 +1333,47 @@ std::optional<UniDicMorpheme> UniDicSearch::morpheme_by_contexts(const std::stri
     {
         return std::nullopt;
     }
-    try
+    // From the engine table, which keeps for each of a surface's contexts
+    // the word of its cheapest row, the lowest ID among equals - the row
+    // `ORDER BY cost, ID LIMIT 1` chose by a query a kept morpheme, 16 us
+    // each (spec 038, research R4).
+    const std::shared_ptr<const SurfaceCosts> index = surfaceIndex();
+    if (!index)
     {
-        // The surface index narrows it; the ids are stored as text.
-        static constexpr const char SQL[] =
-            "SELECT surface, lemma, lemma_reading, POS1, conjugation_type, conjugation_form, "
-            "CAST(cost AS INTEGER) AS icost, CAST(left_id AS INTEGER) AS lid, CAST(right_id AS INTEGER) AS rid "
-            "FROM UniDic WHERE surface = ?1 AND CAST(left_id AS INTEGER) = ?2 AND CAST(right_id AS INTEGER) = ?3 "
-            "ORDER BY icost ASC, ID ASC LIMIT 1;";
-        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
-        stmt.bind(1, surface);
-        stmt.bind(2, left_id);
-        stmt.bind(3, right_id);
-        if (!stmt.executeStep())
-        {
-            return std::nullopt;
-        }
-        UniDicMorpheme m;
-        m.surface = stmt.getColumn("surface").getString();
-        m.lemma = stmt.getColumn("lemma").getString();
-        m.lemma_reading = stmt.getColumn("lemma_reading").getString();
-        m.pos1 = stmt.getColumn("POS1").getString();
-        m.conjugation_type = stmt.getColumn("conjugation_type").getString();
-        m.conjugation_form = stmt.getColumn("conjugation_form").getString();
-        m.cost = stmt.getColumn("icost").getInt();
-        m.left_id = stmt.getColumn("lid").getInt();
-        m.right_id = stmt.getColumn("rid").getInt();
-        return m;
-    }
-    catch (const SQLite::Exception &e)
-    {
-        LOG_EXCEPTION("UniDicSearch::morpheme_by_contexts", e);
         return std::nullopt;
     }
+    const auto entry = index->find(surface);
+    if (!entry)
+    {
+        return std::nullopt;
+    }
+    for (std::uint32_t r = index->rowStarts[*entry]; r < index->rowStarts[*entry + 1]; ++r)
+    {
+        const SurfaceCosts::Row &row = index->rows[r];
+        if (row.left != left_id || row.right != right_id)
+        {
+            continue;
+        }
+        const SurfaceCosts::Lexeme &word = index->lexemes[index->rowLexemes[r]];
+        UniDicMorpheme m;
+        m.surface = surface;
+        m.lemma = index->text(word.lemma);
+        m.lemma_reading = index->text(word.reading);
+        m.pos1 = index->text(word.pos1);
+        m.conjugation_type = index->text(word.conjugationType);
+        m.conjugation_form = index->text(word.conjugationForm);
+        m.cost = row.cost;
+        m.left_id = row.left;
+        m.right_id = row.right;
+        return m;
+    }
+    return std::nullopt;
 }
 
 void UniDicSearch::invalidateAvailability()
 {
     availability_ = Availability::Unknown;
+    index_.reset();
     // The corpus changed under us: its index is rebuilt when next asked.
     {
         std::lock_guard<std::mutex> lock(g_surfaceCostsMutex);

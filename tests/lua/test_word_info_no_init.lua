@@ -2,7 +2,9 @@
   Minimal integration test for Grammar.analyzeWord() Lua binding
   Assumes dictionaries are already initialized
 ]] --
-require('luaunit')
+-- The embedded module is LuaUnit, and it sets no global: this suite died
+-- here, unseen, until the runner reported a script's failure (spec 038).
+local luaunit = require('LuaUnit')
 
 TestWordInfo = {}
 

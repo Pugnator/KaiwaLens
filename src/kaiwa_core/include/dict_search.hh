@@ -379,6 +379,8 @@ class KAIWA_API DictSearch
         /// Each distinct (left context, right context, lowest cost) of each
         /// surface prefixing @p text, from memory (spec 033).
         std::vector<Search::UniDicPrefixRow> common_prefix_rows(const std::string &text);
+        /// The same rows, appended to @p out: the lattice's own buffer.
+        void append_prefix_rows(std::string_view text, std::vector<Search::UniDicPrefixRow> &out);
         /// The row common_prefix_morphemes gives for @p surface.
         std::optional<Search::UniDicMorpheme> min_cost_morpheme(const std::string &surface);
         /// The lowest-cost row of @p surface with these contexts.

@@ -17,6 +17,29 @@ namespace Grammar
 {
 namespace
 {
+/// One way into a position of the lattice: the best path ending there in
+/// one right context.
+struct PathState
+{
+    std::int64_t cost;
+    std::int32_t nodes;    // morphemes on the path (tiebreak: fewer)
+    std::size_t prevPos;   // where the last morpheme starts
+    std::size_t prevState; // the state at prevPos it came from
+    std::int32_t leftId;   // the last morpheme's contexts
+    std::int32_t rightId;
+    bool unknown;              // the one-codepoint fallback
+    std::int32_t unknownClass; // a word the dictionary lacks: its class and row (spec 034)
+    std::int32_t unknownRow;
+};
+
+/// The search's buffers, kept between calls on a thread (spec 038): the
+/// states of every position and the rows of one were allocated anew at
+/// every position of every line. A search inside a search (a source that
+/// asks the analyser) takes buffers of its own.
+thread_local int t_pathDepth = 0;
+thread_local std::vector<std::vector<PathState>> t_states;
+thread_local std::vector<LatticeRow> t_rows;
+
 bool isInflectable(std::string_view pos1)
 {
     return pos1 == "動詞" || pos1 == "形容詞" || pos1 == "形状詞" || pos1 == "助動詞";
@@ -91,12 +114,49 @@ LemmaResult Lemmatizer::lemmatize(std::string_view surface) const
 std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bool useJoins, const FirstWord *first,
                                                        std::int64_t *cost) const
 {
-    // Codepoint view for exact position/length math.
+    // Codepoint view for exact position/length math, and the same text as
+    // UTF-8 with each codepoint's byte offset: the rest of the line at a
+    // position is a view of it, where it was converted anew at each one.
     const std::u32string cp = UnicodeConvert::detail::utf8ToUtf32(text);
     const std::size_t n = cp.size();
     if (n == 0)
     {
         return {};
+    }
+    const std::string utf8 = UnicodeConvert::detail::utf32ToUtf8(cp);
+    std::vector<std::size_t> byteAt(n + 1, 0);
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        const char32_t c = cp[i];
+        byteAt[i + 1] = byteAt[i] + (c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4);
+    }
+    const auto slice = [&utf8, &byteAt](std::size_t from, std::size_t to)
+    { return std::string_view(utf8).substr(byteAt[from], byteAt[to] - byteAt[from]); };
+
+    struct Depth
+    {
+        Depth()
+        {
+            ++t_pathDepth;
+        }
+        ~Depth()
+        {
+            --t_pathDepth;
+        }
+        Depth(const Depth &) = delete;
+        Depth &operator=(const Depth &) = delete;
+    } depth;
+    std::vector<std::vector<PathState>> ownStates;
+    std::vector<LatticeRow> ownRows;
+    std::vector<std::vector<PathState>> &states = t_pathDepth == 1 ? t_states : ownStates;
+    std::vector<LatticeRow> &rows = t_pathDepth == 1 ? t_rows : ownRows;
+    if (states.size() < n + 1)
+    {
+        states.resize(n + 1);
+    }
+    for (std::size_t i = 0; i <= n; ++i)
+    {
+        states[i].clear();
     }
 
     // Unknown single-codepoint node penalty: high enough that any real morpheme
@@ -113,19 +173,7 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
     const bool joins = useJoins && source_.hasJoins();
     constexpr std::int32_t kUnknownContext = -1; // an unknown codepoint joins at no cost
 
-    struct State
-    {
-        std::int64_t cost;
-        std::int32_t nodes;    // morphemes on the path (tiebreak: fewer)
-        std::size_t prevPos;   // where the last morpheme starts
-        std::size_t prevState; // the state at prevPos it came from
-        std::int32_t leftId;   // the last morpheme's contexts
-        std::int32_t rightId;
-        bool unknown;              // the one-codepoint fallback
-        std::int32_t unknownClass; // a word the dictionary lacks: its class and row (spec 034)
-        std::int32_t unknownRow;
-    };
-    std::vector<std::vector<State>> states(n + 1);
+    using State = PathState;
     states[0].push_back({0, 0, 0, kNone, 0, 0, false, -1, -1}); // the beginning of text is context 0
 
     // Words the dictionary lacks (spec 034): where no dictionary word starts,
@@ -159,14 +207,14 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
         {
             continue;
         }
-        const std::string remaining = UnicodeConvert::detail::utf32ToUtf8(cp.substr(i));
+        const std::string_view remaining = slice(i, n);
         // The path is chosen by costs alone; the rows of the morphemes it
         // keeps are read after (2026-10-01: the rows of every prefix at
         // every position were most of what a line cost the scan).
-        std::vector<LatticeRow> rows;
+        rows.clear();
         if (joins)
         {
-            rows = source_.commonPrefixRows(remaining);
+            source_.appendPrefixRows(remaining, rows);
         }
         else
         {
@@ -320,8 +368,7 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
     {
         const State &s = states[pos][at];
         const std::size_t p = s.prevPos;
-        out.push_back({UnicodeConvert::detail::utf32ToUtf8(cp.substr(p, pos - p)), s.leftId, s.rightId, s.unknown,
-                       s.unknownClass, s.unknownRow});
+        out.push_back({std::string(slice(p, pos)), s.leftId, s.rightId, s.unknown, s.unknownClass, s.unknownRow});
         pos = p;
         at = s.prevState;
     }

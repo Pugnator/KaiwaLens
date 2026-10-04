@@ -44,6 +44,13 @@ JmdictSearch = JmdictSearch or {}
 JmdictSearch.IDbyKanji = function()
     return {}
 end
+-- The scan's own lookups too (spec 038): nothing validates here.
+JmdictSearch.idsOfSpelling = function()
+    return {}, {}
+end
+JmdictSearch.idsOfPrefixes = function()
+    return {}
+end
 JmdictSearch.posByID = function()
     return {}
 end

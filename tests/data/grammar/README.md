@@ -636,6 +636,49 @@ in all, by how busy the machine was. SC-001 (a median under 5 ms) holds on
 two of the four; the speed work of US4 is to bring it under on every run.
 The suite's floor, 10 ms, catches a regression, not the noise.
 
+**The speed work** (US4). The profile of research R4 is measured again by
+`tools/profile_engine.lua` (`kaiwa_cli script tools/profile_engine.lua`), at
+the application's log level: the research's own figures were taken at the
+command line's debug level, which formatted a line for every dictionary
+lookup (0.77 ms a sentence, about 7 ms a line). On 2026-10-04:
+
+| What | Before | After T027, T028, T029 |
+|---|---:|---:|
+| The strip, a line of UD GSDLUW (at most 40 characters) | 5.75 ms | 3.85 ms a line |
+| The strip's crossings into the dictionary, a line | 453 | 179 |
+| The analyser, a sentence of UD GSD | 0.661 ms | 0.254 ms a sentence |
+| The analyser, a character (20 to 320 characters) | 17 us | 6 us |
+| `serve`, a request (median of a thousand) | 4.34 to 6.60 ms | 2.89 ms a request |
+
+The analyser's time grows linearly with the line, 16.7 to 18.9 us a
+character from 20 to 320 characters before and 5.8 to 6.7 after: the
+research's first hypothesis, that rebuilding the rest of the line at every
+position made it quadratic, was refuted, and the rebuild went anyway (T029).
+MeCab takes 0.11 ms a sentence on the same text (fugashi, best of 5).
+
+Each change against the build before it, three interleaved pairs. The
+machine was busy, which is why the before figures sit above the table's;
+the ratios are what count:
+
+- T027, the scan's dictionary lookups answered from the corpus's map, a
+  position's prefixes in one crossing (`JmdictSearch.idsOfPrefixes`), a
+  spelling's two lookups in one (`idsOfSpelling`): the strip 9.60 -> 4.67,
+  8.81 -> 4.28, 8.21 -> 3.92 ms a line, 0.48 to 0.49x; 453 crossings a line
+  became 179.
+- T028, the analyser's kept rows read from the engine table's words, not
+  queried one at a time: 0.468 -> 0.339, 0.560 -> 0.320, 0.460 -> 0.291 ms
+  a sentence, 0.57 to 0.72x.
+- T029, the lattice's buffers kept between calls, the rest of the line a
+  view of one UTF-8 copy, the surface index held by the search: 0.311 ->
+  0.276, 0.339 -> 0.254, 0.324 -> 0.243 ms a sentence, 0.75 to 0.89x.
+
+SC-004 asked the analyser for half its 0.77 ms and the strip's line under
+5 ms: 0.254 ms, 0.33x, and 3.85 ms. Every floor held after each change:
+`test_word_boundaries` (the analyser's F1 99.65 and 481 exact, the strip's
+82.58), `test_ud_lemmas` (582), the scan's, the joins' and the unknown
+words' suites, `analyser_tests`. Nothing was added; THIRD-PARTY-NOTICES.md
+is unchanged. `serve` now holds SC-001's 5 ms as its floor.
+
 What the tables answer is what the SQL answered:
 `EngineTables.SurfaceCostsAgreeWithTheCorpus` compares the index with
 UniDic at every position of three lines (54 positions), and
