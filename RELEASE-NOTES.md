@@ -19,6 +19,11 @@ on screen.
 
 ---
 
+## 0.80.3 — A fix for lines that start with a small kana
+
+- KaiwaLens no longer closes when a line it reads starts with a small
+  kana, such as ゃ or っ, as text cut from the screen sometimes does.
+
 ## 0.80.2 — The right verb on more cards
 
 - A word's card leads with the verb it belongs to more often: なって is
