@@ -8,7 +8,7 @@
 -- word beside it keeps its own reading. The analyser cases need the
 -- corpus's unknown-word table and skip without the dictionaries.
 --
--- Run from the repository root: kaiwa_cli --script tests/lua/test_unknown_words.lua
+-- Run from the repository root: kaiwa_cli script tests/lua/test_unknown_words.lua
 -- ============================================================================
 local lu = require('LuaUnit')
 

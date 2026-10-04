@@ -10,9 +10,9 @@
 -- a surprise. The card leads with the book's verb for them all the same
 -- (spec 037): the grammar engine asks the analyser's near readings.
 -- Corpus-backed; skips without UniDic or without the joining tables
--- (kaiwa_cli --derive-word-joins).
+-- (kaiwa_cli dict derive-joins).
 --
--- Run from the repository root: kaiwa_cli --script tests/lua/test_word_joins.lua
+-- Run from the repository root: kaiwa_cli script tests/lua/test_word_joins.lua
 -- ============================================================================
 local lu = require('LuaUnit')
 
@@ -54,7 +54,7 @@ local function ready()
         return false
     end
     if not Morph.hasJoins() then
-        print("SKIP: this corpus has no joining tables; run kaiwa_cli --derive-word-joins")
+        print("SKIP: this corpus has no joining tables; run kaiwa_cli dict derive-joins")
         return false
     end
     return true

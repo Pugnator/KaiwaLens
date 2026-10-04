@@ -11,7 +11,7 @@ How the code is arranged, and the rules that keep the core free of UI, is in
 | Target | Platform | What it is |
 | --- | --- | --- |
 | `kaiwa_app` | Windows, Linux, macOS | **The product.** Translucent overlay: screen-capture OCR, hover-to-lookup, the reading strip, dictionary search, grammar analysis, Anki deck browser, settings. |
-| `kaiwa_cli` | Windows, Linux, macOS | Scriptable access to the engine: tokenize, lemmatize, explain a form (`--explain`), kana/romaji/kiriji, dictionary and corpus updates, Lua automation, Anki, and the batch tools (sentence search, the reader corpus, similar-kanji packs). `kaiwa_cli --help` lists them. |
+| `kaiwa_cli` | Windows, Linux, macOS | The engine from the shell and from other programs (`docs/ENGINE-CLI.md`): split, analyse, lemmatize, explain a form, grammar patterns, conjugation, dictionary and example lookup, as text or JSON, and `serve` for a program that keeps one process; kana/romaji/kiriji, dictionary and corpus updates, Lua automation, Anki, and the batch tools (sentence search, the reader corpus, similar-kanji packs). `kaiwa_cli --help` lists them. |
 | `kaiwa_core` | Windows, Linux, macOS | The shared engine. Dictionaries, morphology, Unicode, Lua bindings. No UI. |
 | `kaiwa_platform` | Windows, Linux, macOS | The operating-system services behind one boundary: capture, hotkeys, overlay, tray, locations, speech (spec 026). |
 | `kaiwa_bench` | Windows, Linux | Times the OCR path over a corpus of known screenshots and reports accuracy beside it. |

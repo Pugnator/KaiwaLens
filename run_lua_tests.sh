@@ -89,7 +89,7 @@ else
     done < <(find tests/lua -maxdepth 1 -type f -name '*.lua' -print0 | sort -z)
 fi
 
-$CLI --script=./tests/lua/prepare_dict.lua
+$CLI script ./tests/lua/prepare_dict.lua
 
 echo ""
 echo "=========================================="
@@ -106,19 +106,19 @@ for test in "${selected_tests[@]}"; do
     fi
 
     echo "▶ Running $test"
-    if $CLI --script="$test"; then
+    if $CLI script "$test"; then
         echo "✓ PASSED: $test"
         passed_tests=$((passed_tests + 1))
     else
         echo "✗ FAILED: $test" >&2
         failed_tests=$((failed_tests + 1))
-        $CLI --script=./tests/lua/cleanup_dict.lua || true
+        $CLI script ./tests/lua/cleanup_dict.lua || true
         exit 1
     fi
     echo ""
 done
 
-$CLI --script=./tests/lua/cleanup_dict.lua
+$CLI script ./tests/lua/cleanup_dict.lua
 
 echo ""
 echo "=========================================="

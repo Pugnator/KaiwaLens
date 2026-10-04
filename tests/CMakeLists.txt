@@ -417,7 +417,7 @@ foreach(_line IN LISTS _kaiwa_lua_suites)
     endif()
     string(REGEX REPLACE "^test_" "lua_" _name ${_suite})
     add_test(NAME ${_name}
-        COMMAND KAIWA_CLI --script tests/lua/${_suite}.lua
+        COMMAND KAIWA_CLI script tests/lua/${_suite}.lua
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(${_name} PROPERTIES LABELS "lua;${_needs}")
 endforeach()

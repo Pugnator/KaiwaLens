@@ -78,7 +78,7 @@ With `--json`, an error is also an answer (`ok` false), so a reader of the outpu
 | `kaiwa_cli convert <text>` | Romaji into kana (`--katakana`, `--hiragana`), kana into romaji (`--romaji`) or kiriji (`--kiriji`). |
 | `kaiwa_cli anki` | KaiwaLens's AnkiConnect commands. |
 
-The flags these replaced, such as `--tokenize` and `--update`, still work and say on the error output what they are now. They go once nothing calls them.
+The flags of earlier versions, such as --tokenize and --update, are gone: each is one of the commands above, and an old flag is a usage error (exit 2).
 
 ## Another program: serve
 

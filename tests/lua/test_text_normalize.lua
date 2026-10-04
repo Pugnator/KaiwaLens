@@ -7,7 +7,7 @@
 -- the original spelling must never appear in the variant list, because the
 -- caller has already tried it.
 --
--- Run from the repository root: kaiwa_cli --script tests/lua/test_text_normalize.lua
+-- Run from the repository root: kaiwa_cli script tests/lua/test_text_normalize.lua
 -- ============================================================================
 local lu = require('LuaUnit')
 

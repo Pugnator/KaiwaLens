@@ -93,19 +93,17 @@ function test_HelpAndVersionAndExitCodes()
     write_recording("errors")
 end
 
-function test_GroupsAndAliases()
+function test_GroupsAndTheFlagsTheyReplaced()
     if not ready() then
         return
     end
-    -- The management commands are groups; the flags they replaced still
-    -- work, each saying on its error output what it is now.
+    -- The management commands are groups; the flags they replaced are gone,
+    -- and an old one is a usage error, 2.
     local listed = run({"dict", "list"})
     lu.assertStrContains(table.concat(listed, "\n"), "JMDICT")
-    local aliased = run({"--list-dicts"}, nil, true)
-    local said = table.concat(aliased, "\n")
-    lu.assertStrContains(said, "kaiwa_cli: --list-dicts is now 'kaiwa_cli dict list'")
-    for _, line in ipairs(listed) do
-        lu.assertStrContains(said, line)
+    for _, flag in ipairs({"--list-dicts", "--tokenize", "--script"}) do
+        local _, code = run({flag, "x"})
+        lu.assertEquals(code, 2, flag .. " is gone")
     end
     -- The suites run through `script`.
     local suite, code = run({"script", "tests/lua/test_modules.lua"})

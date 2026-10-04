@@ -10,7 +10,7 @@
 -- here naming the family, the example and the page. The C++ half
 -- (tests/cpp/grammar/tst_grammar_corpus.cc) covers the analyzer and the card.
 --
--- Run from the repository root: kaiwa_cli --script tests/lua/test_grammar_corpus.lua
+-- Run from the repository root: kaiwa_cli script tests/lua/test_grammar_corpus.lua
 -- Suite `corpus` in tests/lua/suites.txt: the stemmer path needs JMdict and
 -- is skipped, with a notice, without it.
 -- ============================================================================
@@ -83,7 +83,7 @@ function test_CoverageHoldsOrRises()
         print(line)
     end
     -- What did not resolve, entry by entry, so a gap can be read without
-    -- --explain: the backlog for the rule table.
+    -- kaiwa_cli explain: the backlog for the rule table.
     for _, sourceId in ipairs(corpus.order) do
         for _, section in ipairs({"families", "patterns"}) do
             for _, entry in ipairs(corpus.bySource[sourceId][section]) do

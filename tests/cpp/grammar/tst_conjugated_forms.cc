@@ -2,7 +2,7 @@
  * @file tst_conjugated_forms.cc
  * @brief The stored conjugation tables (spec 015 A003, spec 032 T052-T054).
  *
- * ConjugatedForms is built once, by kaiwa_cli --update --dict=CONJUGATIONS,
+ * ConjugatedForms is built once, by kaiwa_cli dict update --dict CONJUGATIONS,
  * through the same Lua generators the analyzer runs. These tests hold the
  * stored rows to the generators, so a table built before a rule changed
  * cannot quietly disagree with what the rules now say.
@@ -128,7 +128,7 @@ class ConjugatedForms : public ::testing::Test
         }
         if (!present)
         {
-            GTEST_SKIP() << "No ConjugatedForms in the corpus (kaiwa_cli --update --dict=CONJUGATIONS)";
+            GTEST_SKIP() << "No ConjugatedForms in the corpus (kaiwa_cli dict update --dict CONJUGATIONS)";
         }
         search = std::make_unique<Search::DictSearch>();
     }

@@ -129,13 +129,13 @@ def run_lua_suite(build_dir: Path, selected: Sequence[str] | None) -> None:
 
     tests = gather_lua_tests(selected)
 
-    run_command([str(cli), f"--script={PREPARE_SCRIPT.as_posix()}"], env=env)
+    run_command([str(cli), "script", f"{PREPARE_SCRIPT.as_posix()}"], env=env)
     try:
         for test in tests:
             print(f"Running Lua test {test.name}")
-            run_command([str(cli), f"--script={test.as_posix()}"], env=env)
+            run_command([str(cli), "script", f"{test.as_posix()}"], env=env)
     finally:
-        run_command([str(cli), f"--script={CLEANUP_SCRIPT.as_posix()}"], env=env)
+        run_command([str(cli), "script", f"{CLEANUP_SCRIPT.as_posix()}"], env=env)
 
 
 def build_targets(build_dir: Path, config: str, targets: Iterable[str]) -> None:

@@ -5,7 +5,7 @@
 -- dictionary form, never a fabricated base such as 行っる or 読んだる.
 --
 -- Run from the repository root with the real corpus available:
---   kaiwa_cli --script tests/lua/test_lemma_corpus.lua
+--   kaiwa_cli script tests/lua/test_lemma_corpus.lua
 --
 -- Genuinely ambiguous surfaces (行った = 行く/行う) accept a set of lemmas;
 -- everything else pins one expected value. Grow this file with lines from

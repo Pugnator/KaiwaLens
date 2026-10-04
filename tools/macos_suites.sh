@@ -77,7 +77,7 @@ step "Lua suites (dictionary-free)"
 ran=0
 while read -r suite needs; do
     [[ "$needs" == "none" ]] || continue
-    if ./build/bin/kaiwa_cli --script "tests/lua/$suite.lua" >"$logs/lua_$suite.log" 2>&1; then
+    if ./build/bin/kaiwa_cli script "tests/lua/$suite.lua" >"$logs/lua_$suite.log" 2>&1; then
         ran=$((ran + 1))
     else
         fail "Lua suite $suite"

@@ -145,7 +145,7 @@ class KAIWA_API BaseStemmer
      * @brief What the engine makes of the word, as text for a person: the
      * best plain form, then every rule chain with its ids, the classes it
      * may validate as, and whether the dictionary validates it
-     * (`kaiwa_cli --explain`).
+     * (`kaiwa_cli explain`).
      */
     std::string explain() const;
     /// The same, as data, for kaiwa_cli explain (spec 038).

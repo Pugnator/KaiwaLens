@@ -558,7 +558,7 @@ void printResult(const Verb &verb, const Json &result, std::ostream &out)
     }
     else if (verb.name == "explain")
     {
-        // As kaiwa_cli --explain has printed it (Stemmer.explainText).
+        // The layout Stemmer.explainText gives a person.
         out << result["word"].get<std::string>() << '\n'
             << "  best plain form: " << (result.contains("best") ? result["best"].get<std::string>() : "(none)")
             << '\n';

@@ -6,7 +6,7 @@
 -- bases ARE produced with sensible traces, not that junk is absent (junk is
 -- the dictionary-validation layer's job).
 --
--- Run from the repository root: kaiwa_cli --script tests/lua/test_deinflect.lua
+-- Run from the repository root: kaiwa_cli script tests/lua/test_deinflect.lua
 -- ============================================================================
 local lu = require('LuaUnit')
 

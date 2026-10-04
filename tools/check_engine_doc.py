@@ -19,7 +19,7 @@ Names are what the document puts in backticks, checked by shape:
   a qualified name (A.b, A::b, A::B::c)       its first and last parts are
                                               both words of one file
   a bare identifier (word_at, UniDicUnknown)  a word somewhere in the code
-  a flag (--tokenize)                         in src/kaiwa_cli's sources, or
+  a flag (--json)                             in src/kaiwa_cli's sources, or
                                               its name quoted there (a verb's
                                               option: "readings"); --help is
                                               CLI11's own
@@ -27,7 +27,9 @@ Names are what the document puts in backticks, checked by shape:
   a command (has spaces)                      its paths as above, its flags
                                               in the program it runs: the
                                               Python tool it names, or
-                                              kaiwa_cli
+                                              kaiwa_cli; after kaiwa_cli, its
+                                              subcommands (dict make-corpus)
+                                              quoted in the CLI's sources
 Non-ASCII tokens (Japanese text) and anything else are not names. A line
 carrying <!-- names: skip --> is not checked; the skips are counted.
 "Code" is the repository without specs/ and docs/, so a name cannot be
@@ -125,7 +127,16 @@ def check_name(repo, token, cli_text):
         tool = next((w for w in token.split() if w.endswith(".py") and repo.has_path(w)), None)
         flags_text = open(os.path.join(ROOT, tool), encoding="utf-8").read() if tool else cli_text
         whys = []
-        for word in token.split():
+        words = token.split()
+        if not tool and words[0] in ("kaiwa_cli", "kaiwa_cli.exe"):
+            # The subcommands: each plain word after the program, until the
+            # first that is not one (a text, a <placeholder>, a flag).
+            for word in words[1:]:
+                if not re.fullmatch(r"[a-z][a-z-]*", word):
+                    break
+                if f'"{word}"' not in cli_text:
+                    whys.append(f"{word}: no such command in {rel(CLI)}")
+        for word in words:
             if word.startswith("--"):
                 why = check_name(repo, word, flags_text)
             elif looks_like_path(word) and not word.startswith(("-", "<", "[")):
@@ -312,7 +323,7 @@ def self_test():
             return check_names(path, repo, lines.append), lines
 
         good = doc(overview + "## Words\n\n`tools/check_lang.py`, `Stemmer.segment`, `word_at`, "
-                   "`kaiwa_cli --tokenize 彼が来たら`, `Grammar::Lemmatizer`, `--derive-word-joins`, "
+                   "`kaiwa_cli split --json 彼が来たら`, `Grammar::Lemmatizer`, `kaiwa_cli dict derive-joins`, "
                    "`-DKAIWA_LENS_WITH_APP=OFF`, `stemmer.lua`, `来た`.\n")
         code, lines = run_names(good)
         expect("a correct document", code, 0, lines)
@@ -322,6 +333,7 @@ def self_test():
                                       "not in one file"),
                                      ("a misspelt flag", "--tokenise", "no such flag"),
                                      ("a misspelt flag in a command", "kaiwa_cli --tokenise x", "no such flag"),
+                                     ("a misspelt command", "kaiwa_cli dict make-corpse x", "no such command"),
                                      ("a bare name that does not exist", "noSuchIdentifierAnywhere",
                                       "no such name")):
             code, lines = run_names(doc(overview + f"## Words\n\n`{token}`\n"))

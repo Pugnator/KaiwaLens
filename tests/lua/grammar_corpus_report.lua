@@ -6,7 +6,7 @@
 -- table and the catalogue). No engine is consulted: the statuses are what the
 -- last confirmed run recorded; the tests compute, this reports.
 --
--- Run from the repository root: kaiwa_cli --script tests/lua/grammar_corpus_report.lua
+-- Run from the repository root: kaiwa_cli script tests/lua/grammar_corpus_report.lua
 -- (grammar_corpus.py report does that). KAIWA_CORPUS_SOURCE limits it to one
 -- source. Exit 0 always: the report informs; the tests decide.
 -- ============================================================================

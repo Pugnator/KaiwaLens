@@ -233,7 +233,7 @@ if "%WITH_READER_CORPUS%"=="1" (
     REM  rather than publishing when a dictionary is missing here - that is
     REM  the whole point of the step, since a corpus published short of
     REM  UniDic silently degrades every install that downloads it.
-    "%CLI%" --make-reader-corpus "%BUILD_DIR%\kaiwa_corpus.db3"
+    "%CLI%" dict make-corpus "%BUILD_DIR%\kaiwa_corpus.db3"
     if errorlevel 1 (
         echo Reader corpus generation failed - see the message above.
         goto :fail

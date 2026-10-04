@@ -1988,7 +1988,7 @@ end
 --- from the plain longest match, which read 3～4個食べたら as 個食 | べ | たら.
 --- Every place that shows a line as words reads it from here, through
 --- Segmenter::words in C++ (the overlay, the watch strip, the card's
---- examples, kaiwa_cli --tokenize); until 2026-10-01 each of them but the
+--- examples, kaiwa_cli split); until 2026-10-01 each of them but the
 --- overlay ran the C++ tokenizer with options of its own, and one sentence
 --- came out three ways.
 --- @return array of {text = string, known = boolean, base = string}. base,

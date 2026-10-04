@@ -2,7 +2,7 @@
     SentenceSearch without a corpus (spec 012 E001, E002; spec 032 T058):
     what counts, the known share, i+1, and the order sentences are offered in.
 
-    Run: KAIWA_CLI --script tests/lua/test_sentence_search.lua
+    Run: KAIWA_CLI script tests/lua/test_sentence_search.lua
 ]]
 
 local lu = require('LuaUnit')

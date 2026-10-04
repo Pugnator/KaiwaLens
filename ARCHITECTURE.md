@@ -81,7 +81,7 @@ a gloss." Three cooperating pieces deliver it:
 
 - **Segmenter** (`nihongo/segmenter.hh`): a line as words, the one way every
   surface shows one: the OCR overlay, the watch strip, the card's examples
-  and `kaiwa_cli --tokenize`. The words are the Lua scan's
+  and `kaiwa_cli split`. The words are the Lua scan's
   (`Stemmer.segment`), each the word a click there looks up, with the entry
   of the headword it validated against; the tokenizer below is what it falls
   back to. Until 2026-10-01 each surface split lines its own way.

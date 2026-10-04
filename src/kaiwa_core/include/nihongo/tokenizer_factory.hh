@@ -11,7 +11,7 @@
  *
  * The lines the application shows come from the scan (Segmenter::words);
  * this engine is what the scan falls back to, and what kaiwa_cli
- * --engine-tokens and the Lua `Tokenizer` table expose.
+ * tools tokens and the Lua `Tokenizer` table expose.
  *
  * Threading: a tokenizer is built per call chain and not shared across
  * threads (see #328/#329 for why that discipline exists).

@@ -66,7 +66,7 @@ The cache is 2.1 GB. The unparsed rows are listed in each book's
 Two halves run every example of every entry through the engine and compare
 the result with the `coverage` recorded in the entry:
 
-    build/bin/kaiwa_cli --script tests/lua/test_grammar_corpus.lua     # chain, stemmer, finder
+    build/bin/kaiwa_cli script tests/lua/test_grammar_corpus.lua     # chain, stemmer, finder
     build/bin/cpp_tests --gtest_filter=GrammarCorpus.*                  # analyzer, card (from build/bin)
 
 A recorded path that stops resolving is a `REGRESSION` and fails the test,
@@ -718,7 +718,7 @@ committed**: `tests/data/grammar/third_party/` is ignored.
 Procedure:
 
     python tools/fetch_yomitan_cases.py
-    build/bin/kaiwa_cli --script tests/lua/test_yomitan_cases.lua
+    build/bin/kaiwa_cli script tests/lua/test_yomitan_cases.lua
 
 The script pins the commit it fetches (`COMMIT` in it). The test deinflects
 every valid case's surface and requires every one to reach its headword in

@@ -166,7 +166,7 @@ TEST_F(LatticeCostsTest, JoinCostReadsTheTables)
 {
     if (!search->unidict->has_joins())
     {
-        GTEST_SKIP() << "This corpus has no joining tables (kaiwa_cli --derive-word-joins).";
+        GTEST_SKIP() << "This corpus has no joining tables (kaiwa_cli dict derive-joins).";
     }
     SQLite::Database db(Settings::getMainDatabasePath(), SQLite::OPEN_READONLY);
     DictManagement::WordJoins::Tables tables;
@@ -243,7 +243,7 @@ TEST_F(LatticeCostsTest, UnknownRowsCarryTheirContexts)
     }
     if (search->unidict->unknown_rows()->empty())
     {
-        GTEST_SKIP() << "This corpus has no UniDicUnknown (kaiwa_cli --derive-word-joins).";
+        GTEST_SKIP() << "This corpus has no UniDicUnknown (kaiwa_cli dict derive-joins).";
     }
     const std::uint8_t katakana = classes->classOf(U'ポ');
     EXPECT_EQ(classes->classes[katakana].name, "KATAKANA");

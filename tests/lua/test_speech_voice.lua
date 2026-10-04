@@ -9,7 +9,7 @@
     sent to download something they own would simply be confused, and nothing
     would look broken.
 
-    Run: KAIWA_CLI --script tests/lua/test_speech_voice.lua
+    Run: KAIWA_CLI script tests/lua/test_speech_voice.lua
 ]]
 
 local lu = require('LuaUnit')

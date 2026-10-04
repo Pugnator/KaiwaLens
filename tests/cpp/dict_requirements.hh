@@ -11,7 +11,7 @@
  * suite only survived because the network happened to be available.
  *
  * Tests declare what they need and skip when it is absent. Populating the
- * corpus is an explicit user action (`kaiwa_cli --update`), never a side
+ * corpus is an explicit user action (`kaiwa_cli dict update`), never a side
  * effect of running tests.
  */
 
@@ -127,7 +127,7 @@ inline bool dictionaryMutationAllowed()
         if (!kaiwaMissing.empty())                                                                                     \
         {                                                                                                              \
             GTEST_SKIP() << "Dictionaries not populated: " << ::KaiwaTest::join(kaiwaMissing)                          \
-                         << " — run `kaiwa_cli --update` first. Tests never modify the "                               \
+                         << " — run `kaiwa_cli dict update` first. Tests never modify the "                            \
                             "corpus (see issue #288).";                                                                \
         }                                                                                                              \
     } while (false)

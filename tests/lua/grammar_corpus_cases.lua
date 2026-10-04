@@ -14,7 +14,7 @@
 -- backlog; they are not lost, only not asserted.
 --
 -- Run from the repository root (grammar_corpus.py cases does):
---   kaiwa_cli --script tests/lua/grammar_corpus_cases.lua
+--   kaiwa_cli script tests/lua/grammar_corpus_cases.lua
 -- Needs the dictionary: the inflectors confirm a lemma's class through JMdict.
 -- ============================================================================
 package.preload["JapaneseTransforms"] = function()

@@ -3,7 +3,7 @@
     a kanji filter returns only sentences with the kanji, and i_plus_one
     returns sentences with exactly one word the learner does not know.
 
-    Run: KAIWA_CLI --script tests/lua/test_sentence_search_corpus.lua
+    Run: KAIWA_CLI script tests/lua/test_sentence_search_corpus.lua
 ]]
 
 local lu = require('LuaUnit')
@@ -18,7 +18,7 @@ function test_E003_AKanjiFilterReturnsOnlySentencesWithIt()
         print("SKIP: no Tatoeba in the corpus")
         return
     end
-    -- examplesContaining is the filter (kaiwa_cli --find-sentences
+    -- examplesContaining is the filter (kaiwa_cli tools find-sentences
     -- --containing does the same in SQL); a sentence found through 猫's
     -- index rows may write it ねこ, so that is not the filter.
     local ids = TatoebaSearch.examplesContaining("猫", 50)

@@ -164,7 +164,6 @@ static int runCli(int argc, char *argv[])
     app.add_flag("--verbose", verbose, "Log at debug level, to the log file (never to the output)");
     app.add_flag("--version", showVersion, "The engine's version, and the corpus's");
     std::string luaScript, dictName, userInput, configOverride, tokenizeInput;
-    std::string lemmaInput, morphInput, explainInput;
     bool doUpdate = false, force = false;
     std::string similarKanjiOut;
     bool similarByLevel = false;
@@ -179,7 +178,6 @@ static int runCli(int argc, char *argv[])
     std::string unidicDir;
     std::string modelsManifestUrl;
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
-    bool tokenizeEngine = false;
     bool listDictionaries = false;
     std::string readerCorpusOut;
     std::string corpusManifestUrl;
@@ -189,42 +187,6 @@ static int runCli(int argc, char *argv[])
 
     app.add_option("--corpus", corpusOverride, "Use this corpus file instead of the configured one");
     app.add_option("--config", configOverride, "Use this settings file instead of the configured one");
-
-    // The flags the commands replaced (spec 038): hidden, still working, each
-    // saying what it is now, until its last caller has moved (research R7).
-    app.add_option("--script", luaScript)->group("");
-    app.add_option("--string", userInput)->group("");
-    app.add_flag("--katakana", toKatakana)->group("");
-    app.add_flag("--hiragana", toHiragana)->group("");
-    app.add_flag("--romaji", toRomaji)->group("");
-    app.add_flag("--kiriji", toKiriji)->group("");
-    app.add_flag("-u,--update", doUpdate)->group("");
-    app.add_flag("--update-models", doUpdateModels)->group("");
-    app.add_option("--models-manifest", modelsManifestUrl)->group("");
-    app.add_option("--dict", dictName)->group("");
-    app.add_flag("-f,--force", force)->group("");
-    app.add_flag("--derive-word-joins", deriveWordJoins)->group("");
-    app.add_flag("--derive-engine-tables", deriveEngineTables)->group("");
-    app.add_option("--unidic-dir", unidicDir)->group("");
-    app.add_flag("--list-dicts", listDictionaries)->group("");
-    app.add_option("--fetch-corpus", fetchCorpusTo)->group("");
-    app.add_option("--corpus-manifest", corpusManifestUrl)->group("");
-    app.add_option("--make-reader-corpus", readerCorpusOut)->group("");
-    app.add_option("--tokenize", tokenizeInput)->group("");
-    app.add_flag("--engine-tokens", tokenizeEngine)->group("");
-    app.add_flag("--bidirectional", tokenizeBidirectional)->group("");
-    app.add_flag("--frequency-weighted,--freq-weighted", tokenizeFreqWeighted)->group("");
-    app.add_flag("--morph-recheck", tokenizeMorphRecheck)->group("");
-    app.add_option("--similar-kanji-pack", similarKanjiOut)->group("");
-    app.add_flag("--by-level", similarByLevel)->group("");
-    app.add_flag("--find-sentences", findSentences)->group("");
-    app.add_option("--containing", sentenceKanji)->group("");
-    app.add_option("--jlpt-floor", sentenceJlptFloor)->group("");
-    app.add_option("--known-ratio", sentenceKnownRatio)->group("");
-    app.add_option("--max-results", sentenceLimit)->group("");
-    app.add_option("--lemma", lemmaInput)->group("");
-    app.add_option("--morph", morphInput)->group("");
-    app.add_option("--explain", explainInput)->group("");
 
     // ──────── The verbs (spec 038, contracts/cli.md) ────────
     std::map<std::string_view, std::vector<std::string>> verbTexts;
@@ -465,42 +427,13 @@ static int runCli(int argc, char *argv[])
             (std::filesystem::path(Settings::getMainDatabasePath()).parent_path() / "ankiconnect.db3").string();
     }
 
-    // The groups set what their flags set; the code below runs them.
-    doUpdate = doUpdate || dictUpdate->parsed();
-    listDictionaries = listDictionaries || dictList->parsed();
-    deriveWordJoins = deriveWordJoins || dictJoins->parsed();
-    deriveEngineTables = deriveEngineTables || dictTables->parsed();
-    doUpdateModels = doUpdateModels || modelsUpdate->parsed();
-    findSentences = findSentences || toolsSentences->parsed();
-    tokenizeEngine = tokenizeEngine || toolsTokens->parsed();
-    // The flags, still answered, each saying what it is now (contracts/cli.md).
-    {
-        const bool tokenize = app.get_option("--tokenize")->count() > 0;
-        const std::pair<const char *, const char *> aliases[] = {
-            {"--update", "kaiwa_cli dict update"},
-            {"--list-dicts", "kaiwa_cli dict list"},
-            {"--derive-word-joins", "kaiwa_cli dict derive-joins"},
-            {"--derive-engine-tables", "kaiwa_cli dict derive-tables"},
-            {"--make-reader-corpus", "kaiwa_cli dict make-corpus <path>"},
-            {"--fetch-corpus", "kaiwa_cli dict fetch-corpus <path>"},
-            {"--update-models", "kaiwa_cli models update"},
-            {"--script", "kaiwa_cli script <file>"},
-            {"--similar-kanji-pack", "kaiwa_cli tools similar-kanji <file>"},
-            {"--find-sentences", "kaiwa_cli tools find-sentences"},
-            {"--tokenize", tokenizeEngine ? "kaiwa_cli tools tokens <text>" : "kaiwa_cli split <text>"},
-            {"--lemma", "kaiwa_cli lemma <word>"},
-            {"--morph", "kaiwa_cli analyze <line>"},
-            {"--explain", "kaiwa_cli explain <word>"},
-            {"--string", "kaiwa_cli convert --katakana|--hiragana|--romaji|--kiriji <text>"},
-        };
-        for (const auto &[flag, now] : aliases)
-        {
-            if (app.get_option(flag)->count() > 0 && (std::string_view(flag) != "--tokenize" || tokenize))
-            {
-                std::cerr << "kaiwa_cli: " << flag << " is now '" << now << "'\n";
-            }
-        }
-    }
+    // The groups say what to do; the code below does it.
+    doUpdate = dictUpdate->parsed();
+    listDictionaries = dictList->parsed();
+    deriveWordJoins = dictJoins->parsed();
+    deriveEngineTables = dictTables->parsed();
+    doUpdateModels = modelsUpdate->parsed();
+    findSentences = toolsSentences->parsed();
 
     if (!configOverride.empty())
     {
@@ -1209,44 +1142,6 @@ static int runCli(int argc, char *argv[])
 
         return 0;
     }
-    else if (!tokenizeInput.empty() && !tokenizeEngine)
-    {
-        // What the app shows for this line (Segmenter::words), so a report
-        // about a popup can be reproduced here; until 2026-10-01 this printed
-        // the engine's tokens, which no surface but the strip showed.
-        try
-        {
-            auto search = Search::DictSearch::sharedInstance();
-            if (!search->jmdict)
-            {
-                std::cerr << "Tokenize failed: no JMdict (are the dictionaries built?)" << std::endl;
-                return 1;
-            }
-            // One line a word, tab-separated: the word; its dictionary form,
-            // or (known) when it is its own, or (unknown) when the
-            // dictionary does not have it (spec 034, contracts/
-            // analyser-boundary.md); then its offsets and entry id.
-            const auto words = Segmenter::words(tokenizeInput, *search);
-            for (const auto &t : words)
-            {
-                std::cout << t.text << '\t'
-                          << (!t.known         ? "(unknown)"
-                              : t.base.empty() ? "(known)"
-                                               : t.base)
-                          << "\t[" << t.start << '-' << t.end << ']';
-                if (t.dict_id)
-                {
-                    std::cout << " id=" << *t.dict_id;
-                }
-                std::cout << std::endl;
-            }
-        }
-        catch (const std::exception &e)
-        {
-            std::cerr << "Tokenize failed: " << e.what() << " (are the dictionaries built?)" << std::endl;
-            return 1;
-        }
-    }
     else if (!tokenizeInput.empty())
     {
         try
@@ -1266,7 +1161,7 @@ static int runCli(int argc, char *argv[])
             if (tokenizeMorphRecheck && !unidicAvailable)
             {
                 std::cerr << "Warning: --morph-recheck requested but UniDic is not populated.\n"
-                          << "  Run: kaiwa_cli --update --dict=UNIDIC" << std::endl;
+                          << "  Run: kaiwa_cli dict update --dict UNIDIC" << std::endl;
             }
             opts.morph_recheck = unidicAvailable;
 
@@ -1293,80 +1188,6 @@ static int runCli(int argc, char *argv[])
         catch (const std::exception &e)
         {
             std::cerr << "Tokenize failed: " << e.what() << " (are the dictionaries built?)" << std::endl;
-            return 1;
-        }
-    }
-    else if (!explainInput.empty())
-    {
-        // The stemmer validates through the dictionary when it is there;
-        // without one it still prints the chains, marked unvalidated.
-        try
-        {
-            (void)Search::DictSearch::sharedInstance();
-        }
-        catch (const std::exception &e)
-        {
-            std::cerr << "No dictionary: chains are shown unvalidated (" << e.what() << ")" << std::endl;
-        }
-        const Grammar::Stemmer stemmer(explainInput);
-        std::cout << stemmer.explain() << std::endl;
-    }
-    else if (!lemmaInput.empty() || !morphInput.empty())
-    {
-        try
-        {
-            if (DictManagement::isUniDicEmpty())
-            {
-                std::cerr << "Error: UniDic dictionary is not populated.\n"
-                          << "  Run: kaiwa_cli --update --dict=UNIDIC" << std::endl;
-                return 1;
-            }
-            // No preload(): it reads every table of the corpus to warm the
-            // cache, 3.3 s, where a one-off command reads a handful of rows
-            // (spec 038, T013).
-            auto search = Search::DictSearch::sharedInstance();
-            Grammar::UniDicLemmatizerSource src(search->unidict.get());
-            // Fallback: the rule-based Stemmer, when the word can be an
-            // inflected form. Which words can is Lua's policy
-            // (Stemmer.stemIfInflected: the last codepoint is hiragana), not
-            // this file's (spec 030, Phase 8).
-            Grammar::Lemmatizer::OovFallback fallback = [](std::string_view s) -> std::string
-            {
-                if (s.empty())
-                {
-                    return {};
-                }
-                Grammar::Stemmer st{std::string(s)};
-                return st.stemIfInflected();
-            };
-            Grammar::Lemmatizer lem(src, std::move(fallback));
-
-            auto printResult = [](const Grammar::LemmaResult &r)
-            {
-                std::cout << "  surface=" << r.surface << "  lemma=" << r.lemma << "  pos=" << r.pos
-                          << "  conj_type=" << r.conjugation_type << "  conj_form=" << r.conjugation_form
-                          << (r.found ? "  found" : "  not-found") << (r.via_fallback ? "  [fallback]" : "")
-                          << std::endl;
-            };
-
-            if (!lemmaInput.empty())
-            {
-                const auto r = lem.lemmatize(lemmaInput);
-                printResult(r);
-            }
-            else
-            {
-                const auto tokens = lem.analyze(morphInput);
-                std::cout << tokens.size() << " morpheme(s):" << std::endl;
-                for (const auto &r : tokens)
-                {
-                    printResult(r);
-                }
-            }
-        }
-        catch (const std::exception &e)
-        {
-            std::cerr << "Lemmatize failed: " << e.what() << " (are the dictionaries built?)" << std::endl;
             return 1;
         }
     }

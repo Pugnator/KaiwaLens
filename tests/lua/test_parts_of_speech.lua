@@ -8,7 +8,7 @@
     verbs (test_Unidic_NotVerbsThoughTheyContainVerb), and the irregular
     verbs by the 活用型 UniDic actually writes (test_Unidic_Verbs).
 
-    Run: KAIWA_CLI --script tests/lua/test_parts_of_speech.lua
+    Run: KAIWA_CLI script tests/lua/test_parts_of_speech.lua
 ]]
 
 local lu = require('LuaUnit')

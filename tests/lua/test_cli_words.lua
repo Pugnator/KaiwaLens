@@ -2,14 +2,14 @@
 -- test_cli_words.lua - the command-line program prints what the strip shows
 -- (spec 034 US4, SC-008; contracts/analyser-boundary.md).
 --
--- For each line test_scan_segment is about, kaiwa_cli --tokenize must print
--- the words Stemmer.segment gives, each with its dictionary form: the base
--- the scan validated it with (来たら -> 来る), "(known)" when it is its own,
--- "(unknown)" when the dictionary does not have it. Needs the dictionaries;
--- skips without them. KAIWA_CLI names the program (default
--- build/bin/kaiwa_cli.exe, or build/bin/kaiwa_cli elsewhere).
+-- For each line test_scan_segment is about, kaiwa_cli split --json must
+-- answer the words Stemmer.segment gives, each with its dictionary form: the
+-- base the scan validated it with (来たら -> 来る), "(known)" when it is its
+-- own, "(unknown)" when the dictionary does not have it. Needs the
+-- dictionaries; skips without them. KAIWA_CLI names the program
+-- (tests/lua/cli_program.lua).
 --
--- Run from the repository root: kaiwa_cli --script tests/lua/test_cli_words.lua
+-- Run from the repository root: kaiwa_cli script tests/lua/test_cli_words.lua
 -- ============================================================================
 local lu = require('LuaUnit')
 
@@ -53,48 +53,21 @@ local LINES = {
     "グレズリーが来た",
 }
 
-local function windows()
-    return package.config:sub(1, 1) == "\\"
-end
+local cli = dofile("tests/lua/cli_program.lua")("words")
+local ready = cli.ready
 
-local function program()
-    local named = os.getenv("KAIWA_CLI")
-    if named and named ~= "" then
-        return named
-    end
-    return windows() and "build\\bin\\kaiwa_cli.exe" or "build/bin/kaiwa_cli"
-end
-
-local function ready()
-    local ok, ids = pcall(function()
-        return JmdictSearch.IDbyKanji("食べる")
-    end)
-    if not (ok and type(ids) == "table" and #ids > 0) then
-        print("SKIP: the dictionaries are not available")
-        return false
-    end
-    local probe = io.open(program(), "rb")
-    if not probe then
-        print("SKIP: " .. program() .. " is not there; set KAIWA_CLI")
-        return false
-    end
-    probe:close()
-    return true
-end
-
---- What kaiwa_cli --tokenize prints for @p line, as "word\tform" lines.
+--- What kaiwa_cli split --json answers for @p line, as "word\tform" lines.
 local function printed(line)
-    local quoted = '"' .. line:gsub('"', '\\"') .. '"'
-    local command = '"' .. program() .. '" --tokenize ' .. quoted .. (windows() and " 2>NUL" or " 2>/dev/null")
-    local pipe = assert(io.popen(windows() and ('"' .. command .. '"') or command, "r"))
+    local lines = cli.run({"split", "--json", line})
+    assert(#lines == 1, "split answers one line")
     local out = {}
-    for row in pipe:lines() do
-        local word, form = row:match("^([^\t%[]+)\t([^\t]+)\t")
-        if word then
-            out[#out + 1] = word .. "\t" .. form
+    for _, word in ipairs(cli.Json.decode(lines[1]).result.words) do
+        local form = "(unknown)"
+        if word.known then
+            form = word.base ~= word.text and word.base or "(known)"
         end
+        out[#out + 1] = word.text .. "\t" .. form
     end
-    pipe:close()
     return out
 end
 

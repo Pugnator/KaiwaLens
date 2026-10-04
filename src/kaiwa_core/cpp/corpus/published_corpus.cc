@@ -72,10 +72,10 @@ constexpr std::array kReaderContent = {
     ReaderContent{"JLPT", "JLPT levels"},
     ReaderContent{"WordNetSynonyms", "Japanese WordNet"},
     // The card's conjugation tables (spec 032 T052): built here with
-    // --update --dict=CONJUGATIONS; there is no generated fallback.
+    // dict update --dict CONJUGATIONS; there is no generated fallback.
     ReaderContent{"ConjugatedForms", "conjugation tables"},
     // How words join, for the word splitting (spec 033): derived from
-    // UniDic's matrix by the UniDic import, or kaiwa_cli --derive-word-joins.
+    // UniDic's matrix by the UniDic import, or kaiwa_cli dict derive-joins.
     ReaderContent{"UniDicContextGroup", "UniDic joining contexts"},
     ReaderContent{"UniDicGroupCost", "UniDic joining costs"},
     ReaderContent{"UniDicExactCost", "UniDic exact joining costs"},
@@ -224,7 +224,7 @@ ReaderCorpusResult makeReaderCorpus(const std::string &sourcePath, const std::st
             if (const std::string fault = joiningTablesFault(src); !fault.empty())
             {
                 result.error = "The UniDic joining tables are not usable: " + fault +
-                               ". Rebuild them with kaiwa_cli --derive-word-joins.";
+                               ". Rebuild them with kaiwa_cli dict derive-joins.";
                 return result;
             }
             // The engine's tables must be the ones of these dictionaries

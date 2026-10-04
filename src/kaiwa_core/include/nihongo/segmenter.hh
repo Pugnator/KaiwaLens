@@ -55,7 +55,7 @@ KAIWA_API std::vector<Tokenizer::Token> parts(std::string_view utf8, Search::Dic
 
 /**
  * @brief The tokenizer engine, configured once: what words() falls back to,
- * and what kaiwa_cli --engine-tokens and the Lua `Tokenizer` table expose
+ * and what kaiwa_cli tools tokens and the Lua `Tokenizer` table expose
  * for comparing engines. Not a second way to show a line; use words().
  *
  * The returned tokenizer refers to @p dict and to a UniDic source it owns,

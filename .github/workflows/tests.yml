@@ -136,7 +136,7 @@ jobs:
         while read -r suite needs; do
           [[ "$needs" == "none" ]] || continue
           echo "=== $suite ==="
-          if ./build/bin/kaiwa_cli.exe --script "tests/lua/$suite.lua"; then
+          if ./build/bin/kaiwa_cli.exe script "tests/lua/$suite.lua"; then
             ran=$((ran + 1))
           else
             echo "::error title=Lua suite failed::$suite"
