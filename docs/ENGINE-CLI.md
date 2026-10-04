@@ -32,7 +32,7 @@ A one-off command takes about 0.3 s: the engine reads its tables from the corpus
 | `lookup` | a word or a reading | `--limit N` (10) | its JMdict entries: headwords, readings, parts of speech, senses |
 | `examples` | a word | `--limit N` (5) | Tatoeba sentences using it, with their English |
 
-`kaiwa_cli <verb> --help` explains a verb, with an example.
+`kaiwa_cli <verb> --help` explains a verb, with an example. `serve` answers the same verbs for another program that keeps one engine running; see below.
 
 ## Options
 
@@ -80,6 +80,58 @@ With `--json`, an error is also an answer (`ok` false), so a reader of the outpu
 
 The flags these replaced, such as `--tokenize` and `--update`, still work and say on the error output what they are now. They go once nothing calls them.
 
+## Another program: serve
+
+`kaiwa_cli serve` loads the engine once and answers requests on its standard input until the input ends: one JSON object a line in, one answer a line out, in the order of the requests. A program starts one process and keeps it, and each answer then takes a few milliseconds.
+
+A request is `{"do": "<verb>", "text": "...", "id": <any>, "options": {...}}`. `do` is one of the verbs above, or `version`. `id` is optional and comes back in the answer. `options` are the verb's, named without the dashes: `{"readings": 8000}`, `{"limit": 3}`.
+
+- Every request line gets one answer, written as soon as it is made.
+- An empty line gets no answer.
+- A line that is not a JSON object is answered `bad_request`, one that is not UTF-8 `bad_text`; neither has an `id` to give back. A request whose `do` names no verb is answered `unknown_verb`, one without `text` `bad_text`. The next line is then read.
+- When the input ends, `serve` exits 0. A last line without its newline gets no answer: the program writing it did not finish it.
+- A corpus that cannot be used ends `serve` before it reads a line, with its message on the error output and exit 3. Nothing else is written there.
+- A request line is at most 1 MiB. A process answers one request at a time; for more at once, start more. No answer depends on an earlier request.
+- `--timing` adds `ms` to each answer: how long it took.
+
+`{"do": "version"}` answers the engine's version, the corpus's, and that of the answers' shape; a program checks it once.
+
+A client in Python; `tools/engine_client.py` is this class with a self-test, and `py -3 tools/engine_client.py --self-test` runs it:
+
+```python
+import json, subprocess
+
+class Engine:
+    """One `kaiwa_cli serve`, asked one request at a time."""
+
+    def __init__(self, program="kaiwa_cli", *arguments):
+        self.process = subprocess.Popen([program, "serve", *arguments], stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, encoding="utf-8")
+        self.last_id = 0
+
+    def ask(self, do, text="", **options):
+        """The answer to one request: a dict, ok or not (docs/ENGINE-CLI.md)."""
+        self.last_id += 1
+        request = {"do": do, "text": text, "id": self.last_id, "options": options}
+        self.process.stdin.write(json.dumps(request, ensure_ascii=False) + "\n")
+        self.process.stdin.flush()
+        answer = json.loads(self.process.stdout.readline())
+        assert answer.get("id") == self.last_id, answer
+        return answer
+
+    def close(self):
+        """Ends the engine: it exits 0 when its input ends."""
+        self.process.stdin.close()
+        return self.process.wait()
+
+engine = Engine("kaiwa_cli")
+print(engine.ask("split", "勉強しています")["result"]["words"])
+print(engine.ask("lemma", "来させる")["result"]["lemma"])
+engine.close()
+```
+
+On a thousand Tatoeba sentences, a request takes 4.3 to 6.6 ms in the median (tests/data/grammar/README.md, Spec 038).
+
 ## The answers
 
 Schema version 1. A field is absent, never null, when there is nothing to say. Fields are added within version 1 and never renamed or removed; a removal or a change of meaning is version 2, and this page will say what changed. Offsets count codepoints, not bytes, and an end is exclusive.
@@ -102,6 +154,7 @@ Schema version 1. A field is absent, never null, when there is nothing to say. F
 | `message` | string | for a person: what went wrong and what to do |
 | `licence` | object | `name`, `url` and `attribution`: the terms of the dictionary or sentence text the answer carries; with `lookup` and `examples` only |
 | `name`, `url`, `attribution` | string | JMdict's (CC BY-SA 4.0, the Electronic Dictionary Research and Development Group) or Tatoeba's (CC BY 2.0 FR) |
+| `ms` | number | with `serve --timing`: how long the answer took, in milliseconds |
 
 ### split
 
@@ -215,13 +268,23 @@ Tatoeba sentences that use the word in any form, then those that have it as writ
 | `translation` | string | a linked English sentence; absent when there is none |
 | `translation_id` | integer | its Tatoeba id; absent with the translation |
 
+### version
+
+What `serve` answers to `{"do": "version"}`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `engine` | string | KaiwaLens's version |
+| `corpus` | string | the corpus's version, as KaiwaLens recorded it when it downloaded it; absent when none was recorded |
+| `schema` | integer | the version of the answers' shape, 1 |
+
 ### Errors
 
 | Code | When | The message names |
 |---|---|---|
 | `unknown_verb` | the request names no verb | the verbs |
-| `bad_request` | the request is not a JSON object | its shape |
-| `bad_text` | the text is not UTF-8, or a line is over 1 MiB | |
+| `bad_request` | the request is not a JSON object, or its line is over 1 MiB | its shape |
+| `bad_text` | the text is missing or not UTF-8, or a verb's input line is over 1 MiB | |
 | `bad_option` | an option the verb does not have, or a bad value | the verb's options |
 | `no_corpus` | the verb needs a corpus and none opens | `kaiwa_cli dict fetch-corpus` |
 | `corpus_too_old` | the corpus has no engine tables, tables of another format, or tables of other dictionaries | the corpus to fetch |
@@ -230,4 +293,4 @@ Tatoeba sentences that use the word in any form, then those that have it as writ
 
 ## How this page is kept true
 
-`tests/lua/test_cli_verbs.lua` runs every verb through the built program on known words, checks the answers, and records them in `tests/data/cli/`. `tools/check_engine_cli.py --schema` holds those recordings to the tables above: an answer field this page does not name fails it, so a new field reaches this page before a release. `tools/check_engine_doc.py --names` checks that every name in backticks here exists.
+`tests/lua/test_cli_verbs.lua` runs every verb through the built program on known words, checks the answers, and records them in `tests/data/cli/`; `tests/lua/test_cli_serve.lua` does the same for `serve`. `tools/check_engine_cli.py --schema` holds those recordings to the tables above: an answer field this page does not name fails it, so a new field reaches this page before a release. `tools/check_engine_doc.py --names` checks that every name in backticks here exists.

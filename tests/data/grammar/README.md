@@ -628,6 +628,14 @@ was in the operating system's cache, having just been written; a start after
 a reboot reads the two blobs (51 MB) and the pages the lookup needs from the
 disk.
 
+**The long-running mode** (`kaiwa_cli serve`, `test_cli_serve`): a thousand
+`split` requests of Tatoeba sentences, spread over the collection, piped to
+one process, each answer timed by `--timing`. Four runs: median 4.34, 4.47,
+5.61 and 6.60 ms a request, the 90th percentile 10.5 to 20.5 ms, 5.5 to 9.4 s
+in all, by how busy the machine was. SC-001 (a median under 5 ms) holds on
+two of the four; the speed work of US4 is to bring it under on every run.
+The suite's floor, 10 ms, catches a regression, not the noise.
+
 What the tables answer is what the SQL answered:
 `EngineTables.SurfaceCostsAgreeWithTheCorpus` compares the index with
 UniDic at every position of three lines (54 positions), and

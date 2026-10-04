@@ -2,6 +2,7 @@
 #include "kaiwalens.hh"
 #include "answers.hh"
 #include "lines.hh"
+#include "serve.hh"
 #include "verbs.hh"
 #include "kaiwa_runtime.hh"
 #include "kaiwa/platform/fatal.hh"
@@ -243,6 +244,14 @@ static int runCli(int argc, char *argv[])
         }
         command->footer("Example: " + std::string(verb.example));
     }
+
+    // ──────── serve: one engine for another program (contracts/protocol.md) ────────
+    bool serveTiming = false;
+    auto *serveCmd =
+        app.add_subcommand("serve", "Answer requests, one JSON object a line, until the input ends: for programs");
+    serveCmd->fallthrough();
+    serveCmd->add_flag("--timing", serveTiming, "Add ms to each answer: how long it took, in milliseconds");
+    serveCmd->footer(R"(Example: echo {"do": "lemma", "text": "来させる", "id": 1} | kaiwa_cli serve)");
 
     // ──────── The management groups (contracts/cli.md) ────────
     // Each sets what its old flag set, and the same code below runs it.
@@ -530,6 +539,15 @@ static int runCli(int argc, char *argv[])
                   << (corpusVersion.empty() ? "(version not recorded)" : corpusVersion) << " at " << corpus
                   << std::endl;
         return 0;
+    }
+
+    if (serveCmd->parsed())
+    {
+        KaiwaCli::binaryStandardStreams();
+        const int code = KaiwaCli::serve(std::cin, std::cout, std::cerr, folders.userDataDir, serveTiming);
+        // While logging still works (kaiwa_runtime.cc, afterMain).
+        kaiwaCoreShutdown();
+        return code;
     }
 
     if (verb != nullptr)

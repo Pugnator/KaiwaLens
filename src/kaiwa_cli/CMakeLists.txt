@@ -24,6 +24,7 @@ set(CPPSRC
   kaiwacli.cc
   answers.cc
   lines.cc
+  serve.cc
   verbs.cc
   kaiwacli.rc
 )
