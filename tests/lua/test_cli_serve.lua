@@ -92,10 +92,13 @@ function test_OrderErrorsAndEof()
     lu.assertStrMatches(answers[12].result.engine, "%d+%.%d+%.%d+")
     lu.assertEquals(answers[12].result.schema, 1)
     lu.assertEquals(answers[13].result.lemma, "来る")
-    -- Recorded untimed, so the recording changes only with the engine.
+    -- Recorded untimed, and with a stand-in for the engine's version (the
+    -- live one is asserted above): the recording is the answer's shape for
+    -- the schema check, and it changed with every release, the suites of
+    -- one recording the version of the one before.
     local version = cli.run({"serve"}, request("version", nil, 1) .. "\n")
     lu.assertEquals(#version, 1)
-    cli.record("version", version)
+    cli.record("version", {(version[1]:gsub('"engine":"[%d%.]+"', '"engine":"0.0.0"'))})
 end
 
 function test_AThousandLinesAreQuick()
