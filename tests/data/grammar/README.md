@@ -579,7 +579,11 @@ loop runs in batches a reviewer can take without the tool or the book:
    artifact (KaiwaLens Pattern Review): one card a family, accept / edit /
    reject with a comment, the reviewer's decisions kept in the page's
    store when the reviewer has an account on it and in the browser always,
-   with a copy-out as text for anyone else.
+   with a copy-out as text for anyone else. Each card also carries what
+   the book says about the entry, as mokuro read it from the cited pages
+   (rough, and marked so): the owner's reviewers may see the book (owner,
+   2026-10-04), and the page is private, shared with them alone; the text
+   is in the page, never in the repository.
 4. `tools/grammar_review_import.py <batch.json> <decisions.json>
    --reviewer "<name>"` brings the decisions back: an accepted or edited
    family becomes one pattern entry in `jamashii.lua`, cited to every index
