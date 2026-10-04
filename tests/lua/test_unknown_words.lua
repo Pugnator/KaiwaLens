@@ -175,6 +175,24 @@ function test_ANumberIsOneWord()
     lu.assertEquals(units("2,300円"), "2|,|300|円")
 end
 
+-- A surface neither the dictionary nor the stemmer knows - a lone small
+-- kana at the start of a cut line - is answered, not recursed into: the
+-- analyser's fallback asked the stemmer, which asked the analyser, until
+-- the C stack ended (0.80.2).
+function test_AnUnknownKanaFragmentDoesNotRecurse()
+    if not ready() then
+        return
+    end
+    for _, text in ipairs({"ゃ", "ゃべりしていた。", "っ", "ぁぃぅ"}) do
+        local morphemes = Morph.analyze(text)
+        lu.assertTrue(#morphemes >= 1, text)
+        lu.assertTrue(#Morph.readings(text, 8000) >= 1, text)
+    end
+    local stemmer = require("Stemmer")
+    lu.assertNil(stemmer.getBestPlainForm("ゃ"))
+    lu.assertEquals(stemmer.bookLemma("ゃ"), "")
+end
+
 -- A run of Latin letters is one word (2026-10-03): SMBC, not S, M, B, C.
 function test_ALatinRunIsOneWord()
     lu.assertTrue(classes.flags("ALPHA").whole)

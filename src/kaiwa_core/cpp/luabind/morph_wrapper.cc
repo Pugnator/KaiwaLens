@@ -40,13 +40,36 @@ static Grammar::UniDicLemmatizerSource &getUniDicSource()
     return src;
 }
 
+// How deep this thread is inside a Morph call made from Lua. The lemmatizer's
+// fallback for a surface the dictionary lacks asks the stemmer (Lua), and
+// the stemmer asks the analyser (Morph, 2026-10-03: the near readings decide
+// a word's dictionary form); for a surface neither knows (a lone small kana,
+// ゃ, at the start of a cut line) the two called each other until the C
+// stack ended, in 0.80.2. Inside a call from Lua the fallback stays out: the
+// stemmer is already the one asking.
+static thread_local int g_fromLua = 0;
+
+struct FromLua
+{
+    FromLua()
+    {
+        ++g_fromLua;
+    }
+    ~FromLua()
+    {
+        --g_fromLua;
+    }
+    FromLua(const FromLua &) = delete;
+    FromLua &operator=(const FromLua &) = delete;
+};
+
 static Grammar::Lemmatizer &getLemmatizer()
 {
     static Grammar::Lemmatizer lem( // NOSONAR
         getUniDicSource(),
         [](std::string_view s) -> std::string
         {
-            if (s.empty())
+            if (s.empty() || g_fromLua > 0)
             {
                 return {};
             }
@@ -92,6 +115,7 @@ static void pushLemmaResult(lua_State *L, const Grammar::LemmaResult &r)
 static int Morph_lemma(lua_State *L)
 {
     RECORD_CALL();
+    const FromLua guard;
     const char *word = luaL_checkstring(L, 1);
     const Grammar::LemmaResult r = getLemmatizer().lemmatize(word);
     lua_pushstring(L, r.lemma.c_str());
@@ -101,6 +125,7 @@ static int Morph_lemma(lua_State *L)
 static int Morph_analyze(lua_State *L)
 {
     RECORD_CALL();
+    const FromLua guard;
     const char *text = luaL_checkstring(L, 1);
     const std::vector<Grammar::LemmaResult> results = getLemmatizer().analyze(text);
 
@@ -116,6 +141,7 @@ static int Morph_analyze(lua_State *L)
 static int Morph_analyzeByWordCosts(lua_State *L)
 {
     RECORD_CALL();
+    const FromLua guard;
     const char *text = luaL_checkstring(L, 1);
     const std::vector<Grammar::LemmaResult> results = getLemmatizer().analyzeByWordCosts(text);
     lua_createtable(L, static_cast<int>(results.size()), 0);
@@ -130,6 +156,7 @@ static int Morph_analyzeByWordCosts(lua_State *L)
 static int Morph_readings(lua_State *L)
 {
     RECORD_CALL();
+    const FromLua guard;
     const char *text = luaL_checkstring(L, 1);
     const lua_Integer margin = luaL_checkinteger(L, 2);
     const std::vector<Grammar::Lemmatizer::Reading> readings =
