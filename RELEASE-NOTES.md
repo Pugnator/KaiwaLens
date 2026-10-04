@@ -19,6 +19,17 @@ on screen.
 
 ---
 
+## 0.80.4 — A quicker start, and KaiwaLens for other programs
+
+- This version needs the current dictionaries. KaiwaLens says so when it
+  starts; download them in Settings, under “Dictionaries”.
+- KaiwaLens is ready to read sooner after it starts, and the reading
+  strip reads a line in two thirds of the time it took.
+- The command line that comes with KaiwaLens on Windows, kaiwa_cli, now
+  gives what KaiwaLens makes of Japanese text to scripts and other
+  programs: the words of a line, a word's dictionary form, its grammar,
+  its conjugation and its dictionary entry, as text or JSON.
+
 ## 0.80.3 — A fix for lines that start with a small kana
 
 - KaiwaLens no longer closes when a line it reads starts with a small
