@@ -557,6 +557,44 @@ The remaining disputed cuts, by cause: kanji proper names UniDic lacks
 joined in English (BAD|TIMES, Ad|Planner: 8), hiragana names and rare words
 (8), kanji numbers (2).
 
+## Patterns from the books, reviewed in batches (2026-10-04)
+
+The owner is not the person to confirm 2,069 patterns of 日本語文型辞典
+(2026-10-04: "we will need help of community or hire a pro"), so the accept
+loop runs in batches a reviewer can take without the tool or the book:
+
+1. `tools/grammar_corpus/jamashii_rank.py` ranks the book's index entries by
+   how often each form occurs in UD GSD (train, dev, test: about 8,000
+   sentences) and the Tatoeba sentences in the corpus, and sets aside the
+   patterns `constructions.lua` already explains.
+2. `tools/grammar_corpus/jamashii_batch1.py` is the first batch: 105
+   families of the most frequent patterns the card does not explain, each
+   with its forms, the book's index entries (number and pages), a meaning
+   drafted in our own words, how sure the draft is, and what to search
+   Tatoeba for. `jamashii_build.py` adds the two or three shortest Tatoeba
+   sentences that show each (with their English where linked; CC BY 2.0
+   FR, as the app shows them) and writes
+   `third_party/results/jamashii-batch1.json`.
+3. `make_review_page.py` writes the review page from it, published as an
+   artifact (KaiwaLens Pattern Review): one card a family, accept / edit /
+   reject with a comment, the reviewer's decisions kept in the page's
+   store when the reviewer has an account on it and in the browser always,
+   with a copy-out as text for anyone else.
+4. `tools/grammar_review_import.py <batch.json> <decisions.json>
+   --reviewer "<name>"` brings the decisions back: an accepted or edited
+   family becomes one pattern entry in `jamashii.lua`, cited to every index
+   entry of the family, with the meaning as accepted and the examples the
+   page showed (origin `supplied`); a rejection is logged and nothing is
+   written. Every decision goes to the book's `review.log` naming the
+   reviewer, so the rule of spec 030 holds: nothing the tool read enters the
+   corpus unless a person accepted it, and no text of the book does - the
+   batch holds forms, page numbers and our own words.
+
+After an import, each accepted pattern still needs its `constructions.lua`
+entry (variants, guards, a test case) before the card explains it; the
+corpus entry's `catalogue` field names it, and `test_grammar_corpus` holds
+the two together.
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py
