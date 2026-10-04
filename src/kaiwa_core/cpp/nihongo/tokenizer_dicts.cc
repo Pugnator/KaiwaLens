@@ -4,6 +4,7 @@
  */
 
 #include "nihongo/tokenizer_dicts.hh"
+#include "nihongo/search/impl/jmdict_surfaces.hh"
 
 #include "nihongo/unicode_convert.hh"
 #include "logger/log.hpp"
@@ -13,7 +14,6 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
-#include <unordered_set>
 #include <vector>
 
 namespace Tokenizer
@@ -25,72 +25,14 @@ std::string toUtf8(std::u32string_view word)
     return UnicodeConvert::detail::utf32ToUtf8(std::u32string(word));
 }
 
-// ── In-memory surface index (issue #268) ─────────────────────────────
+// ── Membership (issue #268, spec 038) ───────────────────────────────
 //
 // Max-matching probes up to max_word_length substrings per position, and
-// contains() used to cost two SQL queries per probe — hundreds of round
-// trips per subtitle line. JMdict's ~300k distinct surface forms fit in a
-// few tens of MB, so membership is answered from one process-wide hash
-// set, built once on first use. lookupId()/frequency() stay on SQL: they
-// run roughly once per *emitted token*, not per probe.
-//
-// Process-wide because every JMDictTokenizerDict wraps the same corpus
-// database. Falls back to per-probe SQL when the bulk load yields nothing
-// (unpopulated or unreadable dictionary).
-
-struct U32Hash
-{
-    using is_transparent = void;
-    std::size_t operator()(std::u32string_view s) const noexcept
-    {
-        return std::hash<std::u32string_view>{}(s);
-    }
-};
-
-struct U32Eq
-{
-    using is_transparent = void;
-    bool operator()(std::u32string_view a, std::u32string_view b) const noexcept
-    {
-        return a == b;
-    }
-};
-
-struct SurfaceIndex
-{
-    std::once_flag once;
-    std::unordered_set<std::u32string, U32Hash, U32Eq> forms;
-    bool ready = false;
-};
-
-SurfaceIndex &surfaceIndex()
-{
-    static SurfaceIndex index; // NOSONAR — process-wide by design, see above
-    return index;
-}
-
-void buildSurfaceIndex(Search::DictSearch::JMDICT &jm)
-{
-    auto &index = surfaceIndex();
-    const auto t0 = std::chrono::steady_clock::now();
-
-    std::vector<std::string> surfaces = jm.all_surface_forms();
-    index.forms.reserve(surfaces.size());
-    for (const std::string &surface : surfaces)
-    {
-        std::u32string cp = UnicodeConvert::detail::utf8ToUtf32(surface);
-        if (!cp.empty())
-        {
-            index.forms.insert(std::move(cp));
-        }
-    }
-
-    index.ready = !index.forms.empty();
-    const auto t1 = std::chrono::steady_clock::now();
-    LOG_INFO("Tokenizer surface index: {} forms in {:.0f} ms{}\n", index.forms.size(),
-             std::chrono::duration<double, std::milli>(t1 - t0).count(),
-             index.ready ? "" : " (empty — falling back to per-probe SQL)");
-}
+// contains() used to cost two SQL queries per probe. Membership is answered
+// from the corpus's map of every keb and reb (JmdictSearch::surfaceMap,
+// read with the engine tables); until spec 038 the set was built by SQL at
+// every start (1.1 s). lookupId()/frequency() stay on SQL: they run roughly
+// once per *emitted token*, not per probe.
 
 // Convert JMdict priority markers (news1/ichi1/spec1/gai1, nf01..nf48) into a
 // relative frequency score where higher means more common.
@@ -140,13 +82,14 @@ std::optional<bool> indexedSurface(Search::DictSearch::JMDICT *jmdict, std::stri
     {
         return std::nullopt;
     }
-    auto &index = surfaceIndex();
-    std::call_once(index.once, [jmdict] { buildSurfaceIndex(*jmdict); });
-    if (!index.ready)
+    // The corpus's own map of every keb and reb (spec 038): read with the
+    // engine tables, where the set below was built by SQL at start.
+    const auto map = jmdict->surfaceMap();
+    if (!map)
     {
         return std::nullopt;
     }
-    return index.forms.contains(UnicodeConvert::detail::utf8ToUtf32(utf8));
+    return map->find(utf8).has_value();
 }
 
 bool JMDictTokenizerDict::contains(std::u32string_view word) const
@@ -156,16 +99,10 @@ bool JMDictTokenizerDict::contains(std::u32string_view word) const
         return false;
     }
 
-    auto &index = surfaceIndex();
-    std::call_once(index.once, [this] { buildSurfaceIndex(*jm_); });
-    if (index.ready)
-    {
-        return index.forms.contains(word);
-    }
-
-    // Fallback: per-probe SQL (unpopulated dictionary or failed bulk load).
-    const std::string s = toUtf8(word);
-    return !jm_->id_by_kanji(s).empty() || !jm_->id_by_reading(s).empty();
+    // The corpus's map of every keb and reb (spec 038); a corpus without it
+    // is refused where it is opened, and nothing is found here.
+    const auto map = jm_->surfaceMap();
+    return map && map->find(toUtf8(word)).has_value();
 }
 
 std::optional<std::uint32_t> JMDictTokenizerDict::lookupId(std::u32string_view word) const

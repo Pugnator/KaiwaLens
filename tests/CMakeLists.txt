@@ -71,6 +71,10 @@ set(TESTCASE_DICT_UPDATE
     # The published corpus refuses to be published incomplete. Writes every
     # database it checks, so it needs no corpus of its own.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_reader_corpus.cc
+    # The engine's tables ride in the corpus, answer what the SQL did, and a
+    # corpus without its own is refused (spec 038). Writes its own corpora;
+    # one case reads the real one and skips without JMdict.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/corpus/tst_engine_tables.cc
     # A staged corpus is installed at startup and never beside the old
     # database's WAL - the field failure of 2026-09-23. Writes its own files.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_pending_corpus.cc
@@ -296,10 +300,24 @@ set(ANKI_INTERNAL_SRCS
     ${ANKI_CORE_DIR}/ac_session.cc
 )
 
+# kaiwa_cli's own sources (spec 038): the answer envelope and the line
+# reader, compiled in as the Anki internals are; the CLI's directory is
+# configured after this one, so a library target would not exist yet.
+set(CLI_INTERNAL_SRCS
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_cli/answers.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_cli/lines.cc
+)
+set(TESTCASE_CLI
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/cli/tst_answers.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/cli/tst_lines.cc
+)
+
 # The reference-cell parser, internal to the core like the Anki sources
 # above, with the same caveat: it holds no process state.
 set(NIHONGO_INTERNAL_SRCS
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp/nihongo/antonym_ref.cc
+    # The JMdict surface map's reader (spec 038): constants only.
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp/nihongo/search/impl/jmdict_surfaces.cc
 )
 
 set(ALL_TESTS
@@ -316,6 +334,7 @@ set(ALL_TESTS
     ${TESTCASE_TOKENIZER}
     ${TESTCASE_UI}
     ${TESTCASE_PLATFORM}
+    ${TESTCASE_CLI}
 )
 
 # The Anki header claims C; compiling it as C11 keeps the claim true
@@ -325,7 +344,7 @@ set_target_properties(ac_c_contract PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED
 target_include_directories(ac_c_contract PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include)
 kaiwa_strict_warnings(ac_c_contract)
 
-add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${NIHONGO_INTERNAL_SRCS} ${GTestFiles})
+add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${NIHONGO_INTERNAL_SRCS} ${CLI_INTERNAL_SRCS} ${GTestFiles})
 # The applications' manifest, UTF-8 code page included, so the tests run
 # under the code page the applications do (spec 027 T001).
 kaiwa_windows_manifest(KaiwaCPP_tests)
@@ -340,6 +359,7 @@ target_include_directories(KaiwaCPP_tests PUBLIC
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include/nihongo/anki  # AnkiConnect public headers
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/cpp  # Internal source headers (ac_store.hh, etc.)
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app  # popup_text.hh (UI logic tests)
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_cli  # answers.hh, lines.hh (spec 038)
 )
 # Vendored: system headers, so our warnings stay on our code.
 target_include_directories(KaiwaCPP_tests SYSTEM PUBLIC

@@ -14,6 +14,8 @@
 
 namespace Search
 {
+struct JmdictSurfaces;
+
 class JmdictSearch
 {
   public:
@@ -72,8 +74,12 @@ class JmdictSearch
     std::vector<uint32_t> id_by_reading(const std::string &word);
     std::vector<uint32_t> id_by_glossary(const std::string &word);
     /// Every distinct surface form (kanji spellings ∪ readings), UTF-8.
-    /// One bulk query — used to build in-memory membership indexes.
+    /// One bulk query — used when the corpus is built.
     std::vector<std::string> all_surface_forms();
+    /// Every keb and reb with its entries, from the corpus's engine tables
+    /// (spec 038): read once per corpus file and shared; null when the
+    /// corpus has none, which is refused where the corpus is opened.
+    std::shared_ptr<const JmdictSurfaces> surfaceMap();
     std::vector<std::string> priority_tags(const std::string &word) const;
     std::vector<uint32_t> id_by_field(const std::string &field) const;
     std::vector<uint32_t> id_by_pos(const std::string &pos) const;

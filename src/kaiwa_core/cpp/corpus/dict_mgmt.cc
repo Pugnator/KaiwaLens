@@ -1,3 +1,4 @@
+#include "dicts/engine_tables.hh"
 #include <chrono>
 #include <filesystem>
 
@@ -250,6 +251,19 @@ bool updateOneDictionary(const std::string &dictName, bool force)
     return updateDictionary(compiler.get(), force);
 }
 
+bool deriveEngineTables(std::string &why)
+{
+    RECORD_CALL();
+    auto corpus = Nihongo::CorpusBaseFactory::create();
+    const auto db = corpus ? corpus->getDatabase() : nullptr;
+    if (!db)
+    {
+        why = "the corpus cannot be opened";
+        return false;
+    }
+    return EngineTables::derive(*db, why);
+}
+
 bool deriveWordJoins(const std::string &unidicDir)
 {
     RECORD_CALL();
@@ -418,6 +432,17 @@ UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpda
         }
 
         compiler->afterMerge(*corpus);
+        // The engine's tables are derived from UniDic and JMdict (spec 038):
+        // an import of either derives them again, or the corpus would be
+        // refused as changed since they were.
+        if (const std::string name = compiler->getSelfName(); name == "UNIDIC" || name == "JMDICT")
+        {
+            std::string why;
+            if (!EngineTables::derive(*corpus->getDatabase(), why))
+            {
+                LOG_ERROR("Dictionary {} imported, the engine tables not derived: {}\n", name, why);
+            }
+        }
         LOG_DEBUG("Dictionary {} updated successfully\n", compiler->getSelfName());
         auto dict = Settings::SettingsManager::get().getDictionarySettings(compiler->getSelfName());
         dict.last_update = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());

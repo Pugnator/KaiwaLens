@@ -91,6 +91,7 @@ settings.dictionaries.installed_unknown = Dictionaries installed
 settings.dictionaries.newer = Installed: {installed} · Newer: {latest}
 settings.dictionaries.newer_only = Newer dictionaries: {latest}
 settings.dictionaries.up_to_date = Up to date: {installed}
+settings.dictionaries.required = Dictionaries too old for this version
 settings.dictionaries.download_size = About {size} MB to download
 settings.dictionaries.downloaded = Downloaded. Installs when KaiwaLens next starts
 settings.dictionaries.failed = Dictionaries not downloaded

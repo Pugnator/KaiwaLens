@@ -112,6 +112,8 @@ settings.dictionaries.newer = Установлены: {installed} · Есть н
 settings.dictionaries.newer_only = Есть новее: {latest}
 # en: Up to date: {installed}
 settings.dictionaries.up_to_date = Последняя версия: {installed}
+# en: Dictionaries too old for this version
+settings.dictionaries.required = Словари устарели для этой версии
 # en: About {size} MB to download
 settings.dictionaries.download_size = Около {size} МБ для загрузки
 # en: Downloaded. Installs when KaiwaLens next starts

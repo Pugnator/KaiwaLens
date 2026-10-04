@@ -84,13 +84,12 @@ TEST(LookAlikes, EveryJlptKanjiAnswersWithinATenthOfASecond)
         {
             continue;
         }
-        const auto timed = [&kanji]
+        const auto timed = [&kanji]() -> long long
         {
             const auto started = std::chrono::steady_clock::now();
             (void)pool().find(kanji.codepoint);
-            return static_cast<long long>(
-                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
-                    .count());
+            return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
+                .count();
         };
         // A lookup over the bound is timed again and judged by its fastest
         // run: one that is slow every time is slow, one that was slow once

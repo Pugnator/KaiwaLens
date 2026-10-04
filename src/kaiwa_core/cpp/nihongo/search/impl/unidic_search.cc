@@ -1,5 +1,7 @@
+#include "dicts/engine_tables.hh"
 #include "dicts/unidic_joins.hh"
 #include "nihongo/unidic_search.hh"
+#include "corpus/blob_io.hh"
 #include "nihongo/unicode_convert.hh"
 #include "kana_proc.hh"
 #include <SQLiteCpp/SQLiteCpp.h>
@@ -7,12 +9,17 @@
 #include "metrics/profiler.hh"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <numeric>
+#include <set>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <unordered_map>
 #include <vector>
 
 namespace Search
@@ -768,6 +775,22 @@ struct UniDicSearch::SurfaceCosts
     std::vector<std::uint32_t> rowStarts;
     std::vector<Row> rows;
 
+    /// Row r's word, as morpheme_by_contexts answers it: the cheapest of the
+    /// surface's UniDic rows with those contexts, the lowest ID among equals
+    /// (spec 038). Indexes into `lexemes`, whose fields index `strings`.
+    struct Lexeme
+    {
+        std::uint32_t lemma = 0;
+        std::uint32_t reading = 0;
+        std::uint32_t pos1 = 0;
+        std::uint32_t conjugationType = 0;
+        std::uint32_t conjugationForm = 0;
+    };
+    std::vector<std::uint32_t> rowLexemes;
+    std::vector<Lexeme> lexemes;
+    std::vector<std::uint32_t> stringStarts; ///< String i is strings[stringStarts[i], stringStarts[i + 1]).
+    std::string strings;
+
     std::size_t size() const
     {
         return costs.size();
@@ -775,6 +798,10 @@ struct UniDicSearch::SurfaceCosts
     std::string_view at(std::size_t i) const
     {
         return std::string_view(chars).substr(starts[i], starts[i + 1] - starts[i]);
+    }
+    std::string_view text(std::uint32_t i) const
+    {
+        return std::string_view(strings).substr(stringStarts[i], stringStarts[i + 1] - stringStarts[i]);
     }
 };
 
@@ -784,45 +811,95 @@ namespace
 /// every UniDicSearch on it (the app has two DictSearch objects).
 std::mutex g_surfaceCostsMutex;
 std::map<std::string, std::shared_ptr<const UniDicSearch::SurfaceCosts>> g_surfaceCosts;
+/// Corpus files whose index could not be read: said once, not per call.
+std::set<std::string> g_surfaceCostsRefused;
 
-std::shared_ptr<const UniDicSearch::SurfaceCosts> buildSurfaceCosts(SQLite::Database &db)
+constexpr std::string_view kSurfaceMagic = "KLS1";
+constexpr std::uint32_t kSurfaceFormat = 1;
+
+/// The surface index of @p db's UniDic, built as the engine used to build
+/// it at start (spec 033), with each row's word (spec 038). Null when UniDic
+/// is not in the corpus.
+std::shared_ptr<UniDicSearch::SurfaceCosts> buildSurfaceCosts(SQLite::Database &db)
 {
-    const auto t0 = std::chrono::steady_clock::now();
+    using Costs = UniDicSearch::SurfaceCosts;
     struct Read
     {
         std::string surface;
-        UniDicSearch::SurfaceCosts::Row row;
+        Costs::Row row;
+        std::int64_t id = 0;
+        std::uint32_t lexeme = 0;
     };
     std::vector<Read> rows;
-    // Each surface's distinct contexts at their lowest cost; the surface's
-    // own lowest cost (the MIN common_prefix_morphemes takes) is the least
-    // of its rows'.
+    std::unordered_map<std::string, std::uint32_t> stringIndex;
+    std::vector<std::string_view> strings; // into stringIndex's keys, which do not move
+    const auto intern = [&](std::string s) -> std::uint32_t
+    {
+        const auto [it, added] = stringIndex.try_emplace(std::move(s), static_cast<std::uint32_t>(strings.size()));
+        if (added)
+        {
+            strings.emplace_back(it->first);
+        }
+        return it->second;
+    };
+    std::map<std::array<std::uint32_t, 5>, std::uint32_t> lexemeIndex;
+    std::vector<Costs::Lexeme> lexemes;
+    // Every row; a surface's distinct contexts are kept at their lowest
+    // cost below, and its own lowest cost (the MIN common_prefix_morphemes
+    // takes) is the least of its rows'.
     SQLite::Statement stmt(db, "SELECT surface, CAST(left_id AS INTEGER), CAST(right_id AS INTEGER), "
-                               "MIN(CAST(cost AS INTEGER)) FROM UniDic GROUP BY surface, left_id, right_id;");
+                               "CAST(cost AS INTEGER), CAST(ID AS INTEGER), lemma, lemma_reading, POS1, "
+                               "conjugation_type, conjugation_form FROM UniDic;");
     while (stmt.executeStep())
     {
         std::string surface = stmt.getColumn(0).getString();
-        if (!surface.empty())
+        if (surface.empty())
         {
-            rows.push_back({std::move(surface),
-                            {static_cast<std::uint16_t>(stmt.getColumn(1).getInt()),
-                             static_cast<std::uint16_t>(stmt.getColumn(2).getInt()),
-                             static_cast<std::int16_t>(stmt.getColumn(3).getInt())}});
+            continue;
         }
+        const std::array<std::uint32_t, 5> key{
+            intern(stmt.getColumn(5).getString()), intern(stmt.getColumn(6).getString()),
+            intern(stmt.getColumn(7).getString()), intern(stmt.getColumn(8).getString()),
+            intern(stmt.getColumn(9).getString())};
+        const auto [lex, added] = lexemeIndex.try_emplace(key, static_cast<std::uint32_t>(lexemes.size()));
+        if (added)
+        {
+            lexemes.push_back({key[0], key[1], key[2], key[3], key[4]});
+        }
+        rows.push_back({std::move(surface),
+                        {static_cast<std::uint16_t>(stmt.getColumn(1).getInt()),
+                         static_cast<std::uint16_t>(stmt.getColumn(2).getInt()),
+                         static_cast<std::int16_t>(stmt.getColumn(3).getInt())},
+                        stmt.getColumn(4).getInt64(),
+                        lex->second});
     }
     if (rows.empty())
     {
         return nullptr;
     }
-    std::sort(rows.begin(), rows.end(), [](const Read &a, const Read &b) { return a.surface < b.surface; });
-    auto index = std::make_shared<UniDicSearch::SurfaceCosts>();
+    // By surface, then contexts, then the row morpheme_by_contexts chose:
+    // the cheapest, the lowest ID among equals. The first of each
+    // (surface, left, right) is the one kept.
+    std::sort(rows.begin(), rows.end(),
+              [](const Read &a, const Read &b)
+              {
+                  return std::tie(a.surface, a.row.left, a.row.right, a.row.cost, a.id) <
+                         std::tie(b.surface, b.row.left, b.row.right, b.row.cost, b.id);
+              });
+    auto index = std::make_shared<Costs>();
     const std::size_t bytes = std::accumulate(rows.begin(), rows.end(), std::size_t{0},
                                               [](std::size_t n, const Read &r) { return n + r.surface.size(); });
     index->chars.reserve(bytes);
     index->rows.reserve(rows.size());
+    index->rowLexemes.reserve(rows.size());
     for (std::size_t i = 0; i < rows.size(); ++i)
     {
-        if (i == 0 || rows[i].surface != rows[i - 1].surface)
+        const bool newSurface = i == 0 || rows[i].surface != rows[i - 1].surface;
+        if (!newSurface && rows[i].row.left == rows[i - 1].row.left && rows[i].row.right == rows[i - 1].row.right)
+        {
+            continue; // a dearer row of the same contexts
+        }
+        if (newSurface)
         {
             index->starts.push_back(static_cast<std::uint32_t>(index->chars.size()));
             index->chars += rows[i].surface;
@@ -831,14 +908,113 @@ std::shared_ptr<const UniDicSearch::SurfaceCosts> buildSurfaceCosts(SQLite::Data
         }
         index->costs.back() = std::min<std::int32_t>(index->costs.back(), rows[i].row.cost);
         index->rows.push_back(rows[i].row);
+        index->rowLexemes.push_back(rows[i].lexeme);
     }
     index->starts.push_back(static_cast<std::uint32_t>(index->chars.size()));
     index->rowStarts.push_back(static_cast<std::uint32_t>(index->rows.size()));
-    LOG_INFO("UniDic surface costs: {} surfaces, {} context rows, {} KB, in {} ms\n", index->size(), index->rows.size(),
-             (index->chars.size() + index->starts.size() * 4 + index->costs.size() * 4 + index->rowStarts.size() * 4 +
-              index->rows.size() * sizeof(UniDicSearch::SurfaceCosts::Row)) /
-                 1024,
-             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
+    index->lexemes = std::move(lexemes);
+    for (const std::string_view s : strings)
+    {
+        index->stringStarts.push_back(static_cast<std::uint32_t>(index->strings.size()));
+        index->strings += s;
+    }
+    index->stringStarts.push_back(static_cast<std::uint32_t>(index->strings.size()));
+    return index;
+}
+
+std::string surfaceCostsBlob(const UniDicSearch::SurfaceCosts &index)
+{
+    DictManagement::Blob::Writer w;
+    w.text(kSurfaceMagic);
+    w.value<std::uint32_t>(kSurfaceFormat);
+    w.value<std::uint32_t>(static_cast<std::uint32_t>(index.size()));
+    w.value<std::uint32_t>(static_cast<std::uint32_t>(index.chars.size()));
+    w.value<std::uint32_t>(static_cast<std::uint32_t>(index.rows.size()));
+    w.value<std::uint32_t>(static_cast<std::uint32_t>(index.lexemes.size()));
+    w.value<std::uint32_t>(static_cast<std::uint32_t>(index.stringStarts.size() - 1));
+    w.value<std::uint32_t>(static_cast<std::uint32_t>(index.strings.size()));
+    w.text(index.chars);
+    w.array(index.starts);
+    w.array(index.costs);
+    w.array(index.rowStarts);
+    std::vector<std::uint16_t> left, right;
+    std::vector<std::int16_t> cost;
+    left.reserve(index.rows.size());
+    right.reserve(index.rows.size());
+    cost.reserve(index.rows.size());
+    for (const auto &row : index.rows)
+    {
+        left.push_back(row.left);
+        right.push_back(row.right);
+        cost.push_back(row.cost);
+    }
+    w.array(left);
+    w.array(right);
+    w.array(cost);
+    w.array(index.rowLexemes);
+    std::vector<std::uint32_t> fields;
+    fields.reserve(index.lexemes.size() * 5);
+    for (const auto &lex : index.lexemes)
+    {
+        fields.insert(fields.end(), {lex.lemma, lex.reading, lex.pos1, lex.conjugationType, lex.conjugationForm});
+    }
+    w.array(fields);
+    w.array(index.stringStarts);
+    w.text(index.strings);
+    return std::move(w.bytes());
+}
+
+/// The index a `unidic.surfaces` blob holds; throws std::runtime_error on a
+/// damaged blob.
+std::shared_ptr<const UniDicSearch::SurfaceCosts> surfaceCostsFromBlob(std::string_view bytes)
+{
+    using Costs = UniDicSearch::SurfaceCosts;
+    DictManagement::Blob::Reader r(bytes);
+    r.expectMagic(kSurfaceMagic);
+    if (r.value<std::uint32_t>() != kSurfaceFormat)
+    {
+        throw std::runtime_error("unidic.surfaces: another format");
+    }
+    const std::size_t n = r.value<std::uint32_t>();
+    const std::size_t nChars = r.value<std::uint32_t>();
+    const std::size_t nRows = r.value<std::uint32_t>();
+    const std::size_t nLexemes = r.value<std::uint32_t>();
+    const std::size_t nStrings = r.value<std::uint32_t>();
+    const std::size_t nStringBytes = r.value<std::uint32_t>();
+    auto index = std::make_shared<Costs>();
+    index->chars = r.text(nChars);
+    index->starts = r.array<std::uint32_t>(n + 1);
+    index->costs = r.array<std::int32_t>(n);
+    index->rowStarts = r.array<std::uint32_t>(n + 1);
+    const auto left = r.array<std::uint16_t>(nRows);
+    const auto right = r.array<std::uint16_t>(nRows);
+    const auto cost = r.array<std::int16_t>(nRows);
+    index->rows.resize(nRows);
+    for (std::size_t i = 0; i < nRows; ++i)
+    {
+        index->rows[i] = {left[i], right[i], cost[i]};
+    }
+    index->rowLexemes = r.array<std::uint32_t>(nRows);
+    const auto fields = r.array<std::uint32_t>(nLexemes * 5);
+    index->lexemes.resize(nLexemes);
+    for (std::size_t i = 0; i < nLexemes; ++i)
+    {
+        index->lexemes[i] = {fields[i * 5], fields[i * 5 + 1], fields[i * 5 + 2], fields[i * 5 + 3], fields[i * 5 + 4]};
+    }
+    index->stringStarts = r.array<std::uint32_t>(nStrings + 1);
+    index->strings = r.text(nStringBytes);
+    if (!r.atEnd() || index->starts.back() != nChars || index->rowStarts.back() != nRows ||
+        index->stringStarts.back() != nStringBytes)
+    {
+        throw std::runtime_error("unidic.surfaces: the counts do not add up");
+    }
+    for (const std::uint32_t lex : index->rowLexemes)
+    {
+        if (lex >= nLexemes)
+        {
+            throw std::runtime_error("unidic.surfaces: a row names no word");
+        }
+    }
     return index;
 }
 
@@ -860,20 +1036,52 @@ std::size_t utf8PrefixBytes(std::string_view text, std::size_t codepoints)
 }
 } // namespace
 
+std::string UniDicSearch::deriveSurfaceTable(SQLite::Database &db)
+{
+    const auto index = buildSurfaceCosts(db);
+    return index ? surfaceCostsBlob(*index) : std::string();
+}
+
 std::shared_ptr<const UniDicSearch::SurfaceCosts> UniDicSearch::surfaceIndex()
 {
     std::lock_guard<std::mutex> lock(g_surfaceCostsMutex);
     const std::string file = base_->getDatabase()->getFilename();
     auto &slot = g_surfaceCosts[file];
-    if (!slot)
+    if (!slot && !g_surfaceCostsRefused.contains(file))
     {
+        // Read from the corpus's engine tables, never built here (spec 038):
+        // a corpus without them is refused where it is opened, and the
+        // analyser answers nothing rather than a guess.
+        const auto t0 = std::chrono::steady_clock::now();
         try
         {
-            slot = buildSurfaceCosts(*base_->getDatabase());
+            const auto blob = DictManagement::EngineTables::read(*base_->getDatabase(),
+                                                                 DictManagement::EngineTables::kUniDicSurfaces);
+            if (!blob)
+            {
+                LOG_ERROR("UniDic surface costs: the corpus has no engine tables; the analyser cannot run\n");
+            }
+            else if (blob->empty())
+            {
+                // Derived when UniDic held no rows: there is no index to have.
+                LOG_INFO("UniDic surface costs: UniDic was empty when the engine tables were derived\n");
+            }
+            else
+            {
+                slot = surfaceCostsFromBlob(*blob);
+                LOG_INFO("UniDic surface costs: {} surfaces, {} context rows, {} words, {} KB, read in {} ms\n",
+                         slot->size(), slot->rows.size(), slot->lexemes.size(), blob->size() / 1024,
+                         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
+                             .count());
+            }
         }
-        catch (const SQLite::Exception &e)
+        catch (const std::exception &e)
         {
-            LOG_EXCEPTION("UniDicSearch::surfaceIndex", e);
+            LOG_ERROR("UniDic surface costs: the engine table is unreadable: {}\n", e.what());
+        }
+        if (!slot)
+        {
+            g_surfaceCostsRefused.insert(file);
         }
     }
     return slot;
@@ -957,13 +1165,11 @@ std::vector<std::pair<std::size_t, std::int32_t>> UniDicSearch::common_prefix_co
         return result;
     }
 
+    // No SQL in its place when the corpus has no engine tables (spec 038):
+    // such a corpus is refused where it is opened, and answers nothing here.
     const std::shared_ptr<const SurfaceCosts> index = surfaceIndex();
     if (!index)
     {
-        for (const UniDicMorpheme &m : common_prefix_morphemes(text))
-        {
-            result.emplace_back(UnicodeConvert::detail::utf8ToUtf32(m.surface).size(), m.cost);
-        }
         return result;
     }
 

@@ -637,6 +637,13 @@ void drawCorpusBlock(const PublishedCorpusView &corpus, bool buildRunning)
         kaiwaStatusText(KaiwaStatus::Warning, ui::tr("settings.dictionaries.not_installed"));
         downloadRow(true, ui::tr("setup.size"));
     }
+    else if (!offer.required.empty())
+    {
+        // This version cannot use them (spec 038); the reason under Details.
+        kaiwaStatusText(KaiwaStatus::Danger, ui::tr("settings.dictionaries.required"));
+        downloadRow(true, offerSize);
+        drawDetails(offer.required, "corpus_required");
+    }
     else if (offer.checked && offer.newer)
     {
         ImGui::TextWrapped(

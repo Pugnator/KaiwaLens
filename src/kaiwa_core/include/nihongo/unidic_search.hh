@@ -231,12 +231,12 @@ class UniDicSearch
      * prefix of @p text, as (length in codepoints, cost): what a
      * segmentation lattice needs to choose its path, without the rows.
      *
-     * Answered from an in-memory index of every surface's lowest cost, built
-     * once per corpus file on first use (half a second; about 15 MB). The
-     * lattice asked common_prefix_morphemes at every position, and SQLite
-     * spent 48 us there gathering every row of every surface to take the
-     * minimum (2026-10-01). Same costs, same bound on the prefix length.
-     * Falls back to common_prefix_morphemes when the index cannot be built.
+     * Answered from an in-memory index of every surface's lowest cost, read
+     * once per corpus file from its engine tables (spec 038; 58 ms, 36 MB
+     * with the rows below). The lattice asked common_prefix_morphemes at
+     * every position, and SQLite spent 48 us there gathering every row of
+     * every surface to take the minimum (2026-10-01). Same costs, same bound
+     * on the prefix length. Empty when the corpus has no engine tables.
      */
     std::vector<std::pair<std::size_t, std::int32_t>> common_prefix_costs(const std::string &text);
 
@@ -244,8 +244,8 @@ class UniDicSearch
      * @brief Every distinct (left context, right context) of every UniDic
      * surface that is a codepoint prefix of @p text, at the lowest cost
      * among its rows (spec 033). From the same in-memory index as
-     * common_prefix_costs, which holds them (6 bytes a row, 861,866 rows in
-     * the 2026-10-02 corpus). Empty when the index cannot be built.
+     * common_prefix_costs, which holds them (861,865 rows in the 2026-10-04
+     * corpus). Empty when the corpus has no engine tables.
      */
     std::vector<UniDicPrefixRow> common_prefix_rows(const std::string &text);
 
@@ -324,11 +324,18 @@ class UniDicSearch
     /// that knows the corpus changed under it and cannot wait 30 seconds.
     void invalidateAvailability();
 
-    /// The process-wide index behind common_prefix_costs, per corpus file.
+    /// The process-wide index behind common_prefix_costs, per corpus file:
+    /// the engine table `unidic.surfaces` (contracts/engine-tables.md).
     struct SurfaceCosts;
 
+    /// The surface index of @p db's UniDic table as a blob for the engine
+    /// tables (spec 038, `unidic.surfaces`); empty when UniDic is not in the
+    /// corpus. Run when the corpus is built, never at start.
+    static std::string deriveSurfaceTable(SQLite::Database &db);
+
   private:
-    /// This corpus file's index, built on first use; null when it cannot be.
+    /// This corpus file's index, read from its engine tables on first use;
+    /// null when the corpus has none (never built here).
     std::shared_ptr<const SurfaceCosts> surfaceIndex();
     /// This corpus file's joining tables, null when it has none; read once
     /// per file and shared, the pointer cached here for join_cost.

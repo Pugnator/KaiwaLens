@@ -15,6 +15,7 @@
 #include "kaiwalens.hh"
 #include "logger/log.hpp"
 #include "dicts/dict_mgmt.hh"
+#include "dicts/engine_tables.hh"
 #include "dicts/published_corpus.hh"
 #include "settings/manager.hh"
 
@@ -456,6 +457,14 @@ void startCorpusOfferCheck()
                 return; // the first-run screen offers the download itself
             }
             CorpusOfferView view;
+            // Whether this version can use the corpus at all, before asking
+            // the network: the engine refuses one without its tables, and
+            // only a newer corpus mends that (spec 038).
+            view.required = DictManagement::EngineTables::corpusRefusal(corpus);
+            if (!view.required.empty())
+            {
+                LOG_ERROR("Corpus check: {}\n", DictManagement::EngineTables::refusalMessage(view.required));
+            }
             view.installed = DictManagement::installedCorpusVersion(corpus);
             const auto published = DictManagement::readPublishedCorpus(corpusManifestUrl());
             view.checked = published.ok;
@@ -497,7 +506,7 @@ bool takeCorpusOfferNote()
     RECORD_CALL();
     auto &s = offerState();
     std::lock_guard lock(s.mutex);
-    if (!s.view.newer || s.noted)
+    if ((!s.view.newer && s.view.required.empty()) || s.noted)
     {
         return false;
     }

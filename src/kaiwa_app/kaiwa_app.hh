@@ -169,8 +169,9 @@ struct PublishedCorpusView
 PublishedCorpusView getPublishedCorpusView();
 
 /// Whether kaiwalens.org publishes a newer corpus than the one installed
-/// (2026-10-02). Asked once per run, on a worker, by startCorpusOfferCheck;
-/// until it answers, and when it cannot, there is no offer.
+/// (2026-10-02), and whether this version can use the installed one at all
+/// (spec 038). Asked once per run, on a worker, by startCorpusOfferCheck;
+/// until it answers, and when kaiwalens.org cannot, there is no offer.
 struct CorpusOfferView
 {
     bool checked = false;
@@ -178,12 +179,17 @@ struct CorpusOfferView
     std::string installed; ///< "20260925", or empty when it was never recorded
     std::string published; ///< "20261002"
     std::uint64_t downloadBytes = 0;
+    /// Why this version cannot use the installed corpus (one from before the
+    /// engine tables), or empty when it can. Read from the corpus itself, so
+    /// it is known whether or not kaiwalens.org answers.
+    std::string required;
 };
 
 void startCorpusOfferCheck();
 CorpusOfferView getCorpusOfferView();
-/// True once per run when the check found a newer corpus: the tray says
-/// so, from the thread that owns it, and Settings offers the download.
+/// True once per run when the check found a newer corpus, or one the
+/// installed corpus must be replaced by: the tray says so, from the thread
+/// that owns it, and Settings offers the download.
 bool takeCorpusOfferNote();
 #ifdef KAIWA_UI_TESTS
 /// The check's answer, set by the interface tests instead of asked of

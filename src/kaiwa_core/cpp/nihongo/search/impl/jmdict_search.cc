@@ -1,3 +1,7 @@
+#include "dicts/engine_tables.hh"
+#include "jmdict_surfaces.hh"
+#include <chrono>
+#include <map>
 #include <mutex>
 #include "nihongo/jmdict_search.hh"
 #include "nihongo/nihongo.hh"
@@ -972,6 +976,46 @@ std::vector<uint32_t> JmdictSearch::id_by_kanji(const std::string &word)
     }
     idByKanjiCache_.put(word, result);
     return result;
+}
+
+namespace
+{
+/// The maps by corpus file, as UniDic's surface index is kept.
+std::mutex g_surfaceMapsMutex;
+std::map<std::string, std::shared_ptr<const JmdictSurfaces>> g_surfaceMaps;
+std::set<std::string> g_surfaceMapsRefused;
+} // namespace
+
+std::shared_ptr<const JmdictSurfaces> JmdictSearch::surfaceMap()
+{
+    std::lock_guard<std::mutex> lock(g_surfaceMapsMutex);
+    const std::string file = base_->getDatabase()->getFilename();
+    auto &slot = g_surfaceMaps[file];
+    if (!slot && !g_surfaceMapsRefused.contains(file))
+    {
+        const auto t0 = std::chrono::steady_clock::now();
+        try
+        {
+            if (const auto blob = DictManagement::EngineTables::read(*base_->getDatabase(),
+                                                                     DictManagement::EngineTables::kJmdictSurfaces);
+                blob && !blob->empty())
+            {
+                slot = JmdictSurfaces::fromBlob(*blob);
+                LOG_INFO("JMdict surfaces: {} surfaces, read in {} ms\n", slot->size(),
+                         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
+                             .count());
+            }
+        }
+        catch (const std::exception &e)
+        {
+            LOG_ERROR("JMdict surfaces: the engine table is unreadable: {}\n", e.what());
+        }
+        if (!slot)
+        {
+            g_surfaceMapsRefused.insert(file);
+        }
+    }
+    return slot;
 }
 
 std::vector<std::string> JmdictSearch::all_surface_forms()

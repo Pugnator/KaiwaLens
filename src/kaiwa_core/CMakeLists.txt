@@ -142,6 +142,7 @@ set(CORPUS_SRCS
   ${SRCDIR}/corpus/conjugations_compiler.cc
   ${SRCDIR}/corpus/uni_dict_compiler.cc
   ${SRCDIR}/corpus/unidic_joins.cc
+  ${SRCDIR}/corpus/engine_tables.cc
   ${SRCDIR}/corpus/unidic_unknown.cc
   ${SRCDIR}/corpus/corpus_base.cc
   ${SRCDIR}/corpus/xml_content.cc
@@ -166,6 +167,7 @@ set(NIHONGO_SRCS
   ${SRCDIR}/nihongo/search/impl/jlpt_search.cc
   ${SRCDIR}/nihongo/search/impl/synonyms_search.cc
   ${SRCDIR}/nihongo/search/impl/jmdict_search.cc
+  ${SRCDIR}/nihongo/search/impl/jmdict_surfaces.cc
   ${SRCDIR}/nihongo/search/impl/kanjidict_search.cc
   ${SRCDIR}/nihongo/search/impl/graphics_search.cc
   ${SRCDIR}/nihongo/search/impl/tatoeba_search.cc

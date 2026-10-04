@@ -733,8 +733,17 @@ static int runKaiwaLens(int argc, char **argv)
         }
         else if (takeCorpusOfferNote())
         {
-            showTrayBalloon(KaiwaUI::Text::tr("tray.dictionaries_newer.title"),
-                            KaiwaUI::Text::tr("tray.dictionaries_newer.body"));
+            if (!getCorpusOfferView().required.empty())
+            {
+                // This version cannot use the installed corpus (spec 038).
+                showTrayBalloon(KaiwaUI::Text::tr("tray.dictionaries_required.title"),
+                                KaiwaUI::Text::tr("tray.dictionaries_required.body"));
+            }
+            else
+            {
+                showTrayBalloon(KaiwaUI::Text::tr("tray.dictionaries_newer.title"),
+                                KaiwaUI::Text::tr("tray.dictionaries_newer.body"));
+            }
         }
 
         // A language switch in Settings: ImGui's windows follow on their

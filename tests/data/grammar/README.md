@@ -599,6 +599,42 @@ entry (variants, guards, a test case) before the card explains it; the
 corpus entry's `catalogue` field names it, and `test_grammar_corpus` holds
 the two together.
 
+## Spec 038: the engine tables and the start (2026-10-04)
+
+A one-off command paid for the whole engine before it answered one word:
+`kaiwa_cli --lemma 食べた` took 12.7 s (three runs: 14.5, 12.7, 12.8;
+spec 038 research R4). Where it went, measured on the log's timestamps:
+
+| Part | Before | After |
+|---|---:|---:|
+| The analyser's surface index, built from 862,000 UniDic rows | 4.7 s | read from the corpus, 58 to 66 ms |
+| The tokenizer's set of every JMdict word, built by SQL | 1.1 s | read from the corpus, 22 to 23 ms |
+| `ANALYZE` at every open, inside `ensureIndexes` | 1.8 s | only when the corpus has no statistics; the published corpus carries them |
+| `preload()`: every table of the corpus read to warm the cache | 3.3 s | not on a one-off command (the application's warm-up thread keeps it) |
+
+The two tables are blobs in the corpus now (`EngineTables`,
+`contracts/engine-tables.md`): `unidic.surfaces` 36,468 KB (674,927
+surfaces, 861,865 context rows, and each row's word, 357,757 of them, for
+spec 038 T028) and `jmdict.surfaces` 14,347 KB (465,446 surfaces). They are
+derived after an import of UniDic or JMdict, 5.8 s, and checked when the
+corpus is published; a corpus without them, or with tables of other
+dictionaries, is refused at open and the application offers the current
+corpus.
+
+The start after, on the corpus as published (`--make-reader-corpus` to a
+copy, then `--corpus` the copy), three runs: 0.36, 0.24, 0.28 s; on the
+development corpus 0.35, 0.33, 0.28 s. SC-002 (under 1 s) holds. The file
+was in the operating system's cache, having just been written; a start after
+a reboot reads the two blobs (51 MB) and the pages the lookup needs from the
+disk.
+
+What the tables answer is what the SQL answered:
+`EngineTables.SurfaceCostsAgreeWithTheCorpus` compares the index with
+UniDic at every position of three lines (54 positions), and
+`JmdictSurfacesAgreeWithTheCorpus` the map with `id_by_kanji` and
+`id_by_reading` for 200 kebs and 200 rebs. The tokenizer's suites (29
+cases) and `test_cli_words` pass on them.
+
 ## The corpus's own cases
 
 `tests/data/grammar/cases.lua` is generated (`py -3 tools/grammar_corpus.py

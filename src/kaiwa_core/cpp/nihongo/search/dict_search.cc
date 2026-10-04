@@ -15,6 +15,7 @@
 #include "nihongo/tatoeba_search.hh"
 #include "nihongo/unidic_search.hh"
 
+#include "dicts/engine_tables.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
 
@@ -27,6 +28,16 @@ DictSearch::DictSearch()
     RECORD_CALL();
     base_ = Nihongo::CorpusBaseFactory::create();
     base_->ensureIndexes();
+    // The engine's tables ship inside the corpus (spec 038): a corpus with
+    // the dictionaries and without usable tables is refused, by name.
+    if (const auto db = base_->getDatabase(); db && DictManagement::EngineTables::needed(*db))
+    {
+        engineRefusal_ = DictManagement::EngineTables::whyUnusable(*db);
+        if (!engineRefusal_.empty())
+        {
+            LOG_ERROR("Corpus: {}\n", DictManagement::EngineTables::refusalMessage(engineRefusal_));
+        }
+    }
     jmdict = std::make_unique<JMDICT>(base_.get());
     kanjidict = std::make_unique<KANJIDICT>(base_.get());
     example = std::make_unique<TATOEBA>(base_.get());

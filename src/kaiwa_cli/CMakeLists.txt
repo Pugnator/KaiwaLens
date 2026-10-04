@@ -21,7 +21,9 @@ if(NOT MSVC)
 endif()
 
 set(CPPSRC
-  kaiwacli.cc  
+  kaiwacli.cc
+  answers.cc
+  lines.cc
   kaiwacli.rc
 )
 
@@ -35,6 +37,9 @@ kaiwa_windows_manifest(KAIWA_CLI)
 # directly — it is a batch walk over whole tables, which the DictSearch
 # API deliberately does not expose.
 target_link_libraries(KAIWA_CLI PUBLIC KAIWA_CORE tinyLog SQLiteCpp)
+# The --json answers and serve (spec 038): the JSON library the repository
+# already requires for the application; kaiwa_core stays without it.
+target_link_libraries(KAIWA_CLI PRIVATE nlohmann_json::nlohmann_json)
 
 target_compile_definitions(KAIWA_CLI PRIVATE
   $<$<CONFIG:Debug>:KAIWA_DEBUG>

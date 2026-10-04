@@ -56,6 +56,11 @@ std::vector<uint32_t> DictSearch::JMDICT::id_by_glossary(const std::string &word
     return jmdict_->id_by_glossary(word);
 }
 
+std::shared_ptr<const JmdictSurfaces> DictSearch::JMDICT::surfaceMap()
+{
+    return jmdict_->surfaceMap();
+}
+
 std::vector<std::string> DictSearch::JMDICT::all_surface_forms()
 {
     RECORD_CALL();

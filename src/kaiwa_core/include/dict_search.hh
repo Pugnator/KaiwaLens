@@ -71,6 +71,8 @@ struct Row;
 
 namespace Search
 {
+struct JmdictSurfaces;
+
 /// @brief A main interface for a dictionary search
 class KAIWA_API DictSearch
 {
@@ -79,6 +81,15 @@ class KAIWA_API DictSearch
 
     explicit DictSearch();
     void preload();
+
+    /// Why this engine cannot use the corpus it opened, or empty when it
+    /// can (spec 038): a corpus that holds the dictionaries but not usable
+    /// engine tables. Said once in the log at open; the command line exits
+    /// on it and the application offers the newer corpus.
+    const std::string &engineRefusal() const
+    {
+        return engineRefusal_;
+    }
 
     /**
      * @brief Process-wide shared instance (issue #269).
@@ -146,6 +157,9 @@ class KAIWA_API DictSearch
         std::vector<uint32_t> id_by_glossary(const std::string &glossary);
         /// Every distinct surface form (kanji spellings ∪ readings), UTF-8.
         std::vector<std::string> all_surface_forms();
+        /// Every keb and reb with its entries, from the engine tables
+        /// (spec 038); null when the corpus has none.
+        std::shared_ptr<const JmdictSurfaces> surfaceMap();
         std::vector<std::string> priority_tags(const std::string &word) const;
         std::vector<uint32_t> id_by_fieldOfApplication(const std::string &field) const;
         std::vector<uint32_t> id_by_pos(const std::string &pos) const;
@@ -390,6 +404,7 @@ class KAIWA_API DictSearch
 
   private:
     std::shared_ptr<Nihongo::CorpusBase> base_;
+    std::string engineRefusal_;
 
     DictSearch(const DictSearch &) = delete;
     DictSearch &operator=(const DictSearch &) = delete;

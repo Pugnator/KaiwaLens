@@ -31,6 +31,10 @@ KAIWA_API std::vector<std::string> getAvailableDictionaryNames();
  * @return true once the tables are written.
  */
 KAIWA_API bool deriveWordJoins(const std::string &unidicDir = std::string());
+/// Derive the engine's tables into the main corpus from its dictionaries
+/// (spec 038, dicts/engine_tables.hh): after an import of UniDic or JMdict,
+/// and on request (kaiwa_cli dict derive-tables); false with @p why.
+KAIWA_API bool deriveEngineTables(std::string &why);
 
 /**
  * @brief Whether pitch-accent data is absent from a populated UniDic (#342).

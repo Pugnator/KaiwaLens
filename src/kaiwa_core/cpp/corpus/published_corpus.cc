@@ -4,6 +4,7 @@
  *        See the header.
  */
 
+#include "dicts/engine_tables.hh"
 #include "dicts/published_corpus.hh"
 #include "dicts/unidic_joins.hh"
 #include "dicts/transfer_timeouts.hh"
@@ -81,6 +82,9 @@ constexpr std::array kReaderContent = {
     // What a word the dictionary lacks costs, by its characters' class
     // (spec 034): from UniDic's unk.def, by the same import.
     ReaderContent{"UniDicUnknown", "UniDic unknown words"},
+    // The engine's tables (spec 038): derived from UniDic and JMdict when
+    // the corpus is built, loaded at start instead of built there.
+    ReaderContent{"EngineTables", "the engine tables"},
 };
 
 /// True when @p table exists in @p db and holds at least one row.
@@ -221,6 +225,15 @@ ReaderCorpusResult makeReaderCorpus(const std::string &sourcePath, const std::st
             {
                 result.error = "The UniDic joining tables are not usable: " + fault +
                                ". Rebuild them with kaiwa_cli --derive-word-joins.";
+                return result;
+            }
+            // The engine's tables must be the ones of these dictionaries
+            // (spec 038): a corpus published with stale ones is refused by
+            // every install that takes it.
+            if (const std::string fault = EngineTables::whyUnusable(src); !fault.empty())
+            {
+                result.error =
+                    "The engine tables are not usable: " + fault + ". Derive them with kaiwa_cli dict derive-tables.";
                 return result;
             }
         }

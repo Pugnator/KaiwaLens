@@ -20,6 +20,7 @@
 
 #include <SQLiteCpp/SQLiteCpp.h>
 
+#include "dicts/engine_tables.hh"
 #include "dicts/unidic_joins.hh"
 #include "dicts/unidic_unknown.hh"
 
@@ -50,6 +51,7 @@ const std::vector<std::string> kTables = {
     "UniDicGroupCost",
     "UniDicExactCost",
     "UniDicUnknown",
+    "EngineTables",
 };
 
 /// The three joining tables of a corpus whose UniDic uses contexts 0 and 1
@@ -87,7 +89,8 @@ class ReaderCorpusTest : public ::testing::Test
     }
 
     /// A corpus shaped like the real one: every required table, one row
-    /// each, and UniDic carrying an accent mark.
+    /// each, UniDic carrying an accent mark, and the engine tables derived
+    /// from its dictionaries (spec 038).
     ///
     /// @param omit        a table to leave out entirely (an import that
     ///                    never ran)
@@ -109,11 +112,44 @@ class ReaderCorpusTest : public ::testing::Test
             }
             if (table == "UniDic")
             {
-                db.exec("CREATE TABLE UniDic(surface TEXT, left_id TEXT, right_id TEXT, accent_type TEXT);");
+                // The columns the engine tables are read from, too. Rowid 2
+                // with no row 1: a copy that renumbered the rows (a plain
+                // VACUUM does, of a table without an index) would leave the
+                // engine tables naming rows that are not there.
+                db.exec("CREATE TABLE UniDic(ID INT, surface TEXT, left_id TEXT, right_id TEXT, cost TEXT, "
+                        "POS1 TEXT, conjugation_type TEXT, conjugation_form TEXT, lemma_reading TEXT, lemma TEXT, "
+                        "accent_type TEXT);");
                 if (table != leaveEmpty)
                 {
-                    db.exec(withAccent ? "INSERT INTO UniDic VALUES('\xe7\x8c\xab', '1', '1', '1');"
-                                       : "INSERT INTO UniDic VALUES('\xe7\x8c\xab', '1', '1', '');");
+                    db.exec(std::string("INSERT INTO UniDic(rowid, ID, surface, left_id, right_id, cost, POS1, "
+                                        "lemma_reading, lemma, accent_type) VALUES(2, 1, '\xe7\x8c\xab', '1', '1', "
+                                        "'5000', 'noun', 'neko', '\xe7\x8c\xab', ") +
+                            (withAccent ? "'1');" : "'');"));
+                }
+                continue;
+            }
+            if (table == "KanjiElement" || table == "ReadElement")
+            {
+                // JMdict's forms, as the engine tables read them.
+                const bool kanji = table == "KanjiElement";
+                db.exec("CREATE TABLE \"" + table + "\"(ID INT, entry_id TEXT, " + (kanji ? "keb" : "reb") + " TEXT, " +
+                        (kanji ? "ke_inf" : "re_inf") + " TEXT, " + (kanji ? "ke_pri" : "re_pri") + " TEXT);");
+                if (table != leaveEmpty)
+                {
+                    db.exec("INSERT INTO \"" + table + "\"(rowid, ID, entry_id, " + (kanji ? "keb" : "reb") +
+                            ") VALUES(2, 1, '1000', '" + (kanji ? "\xe7\x8c\xab" : "\xe3\x81\xad\xe3\x81\x93") + "');");
+                }
+                continue;
+            }
+            if (table == "EngineTables")
+            {
+                // Derived last, from the dictionaries above, as the imports
+                // derive them. Not when one of them is missing: there is
+                // nothing to derive from, and the corpus lacks the tables too.
+                std::string why;
+                if (DictManagement::EngineTables::derive(db, why) && table == leaveEmpty)
+                {
+                    db.exec("DELETE FROM EngineTables;");
                 }
                 continue;
             }
@@ -139,9 +175,12 @@ class ReaderCorpusTest : public ::testing::Test
             if (table == "UniDicUnknown")
             {
                 // As the import writes it (spec 034), in contexts 0 and 1.
-                (void)UnknownWords::write(db, table == leaveEmpty
-                                                  ? std::vector<UnknownWords::Row>{}
-                                                  : std::vector<UnknownWords::Row>{{"KATAKANA", 1, 1, 5001, "名詞"}});
+                std::vector<UnknownWords::Row> rows;
+                if (table != leaveEmpty)
+                {
+                    rows.push_back({"KATAKANA", 1, 1, 5001, "名詞"});
+                }
+                (void)UnknownWords::write(db, rows);
                 continue;
             }
             db.exec("CREATE TABLE \"" + table + "\"(id INTEGER PRIMARY KEY, value TEXT);");
@@ -241,6 +280,37 @@ TEST_F(ReaderCorpusTest, UnknownTableIsChecked)
     EXPECT_FALSE(widened.ok);
     EXPECT_NE(widened.error.find("unknown words"), std::string::npos) << widened.error;
     EXPECT_FALSE(std::filesystem::exists(dest));
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// Spec 038 T009: the engine's tables are published with the corpus, and they
+// are the corpus's own: every install takes them as they are.
+// ──────────────────────────────────────────────────────────────────────
+TEST_F(ReaderCorpusTest, CarriesTheEngineTables)
+{
+    const std::string dest = path("out.db3");
+    const auto result = makeReaderCorpus(writeCorpus("complete.db3"), dest);
+    ASSERT_TRUE(result.ok) << result.error;
+    SQLite::Database out(dest, SQLite::OPEN_READONLY);
+    EXPECT_EQ(out.execAndGet("SELECT COUNT(*) FROM EngineTables;").getInt(), 3);
+    // Usable where they land: the copy keeps the rowids the manifest names.
+    EXPECT_EQ(EngineTables::whyUnusable(out), "");
+
+    const std::string refusedDest = path("refused.db3");
+    const auto without = makeReaderCorpus(writeCorpus("no_tables.db3", "EngineTables"), refusedDest);
+    EXPECT_FALSE(without.ok);
+    EXPECT_TRUE(listed(without.missing, "engine tables"));
+
+    // Tables derived before the dictionary changed are not this corpus's.
+    const std::string stale = writeCorpus("stale.db3");
+    {
+        SQLite::Database db(stale, SQLite::OPEN_READWRITE);
+        db.exec("INSERT INTO KanjiElement(ID, entry_id, keb) VALUES(2, '2000', '\xe7\x8a\xac');");
+    }
+    const auto refused = makeReaderCorpus(stale, refusedDest);
+    EXPECT_FALSE(refused.ok);
+    EXPECT_NE(refused.error.find("engine tables"), std::string::npos) << refused.error;
+    EXPECT_FALSE(std::filesystem::exists(refusedDest));
 }
 
 // ──────────────────────────────────────────────────────────────────────

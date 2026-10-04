@@ -108,6 +108,7 @@ static int runCli(int argc, char *argv[])
     std::size_t sentenceLimit = 20;
     bool doUpdateModels = false;
     bool deriveWordJoins = false;
+    bool deriveEngineTables = false;
     std::string unidicDir;
     std::string modelsManifestUrl;
     bool tokenizeBidirectional = false, tokenizeFreqWeighted = false, tokenizeMorphRecheck = false;
@@ -133,6 +134,9 @@ static int runCli(int argc, char *argv[])
     app.add_flag("--derive-word-joins", deriveWordJoins,
                  "Write UniDic's joining costs and unknown words into the corpus, from the UniDic archive, "
                  "without re-importing UniDic (spec 033)");
+    app.add_flag("--derive-engine-tables", deriveEngineTables,
+                 "Derive the engine's tables into the corpus from its dictionaries (spec 038): the analyser's "
+                 "surface index and the dictionary's surface map, loaded at start instead of built there");
     app.add_option("--unidic-dir", unidicDir,
                    "With --derive-word-joins: read matrix.bin and unk.def from this unpacked UniDic folder "
                    "instead of downloading the archive");
@@ -846,6 +850,18 @@ static int runCli(int argc, char *argv[])
         return 0;
     }
 
+    if (deriveEngineTables)
+    {
+        std::string why;
+        if (!DictManagement::deriveEngineTables(why))
+        {
+            std::cerr << "The engine tables were not written: " << why << std::endl;
+            return 1;
+        }
+        std::cout << "Engine tables written into the corpus." << std::endl;
+        return 0;
+    }
+
     if (deriveWordJoins)
     {
         if (!DictManagement::deriveWordJoins(unidicDir))
@@ -969,7 +985,7 @@ static int runCli(int argc, char *argv[])
         // without one it still prints the chains, marked unvalidated.
         try
         {
-            Search::DictSearch::sharedInstance()->preload();
+            (void)Search::DictSearch::sharedInstance();
         }
         catch (const std::exception &e)
         {
@@ -988,8 +1004,10 @@ static int runCli(int argc, char *argv[])
                           << "  Run: kaiwa_cli --update --dict=UNIDIC" << std::endl;
                 return 1;
             }
+            // No preload(): it reads every table of the corpus to warm the
+            // cache, 3.3 s, where a one-off command reads a handful of rows
+            // (spec 038, T013).
             auto search = Search::DictSearch::sharedInstance();
-            search->preload();
             Grammar::UniDicLemmatizerSource src(search->unidict.get());
             // Fallback: the rule-based Stemmer, when the word can be an
             // inflected form. Which words can is Lua's policy

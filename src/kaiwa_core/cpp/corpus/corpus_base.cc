@@ -450,6 +450,7 @@ void CorpusAccessPoint::ensureIndexes()
         }
 
         SQLite::Statement present(*db, "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name=?);");
+        bool created = false;
         for (const auto &ddl : kIndexDDL)
         {
             // An index new to this corpus is built once, on this open; say
@@ -463,6 +464,7 @@ void CorpusAccessPoint::ensureIndexes()
             const auto started = std::chrono::steady_clock::now();
             if (trySqlExec(*db, ddl, "ensureIndexes") && !existed)
             {
+                created = true;
                 LOG_INFO(
                     "ensureIndexes: created {} in {} ms\n", name,
                     std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
@@ -472,8 +474,16 @@ void CorpusAccessPoint::ensureIndexes()
 
         // Refresh query-planner statistics so index selectivity is known.
         // Without this, the optimizer may pick low-selectivity indexes
-        // (e.g. g_lang on GLOSS) instead of entry_id.
-        trySqlExec(*db, "ANALYZE;");
+        // (e.g. g_lang on GLOSS) instead of entry_id. Only when an index was
+        // created here or the corpus carries no statistics: ANALYZE over the
+        // whole corpus was most of the 1.8 s every open paid (spec 038,
+        // research R4), and a corpus's statistics change only with its data.
+        SQLite::Statement stats(*db, "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='sqlite_stat1');");
+        const bool haveStats = stats.executeStep() && stats.getColumn(0).getInt() != 0;
+        if (created || !haveStats)
+        {
+            trySqlExec(*db, "ANALYZE;");
+        }
 
         LOG_DEBUG("ensureIndexes: done, all DDL processed\n");
     }

@@ -1484,6 +1484,16 @@ void registerTests(ImGuiTestEngine *engine)
             IM_CHECK_NO_RET(ctx->ItemInfo("###settings.download_dictionaries", ImGuiTestOpFlags_NoError).ID != 0);
             (void)captureHostWindow(ctx, language, "settings_dictionaries_newer");
 
+            // Spec 038: a corpus this version cannot use says so, whether or
+            // not kaiwalens.org answered, with the download that mends it.
+            CorpusOfferView required;
+            required.installed = "20261003";
+            required.required = "the corpus has no engine tables";
+            setCorpusOfferForTests(required);
+            ctx->Yield(3);
+            IM_CHECK_NO_RET(ctx->ItemInfo("###settings.download_dictionaries", ImGuiTestOpFlags_NoError).ID != 0);
+            (void)captureHostWindow(ctx, language, "settings_dictionaries_required");
+
             CorpusOfferView current;
             current.checked = true;
             current.installed = "20261002";
