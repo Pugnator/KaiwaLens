@@ -648,7 +648,7 @@ lookup (0.77 ms a sentence, about 7 ms a line). On 2026-10-04:
 | The strip's crossings into the dictionary, a line | 453 | 179 |
 | The analyser, a sentence of UD GSD | 0.661 ms | 0.254 ms a sentence |
 | The analyser, a character (20 to 320 characters) | 17 us | 6 us |
-| `serve`, a request (median of a thousand) | 4.34 to 6.60 ms | 2.89 ms a request |
+| `serve`, a request (median of a thousand) | 4.34 to 6.60 ms | 2.89 to 3.65 ms a request |
 
 The analyser's time grows linearly with the line, 16.7 to 18.9 us a
 character from 20 to 320 characters before and 5.8 to 6.7 after: the
@@ -677,7 +677,9 @@ SC-004 asked the analyser for half its 0.77 ms and the strip's line under
 `test_word_boundaries` (the analyser's F1 99.65 and 481 exact, the strip's
 82.58), `test_ud_lemmas` (582), the scan's, the joins' and the unknown
 words' suites, `analyser_tests`. Nothing was added; THIRD-PARTY-NOTICES.md
-is unchanged. `serve` now holds SC-001's 5 ms as its floor.
+is unchanged. `serve` now holds SC-001's 5 ms as its floor; on the spec's
+last build, three runs of the thousand took 3.16, 3.17 and 3.16 ms in the
+median, the 90th percentile 7.50 to 7.94 ms, 3.8 to 4.1 s in all.
 
 What the tables answer is what the SQL answered:
 `EngineTables.SurfaceCostsAgreeWithTheCorpus` compares the index with

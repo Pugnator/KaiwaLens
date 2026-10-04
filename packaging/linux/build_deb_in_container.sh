@@ -33,7 +33,15 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
   -DKAIWA_LENS_WITH_APP=ON -DKAIWA_WITH_PADDLEOCR=ON -DKAIWA_REQUIRE_OCR=ON -DKAIWA_WERROR=ON \
   -DKAIWA_BUILD_NUMBER="$build_number" src
-cmake --build build --target kaiwa_deb
+cmake --build build --target kaiwa_deb KAIWA_CLI
+
+# The engine from the command line, as another program asks it (spec 038),
+# before anything is handed over: the grammar patterns need no corpus, so
+# the container can answer.
+answer=$(build/bin/kaiwa_cli grammar --json --no-settings 行かなければならない)
+echo "kaiwa_cli grammar: $answer"
+[[ "$answer" == *'"ok":true'* && "$answer" == *'"id":"obligation"'* ]] \
+  || { echo "kaiwa_cli did not name the obligation pattern" >&2; exit 1; }
 
 [[ -f "build/$deb" ]] || { echo "build/$deb was not produced" >&2; ls build/*.deb >&2 || true; exit 1; }
 dpkg-deb --info "build/$deb" | grep -E '^ (Package|Version|Depends|Recommends):'

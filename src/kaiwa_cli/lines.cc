@@ -73,8 +73,10 @@ LineReader::Status LineReader::next(std::string &line)
     if (atStart_)
     {
         atStart_ = false;
+        // Every mark there: Windows PowerShell 5.1 writes two when it pipes
+        // UTF-8 to a program (spec 038 quickstart).
         constexpr std::string_view kBom = "\xEF\xBB\xBF";
-        if (line.starts_with(kBom))
+        while (line.starts_with(kBom))
         {
             line.erase(0, kBom.size());
         }

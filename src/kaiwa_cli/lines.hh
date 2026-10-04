@@ -19,8 +19,8 @@ namespace KaiwaCli
 /// nothing elsewhere. The console's code page is left alone.
 void binaryStandardStreams();
 
-/// Reads lines: a line ends in \n, with one \r before it dropped; a
-/// byte-order mark at the very start of the input is skipped; a line longer
+/// Reads lines: a line ends in \n, with one \r before it dropped; the
+/// byte-order marks at the very start of the input are skipped; a line longer
 /// than the limit is skipped to its end and reported. A last line without a
 /// newline is not a line for serve (contracts/protocol.md: the client died
 /// writing it); a verb reading a file answers it (@p lastLineWithoutNewline).

@@ -471,9 +471,10 @@ static int runCli(int argc, char *argv[])
     {
         const std::string corpus = Settings::getMainDatabasePath();
         const std::string corpusVersion = DictManagement::installedCorpusVersion(corpus);
+        // The path as a person reads it: build\bin\db\corpus.db3, not bin\./db/.
         std::cout << "kaiwa_cli " << KAIWA_VERSION << "\ncorpus "
-                  << (corpusVersion.empty() ? "(version not recorded)" : corpusVersion) << " at " << corpus
-                  << std::endl;
+                  << (corpusVersion.empty() ? "(version not recorded)" : corpusVersion) << " at "
+                  << std::filesystem::path(corpus).lexically_normal().make_preferred().string() << std::endl;
         return 0;
     }
 

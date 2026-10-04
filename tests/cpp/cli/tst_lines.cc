@@ -46,6 +46,17 @@ TEST(Lines, ABomOnlyAtTheStart)
     EXPECT_EQ(line, "\xEF\xBB\xBFtwo") << "a BOM after the start is text, not skipped";
 }
 
+TEST(Lines, TheTwoMarksWindowsPowerShellWrites)
+{
+    // Windows PowerShell 5.1 piping UTF-8 to a program writes the mark twice
+    // (spec 038 quickstart): 来た, not U+FEFF 来た, whose lemma was 来たる.
+    std::istringstream in(std::string("\xEF\xBB\xBF\xEF\xBB\xBF") + "来た\r\n");
+    LineReader reader(in);
+    std::string line;
+    ASSERT_EQ(reader.next(line), LineReader::Status::Line);
+    EXPECT_EQ(line, "来た");
+}
+
 TEST(Lines, AVerbAnswersTheLastLineOfAFile)
 {
     // A file's last line often has no newline; serve drops such a line (its

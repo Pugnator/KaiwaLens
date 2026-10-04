@@ -6,7 +6,7 @@ Every answer is readable by default and JSON with `--json`: one object a line, i
 
 ## Running it
 
-`kaiwa_cli` ships beside KaiwaLens: on Windows in the install folder (`kaiwa_cli.exe`), on Linux as /usr/bin/kaiwa_cli from the .deb, in a build tree as build/bin/kaiwa_cli. It reads the dictionaries KaiwaLens downloaded, the published corpus. On a machine without KaiwaLens, `kaiwa_cli dict fetch-corpus <path>` downloads it, and `--corpus <path>` uses it.
+`kaiwa_cli` ships beside KaiwaLens on Windows, in the install folder (`kaiwa_cli.exe`). The Linux package carries the application alone: on Linux and on a Mac, build it from the source (`docs/BUILDING.md`), and it is build/bin/kaiwa_cli. Installed, it reads the dictionaries KaiwaLens downloaded, the published corpus; elsewhere, `kaiwa_cli dict fetch-corpus <path>` downloads it and `--corpus <path>` uses it.
 
 ```
 kaiwa_cli lemma 来させる
@@ -15,7 +15,7 @@ kaiwa_cli lookup 食べる --limit 3
 echo 食べた | kaiwa_cli analyze --json
 ```
 
-With a text, a verb answers it. Without one, it answers each line of its standard input, one answer a line in JSON, a blank line between answers for a person. A line may end in CR LF, and a byte-order mark at the start of the input is skipped. Everything written is UTF-8 without a byte-order mark. For Japanese on a Windows console, run `chcp 65001` first; a program reading the output needs nothing.
+With a text, a verb answers it. Without one, it answers each line of its standard input, one answer a line in JSON, a blank line between answers for a person. A line may end in CR LF, and the byte-order marks at the start of the input are skipped (Windows PowerShell writes two). Everything written is UTF-8 without a byte-order mark. For Japanese on a Windows console, run `chcp 65001` first; a program reading the output needs nothing.
 
 A one-off command takes about 0.3 s: the engine reads its tables from the corpus instead of building them.
 
@@ -130,7 +130,7 @@ print(engine.ask("lemma", "来させる")["result"]["lemma"])
 engine.close()
 ```
 
-On a thousand Tatoeba sentences, a request takes 4.3 to 6.6 ms in the median (tests/data/grammar/README.md, Spec 038).
+On a thousand Tatoeba sentences, a request takes 2.89 to 3.65 ms in the median on the owner's PC (tests/data/grammar/README.md, Spec 038).
 
 ## The answers
 

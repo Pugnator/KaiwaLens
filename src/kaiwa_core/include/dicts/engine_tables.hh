@@ -5,8 +5,9 @@
  *
  * The analyser's surface index and the dictionary's surface map were built
  * from the corpus at every start - 4.7 s and 1.1 s on the owner's PC - though
- * the corpus changes only when it is republished. They are derived when the
- * corpus is built (a dictionary import, `kaiwa_cli dict make-corpus`) and
+ * the corpus changes only when it is republished. An import of UniDic or
+ * JMdict derives them (and `kaiwa_cli dict derive-tables` on request),
+ * publication checks them (`kaiwa_cli dict make-corpus`), and they are
  * stored as blobs in the table `EngineTables`; the engine loads them and
  * never derives them. A corpus that holds the dictionaries but not usable
  * tables is refused by name (owner, 2026-10-04: "What may ship tables
