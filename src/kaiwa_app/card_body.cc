@@ -200,6 +200,7 @@ void drawHeadline(const View &view)
 
     ImGui::SetWindowFontScale(headlineScale);
     const ImVec2 headPos = ImGui::GetCursorScreenPos();
+    const float headRight = headPos.x + ImGui::GetContentRegionAvail().x;
     ImGui::TextUnformatted(cardModel.surface.c_str());
     const float headBottom = ImGui::GetItemRectMax().y;
     const bool headHovered = ImGui::IsItemHovered();
@@ -246,8 +247,12 @@ void drawHeadline(const View &view)
         if (!span.label.empty())
         {
             const ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(labelSize, FLT_MAX, 0.0f, span.label.c_str());
-            draw->AddText(nullptr, labelSize, ImVec2((x1 + x2 - textSize.x) * 0.5f, y + 2.0f), labelColour,
-                          span.label.c_str());
+            // Centred under its bracket, but never past the panel's edge: a
+            // label wider than a span near the start ran off the left and lost
+            // its first characters.
+            const float labelX =
+                (std::max)(headPos.x, (std::min)((x1 + x2 - textSize.x) * 0.5f, headRight - textSize.x));
+            draw->AddText(nullptr, labelSize, ImVec2(labelX, y + 2.0f), labelColour, span.label.c_str());
             spanBottom = y + 2.0f + textSize.y;
             labelBottom = (std::max)(labelBottom, spanBottom);
         }
@@ -1160,6 +1165,9 @@ void drawExamplesPage(const View &view, const Sink &sink)
 
 } // namespace
 
+/// Inside each of the card's panels, as inside a kaiwaBeginCard card.
+constexpr ImVec2 kPanelPadding(16.0f, 14.0f);
+
 void drawBody(const View &view, State &state, const Sink &sink)
 {
     RECORD_CALL();
@@ -1184,7 +1192,12 @@ void drawBody(const View &view, State &state, const Sink &sink)
     const float availableHeight = ImGui::GetContentRegionAvail().y;
     const float headerCeiling = (std::max)(96.0f, availableHeight - 128.0f);
     const float headerHeight = (std::max)(96.0f, (std::min)(state.headerHeight, headerCeiling));
-    ImGui::BeginChild("##card_header", ImVec2(0.0f, headerHeight));
+    // The panels are surfaces of their own, so they are padded as kaiwaBeginCard
+    // pads one: an unbordered child has no padding, and put the text flush on
+    // the panel's edge (field report, 2026-10-05).
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, kPanelPadding);
+    ImGui::BeginChild("##card_header", ImVec2(0.0f, headerHeight), ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::PopStyleVar();
 
     // The card, per the #338 mockup: the scanned word, large, with its
     // grammar traced ON the word, the reading of the form on screen, the
@@ -1194,7 +1207,7 @@ void drawBody(const View &view, State &state, const Sink &sink)
     drawHeadline(view);
     drawSummary(view, state, sink);
 
-    state.headerHeight = (std::max)(96.0f, ImGui::GetCursorPosY() + ImGui::GetStyle().WindowPadding.y);
+    state.headerHeight = (std::max)(96.0f, ImGui::GetCursorPosY() + kPanelPadding.y);
     ImGui::EndChild(); // ##card_header
 
     ImGui::Spacing();
@@ -1238,7 +1251,9 @@ void drawBody(const View &view, State &state, const Sink &sink)
                                         ImGui::GetColorU32(ImGuiCol_Separator));
 
     ImGui::SetCursorPos(pageOrigin);
-    ImGui::BeginChild("##card_page_content", ImVec2(contentWidth, pageAvail.y), ImGuiChildFlags_None);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, kPanelPadding);
+    ImGui::BeginChild("##card_page_content", ImVec2(contentWidth, pageAvail.y), ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::PopStyleVar();
     switch (state.page)
     {
     case Page::Word:
