@@ -2,6 +2,7 @@
 #include "settings/manager.hh"
 #include "kaiwa_api.hh"
 #include "util/self_path.hh"
+#include <cstdint>
 #include <chrono>
 #include <filesystem>
 #include <mutex>
@@ -267,6 +268,12 @@ bool SettingsManager::save()
     return true;
 }
 
+bool SettingsManager::saveGuarded()
+{
+    std::shared_lock lock(configMutex);
+    return save();
+}
+
 namespace
 {
 /// Read one dictionary entry. The caller must already hold configMutex.
@@ -343,7 +350,7 @@ std::vector<DictionaryEntry> SettingsManager::getDictionaries() const
     return dictionaries;
 }
 
-int SettingsManager::getLoggingLevelSettings() const
+int32_t SettingsManager::getLoggingLevelSettings() const
 {
     std::shared_lock lock(configMutex);
     const auto &level = config_["log_level"].as<std::string>();
@@ -365,7 +372,7 @@ int SettingsManager::getLoggingLevelSettings() const
     return 0;
 }
 
-int SettingsManager::getLoggingTypeSettings() const
+int32_t SettingsManager::getLoggingTypeSettings() const
 {
     std::shared_lock lock(configMutex);
     const auto &type = config_["log_type"].as<std::string>();
@@ -383,10 +390,10 @@ int SettingsManager::getLoggingTypeSettings() const
     return 0;
 }
 
-int SettingsManager::getConfigVersion() const
+int32_t SettingsManager::getConfigVersion() const
 {
     std::shared_lock lock(configMutex);
-    return config_["version"].as<int>();
+    return config_["version"].as<int32_t>();
 }
 
 std::string SettingsManager::getAppKey() const
@@ -915,8 +922,8 @@ bool SettingsManager::loadConfigFromPath(const std::string &path, bool createIfM
 
         if (loadedConfig["version"] && defaultConfig["version"])
         {
-            const auto currentVersion = loadedConfig["version"].as<int>();
-            const auto builtinVersion = defaultConfig["version"].as<int>();
+            const auto currentVersion = loadedConfig["version"].as<int32_t>();
+            const auto builtinVersion = defaultConfig["version"].as<int32_t>();
             if (builtinVersion > currentVersion)
             {
                 LOG_DEBUG("Settings file has to be updated\n");
@@ -1083,7 +1090,7 @@ std::string SettingsManager::getString(const std::string &key, const std::string
     return defaultValue;
 }
 
-int SettingsManager::getInt(const std::string &key, int defaultValue) const
+int32_t SettingsManager::getInt(const std::string &key, int32_t defaultValue) const
 {
     std::shared_lock lock(configMutex);
     try
@@ -1091,7 +1098,7 @@ int SettingsManager::getInt(const std::string &key, int defaultValue) const
         auto node = resolveKey(config_, key);
         if (node.IsDefined() && !node.IsNull())
         {
-            return node.as<int>();
+            return node.as<int32_t>();
         }
     }
     catch (const YAML::Exception &e)
@@ -1156,7 +1163,7 @@ void SettingsManager::setFloat(const std::string &key, float value)
     }
 }
 
-void SettingsManager::setInt(const std::string &key, int value)
+void SettingsManager::setInt(const std::string &key, int32_t value)
 {
     std::unique_lock lock(configMutex);
     try

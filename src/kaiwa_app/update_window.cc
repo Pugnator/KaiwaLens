@@ -2,6 +2,7 @@
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #include <algorithm>
 #include <future>
@@ -25,6 +26,7 @@
 
 #include "metrics/profiler.hh"
 #include "kaiwa/platform/process.hh"
+#include "ui_tasks.hh"
 
 namespace ui = KaiwaUI::Text;
 
@@ -43,7 +45,7 @@ struct UpdateState
     bool complete = false;
     std::vector<std::string> disabled;
     std::vector<std::string> failed;
-    int progress = 0;
+    int32_t progress = 0;
     std::string messageKey;
 };
 
@@ -53,7 +55,7 @@ UpdateState &state()
     return global;
 }
 
-void updateProgressFromCallback(int pct, const char *msg)
+void updateProgressFromCallback(int32_t pct, const char *msg)
 {
     auto &s = state();
     std::lock_guard<std::mutex> lock(s.mutex);
@@ -142,7 +144,7 @@ bool startDictionaryUpdate()
                                  try
                                  {
                                      const auto summary = DictManagement::updateDatabasesDetailed(
-                                         [](int pct, const char *msg) { updateProgressFromCallback(pct, msg); });
+                                         [](int32_t pct, const char *msg) { updateProgressFromCallback(pct, msg); });
                                      markUpdateFinished(summary);
                                      return summary.ok;
                                  }
@@ -209,7 +211,7 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
     RECORD_CALL();
     DictionaryUpdateView view = getDictionaryUpdateView();
 
-    int clampedProgress = (std::max)(0, (std::min)(view.progress, 100));
+    int32_t clampedProgress = (std::max)(0, (std::min)(view.progress, 100));
     float progressValue = static_cast<float>(clampedProgress) / 100.0f;
     ImVec2 avail = ImGui::GetContentRegionAvail();
     float progressWidth = avail.x > 0.0f ? avail.x : 320.0f;
@@ -301,6 +303,9 @@ namespace
 {
 /// The pitch accent download (#342): the settings window polls every frame,
 /// so the missing-columns probe is cached and refreshed only on demand.
+/// The probe opens the corpus, so it runs on the Local lane, never on the
+/// UI thread nor under this mutex (2026-10-06); until it answers, nothing
+/// is offered.
 struct AccentFetchState
 {
     std::mutex mutex;
@@ -309,6 +314,11 @@ struct AccentFetchState
     std::future<bool> worker;
     bool missingCached = false;
     bool missingKnown = false;
+    /// A probe is queued or running.
+    bool probing = false;
+    /// Raised when what is known is dropped: a probe begun before answers
+    /// for a corpus that has changed since, and is not kept.
+    uint32_t generation = 0;
 };
 
 AccentFetchState &accentState()
@@ -322,18 +332,47 @@ AccentDataView getAccentDataView()
 {
     RECORD_CALL();
     auto &s = accentState();
-    std::lock_guard<std::mutex> lock(s.mutex);
-
-    if (!s.missingKnown)
-    {
-        s.missingCached = DictManagement::accentDataMissing();
-        s.missingKnown = true;
-    }
-
     AccentDataView view;
-    view.refetchable = s.missingCached && !s.running;
-    view.fetching = s.running;
-    view.messageKey = s.messageKey;
+    uint32_t probeFor = 0;
+    bool probe = false;
+    {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        if (!s.missingKnown && !s.probing)
+        {
+            s.probing = true;
+            probe = true;
+            probeFor = s.generation;
+        }
+        // Checking reads as nothing to offer: the button appears once the
+        // corpus has said the accent columns are missing.
+        view.refetchable = s.missingKnown && s.missingCached && !s.running;
+        view.fetching = s.running;
+        view.messageKey = s.messageKey;
+    }
+    if (probe)
+    {
+        KaiwaUI::Tasks::run(
+            [probeFor]
+            {
+                bool missing = false;
+                try
+                {
+                    missing = DictManagement::accentDataMissing();
+                }
+                catch (const std::exception &e)
+                {
+                    LOG_INFO("Could not check the pitch accent data: {}\n", e.what());
+                }
+                auto &st = accentState();
+                std::lock_guard<std::mutex> lock(st.mutex);
+                st.probing = false;
+                if (st.generation == probeFor)
+                {
+                    st.missingCached = missing;
+                    st.missingKnown = true;
+                }
+            });
+    }
     return view;
 }
 
@@ -364,6 +403,7 @@ bool startAccentDataRefetch()
                                  // Re-probe rather than assume: a failed run leaves
                                  // the old table, and the offer should return.
                                  st.missingKnown = false;
+                                 ++st.generation;
                                  st.messageKey =
                                      ok ? ui::key("update.accent.installed") : ui::key("update.accent.failed");
                                  return ok;
@@ -398,12 +438,15 @@ struct CorpusFetchState
     std::thread worker;
     std::atomic<bool> running{false};
     std::atomic<bool> cancel{false};
-    std::atomic<int> percent{-1};
+    std::atomic<int32_t> percent{-1};
     bool cancelRequested = false;
     bool hasResult = false;
     bool success = false;
     bool restartNeeded = false;
     bool restartFailed = false;
+    /// The restart that installs the download has been asked of the Local
+    /// lane: once, not on every frame until it starts.
+    std::atomic<bool> restartAsked{false};
     std::string stage;
     std::string error;
 };
@@ -540,6 +583,7 @@ bool startPublishedCorpusFetch()
     }
     s.cancel.store(false);
     s.percent.store(-1);
+    s.restartAsked.store(false);
     {
         std::lock_guard<std::mutex> lock(s.mutex);
         s.cancelRequested = false;
@@ -573,7 +617,7 @@ bool startPublishedCorpusFetch()
             {
                 result = DictManagement::fetchPublishedCorpus(
                     corpusManifestUrl(), Settings::getMainDatabasePath(),
-                    [](const std::string &stage, int percent)
+                    [](const std::string &stage, int32_t percent)
                     {
                         auto &inner = corpusState();
                         inner.percent.store(percent);
@@ -711,12 +755,20 @@ void installDownloadedDictionaries()
         view.restartNeeded = s.restartNeeded;
         view.restartFailed = s.restartFailed;
     }
-    if (!dictionariesInstallDue(view, kaiwaCurrentMode.load(std::memory_order_relaxed)))
+    if (!dictionariesInstallDue(view, kaiwaCurrentMode.load(std::memory_order_relaxed)) ||
+        s.restartAsked.exchange(true))
     {
         return;
     }
     LOG_INFO("Corpus: downloaded and staged; restarting to install it\n");
-    const bool started = restartKaiwaLens();
-    std::lock_guard<std::mutex> lock(s.mutex);
-    s.restartFailed = !started;
+    // Starting a process is not drawing (2026-10-06): the Local lane starts
+    // it, after any settings save asked before, so the new copy reads them.
+    KaiwaUI::Tasks::run(
+        []
+        {
+            const bool started = restartKaiwaLens();
+            auto &st = corpusState();
+            std::lock_guard<std::mutex> lock(st.mutex);
+            st.restartFailed = !started;
+        });
 }

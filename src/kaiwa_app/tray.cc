@@ -1,4 +1,5 @@
 #include "tour/tour_window.hh"
+#include <cstdint>
 #include <string>
 #include "kaiwa/platform/desktop.hh"
 #include "kaiwa/platform/platform.hh"
@@ -8,6 +9,7 @@
 #include "tray.hh"
 #include "kaiwa_app.hh"
 #include "logger/log.hpp"
+#include "ui_tasks.hh"
 #include "ui_text.hh"
 #include "imgui.h"
 #include <GLFW/glfw3.h>
@@ -20,7 +22,7 @@ namespace KaiwaTray
 namespace
 {
 /// Menu entry ids: what TrayCommand carries back.
-enum Item : int
+enum Item : int32_t
 {
     kSettings = 2,
     kExit = 4,
@@ -51,7 +53,7 @@ Kaiwa::Platform::TrayMenu buildMenu()
     // language (spec 024) and offers the profile report only while
     // profiling is on.
     Kaiwa::Platform::TrayMenu menu;
-    const auto item = [&menu](int id, const char *key)
+    const auto item = [&menu](int32_t id, const char *key)
     {
         Kaiwa::Platform::TrayItem entry;
         entry.id = id;
@@ -97,7 +99,7 @@ Kaiwa::Platform::TrayMenu buildMenu()
     return menu;
 }
 
-void onCommand(int id)
+void onCommand(int32_t id)
 {
     RECORD_CALL();
     switch (id)
@@ -128,24 +130,33 @@ void onCommand(int id)
         raiseOverlay(KaiwaMode::FirstRun);
         break;
     case kRemoveDesktopEntry:
-    {
-        const bool removed = Kaiwa::Platform::Desktop::remove(kKaiwaDesktopId);
-        LOG_INFO("Desktop entry removal: {}\n", removed ? "done" : Kaiwa::Platform::Desktop::lastError());
-        if (removed)
-        {
-            // Remembered: the next start must not put it back.
-            auto &settings = Settings::SettingsManager::get();
-            settings.setBool("linux.desktop_entry", false);
-            settings.save();
-        }
-        Kaiwa::Platform::Prompt::tell(KaiwaUI::Text::tr("common.app_name"),
-                                      removed
-                                          ? KaiwaUI::Text::tr("tray.desktop_entry_removed")
-                                          : KaiwaUI::Text::fill("tray.desktop_entry_not_removed",
-                                                                {{"reason", Kaiwa::Platform::Desktop::lastError()}}),
-                                      Kaiwa::Platform::Prompt::Kind::Information);
+        // The files go on the Local lane: the UI thread only draws
+        // (2026-10-06). What happened is told back on this thread, where
+        // the platform's message box has always been.
+        KaiwaUI::Tasks::run(
+            []
+            {
+                const bool removed = Kaiwa::Platform::Desktop::remove(kKaiwaDesktopId);
+                const std::string error = removed ? std::string() : Kaiwa::Platform::Desktop::lastError();
+                LOG_INFO("Desktop entry removal: {}\n", removed ? "done" : error);
+                if (removed)
+                {
+                    // Remembered: the next start must not put it back.
+                    auto &settings = Settings::SettingsManager::get();
+                    settings.setBool("linux.desktop_entry", false);
+                    settings.saveGuarded();
+                }
+                KaiwaUI::Tasks::post(
+                    [removed, error]
+                    {
+                        Kaiwa::Platform::Prompt::tell(
+                            KaiwaUI::Text::tr("common.app_name"),
+                            removed ? KaiwaUI::Text::tr("tray.desktop_entry_removed")
+                                    : KaiwaUI::Text::fill("tray.desktop_entry_not_removed", {{"reason", error}}),
+                            Kaiwa::Platform::Prompt::Kind::Information);
+                    });
+            });
         break;
-    }
     default:
         break;
     }

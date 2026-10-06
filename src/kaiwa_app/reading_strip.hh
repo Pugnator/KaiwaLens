@@ -49,7 +49,7 @@ struct Placement
 {
     Rect rect;
     Side side = Side::Below;
-    int rowCount = 1;
+    int32_t rowCount = 1;
 };
 
 /**
@@ -83,7 +83,7 @@ struct Row
  * 5). A single token wider than `maxWidth` still gets its own row - dropping
  * it would hide a word.
  */
-std::vector<Row> wrapTokens(const std::vector<float> &tokenWidths, float maxWidth, int maxRows = 2);
+std::vector<Row> wrapTokens(const std::vector<float> &tokenWidths, float maxWidth, int32_t maxRows = 2);
 
 /// One word on the strip. See data-model.md.
 struct Token
@@ -94,7 +94,7 @@ struct Token
     std::string inflection;
     uint32_t entryId = 0; ///< 0 = the dictionary does not know it.
     Familiarity familiarity = Familiarity::New;
-    int distinctDays = 0; ///< The count behind `familiarity` (FR-012).
+    int32_t distinctDays = 0; ///< The count behind `familiarity` (FR-012).
     std::size_t beginCp = 0;
     std::size_t endCp = 0;
 };
@@ -112,6 +112,10 @@ struct Line
     /// the recognised lines, in screen pixels (spec 036). 0 when nothing was
     /// measured - a line from the clipboard - and the strip keeps its own size.
     float glyphSize = 0.0f;
+    /// True while the line's words are still being looked up, off the UI
+    /// thread (watch_window.cc, 2026-10-06): the strip shows the text as
+    /// read and its translation row, not "no words" - that is not known yet.
+    bool wordsPending = false;
 };
 
 /**
@@ -125,7 +129,7 @@ float wordSize(float glyphSize, float inkPerSize, float fallback);
 
 /// Distinct days looked up, for one surface. Injected so this file queries
 /// nothing - the caller owns Notes::LookupLog.
-using DistinctDaysFn = std::function<int(const std::string &)>;
+using DistinctDaysFn = std::function<int32_t(const std::string &)>;
 
 /// Whether the learner has saved this word to their flashcards. Injected for
 /// the same reason.

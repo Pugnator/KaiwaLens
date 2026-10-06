@@ -14,10 +14,12 @@
 #include "logger/log.hpp"
 #include "release_notes.hh"
 #include "settings/manager.hh"
+#include "ui_tasks.hh"
 #include "ui_text.hh"
 
 #include "imgui.h"
 #define GLFW_INCLUDE_NONE
+#include <cstdint>
 #include <GLFW/glfw3.h>
 
 #include "metrics/profiler.hh"
@@ -68,7 +70,7 @@ void markSeen()
 {
     auto &settings = Settings::SettingsManager::get();
     settings.setString(kKeyLastSeen, KAIWA_VERSION);
-    settings.save();
+    KaiwaUI::Tasks::saveSettings();
 }
 
 /// The overlay, set up the way every full-screen panel in this shell sets it
@@ -91,7 +93,7 @@ bool takeTheScreen()
     }
     glfwSetWindowOpacity(overlayWindow, 0.97f);
 
-    int fbW = 0, fbH = 0, wW = 0, wH = 0;
+    int32_t fbW = 0, fbH = 0, wW = 0, wH = 0;
     glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
     glfwGetWindowSize(overlayWindow, &wW, &wH);
     return fbW > 0 && fbH > 0 && wW > 0 && wH > 0;
@@ -125,7 +127,7 @@ void drawWhatsNew()
         {
             settings.setBool("tour.offered", true);
 #ifndef KAIWA_UI_TESTS
-            settings.save();
+            KaiwaUI::Tasks::saveSettings();
 #endif
         }
     }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "word_examples.hh"
+#include <cstdint>
 #include <string>
 #include <algorithm>
 #include <cctype>
@@ -15,7 +16,9 @@
 #include <list>
 #include <unordered_map>
 #include <vector>
+#include <optional>
 #include <readerwriterqueue.h>
+#include "lookup_log.hh"
 
 using namespace moodycamel;
 
@@ -24,7 +27,7 @@ inline std::string trimTrailingWhitespaceCopy(const std::string &value)
     std::string result = value;
     while (!result.empty())
     {
-        unsigned char ch = static_cast<unsigned char>(result.back());
+        uint8_t ch = static_cast<uint8_t>(result.back());
         if (!std::isspace(ch))
         {
             break;
@@ -155,10 +158,15 @@ class WordInfo
     std::string surface_;
 };
 
+struct CardDetails; // card_details.hh
+
 class SnippetInfo
 {
   public:
     bool ok = false;
+    /// What the card shows beyond the entries (card_details.hh), made with
+    /// them on the worker; null where nobody installed a builder.
+    std::shared_ptr<const CardDetails> details;
     void clear()
     {
         ok = false;
@@ -209,11 +217,6 @@ class SnippetInfo
     std::vector<WordInfo> words_;
     bool exampleWordsDone_ = false;
 };
-
-namespace Notes
-{
-class LookupLog;
-}
 
 /// One queued lookup: the word plus the line it was met in (#368). The
 /// context rides the queue with its word so a burst of hovers cannot pair
@@ -420,6 +423,17 @@ class SnippetProcessor
     /// under it - the settings were reloaded.
     void clearPool();
 
+    /// What makes a card's details (buildCardDetails): called on the
+    /// worker, with the search lock held, for every card it builds. The
+    /// application installs it; a test or the bench need not.
+    using DetailsBuilder = std::function<std::shared_ptr<const CardDetails>(
+        Search::DictSearch &search, const std::string &snippet, const SnippetInfo &info)>;
+    void setDetailsBuilder(DetailsBuilder builder);
+
+    /// The lookup history of @p snippet (#368), read on the worker once this
+    /// lookup was recorded; nothing until then, or for another word.
+    std::optional<Notes::LookupStats> lookupStats(const std::string &snippet) const;
+
     void stop()
     {
         shouldStop_ = true;
@@ -467,7 +481,13 @@ class SnippetProcessor
      *        is a hover that is delaying the one that is.
      */
     SnippetInfo buildInfoCore(const std::string &snippetText, bool includeExamples,
-                              const std::function<bool()> &abandon = {});
+                              const std::function<bool()> &abandon = {},
+                              std::shared_ptr<const CardDetails> details = nullptr);
+
+    /// Read @p lookup's history after it was recorded, for lookupStats().
+    void publishStats(const std::string &lookup);
+    std::mutex detailsBuilderMutex_;
+    DetailsBuilder detailsBuilder_;
 
     std::atomic<bool> shouldStop_;
     // Blocking queue: the worker wakes on enqueue instead of polling — the old
@@ -479,7 +499,7 @@ class SnippetProcessor
     std::unique_ptr<Search::DictSearch> search_;
     std::mutex searchMutex_;
     /// Threads blocked in lockSearch() right now. See lockSearch.
-    std::atomic<int> searchWaiters_{0};
+    std::atomic<int32_t> searchWaiters_{0};
 
     // ── The card pool ──────────────────────────────────────────────
     //
@@ -526,6 +546,9 @@ class SnippetProcessor
     std::unique_ptr<Notes::LookupLog> lookupLog_;
     std::shared_ptr<const SnippetInfo> info_ = std::make_shared<const SnippetInfo>();
     mutable std::mutex infoMutex_;
+    /// lookupStats()'s answer and its word, under infoMutex_.
+    std::string statsFor_;
+    Notes::LookupStats stats_;
     std::atomic<bool> isLoading_;
     std::atomic<bool> fetchExamples_;
 };

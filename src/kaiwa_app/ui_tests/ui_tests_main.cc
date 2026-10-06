@@ -25,6 +25,7 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 
+#include <cinttypes>
 #include <cstdint>
 #include <vector>
 #include <mutex>
@@ -81,6 +82,8 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include <string_view>
 
 #include "app_fonts.hh"
+#include "card_details.hh"
+#include "ui_tasks.hh"
 #include "metrics/profiler.hh"
 
 /* ── The app globals kaiwa_app's screens expect (window.cc defines them in
@@ -131,7 +134,7 @@ bool hasOcrPopups()
 {
     return KaiwaUI::Popups::any();
 }
-bool stepOcrWord(int step)
+bool stepOcrWord(int32_t step)
 {
     return KaiwaUI::Popups::step(step);
 }
@@ -165,7 +168,7 @@ void noteSkip(const char *reason, const char *story)
 /// the engine's own thread, and resizing a window from there waits on the
 /// main thread - which is waiting on the test: the host hung.
 std::atomic<bool> g_restoreHostPending{false};
-int g_restoreHost[4] = {}; // x, y, width, height
+int32_t g_restoreHost[4] = {}; // x, y, width, height
 std::atomic<bool> isAppRunning{true};
 GLFWwindow *overlayWindow = nullptr;
 
@@ -174,7 +177,7 @@ GLFWwindow *overlayWindow = nullptr;
 // ever pressed: the tests press the caption's buttons instead.
 
 /// The tests do not care where the window sits, only how big it is.
-void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
+void centerWindowOnCursorMonitor(GLFWwindow *window, int32_t winW, int32_t winH)
 {
     RECORD_CALL();
     glfwSetWindowSize(window, winW, winH);
@@ -193,9 +196,9 @@ namespace
 /// from a card that failed to build. Bytes cannot be re-encoded by a save.
 constexpr const char *kWorld = "\xe4\xb8\x96\xe7\x95\x8c";
 
-/// Milliseconds counted in long long, the type %lld prints: the count of
+/// Milliseconds counted in int64_t, which PRId64 prints: the count of
 /// std::chrono::milliseconds is a long on Linux and a long long on Windows.
-using MillisLL = std::chrono::duration<long long, std::milli>;
+using MillisLL = std::chrono::duration<int64_t, std::milli>;
 
 /// Yield frames until an item with @p label exists under the current ref.
 /// The menu appears only after the corpus opens and the pool builds —
@@ -205,7 +208,7 @@ using MillisLL = std::chrono::duration<long long, std::milli>;
 /// 3,000-frame wait was 1.1 s of work time on a fast run and 3.6 s on a slow
 /// one, and tests passed or failed on that difference rather than on the
 /// code.
-bool waitForItem(ImGuiTestContext *ctx, const char *label, int maxMs = 15000)
+bool waitForItem(ImGuiTestContext *ctx, const char *label, int32_t maxMs = 15000)
 {
     const auto start = std::chrono::steady_clock::now();
     while (std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count() <
@@ -220,14 +223,14 @@ bool waitForItem(ImGuiTestContext *ctx, const char *label, int maxMs = 15000)
             const auto ms = std::chrono::duration_cast<MillisLL>(std::chrono::steady_clock::now() - start);
             if (ms.count() > 1000)
             {
-                (void)std::fprintf(stderr, "UI tests: '%s' appeared after %lld ms\n", label, ms.count());
+                (void)std::fprintf(stderr, "UI tests: '%s' appeared after %" PRId64 " ms\n", label, ms.count());
             }
             return true;
         }
         ctx->Yield();
     }
     const auto ms = std::chrono::duration_cast<MillisLL>(std::chrono::steady_clock::now() - start);
-    (void)std::fprintf(stderr, "UI tests: '%s' did not appear within %lld ms\n", label, ms.count());
+    (void)std::fprintf(stderr, "UI tests: '%s' did not appear within %" PRId64 " ms\n", label, ms.count());
     return false;
 }
 
@@ -286,7 +289,7 @@ ImRect hostRect(const ImGuiViewport *vp)
 /// pass publishes readings and meanings and examples follow - so a test that
 /// wants a FULL card has to wait on the pipeline rather than on the window.
 /// Asking the pipeline, not the screen: it is the thing that knows.
-bool waitForCardContent(ImGuiTestContext *ctx, int maxMs = 30000)
+bool waitForCardContent(ImGuiTestContext *ctx, int32_t maxMs = 30000)
 {
     const auto start = std::chrono::steady_clock::now();
     const auto elapsedMs = [&start]
@@ -298,13 +301,13 @@ bool waitForCardContent(ImGuiTestContext *ctx, int maxMs = 30000)
         {
             if (elapsedMs() > 1000)
             {
-                (void)std::fprintf(stderr, "UI tests: word info arrived after %lld ms\n", elapsedMs());
+                (void)std::fprintf(stderr, "UI tests: word info arrived after %" PRId64 " ms\n", elapsedMs());
             }
             return true;
         }
         ctx->Yield();
     }
-    (void)std::fprintf(stderr, "UI tests: no word info after %lld ms\n", elapsedMs());
+    (void)std::fprintf(stderr, "UI tests: no word info after %" PRId64 " ms\n", elapsedMs());
     return false;
 }
 
@@ -407,13 +410,13 @@ std::string g_capturedPath; ///< the last one taken, "" if it failed
 /// @p file. False, and no file, if there was no frame or the write failed.
 bool writeBackBufferBmp(const std::filesystem::path &file)
 {
-    int w = 0;
-    int h = 0;
+    int32_t w = 0;
+    int32_t h = 0;
     glfwGetFramebufferSize(overlayWindow, &w, &h);
     bool saved = false;
     if (w > 0 && h > 0)
     {
-        std::vector<unsigned char> pixels(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
+        std::vector<uint8_t> pixels(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
         glReadBuffer(GL_BACK);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         // BGRA, bottom row first: exactly the layout a 32-bit BMP stores.
@@ -553,7 +556,7 @@ std::string captureHostWindow(ImGuiTestContext *ctx, const std::string &language
 {
     g_captureLanguage = language;
     g_captureName = name;
-    for (int i = 0; i < 4 && !g_captureName.empty(); ++i)
+    for (int32_t i = 0; i < 4 && !g_captureName.empty(); ++i)
     {
         ctx->Yield(1);
     }
@@ -609,18 +612,18 @@ std::string strokeKey(uint32_t cp, double step)
 }
 
 /// FNV-1a 64 over the vertices from @p first on, relative to @p origin.
-std::string hashVertices(const ImDrawList *list, int first, ImVec2 origin)
+std::string hashVertices(const ImDrawList *list, int32_t first, ImVec2 origin)
 {
     std::uint64_t h = 14695981039346656037ULL;
     const auto mix = [&h](std::int64_t value)
     {
-        for (int b = 0; b < 8; ++b)
+        for (int32_t b = 0; b < 8; ++b)
         {
             h ^= static_cast<std::uint64_t>(value >> (b * 8)) & 0xFFU;
             h *= 1099511628211ULL;
         }
     };
-    for (int i = first; i < list->VtxBuffer.Size; ++i)
+    for (int32_t i = first; i < list->VtxBuffer.Size; ++i)
     {
         const ImDrawVert &v = list->VtxBuffer[i];
         mix(std::llround((v.pos.x - origin.x) * 8.0f));
@@ -628,7 +631,7 @@ std::string hashVertices(const ImDrawList *list, int first, ImVec2 origin)
         mix(static_cast<std::int64_t>(v.col));
     }
     char text[24];
-    (void)std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(h));
+    (void)std::snprintf(text, sizeof text, "%016" PRIx64, static_cast<uint64_t>(h));
     return text;
 }
 
@@ -1160,7 +1163,7 @@ void registerTests(ImGuiTestEngine *engine)
             const char *name = nullptr;
             std::function<void()> show;
             std::function<void()> hide;
-            int frames = 0;
+            int32_t frames = 0;
             /// The card draws its tabs and buttons only once its lookup has
             /// answered; the pass waits for that, as the card tests do.
             bool waitForCard = false;
@@ -1222,8 +1225,8 @@ void registerTests(ImGuiTestEngine *engine)
              [] { hideDictionaries(); }, 4},
         };
 
-        int unbracketed = 0;
-        int clipped = 0;
+        int32_t unbracketed = 0;
+        int32_t clipped = 0;
         (void)kaiwaTakeClippedLabels(); // whatever earlier tests drew is theirs
         for (const Screen &screen : screens)
         {
@@ -1266,7 +1269,7 @@ void registerTests(ImGuiTestEngine *engine)
                 }
             }
             ctx->LogInfo("%s: mode %d, windows: %s", screen.name,
-                         static_cast<int>(kaiwaCurrentMode.load(std::memory_order_relaxed)), rootNames.c_str());
+                         static_cast<int32_t>(kaiwaCurrentMode.load(std::memory_order_relaxed)), rootNames.c_str());
 
             std::set<ImGuiID> seen;
             for (const Shown &window : windows)
@@ -1280,7 +1283,7 @@ void registerTests(ImGuiTestEngine *engine)
                         continue;
                     }
                     const std::string shown = visibleLabel(item.DebugLabel);
-                    const bool hasLetters = std::any_of(shown.begin(), shown.end(), [](unsigned char c)
+                    const bool hasLetters = std::any_of(shown.begin(), shown.end(), [](uint8_t c)
                                                         { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); });
                     if (pseudo && hasLetters && shown.front() != '[')
                     {
@@ -1290,7 +1293,7 @@ void registerTests(ImGuiTestEngine *engine)
                     }
                 }
             }
-            ctx->LogInfo("%s: %d labelled items examined", screen.name, static_cast<int>(seen.size()));
+            ctx->LogInfo("%s: %d labelled items examined", screen.name, static_cast<int32_t>(seen.size()));
             for (const auto &c : kaiwaTakeClippedLabels())
             {
                 ++clipped;
@@ -1583,7 +1586,7 @@ void registerTests(ImGuiTestEngine *engine)
         if (window != nullptr)
         {
             ctx->SetRef(window);
-            int buttons = 0;
+            int32_t buttons = 0;
             for (const auto &item : KaiwaTray::buildMenu().items)
             {
                 if (item.separator)
@@ -1602,8 +1605,8 @@ void registerTests(ImGuiTestEngine *engine)
         }
         ctx->KeyPress(ImGuiKey_Escape);
         ctx->Yield(2);
-        IM_CHECK_EQ_NO_RET(static_cast<int>(kaiwaCurrentMode.load(std::memory_order_relaxed)),
-                           static_cast<int>(KaiwaMode::Idle));
+        IM_CHECK_EQ_NO_RET(static_cast<int32_t>(kaiwaCurrentMode.load(std::memory_order_relaxed)),
+                           static_cast<int32_t>(KaiwaMode::Idle));
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         ctx->Yield(2);
     };
@@ -1618,7 +1621,7 @@ void registerTests(ImGuiTestEngine *engine)
         float widths[3] = {};
         const AppUpdateTestState states[3] = {AppUpdateTestState::UpdateAvailable,
                                               AppUpdateTestState::UpdateDownloading, AppUpdateTestState::UpdateReady};
-        for (int i = 0; i < 3; ++i)
+        for (int32_t i = 0; i < 3; ++i)
         {
             showPromptOverSettings(states[i], "9.9.9");
             ctx->Yield(4);
@@ -1645,7 +1648,7 @@ void registerTests(ImGuiTestEngine *engine)
     test = IM_REGISTER_TEST(engine, "kaiwa_l10n", "the_idle_update_prompt_is_its_own_window");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
-        int x0 = 0, y0 = 0, w0 = 0, h0 = 0;
+        int32_t x0 = 0, y0 = 0, w0 = 0, h0 = 0;
         glfwGetWindowPos(overlayWindow, &x0, &y0);
         glfwGetWindowSize(overlayWindow, &w0, &h0);
 
@@ -1653,7 +1656,7 @@ void registerTests(ImGuiTestEngine *engine)
         appUpdateSetStateForTests(AppUpdateTestState::UpdateAvailable, "9.9.9");
         ctx->Yield(8);
 
-        int w = 0, h = 0;
+        int32_t w = 0, h = 0;
         glfwGetWindowSize(overlayWindow, &w, &h);
         ImGuiWindow *prompt = ImGui::FindWindowByName("###KaiwaLensAppUpdate");
         IM_CHECK_NO_RET(prompt != nullptr);
@@ -1709,14 +1712,14 @@ void registerTests(ImGuiTestEngine *engine)
             IM_CHECK_NO_RET(baked->FindGlyphNoFallback(c) != nullptr);
             if (baked->FindGlyphNoFallback(c) == nullptr)
             {
-                ctx->LogError("no glyph for U+%04X", static_cast<unsigned>(c));
+                ctx->LogError("no glyph for U+%04X", static_cast<uint32_t>(c));
             }
         }
         // Every letter the pseudo-language writes.
         const std::string pseudo = KaiwaUI::Lang::pseudo("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
         for (const char *p = pseudo.c_str(); *p != '\0';)
         {
-            unsigned int c = 0;
+            uint32_t c = 0;
             p += ImTextCharFromUtf8(&c, p, nullptr);
             if (c > 0x7F && baked->FindGlyphNoFallback(static_cast<ImWchar>(c)) == nullptr)
             {
@@ -2120,7 +2123,7 @@ void registerTests(ImGuiTestEngine *engine)
     test = IM_REGISTER_TEST(engine, "kaiwa_update", "the_idle_dictionaries_prompt_is_its_own_window");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
-        int x0 = 0, y0 = 0, w0 = 0, h0 = 0;
+        int32_t x0 = 0, y0 = 0, w0 = 0, h0 = 0;
         glfwGetWindowPos(overlayWindow, &x0, &y0);
         glfwGetWindowSize(overlayWindow, &w0, &h0);
 
@@ -2131,7 +2134,7 @@ void registerTests(ImGuiTestEngine *engine)
         showDictionariesPrompt();
         ctx->Yield(8);
 
-        int w = 0, h = 0;
+        int32_t w = 0, h = 0;
         glfwGetWindowSize(overlayWindow, &w, &h);
         ImGuiWindow *prompt = ImGui::FindWindowByName("###KaiwaLensDictionaries");
         IM_CHECK_NO_RET(prompt != nullptr);
@@ -2271,14 +2274,19 @@ void registerTests(ImGuiTestEngine *engine)
             // A related word is a way into its own card: clicking the first
             // one moves the card off 安全 to that word.
             ctx->ItemClick("###card.action.relations");
-            ctx->Yield(3);
+            // The words come from a query off the UI thread: some frames.
+            for (int32_t frame = 0; frame < 600 && ctx->ItemInfo("###related_0_0", ImGuiTestOpFlags_NoError).ID == 0;
+                 ++frame)
+            {
+                ctx->Yield();
+            }
             const ImGuiTestItemInfo first = ctx->ItemInfo("###related_0_0", ImGuiTestOpFlags_NoError);
             IM_CHECK_NO_RET(first.ID != 0);
             if (first.ID != 0)
             {
                 ctx->ItemClick("###related_0_0");
                 bool moved = false;
-                for (int frame = 0; frame < 600 && !moved; ++frame)
+                for (int32_t frame = 0; frame < 600 && !moved; ++frame)
                 {
                     ctx->Yield();
                     const auto info = SnippetProcessor::get().snapshot();
@@ -2303,7 +2311,7 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_NO_RET(waitForCardContent(ctx));
         // Examples arrive in the slow pass, after the card has opened.
         bool withExamples = false;
-        for (int frame = 0; frame < 1800 && !withExamples; ++frame)
+        for (int32_t frame = 0; frame < 1800 && !withExamples; ++frame)
         {
             ctx->Yield();
             const auto info = SnippetProcessor::get().snapshot();
@@ -2323,7 +2331,7 @@ void registerTests(ImGuiTestEngine *engine)
             ctx->SetRef("//###KaiwaLensWordInfo");
             ctx->ItemClick("**/###card.tab.examples");
             bool anyWord = false;
-            for (int frame = 0; frame < 1800 && !anyWord; ++frame)
+            for (int32_t frame = 0; frame < 1800 && !anyWord; ++frame)
             {
                 ctx->Yield();
                 const auto info = SnippetProcessor::get().snapshot();
@@ -2341,7 +2349,7 @@ void registerTests(ImGuiTestEngine *engine)
             IM_CHECK_NO_RET(anyWord);
             ctx->Yield(3);
             ImGuiID firstWord = 0;
-            for (int t = 0; t < 8 && firstWord == 0; ++t)
+            for (int32_t t = 0; t < 8 && firstWord == 0; ++t)
             {
                 const std::string path = "**/ex/###w" + std::to_string(t);
                 firstWord = ctx->ItemInfo(path.c_str(), ImGuiTestOpFlags_NoError).ID;
@@ -2352,7 +2360,7 @@ void registerTests(ImGuiTestEngine *engine)
                 const auto before = SnippetProcessor::get().snapshot();
                 ctx->ItemClick(firstWord);
                 bool moved = false;
-                for (int frame = 0; frame < 600 && !moved; ++frame)
+                for (int32_t frame = 0; frame < 600 && !moved; ++frame)
                 {
                     ctx->Yield();
                     const auto now = SnippetProcessor::get().snapshot();
@@ -2381,12 +2389,12 @@ void registerTests(ImGuiTestEngine *engine)
         JText::Request request;
         const char *words[] = {"\xE7\xA7\x81", "\xE3\x81\xAF", "\xE5\xAD\xA6\xE7\x94\x9F", "\xE3\x81\xA7\xE3\x81\x99",
                                "\xE3\x80\x82"}; // 私 は 学生 です 。
-        for (int i = 0; i < 5; ++i)
+        for (int32_t i = 0; i < 5; ++i)
         {
             JText::Token token;
             token.text = words[i];
             token.actionable = i < 4;
-            token.role = static_cast<JText::ColourRole>(static_cast<int>(JText::ColourRole::ExampleWord0) + i % 5);
+            token.role = static_cast<JText::ColourRole>(static_cast<int32_t>(JText::ColourRole::ExampleWord0) + i % 5);
             request.tokens.push_back(token);
         }
         request.fontSize = ImGui::GetFontSize();
@@ -2524,7 +2532,7 @@ void registerTests(ImGuiTestEngine *engine)
             const auto before = SnippetProcessor::get().snapshot();
             ctx->ItemClick(item);
             bool opened = false;
-            for (int frame = 0; frame < 1800 && !opened; ++frame)
+            for (int32_t frame = 0; frame < 1800 && !opened; ++frame)
             {
                 ctx->Yield();
                 const auto now = SnippetProcessor::get().snapshot();
@@ -2562,7 +2570,7 @@ void registerTests(ImGuiTestEngine *engine)
         showWordCardForTest("\xE5\xBE\x85\xE3\x81\xA4"); // 待つ
         IM_CHECK_NO_RET(waitForCardContent(ctx));
         bool settled = false;
-        for (int frame = 0; frame < 600 && !settled; ++frame)
+        for (int32_t frame = 0; frame < 600 && !settled; ++frame)
         {
             ctx->Yield();
             settled = cardPartsOfSpeechForTests().first.empty();
@@ -2583,13 +2591,13 @@ void registerTests(ImGuiTestEngine *engine)
         showWordCardForTest(surface);
         IM_CHECK_NO_RET(waitForCardContent(ctx));
         bool ready = false;
-        for (int frame = 0; frame < 600 && !ready; ++frame)
+        for (int32_t frame = 0; frame < 600 && !ready; ++frame)
         {
             ctx->Yield();
             ready = !cardConjugationForTests().empty();
         }
         IM_CHECK_NO_RET(ready);
-        int marked = 0;
+        int32_t marked = 0;
         for (const auto &row : cardConjugationForTests())
         {
             if (row.highlighted)
@@ -2626,14 +2634,14 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->SetRef("//###KaiwaLensWordInfo");
         ctx->ItemClick("**/###card.tab.examples");
         bool marked = false;
-        for (int frame = 0; frame < 1800 && !marked; ++frame)
+        for (int32_t frame = 0; frame < 1800 && !marked; ++frame)
         {
             ctx->Yield();
             marked = std::ranges::any_of(cardExampleMarksForTests(), &ExampleToken::counted);
         }
         IM_CHECK_NO_RET(marked);
-        int known = 0;
-        int unknown = 0;
+        int32_t known = 0;
+        int32_t unknown = 0;
         for (const auto &token : cardExampleMarksForTests())
         {
             if (!token.counted)
@@ -2672,7 +2680,7 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->ItemClick("**/###card.tab.examples");
         // The sentences as words, in the corpus's order.
         bool words = false;
-        for (int frame = 0; frame < 1800 && !words; ++frame)
+        for (int32_t frame = 0; frame < 1800 && !words; ++frame)
         {
             ctx->Yield();
             words = !cardExamplesForTests().empty() &&
@@ -2711,7 +2719,7 @@ void registerTests(ImGuiTestEngine *engine)
 
         const auto isIPlusOne = [](const ExampleSentence &example)
         {
-            int unknown = 0;
+            int32_t unknown = 0;
             for (const auto &token : example.tokens)
             {
                 unknown += token.counted && !token.known ? 1 : 0;
@@ -2780,7 +2788,7 @@ void registerTests(ImGuiTestEngine *engine)
 
         ctx->ItemClick("**/###card.tab.examples");
         bool known = false;
-        for (int frame = 0; frame < 1800 && !known; ++frame)
+        for (int32_t frame = 0; frame < 1800 && !known; ++frame)
         {
             ctx->Yield();
             known = std::ranges::any_of(cardExampleMarksForTests(), [taberu](const ExampleToken &token)
@@ -2822,7 +2830,7 @@ void registerTests(ImGuiTestEngine *engine)
             for (const double step : strokeSteps(strokes.size()))
             {
                 ImDrawList *list = ImGui::GetWindowDrawList();
-                const int first = list->VtxBuffer.Size;
+                const int32_t first = list->VtxBuffer.Size;
                 const ImVec2 origin = ImGui::GetCursorScreenPos();
                 (void)KaiwaUI::drawKanjiStrokes(strokes, 109.0f, true, step);
                 g_strokeHashes[strokeKey(c.cp, step)] = hashVertices(list, first, origin);
@@ -2889,7 +2897,7 @@ void registerTests(ImGuiTestEngine *engine)
             recorded[cp + ' ' + step] = hash;
         }
         IM_CHECK_EQ_NO_RET(recorded.size(), g_strokeHashes.size());
-        int mismatches = 0;
+        int32_t mismatches = 0;
         for (const auto &[key, now] : g_strokeHashes)
         {
             const auto found = recorded.find(key);
@@ -3100,7 +3108,7 @@ void registerTests(ImGuiTestEngine *engine)
     };
     // The engine keeps the name's pointer, so the names outlive it.
     static std::string s_verticalNames[IM_ARRAYSIZE(kVerticalSets)];
-    for (int set = 0; set < IM_ARRAYSIZE(kVerticalSets); ++set)
+    for (int32_t set = 0; set < IM_ARRAYSIZE(kVerticalSets); ++set)
     {
         s_verticalNames[set] = std::string("vertical_column_") + kVerticalSets[set].name;
         test = IM_REGISTER_TEST(engine, "kaiwa_jtext", s_verticalNames[set].c_str());
@@ -3128,7 +3136,7 @@ void registerTests(ImGuiTestEngine *engine)
             const std::string text(vs.text);
             for (std::size_t i = 0; i < text.size();)
             {
-                const auto lead = static_cast<unsigned char>(text[i]);
+                const auto lead = static_cast<uint8_t>(text[i]);
                 const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
                 JText::Token token;
                 token.text = text.substr(i, length);
@@ -3178,7 +3186,7 @@ void registerTests(ImGuiTestEngine *engine)
             const std::string text(vs.text);
             for (std::size_t i = 0; i < text.size();)
             {
-                const auto lead = static_cast<unsigned char>(text[i]);
+                const auto lead = static_cast<uint8_t>(text[i]);
                 const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
                 const std::string glyph = text.substr(i, length);
                 i += length;
@@ -3290,7 +3298,7 @@ void registerTests(ImGuiTestEngine *engine)
             const std::string s(text);
             for (std::size_t i = 0; i < s.size();)
             {
-                const auto lead = static_cast<unsigned char>(s[i]);
+                const auto lead = static_cast<uint8_t>(s[i]);
                 const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
                 JText::Token token;
                 token.text = s.substr(i, length);
@@ -3521,7 +3529,7 @@ void registerTests(ImGuiTestEngine *engine)
 
 } // namespace
 
-int main(int argc, char **argv)
+int main(int32_t argc, char **argv)
 {
     RECORD_CALL();
     // Arguments: --language <code> runs the hosted KaiwaLens screens in that
@@ -3535,14 +3543,14 @@ int main(int argc, char **argv)
     std::string language = "en";
     std::string corpus;
     std::string only = "all";
-    for (int i = 1; i < argc; ++i)
+    for (int32_t i = 1; i < argc; ++i)
     {
         if (std::string_view(argv[i]) == "--record-hashes")
         {
             g_recordStrokeHashes = true; // spec 032 T042: rewrite the stroke playback references
         }
     }
-    for (int i = 1; i + 1 < argc; ++i)
+    for (int32_t i = 1; i + 1 < argc; ++i)
     {
         if (std::string_view(argv[i]) == "--language")
         {
@@ -3646,6 +3654,8 @@ int main(int argc, char **argv)
     // every test after it; here nothing would, and the first card would pay
     // it inside its budget. Synchronous: nothing may start before it.
     applyKaiwaThemeFromSettings();
+    // As kaiwa_app: each card's details come with the card (card_details.hh).
+    SnippetProcessor::get().setDetailsBuilder(buildCardDetails);
     try
     {
         const auto started = std::chrono::steady_clock::now();
@@ -3681,6 +3691,7 @@ int main(int argc, char **argv)
     while (!glfwWindowShouldClose(overlayWindow))
     {
         glfwPollEvents();
+        KaiwaUI::Tasks::drain(); // as kaiwa_app's loop (ui_tasks.hh)
         if (g_restoreHostPending.exchange(false))
         {
             glfwSetWindowSizeLimits(overlayWindow, 640, 480, GLFW_DONT_CARE, GLFW_DONT_CARE);
@@ -3798,8 +3809,8 @@ int main(int argc, char **argv)
         }
     }
 
-    int tested = 0;
-    int passed = 0;
+    int32_t tested = 0;
+    int32_t passed = 0;
     ImGuiTestEngine_GetResult(engine, tested, passed);
     const bool ok = tested > 0 && passed == tested;
 
@@ -3831,6 +3842,7 @@ int main(int argc, char **argv)
     ImGuiTestEngine_Stop(engine);
     // The capture toast has a context of its own (spec 026 T081).
     CaptureToast::shutdown();
+    KaiwaUI::Tasks::shutdown();
     if (SnippetProcessor::exists())
     {
         SnippetProcessor::get().stop();

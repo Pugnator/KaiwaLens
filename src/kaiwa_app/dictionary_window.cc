@@ -2,8 +2,10 @@
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #include <algorithm>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -11,6 +13,7 @@
 #include "kaiwa_theme.hh"
 #include "kaiwa_snippet.hh"
 #include "kanji_stroke_widget.hh"
+#include "ui_tasks.hh"
 #include "ui_text.hh"
 #include "nihongo/unicode_convert.hh"
 
@@ -19,81 +22,126 @@
 
 namespace ui = KaiwaUI::Text;
 
+namespace
+{
+/// The window's state: touched on the UI thread only.
+struct DictionarySearchState
+{
+    char queryBuf[256] = {};
+    std::vector<WordInfo> results;
+    int32_t selectedIndex = -1;
+    /// The status line, kept as a phrase key and its values and put
+    /// together when drawn, so it follows a change of language
+    /// (spec 024). Empty key: no status line.
+    std::string statusKey;
+    std::string statusQuery;
+    int64_t statusCount = 0;
+    /// Counts the searches asked for: an answer for an older one is dropped,
+    /// so the newest search wins however the lane orders the answers.
+    uint32_t generation = 0;
+};
+
+DictionarySearchState state = {{0}, {}, -1, ui::key("dictionary.status.ready"), {}, 0, 0};
+
+/// What a search found, built on the Local lane.
+struct SearchAnswer
+{
+    std::vector<WordInfo> results;
+    const char *statusKey = nullptr;
+    std::string statusQuery;
+};
+
+/// On the Local lane: the entries whose writing, reading or meaning is
+/// @p query, the first 64 of them filled in.
+SearchAnswer findEntries(const std::string &query)
+{
+    SearchAnswer out;
+
+    // Held only for these queries, so a hover lookup in flight can delay a
+    // search but never interleave with it — the statement caches are shared
+    // and not thread-safe (#328). WordInfo reads under this same hold.
+    auto search = SnippetProcessor::get().lockSearch();
+    if (!search || !search->jmdict)
+    {
+        out.statusKey = ui::key("dictionary.status.unavailable");
+        return out;
+    }
+
+    std::vector<uint32_t> ids = search->jmdict->id_by_kanji(query);
+    auto readingIds = search->jmdict->id_by_reading(query);
+    ids.insert(ids.end(), readingIds.begin(), readingIds.end());
+    auto glossIds = search->jmdict->id_by_glossary(query);
+    ids.insert(ids.end(), glossIds.begin(), glossIds.end());
+
+    std::set<uint32_t> uniqueIds(ids.begin(), ids.end());
+    if (uniqueIds.empty())
+    {
+        out.statusKey = ui::key("dictionary.status.no_results");
+        out.statusQuery = query;
+        return out;
+    }
+
+    constexpr std::size_t kMaxResults = 64;
+    std::size_t count = 0;
+    out.results.reserve((std::min)(uniqueIds.size(), kMaxResults));
+    for (uint32_t id : uniqueIds)
+    {
+        out.results.emplace_back(id, false);
+        if (++count >= kMaxResults)
+        {
+            break;
+        }
+    }
+    out.statusKey = ui::key("dictionary.status.results");
+    return out;
+}
+
+/// Starts a search for @p queryText. Three lookups and up to 64 entries of
+/// three queries each ran in the frame on Enter until 2026-10-06; they run
+/// on the Local lane now, and the window says "Searching…" until the answer
+/// is back.
+void performSearch(const std::string &queryText)
+{
+    const uint32_t generation = ++state.generation;
+    state.results.clear();
+    state.selectedIndex = -1;
+    state.statusKey.clear();
+
+    std::string query = queryText;
+    auto trimPos = query.find_first_not_of(" \t\n\r");
+    if (trimPos == std::string::npos)
+    {
+        state.statusKey = ui::key("dictionary.status.empty");
+        return;
+    }
+    auto trimEnd = query.find_last_not_of(" \t\n\r");
+    query = query.substr(trimPos, trimEnd - trimPos + 1);
+
+    state.statusKey = ui::key("dictionary.status.searching");
+    KaiwaUI::Tasks::run(
+        [query, generation]
+        {
+            auto found = std::make_shared<SearchAnswer>(findEntries(query));
+            KaiwaUI::Tasks::post(
+                [found, generation]
+                {
+                    if (generation != state.generation)
+                    {
+                        return;
+                    }
+                    state.results = std::move(found->results);
+                    state.selectedIndex = state.results.empty() ? -1 : 0;
+                    state.statusKey = found->statusKey;
+                    state.statusQuery = found->statusQuery;
+                    state.statusCount = static_cast<int64_t>(state.results.size());
+                });
+        });
+}
+} // namespace
+
 void drawKaiwa_dictionaryWindow()
 {
     RECORD_CALL();
-    struct DictionarySearchState
-    {
-        char queryBuf[256] = {};
-        std::vector<WordInfo> results;
-        int selectedIndex = -1;
-        /// The status line, kept as a phrase key and its values and put
-        /// together when drawn, so it follows a change of language
-        /// (spec 024). Empty key: no status line.
-        std::string statusKey;
-        std::string statusQuery;
-        long long statusCount = 0;
-    };
-
-    static DictionarySearchState state = {{0}, {}, -1, ui::key("dictionary.status.ready"), {}, 0};
-
-    auto performSearch = [](DictionarySearchState &out, const std::string &queryText)
-    {
-        std::string query = queryText;
-        out.results.clear();
-        out.selectedIndex = -1;
-        out.statusKey.clear();
-
-        auto trimPos = query.find_first_not_of(" \t\n\r");
-        if (trimPos == std::string::npos)
-        {
-            out.statusKey = ui::key("dictionary.status.empty");
-            return;
-        }
-        auto trimEnd = query.find_last_not_of(" \t\n\r");
-        query = query.substr(trimPos, trimEnd - trimPos + 1);
-
-        // Runs on the UI thread on demand. Held only for these queries, so a
-        // hover lookup in flight can delay a search but never interleave with
-        // it — the statement caches are shared and not thread-safe (#328).
-        auto search = SnippetProcessor::get().lockSearch();
-        if (!search || !search->jmdict)
-        {
-            out.statusKey = ui::key("dictionary.status.unavailable");
-            return;
-        }
-
-        std::vector<uint32_t> ids = search->jmdict->id_by_kanji(query);
-        auto readingIds = search->jmdict->id_by_reading(query);
-        ids.insert(ids.end(), readingIds.begin(), readingIds.end());
-        auto glossIds = search->jmdict->id_by_glossary(query);
-        ids.insert(ids.end(), glossIds.begin(), glossIds.end());
-
-        std::set<uint32_t> uniqueIds(ids.begin(), ids.end());
-        if (uniqueIds.empty())
-        {
-            out.statusKey = ui::key("dictionary.status.no_results");
-            out.statusQuery = query;
-            return;
-        }
-
-        constexpr std::size_t kMaxResults = 64;
-        std::size_t count = 0;
-        out.results.reserve((std::min)(uniqueIds.size(), kMaxResults));
-        for (uint32_t id : uniqueIds)
-        {
-            out.results.emplace_back(id, false);
-            if (++count >= kMaxResults)
-            {
-                break;
-            }
-        }
-
-        out.selectedIndex = out.results.empty() ? -1 : 0;
-        out.statusKey = ui::key("dictionary.status.results");
-        out.statusCount = static_cast<long long>(out.results.size());
-    };
-
     if (glfwGetWindowAttrib(overlayWindow, GLFW_DECORATED) == GLFW_FALSE)
     {
         glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_TRUE);
@@ -124,7 +172,7 @@ void drawKaiwa_dictionaryWindow()
 
     // Skip frame if framebuffer is in a transient invalid state
     {
-        int fbW = 0, fbH = 0, wW = 0, wH = 0;
+        int32_t fbW = 0, fbH = 0, wW = 0, wH = 0;
         glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
         glfwGetWindowSize(overlayWindow, &wW, &wH);
         if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
@@ -231,7 +279,7 @@ void drawKaiwa_dictionaryWindow()
 
                 if (submitted || clicked)
                 {
-                    performSearch(state, state.queryBuf);
+                    performSearch(state.queryBuf);
                 }
 
                 ImGui::Spacing();
@@ -252,15 +300,15 @@ void drawKaiwa_dictionaryWindow()
                         const auto &wordInfo = state.results[i];
                         std::string summary = buildSummary(wordInfo);
                         std::string label = summary + "##Result" + std::to_string(i);
-                        if (ImGui::Selectable(label.c_str(), state.selectedIndex == static_cast<int>(i)))
+                        if (ImGui::Selectable(label.c_str(), state.selectedIndex == static_cast<int32_t>(i)))
                         {
-                            state.selectedIndex = static_cast<int>(i);
+                            state.selectedIndex = static_cast<int32_t>(i);
                         }
                     }
                     ImGui::EndChild();
                 }
 
-                if (state.selectedIndex >= 0 && state.selectedIndex < static_cast<int>(state.results.size()))
+                if (state.selectedIndex >= 0 && state.selectedIndex < static_cast<int32_t>(state.results.size()))
                 {
                     ImGui::Separator();
                     auto &wordInfo = state.results[static_cast<std::size_t>(state.selectedIndex)];
@@ -300,7 +348,7 @@ void drawKaiwa_dictionaryWindow()
                         std::size_t idx = 0;
                         for (const auto &reading : wordInfo.getReadings())
                         {
-                            ImGui::PushID(static_cast<int>(idx++));
+                            ImGui::PushID(static_cast<int32_t>(idx++));
                             float width = computeSingleLineWidth(reading);
                             ImGui::SetNextItemWidth(width);
                             ImGui::InputText("##Reading", const_cast<char *>(reading.c_str()), reading.size() + 1,
@@ -318,7 +366,7 @@ void drawKaiwa_dictionaryWindow()
                         std::size_t idx = 0;
                         for (const auto &meaning : wordInfo.getMeanings())
                         {
-                            ImGui::PushID(static_cast<int>(idx++));
+                            ImGui::PushID(static_cast<int32_t>(idx++));
                             ImVec2 size = computeMultilineSize(meaning);
                             ImGui::InputTextMultiline(
                                 "##Meaning", const_cast<char *>(meaning.c_str()), meaning.size() + 1, size,
@@ -336,7 +384,7 @@ void drawKaiwa_dictionaryWindow()
                         std::size_t idx = 0;
                         for (const auto &example : wordInfo.getExamples())
                         {
-                            ImGui::PushID(static_cast<int>(idx++));
+                            ImGui::PushID(static_cast<int32_t>(idx++));
                             const std::string text = example.translation.empty()
                                                          ? example.japanese
                                                          : example.japanese + "\n" + example.translation;

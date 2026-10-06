@@ -11,6 +11,7 @@
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #include <algorithm>
 #include <chrono>
@@ -22,6 +23,7 @@
 #include "kaiwa_theme.hh"
 #include "nihongo/grammar/word_analyzer.hh"
 #include "logger/log.hpp"
+#include "ui_tasks.hh"
 #include "ui_text.hh"
 
 #include "metrics/profiler.hh"
@@ -40,6 +42,9 @@ struct GrammarAnalysisState
     std::string statusKey{ui::key("grammar.status.ready")};
     bool analysisRequested = false;
     std::string pendingWord; ///< Analysed as soon as the analyzer is available.
+    /// Counts the words asked for: an answer for an older one is dropped,
+    /// so the newest word wins.
+    uint32_t generation = 0;
 };
 
 static GrammarAnalysisState s_state;
@@ -73,6 +78,32 @@ Grammar::WordAnalyzer *analyzerIfReady()
     }
 
     return nullptr;
+}
+
+/// Analyses @p word on the Local lane. analyze() asks Lua and the corpus,
+/// and ran in the frame until 2026-10-06 (owner: the UI thread only draws).
+/// The analyzer is used from that lane alone - word_analyzer.hh: an
+/// instance is not shared across threads - and outlives it, being never
+/// reset once loaded.
+void startAnalysis(Grammar::WordAnalyzer *analyzer, std::string word)
+{
+    const uint32_t generation = ++s_state.generation;
+    s_state.statusKey = ui::key("grammar.status.analyzing");
+    KaiwaUI::Tasks::run(
+        [analyzer, word = std::move(word), generation]
+        {
+            auto result = std::make_shared<Grammar::WordAnalysisResult>(analyzer->analyze(word));
+            KaiwaUI::Tasks::post(
+                [result, generation]
+                {
+                    if (generation != s_state.generation)
+                    {
+                        return;
+                    }
+                    s_state.result = std::move(*result);
+                    s_state.statusKey.clear();
+                });
+        });
 }
 } // namespace
 
@@ -112,14 +143,13 @@ void drawKaiwa_grammarWindow()
         }
     }
 
-    // Run the queued analysis once the analyzer has finished loading.
+    // Hand the queued word over once the analyzer has finished loading.
     if (!s_state.pendingWord.empty())
     {
         if (analyzer != nullptr)
         {
-            s_state.result = analyzer->analyze(s_state.pendingWord);
+            startAnalysis(analyzer, std::move(s_state.pendingWord));
             s_state.pendingWord.clear();
-            s_state.statusKey.clear();
         }
         else
         {
@@ -139,7 +169,7 @@ void drawKaiwa_grammarWindow()
 
     // Skip frame if framebuffer is in a transient invalid state
     {
-        int fbW = 0, fbH = 0, wW = 0, wH = 0;
+        int32_t fbW = 0, fbH = 0, wW = 0, wH = 0;
         glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
         glfwGetWindowSize(overlayWindow, &wW, &wH);
         if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
@@ -194,6 +224,8 @@ void drawKaiwa_grammarWindow()
                     {
                         s_state.statusKey = ui::key("grammar.status.empty");
                         s_state.result.reset();
+                        s_state.pendingWord.clear();
+                        ++s_state.generation; // an analysis in flight no longer answers anything
                     }
                     else
                     {
@@ -259,7 +291,7 @@ void drawKaiwa_grammarWindow()
                     {
                         const std::string confStr =
                             ui::fill("common.percent",
-                                     {{"value", ui::number(static_cast<long long>(r.confidence.value() * 100))}});
+                                     {{"value", ui::number(static_cast<int64_t>(r.confidence.value() * 100))}});
                         drawField(ui::key("grammar.field.confidence"), confStr);
                     }
 

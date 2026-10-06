@@ -50,6 +50,7 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 
+#include <cstdint>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -70,6 +71,7 @@
 #include "metrics/profiler.hh"
 #include "window_show.hh"
 #include "update_policy.hh"
+#include "ui_tasks.hh"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Shared state between background thread and UI
@@ -82,7 +84,7 @@ static std::atomic<bool> g_updateCheckInProgress{false};
 static std::atomic<bool> g_showUpdatePrompt{false};
 #ifdef KAIWA_UI_TESTS
 /// -1: ask the system; 0 or 1: what the UI test wants (AdminRequired).
-static std::atomic<int> g_adminRequiredForTests{-1};
+static std::atomic<int32_t> g_adminRequiredForTests{-1};
 #endif
 
 /// An all-users install that this account cannot approve an update for
@@ -93,7 +95,7 @@ static bool adminRequired()
 {
     RECORD_CALL();
 #ifdef KAIWA_UI_TESTS
-    if (const int forced = g_adminRequiredForTests.load(); forced >= 0)
+    if (const int32_t forced = g_adminRequiredForTests.load(); forced >= 0)
     {
         return forced == 1;
     }
@@ -138,7 +140,7 @@ enum class UpdateFlow
     Failed
 };
 static std::atomic<UpdateFlow> g_flow{UpdateFlow::Idle};
-static std::atomic<int> g_percent{-1};
+static std::atomic<int32_t> g_percent{-1};
 static std::string g_installerPath; ///< guarded by g_updateMtx
 /// Why the flow failed: a phrase key, and the detail it may carry - a
 /// download's own error or a Windows error code, shown as it came
@@ -151,6 +153,9 @@ static std::thread g_downloadThread;
 static std::thread g_checkThread;
 /// Read by the download worker between chunks; set by shutdown.
 static std::atomic<bool> g_cancelDownload{false};
+/// Install was pressed and the installer is being started on the Local
+/// lane: the button waits for that rather than starting a second one.
+static std::atomic<bool> g_launchingInstaller{false};
 /// Once set, no worker is started and none touches GLFW again.
 static std::atomic<bool> g_shuttingDown{false};
 /// Bumped whenever a check brings a manifest whose version or checksum
@@ -160,7 +165,7 @@ static std::atomic<bool> g_shuttingDown{false};
 /// (spec 017 FR-010). Resetting the flow when the manifest changes covers
 /// A-ready -> B-advertised; this covers A-downloading -> B-advertised,
 /// where the worker cannot be told to forget what it captured.
-static std::atomic<unsigned> g_manifestGeneration{0};
+static std::atomic<uint32_t> g_manifestGeneration{0};
 /// The overlay was raised for the update UI and not yet returned to idle.
 /// Raising it once, rather than every frame the prompt is drawn, is what
 /// stops the overlay stealing focus from whatever the user is doing thirty
@@ -427,12 +432,22 @@ void startBackgroundUpdateCheck()
                                                   : "a Linux copy is updated by installing its new package");
         return;
     }
-    // Whatever the settings say about checking: an install that failed is
-    // news either way.
-    judgeLastInstall();
-    // Before the enabled check: turning update checks off is not a reason
-    // to keep the installers a previous update left behind.
-    Update::pruneInstallerStaging(updateStagingDir().string(), "KaiwaLensInstaller-", KAIWA_VERSION);
+    // Both read and move files, so the Local lane does them (2026-10-06);
+    // nothing waits for them: the tray asks for the failed-install note on
+    // a later frame (takeFailedInstallNote), and finds it when it is set.
+    KaiwaUI::Tasks::run(
+        []
+        {
+            // Whatever the settings say about checking: an install that
+            // failed is news either way.
+            judgeLastInstall();
+            // Before the enabled check: turning update checks off is not a
+            // reason to keep the installers a previous update left behind.
+            Update::pruneInstallerStaging(updateStagingDir().string(), "KaiwaLensInstaller-", KAIWA_VERSION);
+            // Worked out once and kept; asked here, so the prompt does not
+            // ask the system the first time it is drawn.
+            (void)adminRequired();
+        });
 
     auto &sm = Settings::SettingsManager::get();
     bool enabled = sm.getBool("update.enabled", true);
@@ -575,7 +590,7 @@ static void startInstallerDownload()
     g_flow.store(UpdateFlow::Downloading);
     g_percent.store(-1);
     g_cancelDownload.store(false);
-    const unsigned generation = g_manifestGeneration.load();
+    const uint32_t generation = g_manifestGeneration.load();
     g_downloadThread = std::thread(
         [info, generation]
         {
@@ -600,7 +615,7 @@ static void startInstallerDownload()
                     if (problem == nullptr)
                     {
                         error = Update::downloadFile(
-                            info.url, dest, info.sha256, [](int p) { g_percent.store(p); }, &g_cancelDownload);
+                            info.url, dest, info.sha256, [](int32_t p) { g_percent.store(p); }, &g_cancelDownload);
                         if (!error.empty() && error != Update::kDownloadCancelled)
                         {
                             problem = stagingProblem(dir, bytesStillNeeded(dest, info.sizeBytes));
@@ -816,9 +831,9 @@ static void fitIdleHost()
     // Plus ImGui's safe-area padding on both sides: without it the prompt
     // was held 6 px shorter than the window and lost its buttons' bottom.
     const ImVec2 pad = ImGui::GetStyle().DisplaySafeAreaPadding;
-    const int w = static_cast<int>(std::ceil(g_idleContent.x + pad.x * 2.0f));
-    const int h = static_cast<int>(std::ceil(g_idleContent.y + pad.y * 2.0f));
-    if (w != static_cast<int>(g_idleHost.x) || h != static_cast<int>(g_idleHost.y))
+    const int32_t w = static_cast<int32_t>(std::ceil(g_idleContent.x + pad.x * 2.0f));
+    const int32_t h = static_cast<int32_t>(std::ceil(g_idleContent.y + pad.y * 2.0f));
+    if (w != static_cast<int32_t>(g_idleHost.x) || h != static_cast<int32_t>(g_idleHost.y))
     {
         LOG_DEBUG("Update prompt: fitting the window to {}x{} (content {:.0f}x{:.0f})\n", w, h, g_idleContent.x,
                   g_idleContent.y);
@@ -976,7 +991,7 @@ static bool drawDictionariesPrompt()
             {
                 kaiwaHint(
                     ui::fill("settings.dictionaries.download_size",
-                             {{"size", ui::number(static_cast<long long>((offer.downloadBytes + 500000) / 1000000))}}));
+                             {{"size", ui::number(static_cast<int64_t>((offer.downloadBytes + 500000) / 1000000))}}));
             }
             ImGui::Spacing();
             if (kaiwaPrimaryButton(ui::label("update.prompt.download"), button))
@@ -1233,7 +1248,7 @@ void drawKaiwa_appUpdatePrompt()
         const UpdateFlow flow = g_flow.load();
         if (flow == UpdateFlow::Downloading)
         {
-            const int percent = g_percent.load();
+            const int32_t percent = g_percent.load();
             const float fraction = percent >= 0 ? static_cast<float>(percent) / 100.0f : 0.0f;
             const std::string overlay = percent >= 0 ? ui::fill("common.percent", {{"value", ui::number(percent)}})
                                                      : std::string(ui::tr("update.app.starting"));
@@ -1247,18 +1262,29 @@ void drawKaiwa_appUpdatePrompt()
             ImGui::PushStyleColor(ImGuiCol_Button, kaiwaTheme().accent);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kaiwaTheme().accentHover);
             ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().accentInk);
-            if (kaiwaButton(ui::label("update.prompt.install"), ImVec2(buttonWidth * 1.6f, 30)))
+            const bool launching = g_launchingInstaller.load();
+            ImGui::BeginDisabled(launching);
+            if (kaiwaButton(ui::label("update.prompt.install"), ImVec2(buttonWidth * 1.6f, 30)) &&
+                !g_launchingInstaller.exchange(true))
             {
                 // Hidden only once the installer is running. Hiding first
                 // and then failing to start it left the error in a state
                 // nobody could see, with the app apparently having ignored
                 // the click; a failure now shows on this same window with
-                // Try again beside it.
-                if (launchUpdaterAndExit())
-                {
-                    g_showUpdatePrompt.store(false);
-                }
+                // Try again beside it. Started on the Local lane: a process
+                // is not drawn (2026-10-06), and the flags it sets are
+                // atomic or under g_updateMtx.
+                KaiwaUI::Tasks::run(
+                    []
+                    {
+                        if (launchUpdaterAndExit())
+                        {
+                            g_showUpdatePrompt.store(false);
+                        }
+                        g_launchingInstaller.store(false);
+                    });
             }
+            ImGui::EndDisabled();
             ImGui::PopStyleColor(3);
             ImGui::SameLine();
             if (kaiwaButton(ui::label("update.prompt.not_now"), ImVec2(buttonWidth, 30)))

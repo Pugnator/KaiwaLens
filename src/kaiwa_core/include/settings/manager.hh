@@ -1,6 +1,8 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include <vector>
+#include <atomic>
 #include <shared_mutex>
 // YAML_CPP_STATIC_DEFINE used to be defined here on Windows. It tells
 // yaml-cpp's generated export header "this library is static", so every symbol
@@ -96,7 +98,7 @@ struct AnkiGameSettings
 {
     std::string sourceDeck;
     std::string sourceTag;
-    int sessionLimit = 30;
+    int32_t sessionLimit = 30;
     bool includeNew = true;
 };
 
@@ -108,8 +110,8 @@ struct AnkiGameSettings
 struct AnkiSettings
 {
     std::string host = "127.0.0.1";
-    int port = 8765;
-    int timeoutMs = 5000;
+    int32_t port = 8765;
+    int32_t timeoutMs = 5000;
     std::string deck = "KaiwaLens";
     std::string model = "Basic";
     std::string tagPrefix = "kaiwalens";
@@ -134,12 +136,17 @@ class KAIWA_API SettingsManager
 
     DictionaryEntry getDictionarySettings(const std::string &dictionaryName) const;
     bool save();
+    /// save() under the settings' read lock, for a thread other than the
+    /// one changing them: the UI's background saver (ui_tasks.hh). A change
+    /// made meanwhile waits for the write; save() is for callers that
+    /// already hold the lock.
+    bool saveGuarded();
     bool setDictionarySettings(const std::string &dictionaryName, const DictionaryEntry &entry);
     std::vector<DictionaryEntry> getDictionaries() const;
     RomanizationEntry getRomanizationSettings() const;
-    int getLoggingLevelSettings() const;
-    int getLoggingTypeSettings() const;
-    int getConfigVersion() const;
+    int32_t getLoggingLevelSettings() const;
+    int32_t getLoggingTypeSettings() const;
+    int32_t getConfigVersion() const;
     std::string getAppKey() const;
     std::string getAppDir() const;
     std::string getDictDir() const;
@@ -152,13 +159,13 @@ class KAIWA_API SettingsManager
     /// A YAML sequence of scalars, empty when absent. A lone scalar counts
     /// as a one-element list.
     std::vector<std::string> getStringList(const std::string &key) const;
-    int getInt(const std::string &key, int defaultValue = 0) const;
+    int32_t getInt(const std::string &key, int32_t defaultValue = 0) const;
     bool getBool(const std::string &key, bool defaultValue = false) const;
     float getFloat(const std::string &key, float defaultValue = 0.f) const;
 
     // Generic value setters (dot-notation keys, e.g. "ocr.det_threshold")
     void setFloat(const std::string &key, float value);
-    void setInt(const std::string &key, int value);
+    void setInt(const std::string &key, int32_t value);
     /// The two that were missing. getString and getBool have been here since
     /// the generic accessors were added; anything that wanted to WRITE a
     /// string or a flag had to grow a typed accessor of its own, which is
@@ -202,6 +209,7 @@ class KAIWA_API SettingsManager
     YAML::Node config_;
     std::string configPath_;
     mutable std::shared_mutex configMutex;
-    bool wasChanged = false;
+    /// Atomic: saveGuarded() clears it under the read lock only.
+    std::atomic<bool> wasChanged = false;
 };
 } // namespace Settings

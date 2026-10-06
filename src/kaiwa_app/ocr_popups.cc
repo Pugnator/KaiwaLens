@@ -14,7 +14,9 @@
 #include "metrics/profiler.hh"
 #include "nihongo/grammar/stemmer_base.hh"
 #include "settings/manager.hh"
+#include "ui_tasks.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <unordered_set>
 
@@ -30,10 +32,17 @@ struct Popup
     std::vector<JText::Token> tokens;
     LayoutCache layout;
     std::string lastHovered; ///< The hover debounce: the word last requested.
+    /// What a click on each word looks up: the scan from it through the rest
+    /// of the line (Grammar::scanLookupPrefix), so verb chains resolve whole.
+    /// Made in the background once the popups are up; empty until then.
+    std::vector<std::string> scanned;
 };
 
 std::vector<Popup> g_popups;
 bool g_headless = false;
+/// Which set of popups is up: an answer from the background for an earlier
+/// set is dropped.
+uint64_t g_generation = 0;
 
 // ── The pinned word ──────────────────────────────────────────────────
 //
@@ -58,12 +67,12 @@ float resultOpacity()
 
 void mark(const PopupInteraction::WordPosition &at, bool on)
 {
-    if (!at.valid() || at.popup >= static_cast<int>(g_popups.size()))
+    if (!at.valid() || at.popup >= static_cast<int32_t>(g_popups.size()))
     {
         return;
     }
     auto &tokens = g_popups[static_cast<std::size_t>(at.popup)].tokens;
-    if (at.token < static_cast<int>(tokens.size()))
+    if (at.token < static_cast<int32_t>(tokens.size()))
     {
         tokens[static_cast<std::size_t>(at.token)].pinned = on;
     }
@@ -121,10 +130,57 @@ void requestWordInfo(const std::string &word, const std::string &context = {})
     kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
 }
 
-/// Carry out whatever the policy decided. ScanFrom runs the deinflection
-/// scan so verb chains resolve whole; everything else is looked up as-is.
-bool execute(Popup &popup, const PopupInteraction::Decision &decision)
+/// The scan for each word of every popup, in the background (Lua: the
+/// hover ran it inside a frame, against the prefetch's hold on the
+/// interpreter). Once they are in, the prefetch is asked for the words a
+/// hover will now send.
+void scanInBackground()
 {
+    std::vector<std::vector<std::string>> payloads;
+    payloads.reserve(g_popups.size());
+    for (const Popup &popup : g_popups)
+    {
+        std::vector<std::string> lines;
+        lines.reserve(popup.model.words.size());
+        for (int32_t i = 0; i < static_cast<int32_t>(popup.model.words.size()); ++i)
+        {
+            const auto decision = PopupInteraction::onClick(popup.model.words, i, {});
+            lines.push_back(decision.action == PopupInteraction::Action::ScanFrom ? decision.payload : std::string());
+        }
+        payloads.push_back(std::move(lines));
+    }
+    Tasks::run(
+        [payloads = std::move(payloads), generation = g_generation]() mutable
+        {
+            for (auto &lines : payloads)
+            {
+                for (auto &payload : lines)
+                {
+                    payload = payload.empty() ? std::string() : Grammar::scanLookupPrefix(payload);
+                }
+            }
+            Tasks::post(
+                [scanned = std::move(payloads), generation]() mutable
+                {
+                    if (generation != g_generation || scanned.size() != g_popups.size())
+                    {
+                        return;
+                    }
+                    for (std::size_t p = 0; p < g_popups.size(); ++p)
+                    {
+                        g_popups[p].scanned = std::move(scanned[p]);
+                    }
+                    SnippetProcessor::get().prefetch(prefetchLookups());
+                });
+        });
+}
+
+/// Carry out whatever the policy decided. ScanFrom looks up the word's scan,
+/// so verb chains resolve whole; everything else is looked up as-is. @p p
+/// and @p token say which popup and word the decision is about.
+bool execute(std::size_t p, int32_t token, const PopupInteraction::Decision &decision)
+{
+    Popup &popup = g_popups[p];
     RECORD_CALL();
     using PopupInteraction::Action;
     switch (decision.action)
@@ -136,18 +192,39 @@ bool execute(Popup &popup, const PopupInteraction::Decision &decision)
         return true;
     case Action::ScanFrom:
     {
-        std::string resolved = Grammar::scanLookupPrefix(decision.payload);
-        if (resolved.empty())
-        {
-            resolved = decision.fallback;
-        }
-        if (resolved.empty())
-        {
-            return false;
-        }
         popup.lastHovered = decision.identity; // debounce on the word
-        LOG_DEBUG("Popup scan lookup: {}\n", resolved);
-        requestWordInfo(resolved, popup.model.text);
+        const auto at = static_cast<std::size_t>(token);
+        if (at < popup.scanned.size())
+        {
+            const std::string &resolved = popup.scanned[at].empty() ? decision.fallback : popup.scanned[at];
+            if (resolved.empty())
+            {
+                return false;
+            }
+            LOG_DEBUG("Popup scan lookup: {}\n", resolved);
+            requestWordInfo(resolved, popup.model.text);
+            return true;
+        }
+        // Pointed at before the scans are in: this one is scanned on its
+        // own, in the background, and looked up if the pointer is still on
+        // it when the answer comes.
+        Tasks::run(
+            [payload = decision.payload, fallback = decision.fallback, identity = decision.identity,
+             context = popup.model.text, p, generation = g_generation]
+            {
+                std::string resolved = Grammar::scanLookupPrefix(payload);
+                Tasks::post(
+                    [resolved = resolved.empty() ? fallback : std::move(resolved), identity, context, p, generation]
+                    {
+                        if (generation != g_generation || p >= g_popups.size() || g_popups[p].lastHovered != identity ||
+                            resolved.empty())
+                        {
+                            return;
+                        }
+                        LOG_DEBUG("Popup scan lookup: {}\n", resolved);
+                        requestWordInfo(resolved, context);
+                    });
+            });
         return true;
     }
     case Action::ReturnToResults:
@@ -188,17 +265,17 @@ std::vector<PopupHost::Rect> drawAll(const ImVec2 &origin)
         const ImVec2 size(static_cast<float>(box.right - box.left), static_cast<float>(box.bottom - box.top));
         hits.push_back(box);
 
-        const Seen seen = drawOne("##popup" + std::to_string(p), static_cast<int>(p), popup.model, popup.tokens, pos,
-                                  size, opacity, Host::Window, /*front=*/g_headless, popup.layout);
+        const Seen seen = drawOne("##popup" + std::to_string(p), static_cast<int32_t>(p), popup.model, popup.tokens,
+                                  pos, size, opacity, Host::Window, /*front=*/g_headless, popup.layout);
         const bool background = seen.background;
 
         // What the pointer did, in the policy's terms.
         if (seen.clicked >= 0)
         {
             const auto decision = PopupInteraction::onClick(popup.model.words, seen.clicked, popup.model.spanSurfaces);
-            if (execute(popup, decision))
+            if (execute(p, seen.clicked, decision))
             {
-                pinWord({static_cast<int>(p), seen.clicked}); // the card stays on this word
+                pinWord({static_cast<int32_t>(p), seen.clicked}); // the card stays on this word
             }
         }
         else if (background)
@@ -210,9 +287,9 @@ std::vector<PopupHost::Rect> drawAll(const ImVec2 &origin)
         {
             const auto decision =
                 PopupInteraction::onHover(popup.model.words, seen.hovered, popup.model.spanSurfaces, popup.lastHovered);
-            if (execute(popup, decision))
+            if (execute(p, seen.hovered, decision))
             {
-                g_shown = {static_cast<int>(p), seen.hovered};
+                g_shown = {static_cast<int32_t>(p), seen.hovered};
                 LOG_INFO("Popup: hover '{}'\n", decision.identity); // quickstart item 3 counts these
             }
         }
@@ -258,6 +335,7 @@ void present(std::vector<Model> models)
     {
         return;
     }
+    scanInBackground();
     if (!g_headless)
     {
         // The host covers the popups and a little around them, no more:
@@ -279,6 +357,7 @@ void clear()
 {
     RECORD_CALL();
     g_popups.clear();
+    ++g_generation;
     g_pinActive = false;
     g_pinned = {};
     g_shown = {};
@@ -313,7 +392,7 @@ void drawInCurrentWindow()
     (void)drawAll(ImGui::GetMainViewport()->Pos);
 }
 
-bool step(int step)
+bool step(int32_t step)
 {
     RECORD_CALL();
     std::vector<std::vector<bool>> words;
@@ -337,7 +416,8 @@ bool step(int step)
     Popup &popup = g_popups[static_cast<std::size_t>(next.popup)];
     // Word by word: no construction spans, so each word gets its own card
     // rather than the pattern it belongs to.
-    if (!execute(popup, PopupInteraction::onClick(popup.model.words, next.token, {})))
+    if (!execute(static_cast<std::size_t>(next.popup), next.token,
+                 PopupInteraction::onClick(popup.model.words, next.token, {})))
     {
         return false;
     }
@@ -370,11 +450,13 @@ std::vector<std::string> prefetchLookups()
         {
             add(surface);
         }
-        for (const auto &word : popup.model.words)
+        for (std::size_t w = 0; w < popup.model.words.size(); ++w)
         {
+            const auto &word = popup.model.words[w];
             if (word.word) // punctuation is never looked up
             {
-                add(word.text);
+                // What a hover sends: the word's scan once it is in.
+                add(w < popup.scanned.size() && !popup.scanned[w].empty() ? popup.scanned[w] : word.text);
             }
         }
     }

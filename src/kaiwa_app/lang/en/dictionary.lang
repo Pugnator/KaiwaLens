@@ -14,6 +14,7 @@ dictionary.status.unavailable = The dictionaries are not available
 dictionary.status.no_results = No results for “{query}”
 dictionary.status.results[one] = {count} result
 dictionary.status.results[other] = {count} results
+dictionary.status.searching = Searching…
 dictionary.results = Results
 # A dictionary entry with no writing and no reading to name it by. {id} is its number.
 dictionary.entry = Entry {id}

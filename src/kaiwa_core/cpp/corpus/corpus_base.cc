@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <string_view>
 #include <array>
 #include <random>
@@ -300,7 +301,7 @@ void CorpusAccessPoint::ensureIndexes()
     // NOTE: columns store Japanese text in default BINARY collation so
     // indexes must NOT specify COLLATE NOCASE or the query planner will
     // refuse to use them for equality lookups (collation mismatch).
-    static constexpr std::array<const char *, 46> kIndexDDL = {
+    static constexpr std::array<const char *, 47> kIndexDDL = {
         // ── JMdict ──────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
         // (entry_id, ID): gloss_by_id orders by ID to get sense order, and
@@ -364,6 +365,10 @@ void CorpusAccessPoint::ensureIndexes()
         "CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface);",
         "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",
         "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form);",
+        // UniDic.ID is a plain INT, not the rowid: get_entry's "WHERE ID = ?"
+        // scanned all 879k rows, 30 ms warm and 220 ms cold, once per row of
+        // the hovered word, inside the card's draw (2026-10-06).
+        "CREATE INDEX IF NOT EXISTS idx_unidic_id ON UniDic(ID);",
         // ── JLPT ───────────────────────────────────────────────────────
         // JLPT.ID is a plain INT, so it is NOT the rowid and needs a real
         // index. get_word_by_id scanned all 8,135 rows per call, 124,066
@@ -381,7 +386,7 @@ void CorpusAccessPoint::ensureIndexes()
     // COLLATE NOCASE so the IF NOT EXISTS below recreates them with the
     // correct (BINARY) collation.  Gated on user_version so the heavy
     // re-index only happens once per database.
-    static constexpr int kSchemaVersion = 2;
+    static constexpr int32_t kSchemaVersion = 2;
 
     /// user_version at or above this means the corpus was built to a
     /// deliberate shape - a trimmed one - and must be left alone. Healing
@@ -390,7 +395,7 @@ void CorpusAccessPoint::ensureIndexes()
     /// rest undoes the trimming it exists for. A trimmed corpus grew 13.6 MB
     /// on first open - the English-gloss search index, rebuilt for a search
     /// its consumer never performs (#370).
-    static constexpr int kCuratedCorpus = 1000;
+    static constexpr int32_t kCuratedCorpus = 1000;
     static constexpr std::array<const char *, 16> kMigrationDrops = {
         "DROP INDEX IF EXISTS idx_gloss_lang_gloss;",
         "DROP INDEX IF EXISTS idx_readelement_reb;",
@@ -422,7 +427,7 @@ void CorpusAccessPoint::ensureIndexes()
 
     try
     {
-        const int ver = db->execAndGet("PRAGMA user_version;").getInt();
+        const int32_t ver = db->execAndGet("PRAGMA user_version;").getInt();
         if (ver >= kCuratedCorpus)
         {
             LOG_DEBUG("ensureIndexes: curated corpus (v{}), leaving its schema untouched\n", ver);

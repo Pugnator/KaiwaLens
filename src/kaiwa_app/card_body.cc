@@ -17,6 +17,7 @@
 #include "nihongo/unicode_convert.hh"
 #include "ui_text.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -70,7 +71,7 @@ void drawExampleSentence(const ExampleSentence &example, std::size_t exampleInde
 {
     RECORD_CALL();
     const std::string number =
-        ui::fill("card.numbered", {{"index", ui::number(static_cast<long long>(exampleIndex))}, {"text", ""}});
+        ui::fill("card.numbered", {{"index", ui::number(static_cast<int64_t>(exampleIndex))}, {"text", ""}});
     if (example.tokens.empty())
     {
         ImGui::TextWrapped("%s", (number + example.japanese).c_str());
@@ -83,7 +84,7 @@ void drawExampleSentence(const ExampleSentence &example, std::size_t exampleInde
         // cycled hues so neighbours differ, wrapped between words.
         JText::Request request;
         std::vector<std::size_t> source; // widget token -> example token
-        int hue = 0;
+        int32_t hue = 0;
         for (std::size_t i = 0; i < example.tokens.size(); ++i)
         {
             const auto &token = example.tokens[i];
@@ -101,7 +102,7 @@ void drawExampleSentence(const ExampleSentence &example, std::size_t exampleInde
                 word.mark = token.known ? JText::WordMark::Solid : JText::WordMark::Dotted;
             }
             word.role = token.lookup
-                            ? static_cast<JText::ColourRole>(static_cast<int>(JText::ColourRole::ExampleWord0) +
+                            ? static_cast<JText::ColourRole>(static_cast<int32_t>(JText::ColourRole::ExampleWord0) +
                                                              (hue++ % KaiwaPalette::kExampleWords))
                             : JText::ColourRole::Ink;
             request.tokens.push_back(std::move(word));
@@ -110,7 +111,7 @@ void drawExampleSentence(const ExampleSentence &example, std::size_t exampleInde
         request.fontSize = ImGui::GetFontSize();
         request.wrap = ImGui::GetContentRegionAvail().x;
         const JText::Layout layout = JText::layout(request, JText::measureWithCurrentFont());
-        ImGui::PushID(static_cast<int>(exampleIndex));
+        ImGui::PushID(static_cast<int32_t>(exampleIndex));
         const JText::Interaction seen = JText::draw("ex", layout, request.tokens);
         ImGui::PopID();
         if (seen.hovered >= 0 && static_cast<std::size_t>(seen.hovered) < source.size())
@@ -378,7 +379,7 @@ void drawHeadline(const View &view)
             if (row.strokeCount > 0)
             {
                 ImGui::TextDisabled("%s",
-                                    ui::plural("card.kanji.strokes", static_cast<long long>(row.strokeCount)).c_str());
+                                    ui::plural("card.kanji.strokes", static_cast<int64_t>(row.strokeCount)).c_str());
             }
             if (row.kun.empty() && row.on.empty() && row.meanings.empty())
             {
@@ -456,8 +457,11 @@ void drawActions(const View &view, State &state, const Sink &sink)
                 else
                 {
                     // One query per press, from the search layer (research
-                    // R9) - never per frame.
-                    state.relations = sink.relationships ? sink.relationships() : RelationshipsView{};
+                    // R9) - never per frame, and never in one.
+                    if (sink.relationships)
+                    {
+                        sink.relationships();
+                    }
                     state.panel = Panel::Relationships;
                 }
             }
@@ -539,19 +543,24 @@ void drawActions(const View &view, State &state, const Sink &sink)
             }
         }
     }
-    if (state.panel == Panel::Relationships)
+    if (state.panel == Panel::Relationships && !view.relations)
     {
-        if (state.relations.sections.empty())
+        ImGui::TextDisabled("%s", ui::tr("card.relations.loading"));
+    }
+    else if (state.panel == Panel::Relationships)
+    {
+        const RelationshipsView &relations = *view.relations;
+        if (relations.sections.empty())
         {
-            ImGui::TextDisabled("%s", ui::tr(state.relations.statementKey));
+            ImGui::TextDisabled("%s", ui::tr(relations.statementKey));
         }
         // Each word with its meaning: a list of homophones is only useful if
         // it says which one is "nine". Pointing at a word shows its reading;
         // clicking it opens its own card.
         std::string openWord;
-        for (std::size_t s = 0; s < state.relations.sections.size(); ++s)
+        for (std::size_t s = 0; s < relations.sections.size(); ++s)
         {
-            const auto &section = state.relations.sections[s];
+            const auto &section = relations.sections[s];
             ImGui::TextDisabled("%s", ui::tr(section.labelKey));
             ImGui::Indent();
             for (std::size_t w = 0; w < section.words.size(); ++w)
@@ -667,7 +676,7 @@ void drawSummary(const View &view, State &state, const Sink &sink)
         // A count, not an ordinal made in code ("5th"), and the date from
         // the system in the interface language (spec 024, research R10, R11).
         const std::string firstSeen = ui::shortDate(view.firstSeen);
-        const long long n = view.lookups;
+        const int64_t n = view.lookups;
         ImGui::TextDisabled("%s", ui::plural("card.lookups", n, {{"date", firstSeen}}).c_str());
         ImGui::SetItemTooltip("%s", ui::fill("card.lookups.tip", {{"date", firstSeen}}).c_str());
     }
@@ -722,7 +731,7 @@ void drawWordPage(const View &view, State &state, const Sink &sink)
     // ONE entry at a time (#338 Q3): ranked direct-hit first (#337), so page
     // 1 is the entry the header summarised; the し-style pile-up of 30
     // homophones becomes a pager instead of a wall.
-    const int entryCount = static_cast<int>(view.entries.size());
+    const int32_t entryCount = static_cast<int32_t>(view.entries.size());
     if (entryCount == 0)
     {
         return;
@@ -738,10 +747,9 @@ void drawWordPage(const View &view, State &state, const Sink &sink)
             state.entry = (state.entry + entryCount - 1) % entryCount;
         }
         ImGui::SameLine();
-        ImGui::TextUnformatted(
-            ui::fill("card.entry_of", {{"index", ui::number(static_cast<long long>(state.entry) + 1)},
-                                       {"count", ui::number(static_cast<long long>(entryCount))}})
-                .c_str());
+        ImGui::TextUnformatted(ui::fill("card.entry_of", {{"index", ui::number(static_cast<int64_t>(state.entry) + 1)},
+                                                          {"count", ui::number(static_cast<int64_t>(entryCount))}})
+                                   .c_str());
         ImGui::SameLine();
         if (ImGui::ArrowButton("##next_entry", ImGuiDir_Right))
         {
@@ -777,7 +785,7 @@ void drawWordPage(const View &view, State &state, const Sink &sink)
         // One line per distinct RENDERING, not per reading: over the scanned
         // form two readings can show the same ruby, and the card drew that
         // line twice (field report, 2026-09-25).
-        int readingLine = 0;
+        int32_t readingLine = 0;
         for (const auto &line : KaiwaUI::cardReadingLines(entry.surface, entry.kanji.front(), entry.readings))
         {
             ImGui::PushID(readingLine++);
@@ -807,7 +815,7 @@ void drawWordPage(const View &view, State &state, const Sink &sink)
         }
         hasMeaning = true;
         ++meaningIndex;
-        ImGui::TextWrapped("%s", ui::fill("card.numbered", {{"index", ui::number(static_cast<long long>(meaningIndex))},
+        ImGui::TextWrapped("%s", ui::fill("card.numbered", {{"index", ui::number(static_cast<int64_t>(meaningIndex))},
                                                             {"text", meaning}})
                                      .c_str());
     }
@@ -977,11 +985,11 @@ void drawKanjiPage(const View &view, State &state, const Sink &sink)
     // Stroke-order diagrams (#194) plus each character's KANJIDIC facts
     // (#338) - the same rows back the headline hover tooltip.
     bool anyDrawn = false;
-    int rowIndex = -1;
+    int32_t rowIndex = -1;
     for (const auto &row : view.kanji)
     {
         ++rowIndex;
-        ImGui::PushID(static_cast<int>(row.cp));
+        ImGui::PushID(static_cast<int32_t>(row.cp));
         // The drawing and, under it, its playback (spec 032 T041).
         StrokePlayback *playback = nullptr;
         if (row.strokes != nullptr && !row.strokes->empty())
@@ -1052,7 +1060,7 @@ void drawKanjiPage(const View &view, State &state, const Sink &sink)
             if (row.strokeCount > 0)
             {
                 ImGui::TextDisabled("%s",
-                                    ui::plural("card.kanji.strokes", static_cast<long long>(row.strokeCount)).c_str());
+                                    ui::plural("card.kanji.strokes", static_cast<int64_t>(row.strokeCount)).c_str());
                 ImGui::SetItemTooltip("%s", ui::tr("card.kanji.strokes.tip"));
             }
             ImGui::EndGroup();
@@ -1137,7 +1145,7 @@ void drawExamplesPage(const View &view, const Sink &sink)
             }
             needsSeparator = true;
         }
-        ImGui::PushID(static_cast<int>(entry.id));
+        ImGui::PushID(static_cast<int32_t>(entry.id));
         size_t exampleIndex = 0;
         for (const auto &example : examples)
         {
@@ -1181,7 +1189,6 @@ void drawBody(const View &view, State &state, const Sink &sink)
     {
         state.stateFor = view.snippet;
         state.panel = Panel::None;
-        state.relations = {};
     }
 
     // Measure the header's actual content and reuse that height on the next

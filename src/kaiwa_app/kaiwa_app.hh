@@ -6,6 +6,7 @@
 #include <shared_mutex>
 #include <atomic>
 #include <nlohmann/json.hpp>
+#include "ocr/ocr_engine.hh"
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 
@@ -62,19 +63,22 @@ GLFWmonitor *getMonitorAtCursor();
 /// (spec 026 US4).
 struct OverlayBounds
 {
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t width = 0;
+    int32_t height = 0;
 };
 OverlayBounds overlayBounds();
 
 /// Centre a window of the given size on the monitor under the cursor.
-void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH);
+void centerWindowOnCursorMonitor(GLFWwindow *window, int32_t winW, int32_t winH);
 
 GLFWwindow *captureOverlayInit();
 
 void drawKaiwa_wordInfoWindow();
+/// Ask for the learner's word list in the background, once: the card's
+/// first frame used to open the user database for it. UI thread.
+void primeWordInfoWindow();
 void drawKaiwa_dictionaryWindow();
 void drawKaiwa_settingsWindow();
 void drawKaiwa_grammarWindow();
@@ -164,7 +168,7 @@ struct PublishedCorpusView
     /// -1 while the size is unknown (the manifest read, the unpack, the
     /// install): those steps have no total to divide by, and a progress bar
     /// that sits at 0 says something false about what is happening.
-    int percent = -1;
+    int32_t percent = -1;
     /// "downloading", "verifying", "unpacking", "staging", "ready".
     std::string stage;
     std::string error;
@@ -258,7 +262,7 @@ struct DictionaryUpdateView
     /// Retry may well fix, and a failure listed as "disabled in Settings"
     /// sends the user looking in the wrong place.
     std::vector<std::string> failed;
-    int progress;
+    int32_t progress;
     /// A phrase key (spec 024): the screen looks it up when it draws. Empty: nothing to say.
     std::string messageKey;
 };
@@ -287,13 +291,20 @@ bool drawDictionaryUpdateContent(bool showCloseButton);
 /// True when the corpus holds no usable data and setup should be shown (#311).
 ///
 /// Evaluated every frame by the render loop, so the answer is cached; see
-/// invalidateCorpusStateCache for the one thing that changes it.
+/// invalidateCorpusStateCache for the one thing that changes it. The corpus
+/// is read on a background lane (ui_tasks.hh): until that first answer,
+/// and again after an invalidation, this is false - no decision yet.
 bool firstRunSetupNeeded();
+
+/// Whether the answer behind firstRunSetupNeeded is in. A decision that
+/// must not be taken ahead of the setup screen (the tour's first opening)
+/// waits for it. Asks for the check when it is not running.
+bool corpusStateKnown();
 
 /// Drop the cached answer behind firstRunSetupNeeded (#337).
 ///
-/// Call after anything that can install or remove a dictionary. Cheap: the
-/// next caller re-reads once, not once per frame.
+/// Call after anything that can install or remove a dictionary, from any
+/// thread. Cheap: the corpus is read again once, in the background.
 void invalidateCorpusStateCache();
 
 /// Whether lookups can work, for the places that must say so after the
@@ -307,7 +318,8 @@ enum class DictionaryState
     Missing,    ///< JMdict is not: nothing can be looked up
 };
 
-/// Cached like firstRunSetupNeeded, so it is cheap every frame.
+/// Cached like firstRunSetupNeeded, so it is cheap every frame. Ready while
+/// the check has not answered: its callers only warn, and not on a guess.
 DictionaryState dictionaryState();
 
 /// Bring the setup screen back after "Not now", "Later" or "Close". The
@@ -323,7 +335,7 @@ bool hasOcrPopups();
 /// previous one (-1), in reading order, skipping punctuation, and pin it
 /// there as a click does. Space and Shift+Space. False when there is no
 /// word to move to.
-bool stepOcrWord(int step);
+bool stepOcrWord(int32_t step);
 
 /// Consume a pending OCR result and (re)build the popups for it.
 /// @param takeFocus true for a one-off capture: rebuild even when the text
@@ -384,11 +396,14 @@ void releaseWatchStrip();
 /// Dictionary-backed and therefore too slow for the render thread — call it
 /// from the OCR worker (see OCRManager::setResultPostProcessor).
 std::string tokenizeForDisplay(const std::string &text);
+/// The grammar constructions in @p text, for its popup's underlines (#271).
+/// Lua: from the OCR worker, beside tokenizeForDisplay.
+std::vector<Kaiwa::OCR::OCRConstruction> constructionsForDisplay(const std::string &text);
 /// Start listening for the hotkeys in settings, logging each one
 /// registered (spec 026 T014: the listening is the platform's).
 void startHotkeys();
 /// Do what hotkey @p id is for: the platform's HotkeyPressed, on the main thread.
-void onHotkeyPressed(int id);
+void onHotkeyPressed(int32_t id);
 /// Stop listening and release every key.
 void stopHotkeyListener();
 /// Active combinations as {combo, phrase key of what it does} for display

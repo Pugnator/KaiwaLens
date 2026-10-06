@@ -109,6 +109,9 @@ class KAIWA_API LookAlikes
     /// Read the pool from @p corpusPath; false, with nothing loaded, when
     /// the corpus has no KanjiVG decompositions or cannot be opened.
     bool load(const std::string &corpusPath);
+    /// load() once for the process, whoever asks first; a second caller
+    /// waits for that load rather than reading the pool again.
+    bool ensureLoaded(const std::string &corpusPath);
     bool loaded() const;
 
     /// Up to @p limit look-alikes of @p codepoint above the scorer's
@@ -118,16 +121,17 @@ class KAIWA_API LookAlikes
 
     /// The pool as loaded, and each kanji's KANJIDIC JLPT level (0: none).
     std::vector<KanjiComponents> pool() const;
-    int jlptLevel(uint32_t codepoint) const;
+    int32_t jlptLevel(uint32_t codepoint) const;
     std::string literal(uint32_t codepoint) const;
 
   private:
     mutable std::mutex mutex_;
+    std::once_flag loadOnce_;
     bool loaded_ = false;
     std::vector<KanjiComponents> pool_;
     std::map<uint32_t, std::size_t> index_; ///< codepoint -> position in pool_
     std::map<uint32_t, std::string> literals_;
-    std::map<uint32_t, int> jlpt_;
+    std::map<uint32_t, int32_t> jlpt_;
     std::map<uint32_t, std::vector<LookAlike>> cache_;
 };
 

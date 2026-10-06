@@ -39,6 +39,9 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 
+#include <atomic>
+#include <cstdint>
+#include <exception>
 #include <optional>
 #include <string>
 #include <vector>
@@ -46,7 +49,9 @@
 #include "kaiwa_app.hh"
 #include "kaiwa_theme.hh"
 #include "kaiwalens.hh"
+#include "logger/log.hpp"
 #include "settings/manager.hh"
+#include "ui_tasks.hh"
 #include "ui_text.hh"
 #include "metrics/profiler.hh"
 #include "window_show.hh"
@@ -85,8 +90,11 @@ bool g_sourceBuildStarted = false;
 bool g_dismissed = false;
 /// A phrase key for the line under the actions; empty for none.
 std::string g_statusKey;
+/// The download's result on screen has had the corpus asked again. The
+/// download does not invalidate the answer itself, as the source build does.
+bool g_downloadResultChecked = false;
 
-/// True when the corpus has no usable content yet.
+/// What the corpus holds, as the last check found it.
 ///
 /// Deliberately checks JMdict specifically rather than "is the file present":
 /// #312 showed that a wrong path produces an empty database that exists, so
@@ -100,13 +108,31 @@ std::string g_statusKey;
 /// were starved by the render thread reopening the same database 35 times a
 /// second.
 ///
+/// And checked on the Local lane, never here: even once, each probe opens
+/// the corpus and may wait five seconds on a lock (corpusTablesEmpty), and
+/// the UI thread only draws (owner, 2026-10-06). Until the check answers,
+/// nothing is decided - the setup screen is not raised on a guess.
+///
 /// The answer only changes when a dictionary update installs JMdict, which
 /// the application performs itself, so invalidation has exactly one trigger
 /// (invalidateCorpusStateCache) rather than needing to be polled for.
-std::optional<bool> g_corpusEmptyCache;
-/// Whether JMdict itself is missing, as against some other dictionary.
-/// Cached for the same reason and dropped together with the one above.
-std::optional<bool> g_nothingInstalledCache;
+struct CorpusCheck
+{
+    /// Phrase keys of the required dictionaries the corpus does not hold.
+    std::vector<std::string> missing;
+    /// JMdict itself is missing, as against some other dictionary: a first
+    /// run rather than an interrupted one.
+    bool nothingInstalled = false;
+};
+
+/// The last answer, and the generation it answers. UI thread only.
+std::optional<CorpusCheck> g_corpusCheck;
+std::uint64_t g_corpusCheckFor = 0;
+/// The generation a check is running for on the Local lane; 0 for none.
+std::uint64_t g_corpusCheckRunning = 0;
+/// Raised by invalidateCorpusStateCache. Atomic: the source build calls it
+/// from its own worker when it ends (update_window.cc, markUpdateFinished).
+std::atomic<std::uint64_t> g_corpusGeneration{1};
 
 /// The one readiness policy.
 ///
@@ -150,49 +176,77 @@ bool dictionaryRequired(const RequiredDictionary &dictionary)
            Settings::SettingsManager::get().getDictionarySettings(dictionary.settingsName).enabled;
 }
 
-/// Phrase keys of every required dictionary the corpus does not hold.
-/// A plain read - no cache is touched - so both callers below share it.
-std::vector<std::string> collectMissingDictionaries()
+/// Every required dictionary the corpus does not hold, and whether JMdict
+/// is among them. Each probe opens the corpus: the Local lane's work only.
+///
+/// The setup screen verifies each dictionary it promises (#318). Checking
+/// JMdict alone was not enough: a run that installed JMdict and skipped
+/// everything else reported "Dictionaries are ready". updateDatabases() also
+/// returns true when a dictionary is skipped, so the result flag cannot
+/// distinguish "installed everything" from "installed one thing" — the state
+/// has to be read back per dictionary.
+///
+/// The same table as startup, so the two cannot disagree: a dictionary the
+/// user turned off is skipped by the run AND absent from this list, and the
+/// screen says "ready, with some skipped" rather than "not finished".
+CorpusCheck checkCorpus()
 {
-    std::vector<std::string> missing;
+    CorpusCheck check;
     for (const auto &dictionary : kRequiredDictionaries)
     {
         if (dictionaryRequired(dictionary) && dictionary.isEmpty())
         {
-            missing.emplace_back(dictionary.displayName);
+            check.missing.emplace_back(dictionary.displayName);
+            check.nothingInstalled = check.nothingInstalled || dictionary.isEmpty == &DictManagement::isJmDictEmpty;
         }
     }
-    return missing;
+    return check;
 }
 
-/// Dictionaries whose absence makes the application not work as described.
-/// Stops at the first, because each probe opens the corpus.
-bool enabledDictionaryMissing()
+/// The corpus as last checked, or nullptr while the check that would say
+/// is still running. Asks for one when there is no answer for the current
+/// generation; one check at a time, and an answer that arrives after the
+/// corpus changed again is dropped for the next one.
+const CorpusCheck *corpusCheck()
 {
-    for (const auto &dictionary : kRequiredDictionaries)
+    const std::uint64_t generation = g_corpusGeneration.load(std::memory_order_acquire);
+    if (g_corpusCheck.has_value() && g_corpusCheckFor == generation)
     {
-        if (dictionaryRequired(dictionary) && dictionary.isEmpty())
-        {
-            return true;
-        }
+        return &*g_corpusCheck;
     }
-    return false;
-}
-
-bool corpusIsEmpty()
-{
-    if (!g_corpusEmptyCache.has_value())
+    if (g_corpusCheckRunning != generation)
     {
-        g_corpusEmptyCache = enabledDictionaryMissing();
+        g_corpusCheckRunning = generation;
+        KaiwaUI::Tasks::run(
+            [generation]
+            {
+                CorpusCheck check;
+                try
+                {
+                    check = checkCorpus();
+                }
+                catch (const std::exception &e)
+                {
+                    // Unanswerable is "present", as corpusTablesEmpty has it:
+                    // a screen raised on a failed question would not go away.
+                    LOG_INFO("Could not check the corpus for the setup screen: {}\n", e.what());
+                }
+                KaiwaUI::Tasks::post(
+                    [generation, check]
+                    {
+                        if (g_corpusCheckRunning == generation)
+                        {
+                            g_corpusCheckRunning = 0;
+                        }
+                        if (generation == g_corpusGeneration.load(std::memory_order_acquire))
+                        {
+                            g_corpusCheck = check;
+                            g_corpusCheckFor = generation;
+                        }
+                    });
+            });
     }
-    return *g_corpusEmptyCache;
-}
-
-/// True when this is a genuine first run rather than an interrupted one.
-/// Both need the screen; they do not need the same words.
-bool nothingInstalledYet()
-{
-    return DictManagement::isJmDictEmpty();
+    return nullptr;
 }
 
 /// The product's face, in the game's visual language: paper tiles carrying
@@ -217,7 +271,7 @@ void drawKaiwaBanner()
 
     float x = cx - bandW * 0.5f;
     const char *tiles[] = {"\xE4\xBC\x9A", "\xE8\xA9\xB1"}; // 会 話
-    for (int i = 0; i < 2; ++i)
+    for (int32_t i = 0; i < 2; ++i)
     {
         const ImVec2 a(x, top);
         const ImVec2 b(x + kTile, top + kTile);
@@ -260,24 +314,10 @@ void drawKaiwaBanner()
     ImGui::Dummy(ImVec2(0, kTile + 82.0f));
 }
 
-/// Dictionaries the setup screen promises, and must therefore verify (#318).
-///
-/// Checking JMdict alone was not enough: a run that installed JMdict and
-/// skipped everything else reported "Dictionaries are ready". updateDatabases()
-/// also returns true when a dictionary is skipped, so the result flag cannot
-/// distinguish "installed everything" from "installed one thing" — the state
-/// has to be read back per dictionary.
-///
-/// The same table as startup, so the two cannot disagree: a dictionary the
-/// user turned off is skipped by the run AND absent from this list, and the
-/// screen says "ready, with some skipped" rather than "not finished".
-std::vector<std::string> missingDictionaries()
+/// "Checking…" where a verdict on the corpus will be, while its check runs.
+void drawChecking()
 {
-    // Called after an update run, deliberately re-reading the corpus, so this
-    // is also the moment the cached answer above stops being trustworthy.
-    g_corpusEmptyCache.reset();
-    g_nothingInstalledCache.reset();
-    return collectMissingDictionaries();
+    ImGui::TextDisabled("%s", ui::tr("setup.checking"));
 }
 } // namespace
 
@@ -288,28 +328,34 @@ bool firstRunSetupNeeded()
     {
         return false;
     }
-    return corpusIsEmpty();
+    // Not known yet is not needed yet: the screen is raised on an answer.
+    const CorpusCheck *check = corpusCheck();
+    return check != nullptr && !check->missing.empty();
+}
+
+bool corpusStateKnown()
+{
+    RECORD_CALL();
+    return corpusCheck() != nullptr;
 }
 
 void invalidateCorpusStateCache()
 {
     RECORD_CALL();
-    g_corpusEmptyCache.reset();
-    g_nothingInstalledCache.reset();
+    g_corpusGeneration.fetch_add(1, std::memory_order_acq_rel);
 }
 
 DictionaryState dictionaryState()
 {
     RECORD_CALL();
-    if (!corpusIsEmpty())
+    // Not known yet reads as Ready: the callers only ever warn, and a
+    // warning on a guess is worse than none for the moment the check takes.
+    const CorpusCheck *check = corpusCheck();
+    if (check == nullptr || check->missing.empty())
     {
         return DictionaryState::Ready;
     }
-    if (!g_nothingInstalledCache.has_value())
-    {
-        g_nothingInstalledCache = nothingInstalledYet();
-    }
-    return *g_nothingInstalledCache ? DictionaryState::Missing : DictionaryState::Incomplete;
+    return check->nothingInstalled ? DictionaryState::Missing : DictionaryState::Incomplete;
 }
 
 void reopenFirstRunSetup()
@@ -349,7 +395,7 @@ void drawKaiwa_firstRunWindow()
     glfwSetWindowOpacity(overlayWindow, 0.95f);
 
     {
-        int fbW = 0, fbH = 0, wW = 0, wH = 0;
+        int32_t fbW = 0, fbH = 0, wW = 0, wH = 0;
         glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
         glfwGetWindowSize(overlayWindow, &wW, &wH);
         if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
@@ -378,6 +424,11 @@ void drawKaiwa_firstRunWindow()
     const PublishedCorpusView corpusView = getPublishedCorpusView();
     const bool downloading = g_downloadStarted || corpusView.running;
     const bool building = g_sourceBuildStarted || updateView.running;
+    if (!corpusView.hasResult)
+    {
+        // The next download's result is asked about afresh.
+        g_downloadResultChecked = false;
+    }
 
     if (!downloading && !building)
     {
@@ -409,18 +460,15 @@ void drawKaiwa_firstRunWindow()
         // Same reason kaiwaBeginCard takes a bodyScale.
         ImGui::SetWindowFontScale(0.5f);
 
-        static std::optional<bool> s_freshInstall;
-        static std::vector<std::string> s_missingAtEntry;
-        if (!s_freshInstall.has_value())
+        // A first run and an interrupted one need different words; which
+        // this is, is the corpus check's to say. Opened from the tray before
+        // it has answered, the page says it is checking rather than guess.
+        const CorpusCheck *check = corpusCheck();
+        if (check == nullptr)
         {
-            s_freshInstall = nothingInstalledYet();
-            if (!*s_freshInstall)
-            {
-                s_missingAtEntry = missingDictionaries();
-            }
+            drawChecking();
         }
-
-        if (*s_freshInstall)
+        else if (check->nothingInstalled)
         {
             ImGui::TextWrapped("%s", ui::tr("setup.intro"));
         }
@@ -438,7 +486,7 @@ void drawKaiwa_firstRunWindow()
                                                                     : ui::tr("setup.resume"));
             ImGui::Spacing();
             kaiwaStatusText(KaiwaStatus::Warning, std::string_view(ui::tr("setup.still_missing")));
-            for (const auto &name : s_missingAtEntry)
+            for (const auto &name : check->missing)
             {
                 ImGui::Bullet();
                 ImGui::SameLine();
@@ -492,7 +540,7 @@ void drawKaiwa_firstRunWindow()
         {
             g_licenceAccepted = accepted;
             settings.setDictionaryLicenceAccepted(accepted);
-            settings.save();
+            KaiwaUI::Tasks::saveSettings();
         }
 
         ImGui::Spacing();
@@ -626,13 +674,25 @@ void drawKaiwa_firstRunWindow()
                 ImGui::TextWrapped("%s", ui::tr("update.corpus.installing"));
             }
         }
-        else if (corpusView.hasResult)
+        else if (corpusView.hasResult && !g_downloadResultChecked)
         {
             // Same rule as the source build below: the run's own verdict
             // explains what happened, the corpus decides whether the user
             // can get on with it. A download can report success and still
-            // leave a database that answers nothing.
-            const auto missing = missingDictionaries();
+            // leave a database that answers nothing. So the corpus is asked
+            // again, once for this result and off this thread; the verdict
+            // waits for the answer.
+            g_downloadResultChecked = true;
+            invalidateCorpusStateCache();
+            drawChecking();
+        }
+        else if (corpusView.hasResult && corpusCheck() == nullptr)
+        {
+            drawChecking();
+        }
+        else if (corpusView.hasResult)
+        {
+            const auto &missing = corpusCheck()->missing;
             const bool usable = corpusView.success && missing.empty();
 
             if (usable)
@@ -719,17 +779,24 @@ void drawKaiwa_firstRunWindow()
                 requestDictionaryUpdateCancel();
             }
         }
+        else if (updateView.hasResult && corpusCheck() == nullptr)
+        {
+            // The run invalidated the last answer as it ended
+            // (markUpdateFinished); the verdict below waits for the corpus
+            // as the run left it.
+            drawChecking();
+        }
         else if (updateView.hasResult)
         {
             // Report what actually happened. A partially built corpus must not
             // present itself as ready, so success is judged by re-reading the
             // dictionary state rather than by trusting the result flag.
             // Two independent checks, deliberately. updateView.complete is
-            // what the run reports; missingDictionaries() re-reads the corpus
+            // what the run reports; the corpus check re-reads the corpus
             // itself. A run can report success and leave nothing usable —
             // that is the whole of #312 — so the screen believes the data,
             // and uses the run's report only to explain what happened.
-            const auto missing = missingDictionaries();
+            const auto &missing = corpusCheck()->missing;
             // Whether the user can get on with it is a question about the
             // corpus, not about the run: an install with everything it needs
             // is usable even when the run skipped a dictionary the user had

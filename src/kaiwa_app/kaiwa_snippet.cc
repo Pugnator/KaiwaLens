@@ -8,6 +8,7 @@
 #include "nihongo/tokenizer_dicts.hh"
 #include "nihongo/grammar/constructions.hh"
 #include "logger/log.hpp"
+#include <cstdint>
 #include <algorithm>
 #include <map>
 #include <set>
@@ -20,7 +21,7 @@
 SnippetProcessor::SnippetProcessor() : shouldStop_(false), isLoading_(false), fetchExamples_(true)
 {
     RECORD_CALL();
-    const int maxSnippets = 3;
+    const int32_t maxSnippets = 3;
     snipQ_.reset(new BlockingReaderWriterQueue<SnippetRequest>(maxSnippets));
     resultsQ_.reset(new ReaderWriterQueue<std::string>(maxSnippets));
     workerThread_ = std::thread(&SnippetProcessor::workerThread, this);
@@ -143,6 +144,7 @@ void SnippetProcessor::workerThread()
                 {
                     lookupLog_->record(snippetText, request.context);
                 }
+                publishStats(snippetText);
                 continue;
             }
 
@@ -164,6 +166,7 @@ void SnippetProcessor::workerThread()
             {
                 lookupLog_->record(snippetText, request.context);
             }
+            publishStats(snippetText);
 
             // ── Slow pass: examples — skipped when a newer hover already queued
             // another word (the user has moved on). ──
@@ -188,7 +191,9 @@ void SnippetProcessor::workerThread()
                 std::shared_ptr<const SnippetInfo> full;
                 {
                     std::lock_guard<std::mutex> lock(searchMutex_);
-                    full = std::make_shared<const SnippetInfo>(buildInfoCore(snippetText, true, superseded));
+                    // The details do not change with the examples.
+                    full = std::make_shared<const SnippetInfo>(
+                        buildInfoCore(snippetText, true, superseded, fast->details));
                 }
                 if (!superseded())
                 {
@@ -464,7 +469,8 @@ SnippetInfo SnippetProcessor::buildInfoForSnippet(const std::string &snippetText
 }
 
 SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool includeExamples,
-                                            const std::function<bool()> &abandon)
+                                            const std::function<bool()> &abandon,
+                                            std::shared_ptr<const CardDetails> details)
 {
     RECORD_CALL();
     if (!search_)
@@ -472,7 +478,61 @@ SnippetInfo SnippetProcessor::buildInfoCore(const std::string &snippetText, bool
         LOG_DEBUG("DictSearch not available for snippet '{}'\n", snippetText);
         return {};
     }
-    return buildSnippetCard(*search_, snippetText, includeExamples, abandon);
+    SnippetInfo info = buildSnippetCard(*search_, snippetText, includeExamples, abandon);
+    if (details)
+    {
+        info.details = std::move(details);
+        return info;
+    }
+    DetailsBuilder builder;
+    {
+        std::lock_guard lock(detailsBuilderMutex_);
+        builder = detailsBuilder_;
+    }
+    if (builder)
+    {
+        // A card without its details still has its entries.
+        try
+        {
+            info.details = builder(*search_, snippetText, info);
+        }
+        catch (const std::exception &e)
+        {
+            LOG_ERROR("Card '{}': no details: {}\n", snippetText, e.what());
+        }
+    }
+    return info;
+}
+
+void SnippetProcessor::setDetailsBuilder(DetailsBuilder builder)
+{
+    RECORD_CALL();
+    std::lock_guard lock(detailsBuilderMutex_);
+    detailsBuilder_ = std::move(builder);
+}
+
+void SnippetProcessor::publishStats(const std::string &lookup)
+{
+    RECORD_CALL();
+    if (!lookupLog_)
+    {
+        return;
+    }
+    const Notes::LookupStats stats = lookupLog_->stats(lookup);
+    std::lock_guard lock(infoMutex_);
+    statsFor_ = lookup;
+    stats_ = stats;
+}
+
+std::optional<Notes::LookupStats> SnippetProcessor::lookupStats(const std::string &snippet) const
+{
+    RECORD_CALL();
+    std::lock_guard lock(infoMutex_);
+    if (statsFor_ != snippet)
+    {
+        return std::nullopt;
+    }
+    return stats_;
 }
 
 bool isKanaOnly(const std::string &utf8)
@@ -905,7 +965,7 @@ static std::string utf8Between(const std::string &utf8, std::size_t fromCp, std:
     std::size_t to = from;
     for (std::size_t i = 0; i < utf8.size(); ++i)
     {
-        if ((static_cast<unsigned char>(utf8[i]) & 0xC0) == 0x80)
+        if ((static_cast<uint8_t>(utf8[i]) & 0xC0) == 0x80)
         {
             continue;
         }

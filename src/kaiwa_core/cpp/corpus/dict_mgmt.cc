@@ -1,4 +1,5 @@
 #include "dicts/engine_tables.hh"
+#include <cstdint>
 #include <chrono>
 #include <filesystem>
 
@@ -57,7 +58,7 @@ std::string normalizeDictionaryName(const std::string &name)
     normalized.reserve(name.size());
     for (const char c : name)
     {
-        const auto ch = static_cast<unsigned char>(c);
+        const auto ch = static_cast<uint8_t>(c);
         if (std::isalnum(ch))
         {
             normalized.push_back(static_cast<char>(std::tolower(ch)));
@@ -131,7 +132,8 @@ constexpr ProgressText kProgressTexts[] = {
     {"cancelled", "Update cancelled."},
 };
 
-bool shouldCancel(const ProgressCallback &progressCallback, int progressValue = 100, const char *message = "cancelled")
+bool shouldCancel(const ProgressCallback &progressCallback, int32_t progressValue = 100,
+                  const char *message = "cancelled")
 {
     if (!cancelRequested.load(std::memory_order_relaxed))
     {
@@ -163,7 +165,7 @@ std::string formatDictionaryList(const std::vector<std::string> &names)
 
 struct DictUpdateStep
 {
-    int progressValue;
+    int32_t progressValue;
     const char *progressMessage;
     std::function<bool()> updateFunc;
     const char *successMsg;
@@ -597,7 +599,7 @@ bool corpusTablesEmpty(const char *dictName, const char *sql)
     // being created by another connection as the setup screen asks, and an
     // unanswerable question there, kept, skipped offering the dictionaries
     // (a clean Ubuntu install of 0.70.52).
-    constexpr int kBusyTimeoutMs = 5000;
+    constexpr int32_t kBusyTimeoutMs = 5000;
     try
     {
         auto db =
@@ -817,7 +819,8 @@ bool reindexDatabases()
             case UniDic:
                 indexQueries = {"CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface);",
                                 "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",
-                                "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form);"};
+                                "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form);",
+                                "CREATE INDEX IF NOT EXISTS idx_unidic_id ON UniDic(ID);"};
                 break;
             case ConjugatedForms:
                 indexQueries = {"CREATE INDEX IF NOT EXISTS idx_conjugated_entry ON ConjugatedForms(entry_id);",
@@ -886,7 +889,7 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
         return summary;
     }
 
-    auto checkCancel = [&progressCallback](int progressValue)
+    auto checkCancel = [&progressCallback](int32_t progressValue)
     { return shouldCancel(progressCallback, progressValue, "cancelling"); };
 
     // Driven from the dictionary registry rather than a parallel list of
@@ -894,7 +897,7 @@ UpdateSummary updateDatabasesDetailed(const ProgressCallback &progressCallback)
     // other. Order is preserved from the previous hand-written sequence.
     struct DictStep
     {
-        int progressValue;
+        int32_t progressValue;
         const char *progressMessage;
         const char *dictName;
     };

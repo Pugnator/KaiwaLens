@@ -1,6 +1,7 @@
 #include "imgui.h"
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
+#include <cstdint>
 #include <stdio.h>
 #include <thread>
 #include <iostream>
@@ -18,6 +19,11 @@
 #include "ocr_popups.hh"
 #include "popup_host_window.hh"
 #include "lookup_log.hh"
+#include "known_words.hh"
+#include "card_details.hh"
+#include "ui_tasks.hh"
+#include "watch_window.hh"
+#include "nihongo/kanji_similarity.hh"
 #include "nihongo/grammar/constructions.hh"
 #include "nihongo/grammar/stemmer_base.hh"
 #include "nihongo/grammar/word_analyzer.hh"
@@ -231,14 +237,14 @@ void handlePlatformEvent(const Kaiwa::Platform::Event &event)
 namespace
 {
 
-static void glfw_error_callback(int error, const char *description)
+static void glfw_error_callback(int32_t error, const char *description)
 {
     LOG_DEBUG("Glfw Error {}: {}\n", error, description);
 }
 } // namespace
 
 // int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
-static int runKaiwaLens(int argc, char **argv)
+static int32_t runKaiwaLens(int32_t argc, char **argv)
 {
     RECORD_CALL();
     // "Restart now" (update_window.cc) starts the new copy FIRST and lets
@@ -250,7 +256,7 @@ static int runKaiwaLens(int argc, char **argv)
     bool wantCapture = false;
     bool wantMenu = false;
     bool wantQuit = false;
-    for (int i = 1; i < argc; ++i)
+    for (int32_t i = 1; i < argc; ++i)
     {
         restarted = restarted || std::string_view(argv[i]) == "--restarted";
         logSession = logSession || std::string_view(argv[i]) == "--log-session";
@@ -283,7 +289,7 @@ static int runKaiwaLens(int argc, char **argv)
     // (owner's report, 2026-09-26). It waits for that copy to go instead;
     // 15 s [H]: the old copy has only its shutdown left to do.
     const bool alreadyRunning = !Kaiwa::Platform::Instance::acquire("KaiwaLens", restarted ? 15000 : 0);
-    const int restartWaitMs = Kaiwa::Platform::Instance::waitedMs();
+    const int32_t restartWaitMs = Kaiwa::Platform::Instance::waitedMs();
     if (!alreadyRunning && wantQuit)
     {
         return 0; // nothing running to quit
@@ -322,7 +328,7 @@ static int runKaiwaLens(int argc, char **argv)
     // either install mode; --test-crash proves it (quickstart §2).
     Kaiwa::Platform::CrashDump::install(Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::CrashDumps),
                                         "KaiwaLens", KAIWA_VERSION);
-    for (int i = 1; i < argc; ++i)
+    for (int32_t i = 1; i < argc; ++i)
     {
         if (std::string_view(argv[i]) == "--test-crash")
         {
@@ -331,7 +337,7 @@ static int runKaiwaLens(int argc, char **argv)
     }
     // Proves the last resort (the test book): an error thrown in a background
     // thread, which nothing catches, ends the program told and dumped.
-    for (int i = 1; i < argc; ++i)
+    for (int32_t i = 1; i < argc; ++i)
     {
         if (std::string_view(argv[i]) == "--test-fatal")
         {
@@ -576,6 +582,7 @@ static int runKaiwaLens(int argc, char **argv)
                 for (auto &item : result.items)
                 {
                     item.display_text = tokenizeForDisplay(item.text);
+                    item.constructions = constructionsForDisplay(item.text);
                 }
             });
         ocrMgr.start(sm);
@@ -587,7 +594,12 @@ static int runKaiwaLens(int argc, char **argv)
     }
 #endif
     // Pre-initialize SnippetProcessor so first OCR click doesn't stall.
-    SnippetProcessor::get();
+    // Its worker makes each card's details with the card: the card's frame
+    // only reads them (card_details.hh).
+    SnippetProcessor::get().setDetailsBuilder(buildCardDetails);
+    // The learner's word list, read in the background now rather than in
+    // the first card's frame.
+    primeWordInfoWindow();
 
     // ── The rest of the first-use cost, paid here (field report 2026-09-06)
     //
@@ -618,6 +630,10 @@ static int runKaiwaLens(int argc, char **argv)
                 Grammar::ConstructionFinder().find("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x81\xa6"); // 食べて
                 Grammar::WordAnalyzer().analyze("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");    // 食べる
                 Notes::LookupLog().stats("\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b");
+                // The card's first frame read these on the UI thread: the
+                // known words (190 ms) and the look-alike pool (2026-10-06).
+                (void)Notes::KnownWords::shared().size();
+                (void)Nihongo::LookAlikes::shared().ensureLoaded(Settings::getMainDatabasePath());
                 // A line as words (Segmenter): builds the UniDic lattice's
                 // in-memory index, about 0.8 s, before the first capture. Not
                 // one word, so the scan asks for its boundaries.
@@ -773,6 +789,9 @@ static int runKaiwaLens(int argc, char **argv)
         }
 
         glfwPollEvents();
+        // What the background answered since the last frame, applied before
+        // anything is drawn from it (ui_tasks.hh).
+        KaiwaUI::Tasks::drain();
 
         // First run: no usable corpus yet. Raise setup from Idle rather than
         // letting the user meet an overlay that silently finds nothing (#311).
@@ -986,6 +1005,13 @@ static int runKaiwaLens(int argc, char **argv)
     shutdownPublishedCorpusFetch();
     // The tour's last record line and progress, before the settings go.
     Tour::Window::leave("quit");
+    // After everything that may still hand it work - the tour's last line,
+    // a settings save - and while the dictionaries are open: it finishes
+    // what was asked, then joins.
+    // The screen reads have a thread of their own (a portal grab can wait
+    // minutes on its dialog); joined before what it reads goes away.
+    KaiwaUI::ScreenReads::shutdown();
+    KaiwaUI::Tasks::shutdown();
 #ifdef KAIWA_HAS_PADDLEOCR
     Kaiwa::OCR::OCRManager::get().stop();
 #endif
@@ -1003,7 +1029,7 @@ static int runKaiwaLens(int argc, char **argv)
     return 0;
 }
 
-int main(int argc, char **argv)
+int main(int32_t argc, char **argv)
 {
     RECORD_CALL();
     // An error nothing else handles - here or in any thread - ends KaiwaLens

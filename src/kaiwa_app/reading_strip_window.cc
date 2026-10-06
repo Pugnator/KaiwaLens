@@ -11,6 +11,7 @@
 #include "imgui.h"
 #include "nihongo/furigana.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -89,7 +90,7 @@ class SourceSize
 /// The familiarity legend's handle: one swatch per state, before the
 /// translation, at the translation's size. Pointing at it opens the
 /// legend under the strip (FR-004).
-constexpr int kSwatches = 3;
+constexpr int32_t kSwatches = 3;
 constexpr float kSwatchGap = 3.0f;
 
 float swatchSize()
@@ -125,9 +126,36 @@ std::vector<Nihongo::FuriganaSegment> segmentsFor(const Token &token)
     return Nihongo::distributeFurigana(token.surface, token.reading);
 }
 
-RubyLayout layoutFor(const Token &token, float baseHeight)
+/// Each token's ruby run, in the line's order.
+using Ruby = std::vector<std::vector<Nihongo::FuriganaSegment>>;
+
+Ruby rubyOf(const Line &line)
 {
-    return layoutFurigana(segmentsFor(token), measureAt, kRubyScale, kLineGap, baseHeight);
+    Ruby out;
+    out.reserve(line.tokens.size());
+    for (const Token &token : line.tokens)
+    {
+        out.push_back(segmentsFor(token));
+    }
+    return out;
+}
+
+/// The strip's own line's runs, aligned once when the line is set: a frame
+/// measures the line twice and draws it once, and aligned there each word's
+/// reading was worked out three times a frame for a line that had not
+/// changed.
+Ruby g_ruby;
+
+/// @p line's runs: the strip's, made when it was set, or - for a line that
+/// is not the strip's, the tour's - made into @p scratch, once per call.
+const Ruby &rubyFor(const Line &line, Ruby &scratch)
+{
+    if (&line == &g_line)
+    {
+        return g_ruby;
+    }
+    scratch = rubyOf(line);
+    return scratch;
 }
 
 /// Which palette role paints this word. The only place familiarity becomes
@@ -165,7 +193,15 @@ struct Measured
     float height = 0.0f;
 };
 
-Measured measureLine(const Line &line, float maxWidth, const std::string &note)
+/// What a line without words shows beneath its text: that none of it is a
+/// word - or, while its words are still being looked up, its translation
+/// row, since "no words" is not known yet.
+std::string beneathPlainText(const Line &line)
+{
+    return line.wordsPending ? translationText(line) : std::string(KaiwaUI::Text::tr("watch.no_words"));
+}
+
+Measured measureLine(const Line &line, const Ruby &ruby, float maxWidth, const std::string &note)
 {
     Measured m;
     const float baseHeight = ImGui::GetTextLineHeight();
@@ -178,7 +214,7 @@ Measured measureLine(const Line &line, float maxWidth, const std::string &note)
         // by the text alone, a short text (a two-letter logo) left the
         // notice running out of the strip - and a translated notice is
         // longer still (spec 024).
-        const float notice = ImGui::CalcTextSize(KaiwaUI::Text::tr("watch.no_words")).x * kRubyScale;
+        const float notice = ImGui::CalcTextSize(beneathPlainText(line).c_str()).x * kRubyScale;
         m.rowHeight = baseHeight;
         m.width = std::min(inner, std::max(ImGui::CalcTextSize(line.text.c_str()).x, notice)) + 2.0f * kPadX;
         m.height = baseHeight + kTranslationGap + baseHeight * kRubyScale + 2.0f * kPadY;
@@ -188,9 +224,9 @@ Measured measureLine(const Line &line, float maxWidth, const std::string &note)
     m.layouts.reserve(line.tokens.size());
     std::vector<float> widths;
     widths.reserve(line.tokens.size());
-    for (const Token &token : line.tokens)
+    for (const std::vector<Nihongo::FuriganaSegment> &segments : ruby)
     {
-        RubyLayout layout = layoutFor(token, baseHeight);
+        RubyLayout layout = layoutFurigana(segments, measureAt, kRubyScale, kLineGap, baseHeight);
         m.rowHeight = std::max(m.rowHeight, layout.height);
         widths.push_back(layout.width + kTokenGap);
         m.layouts.push_back(std::move(layout));
@@ -232,12 +268,14 @@ Measured measureLine(const Line &line, float maxWidth, const std::string &note)
 void setLine(Line line)
 {
     g_line = std::move(line);
+    g_ruby = rubyOf(g_line);
     g_hasLine = true;
 }
 
 void clearLine()
 {
     g_line = Line{};
+    g_ruby.clear();
     g_hasLine = false;
     g_note.clear();
 }
@@ -274,7 +312,8 @@ Rect desiredSize(float maxWidth)
 Rect desiredSize(const Line &line, float maxWidth, const std::string &note)
 {
     const SourceSize size(line);
-    const Measured m = measureLine(line, maxWidth, note);
+    Ruby scratch;
+    const Measured m = measureLine(line, rubyFor(line, scratch), maxWidth, note);
     Rect out;
     out.w = m.width;
     out.h = m.height;
@@ -307,7 +346,9 @@ Hover draw(const Line &line, const std::string &note)
 
     const KaiwaPalette &palette = kaiwaTheme();
     const float avail = ImGui::GetContentRegionAvail().x + 2.0f * kPadX;
-    const Measured m = measureLine(line, avail, note);
+    Ruby scratch;
+    const Ruby &ruby = rubyFor(line, scratch);
+    const Measured m = measureLine(line, ruby, avail, note);
 
     ImDrawList *drawList = ImGui::GetWindowDrawList();
     ImFont *font = ImGui::GetFont();
@@ -325,7 +366,7 @@ Hover draw(const Line &line, const std::string &note)
                           line.text.c_str());
         y += ImGui::GetTextLineHeight() + kTranslationGap;
         drawList->AddText(font, fontSize * kRubyScale, ImVec2(origin.x + kPadX, y), rubyColour,
-                          KaiwaUI::Text::tr("watch.no_words"));
+                          beneathPlainText(line).c_str());
         ImGui::Dummy(ImVec2(m.width, m.height));
         return hover;
     }
@@ -334,16 +375,16 @@ Hover draw(const Line &line, const std::string &note)
     // decides which words make a row (wrapTokens, its own tested rule);
     // the widget lays the row out, draws it and says which word the
     // pointer is on. Ruby aligned here, against the dictionary form.
-    int rowIndex = 0;
+    int32_t rowIndex = 0;
     for (const Row &row : m.rows)
     {
         JText::Request request;
-        for (std::size_t i = row.firstToken; i < row.endToken && i < line.tokens.size(); ++i)
+        for (std::size_t i = row.firstToken; i < row.endToken && i < line.tokens.size() && i < ruby.size(); ++i)
         {
             const Token &token = line.tokens[i];
             JText::Token word;
             word.text = token.surface;
-            word.rubySegments = segmentsFor(token);
+            word.rubySegments = ruby[i];
             word.actionable = true;
             word.role = token.familiarity == Familiarity::New        ? JText::ColourRole::WordNew
                         : token.familiarity == Familiarity::Learning ? JText::ColourRole::WordLearning
@@ -360,7 +401,7 @@ Hover draw(const Line &line, const std::string &note)
         ImGui::PopID();
         if (seen.hovered >= 0)
         {
-            hover.token = static_cast<int>(row.firstToken) + seen.hovered;
+            hover.token = static_cast<int32_t>(row.firstToken) + seen.hovered;
         }
         y += m.rowHeight;
     }

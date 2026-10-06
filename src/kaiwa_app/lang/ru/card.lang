@@ -256,6 +256,7 @@ card.relations.opposite = Противоположность:
 card.relations.family = Близкие по смыслу:
 # en: No related words in the dictionaries.
 card.relations.none = В словарях нет связанных слов.
+card.relations.loading = Ищу связанные слова…
 # en: {reading}. Click to open its card.
 card.relations.reading = {reading}. Нажмите, чтобы открыть его карточку.
 # en: Click to open its card.

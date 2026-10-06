@@ -2,6 +2,7 @@
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #include "kaiwa_app.hh"
 #include "ocr/ocr_engine.hh"
@@ -32,7 +33,7 @@
 // Pure text geometry lives in popup_text.{hpp,cc} so it can be unit-tested
 // without a window (tests/cpp/ui/tst_popup_text.cc); these thin aliases keep
 // the call sites below unchanged.
-static int utf8CharCount(const char *s)
+static int32_t utf8CharCount(const char *s)
 {
     return PopupText::utf8CharCount(s);
 }
@@ -157,8 +158,8 @@ static bool g_statusIsError = false;
 static double g_statusHideAt = 0.0; // glfwGetTime deadline; 0 = sticky
 static double g_statusStartedAt = 0.0;
 static bool g_awaitingResult = false; // a capture is in flight
-static int g_statusX = 0;
-static int g_statusY = 0;
+static int32_t g_statusX = 0;
+static int32_t g_statusY = 0;
 
 static void showStatus(const std::string &text, bool isError, double holdSeconds)
 {
@@ -181,11 +182,11 @@ void hideCaptureStatus()
 void noteCaptureSubmitted(double x, double y, bool engineReady)
 {
     RECORD_CALL();
-    g_statusX = static_cast<int>(x);
-    g_statusY = static_cast<int>(y) - 40; // just above the captured region
+    g_statusX = static_cast<int32_t>(x);
+    g_statusY = static_cast<int32_t>(y) - 40; // just above the captured region
     if (g_statusY < 0)
     {
-        g_statusY = static_cast<int>(y) + 8;
+        g_statusY = static_cast<int32_t>(y) + 8;
     }
 
     if (!engineReady)
@@ -202,11 +203,11 @@ void noteCaptureSubmitted(double x, double y, bool engineReady)
 void showCaptureFailed(double x, double y, bool refused, const std::string &reason)
 {
     RECORD_CALL();
-    g_statusX = static_cast<int>(x);
-    g_statusY = static_cast<int>(y) - 40;
+    g_statusX = static_cast<int32_t>(x);
+    g_statusY = static_cast<int32_t>(y) - 40;
     if (g_statusY < 0)
     {
-        g_statusY = static_cast<int>(y) + 8;
+        g_statusY = static_cast<int32_t>(y) + 8;
     }
     g_awaitingResult = false;
     showStatus(refused ? KaiwaUI::Text::tr("capture.status.screen_refused")
@@ -245,7 +246,7 @@ bool hasOcrPopups()
     return KaiwaUI::Popups::any();
 }
 
-bool stepOcrWord(int step)
+bool stepOcrWord(int32_t step)
 {
     return KaiwaUI::Popups::step(step);
 }
@@ -265,13 +266,28 @@ void destroyOcrPopups()
 #endif
 }
 
+std::vector<Kaiwa::OCR::OCRConstruction> constructionsForDisplay(const std::string &text)
+{
+    RECORD_CALL();
+    // The OCR worker's own: nothing else calls this (Lua-locked, #329).
+    static Grammar::ConstructionFinder constructionFinder;
+    std::vector<Kaiwa::OCR::OCRConstruction> found;
+    for (const auto &match : constructionFinder.find(text))
+    {
+        found.push_back({match.surface, match.name, match.from, match.to});
+    }
+    return found;
+}
+
 /// One popup's model (spec 025): the recognised box, which way it runs,
 /// the raw line, and its words - tokenizeForDisplay's (認めました whole,
-/// ならない as the lexicalised expression), the raw text when the
-/// dictionary is not up - with the construction spans the grammar finds in
-/// the line.
+/// ならない as the lexicalised expression) - with the construction spans
+/// the grammar finds in the line. Both were found by the OCR worker
+/// (main.cc): this runs on the UI thread and only arranges them.
 static KaiwaUI::Popups::Model buildPopupModel(const KaiwaUI::PopupHost::Rect &box, const std::string &text,
-                                              const std::string &displayText, bool vertical)
+                                              const std::string &displayText,
+                                              const std::vector<Kaiwa::OCR::OCRConstruction> &constructions,
+                                              bool vertical)
 {
     RECORD_CALL();
     KaiwaUI::Popups::Model model;
@@ -279,9 +295,9 @@ static KaiwaUI::Popups::Model buildPopupModel(const KaiwaUI::PopupHost::Rect &bo
     model.vertical = vertical;
     model.text = text;
 
-    // The OCR worker splits each line before it gets here (main.cc); a line
-    // that reached us some other way is split now.
-    const std::string display = !displayText.empty() ? displayText : tokenizeForDisplay(text);
+    // A line the worker did not split is one word: splitting it here would
+    // be the scan, and the dictionary, inside a frame.
+    const std::string display = !displayText.empty() ? displayText : text;
     std::string joined;
     std::vector<std::size_t> starts; // codepoint offset of each word in `joined`
     std::size_t cp = 0;
@@ -307,9 +323,8 @@ static KaiwaUI::Popups::Model buildPopupModel(const KaiwaUI::PopupHost::Rect &bo
     // matches are codepoint ranges in the raw text, which the display
     // reproduces word by word; when it does not (a display from another
     // source), the surface is looked for in the joined words instead.
-    static Grammar::ConstructionFinder constructionFinder;
     const bool sameText = joined == text;
-    for (const auto &match : constructionFinder.find(text))
+    for (const auto &match : constructions)
     {
         std::size_t from = match.from;
         std::size_t to = match.to;
@@ -323,7 +338,7 @@ static KaiwaUI::Popups::Model buildPopupModel(const KaiwaUI::PopupHost::Rect &bo
             from = static_cast<std::size_t>(utf8CharCount(joined.substr(0, at).c_str()));
             to = from + static_cast<std::size_t>(utf8CharCount(match.surface.c_str()));
         }
-        const int span = static_cast<int>(model.spanSurfaces.size());
+        const int32_t span = static_cast<int32_t>(model.spanSurfaces.size());
         bool covered = false;
         for (std::size_t w = 0; w < model.words.size(); ++w)
         {
@@ -351,7 +366,7 @@ static std::vector<KaiwaUI::Popups::Model> g_pendingModels;
 // One OCR item's box, padded, into a popup model.
 static void createPopupFromBox(float originX, float originY, float p0x, float p0y, float p1x, float p1y, float p2x,
                                float p2y, float p3x, float p3y, const std::string &text, const std::string &displayText,
-                               bool vertical)
+                               const std::vector<Kaiwa::OCR::OCRConstruction> &constructions, bool vertical)
 {
     RECORD_CALL();
     float left = (std::min)({p0x, p1x, p2x, p3x}) + originX;
@@ -371,11 +386,11 @@ static void createPopupFromBox(float originX, float originY, float p0x, float p0
 
     // The engine says which way the text runs (spec 025 FR-013): it decided
     // that when it recognised the region.
-    const int numChars = utf8CharCount(text.c_str());
+    const int32_t numChars = utf8CharCount(text.c_str());
     const bool isVertical = vertical && (numChars >= 2);
-    g_pendingModels.push_back(buildPopupModel(
-        {static_cast<int>(left), static_cast<int>(top), static_cast<int>(right), static_cast<int>(bottom)}, text,
-        displayText, isVertical));
+    g_pendingModels.push_back(buildPopupModel({static_cast<int32_t>(left), static_cast<int32_t>(top),
+                                               static_cast<int32_t>(right), static_cast<int32_t>(bottom)},
+                                              text, displayText, constructions, isVertical));
 }
 
 void presentOcrResult(bool takeFocus)
@@ -473,7 +488,7 @@ void presentOcrResult(bool takeFocus)
         createPopupFromBox(static_cast<float>(cachedOcrRegion.x), static_cast<float>(cachedOcrRegion.y),
                            item.polygon[0].x, item.polygon[0].y, item.polygon[1].x, item.polygon[1].y,
                            item.polygon[2].x, item.polygon[2].y, item.polygon[3].x, item.polygon[3].y, item.text,
-                           item.display_text, item.vertical);
+                           item.display_text, item.constructions, item.vertical);
     }
     // Popups exist → arm the global ESC dismiss hotkey (no focus is ever
     // taken); nothing recognized → say so instead of vanishing silently.
@@ -520,6 +535,7 @@ void presentOcrResult(bool takeFocus)
         }
         // The popups are up; the user is about to point at a word in one.
         // Start building those cards now, so the hover finds them ready.
+        // The popups ask again once each word's scan is in (Popups::present).
         SnippetProcessor::get().prefetch(KaiwaUI::Popups::prefetchLookups());
     }
     else

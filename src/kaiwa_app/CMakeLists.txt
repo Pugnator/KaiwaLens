@@ -195,6 +195,8 @@ set(CPPSRC
   update_window.cc
   ${KAIWA_APP_RESOURCES}
   kaiwa_snippet.cc
+  card_details.cc
+  ui_tasks.cc
   anki_deck_window.cc
   app_update_window.cc
 )
@@ -296,6 +298,8 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   card_pitch.cc
   card_body.cc
   kaiwa_snippet.cc
+  card_details.cc
+  ui_tasks.cc
   jtext/jtext_layout.cc
   jtext/font_tables.cc
   jtext/vertical_orientation.cc

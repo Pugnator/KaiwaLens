@@ -7,6 +7,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <SQLiteCpp/SQLiteCpp.h>
 
 #include <chrono>
@@ -26,12 +27,12 @@ float kanjiSimilarity(const KanjiComponents &a, const KanjiComponents &b)
     }
 
     // Multiset intersection / union via per-element counts.
-    std::map<std::string, int> countA;
+    std::map<std::string, int32_t> countA;
     for (const auto &p : a.parts)
     {
         ++countA[p];
     }
-    std::map<std::string, int> countB;
+    std::map<std::string, int32_t> countB;
     for (const auto &p : b.parts)
     {
         ++countB[p];
@@ -59,7 +60,8 @@ float kanjiSimilarity(const KanjiComponents &a, const KanjiComponents &b)
     float strokeFactor = 1.0f;
     if (a.strokes > 0 && b.strokes > 0)
     {
-        const auto delta = static_cast<float>(std::abs(static_cast<int>(a.strokes) - static_cast<int>(b.strokes)));
+        const auto delta =
+            static_cast<float>(std::abs(static_cast<int32_t>(a.strokes) - static_cast<int32_t>(b.strokes)));
         strokeFactor = 1.0f - (std::min)(delta, 8.0f) / 10.0f;
     }
 
@@ -125,7 +127,7 @@ bool LookAlikes::load(const std::string &corpusPath)
     const auto started = std::chrono::steady_clock::now();
     std::map<uint32_t, KanjiComponents> byCp;
     std::map<uint32_t, std::string> literals;
-    std::map<uint32_t, int> jlpt;
+    std::map<uint32_t, int32_t> jlpt;
     try
     {
         SQLite::Database db(corpusPath, SQLite::OPEN_READONLY);
@@ -200,6 +202,12 @@ bool LookAlikes::load(const std::string &corpusPath)
     return loaded_;
 }
 
+bool LookAlikes::ensureLoaded(const std::string &corpusPath)
+{
+    std::call_once(loadOnce_, [this, &corpusPath] { (void)load(corpusPath); });
+    return loaded();
+}
+
 bool LookAlikes::loaded() const
 {
     std::lock_guard lock(mutex_);
@@ -241,7 +249,7 @@ std::vector<KanjiComponents> LookAlikes::pool() const
     return pool_;
 }
 
-int LookAlikes::jlptLevel(uint32_t codepoint) const
+int32_t LookAlikes::jlptLevel(uint32_t codepoint) const
 {
     std::lock_guard lock(mutex_);
     const auto it = jlpt_.find(codepoint);

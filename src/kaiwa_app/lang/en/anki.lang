@@ -13,6 +13,9 @@ anki.status.no_context = Could not connect to Anki
 anki.status.connected = Connected (AnkiConnect {version})
 anki.status.disconnected = Not connected. Start Anki with the AnkiConnect add-on.
 anki.status.no_cards = “{deck}” has no cards
+# While the window waits for Anki to answer.
+anki.status.connecting = Connecting…
+anki.status.refreshing = Loading decks…
 anki.refresh = Refresh
 anki.preview_card = Preview card
 anki.no_decks = No decks

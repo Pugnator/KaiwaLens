@@ -10,14 +10,16 @@
 #include "glad/glad.h"
 #include "settings/manager.hh"
 #include "metrics/profiler.hh"
+#include "ui_tasks.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 
 namespace
 {
-constexpr ImVec4 rgb(int hex)
+constexpr ImVec4 rgb(int32_t hex)
 {
     return ImVec4(static_cast<float>((hex >> 16) & 0xFF) / 255.0f, static_cast<float>((hex >> 8) & 0xFF) / 255.0f,
                   static_cast<float>(hex & 0xFF) / 255.0f, 1.0f);
@@ -388,7 +390,8 @@ void setKaiwaTheme(KaiwaThemeMode mode)
     RECORD_CALL();
     auto &settings = Settings::SettingsManager::get();
     settings.setUiTheme(kaiwaThemeName(mode));
-    settings.save();
+    // Written in the background: the UI thread only draws (2026-10-06).
+    KaiwaUI::Tasks::saveSettings();
     applyKaiwaTheme(mode);
 }
 

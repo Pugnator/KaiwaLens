@@ -1,6 +1,7 @@
 #include "kaiwa_app.hh"
 #include "ui_text.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <thread>
 #include <chrono>
@@ -19,6 +20,8 @@
 #include <nlohmann/json.hpp>
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include "ui_tasks.hh"
+#include "watch_window.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hh"
@@ -37,7 +40,7 @@ GLFWwindow *overlayWindow;
 std::atomic<KaiwaMode> kaiwaCurrentMode(KaiwaMode::Idle);
 std::atomic<KaiwaMode> kaiwaLookupReturnMode(KaiwaMode::OCR_result);
 
-void overlayWindowFocusCb(GLFWwindow * /*window*/, int /*focused*/)
+void overlayWindowFocusCb(GLFWwindow * /*window*/, int32_t /*focused*/)
 {
     RECORD_CALL();
     // Nothing to do either way: the overlay keeps focus where it is.
@@ -67,6 +70,70 @@ void pointerAtEvent(GLFWwindow *window, double *x, double *y)
     }
     glfwGetCursorPos(window, x, y);
 }
+
+#ifdef KAIWA_HAS_PADDLEOCR
+/// Read the selection off the screen and hand it to the OCR worker. The
+/// read is on the screen-reading thread (watch_window.hh): a grab and its
+/// conversion are not the frame's work, and a portal's first grab waits on
+/// its dialog for as long as the learner takes (owner, 2026-10-06). The
+/// overlay is hidden before this is asked.
+void readSelection(double x, double y, double w, double h)
+{
+    // On Windows the overlay is a layered window, which BitBlt leaves out
+    // of the picture. On Linux it is an ordinary window and would be read
+    // with the screen - OCR saw only the overlay. Hidden first, with a
+    // moment for what was under it to be drawn again [H] (spec 026 US3) -
+    // waited on the reading thread now, and the frames go on meanwhile.
+    // macOS leaves KaiwaLens's own windows out of the picture (spec 028
+    // R7), so nothing is waited for there.
+    const bool redrawFirst = Kaiwa::Platform::session().system == Kaiwa::Platform::System::Linux;
+    const Kaiwa::Platform::Rect area{static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w),
+                                     static_cast<int32_t>(h)};
+    KaiwaUI::ScreenReads::run(
+        [redrawFirst, area, x, y, w, h]
+        {
+            if (redrawFirst)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(120));
+            }
+            // The platform reads the screen (spec 026 T015); an empty capture
+            // is an error it has logged, never a black image.
+            const Kaiwa::Platform::Image capture = Kaiwa::Platform::ScreenCapture::grab(area);
+            if (capture.empty())
+            {
+                const bool refused = Kaiwa::Platform::ScreenCapture::state() == Kaiwa::Platform::ServiceState::Refused;
+                const std::string why = Kaiwa::Platform::ScreenCapture::lastError();
+                // The system said no, or could not: said where the selection
+                // was, not only in the log (spec 026 FR-007, US4).
+                KaiwaUI::Tasks::post([x, y, refused, why] { showCaptureFailed(x, y, refused, why); });
+                return;
+            }
+            const cv::Mat mat = Kaiwa::OCR::imageToMat(capture);
+            if (mat.empty())
+            {
+                return;
+            }
+            KaiwaUI::Tasks::post(
+                [mat, x, y, w, h]
+                {
+                    // A new selection or a watch begun while this one was
+                    // read: its result would land in the middle of that one.
+                    const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+                    if (mode == KaiwaMode::OCR || mode == KaiwaMode::WatchSelect || mode == KaiwaMode::Watch)
+                    {
+                        LOG_DEBUG("Capture dropped: another began while it was read\n");
+                        return;
+                    }
+                    auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+                    // Give the capture a visible sign of life (#278) - the
+                    // overlay is already hidden, so its own indicator is
+                    // never seen.
+                    noteCaptureSubmitted(x, y, ocrMgr.isReady());
+                    ocrMgr.submitCapture(mat, x, y, w, h);
+                });
+        });
+}
+#endif
 } // namespace
 
 void captureOverlayCursorPositionCb(GLFWwindow * /*window*/, double x, double y)
@@ -89,11 +156,11 @@ void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
     double relativeCursorX = 0.0;
     double relativeCursorY = 0.0;
     glfwGetCursorPos(window, &relativeCursorX, &relativeCursorY);
-    int windowTopLeftX = 0;
-    int windowTopLeftY = 0;
+    int32_t windowTopLeftX = 0;
+    int32_t windowTopLeftY = 0;
     glfwGetWindowPos(window, &windowTopLeftX, &windowTopLeftY);
-    *x = windowTopLeftX + static_cast<int>(std::floor(relativeCursorX));
-    *y = windowTopLeftY + static_cast<int>(std::floor(relativeCursorY));
+    *x = windowTopLeftX + static_cast<int32_t>(std::floor(relativeCursorX));
+    *y = windowTopLeftY + static_cast<int32_t>(std::floor(relativeCursorY));
 }
 
 GLFWmonitor *getMonitorAtCursor()
@@ -110,20 +177,20 @@ OverlayBounds overlayBounds()
         // Through XWayland the pointer is seen only over an X window, and a
         // capture starts before there is one: the overlay covers every
         // monitor, and the selection says which one was meant.
-        int count = 0;
+        int32_t count = 0;
         GLFWmonitor **monitors = glfwGetMonitors(&count);
         OverlayBounds bounds;
-        int right = 0;
-        int bottom = 0;
+        int32_t right = 0;
+        int32_t bottom = 0;
         bool any = false;
-        for (int i = 0; i < count; ++i)
+        for (int32_t i = 0; i < count; ++i)
         {
             const GLFWvidmode *mode = glfwGetVideoMode(monitors[i]);
             if (mode == nullptr)
             {
                 continue;
             }
-            int mx = 0, my = 0;
+            int32_t mx = 0, my = 0;
             glfwGetMonitorPos(monitors[i], &mx, &my);
             if (!any)
             {
@@ -157,12 +224,12 @@ OverlayBounds overlayBounds()
         LOG_WARN("Overlay: no monitor to size the overlay by; starting at 1280x720\n");
         return {0, 0, 1280, 720};
     }
-    int mx = 0, my = 0;
+    int32_t mx = 0, my = 0;
     glfwGetMonitorPos(monitor, &mx, &my);
     return {mx, my, mode->width, mode->height};
 }
 
-void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
+void centerWindowOnCursorMonitor(GLFWwindow *window, int32_t winW, int32_t winH)
 {
     RECORD_CALL();
     GLFWmonitor *monitor = getMonitorAtCursor();
@@ -175,7 +242,7 @@ void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
     // A requested size larger than the work area is clamped rather than
     // honoured. Every caller's number is a preference chosen on somebody's
     // desktop, and a 1366x768 laptop has less room than any of them assume.
-    int wax = 0, way = 0, waw = 0, wah = 0;
+    int32_t wax = 0, way = 0, waw = 0, wah = 0;
     if (monitor == nullptr)
     {
         // No display GLFW can see: a sleeping one on macOS is left out, and
@@ -198,13 +265,13 @@ void centerWindowOnCursorMonitor(GLFWwindow *window, int winW, int winH)
         wah = mode->height;
     }
 
-    const int w = (std::min)(winW, waw);
-    const int h = (std::min)(winH, wah);
+    const int32_t w = (std::min)(winW, waw);
+    const int32_t h = (std::min)(winH, wah);
     glfwSetWindowPos(window, wax + (waw - w) / 2, way + (wah - h) / 2);
     glfwSetWindowSize(window, w, h);
 }
 
-void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int /*mods*/)
+void captureOverlayMouseButtonCb(GLFWwindow *window, int32_t button, int32_t action, int32_t /*mods*/)
 {
     RECORD_CALL();
     const KaiwaMode captureMode = kaiwaCurrentMode.load(std::memory_order_relaxed);
@@ -248,7 +315,7 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
         // Convert window-local coordinates to screen coordinates so that
         // the screen capture and popup placement
         // work correctly on any monitor, not just the primary one.
-        int winPosX = 0, winPosY = 0;
+        int32_t winPosX = 0, winPosY = 0;
         glfwGetWindowPos(window, &winPosX, &winPosY);
         double screenInitX = selLeft + winPosX;
         double screenInitY = selTop + winPosY;
@@ -265,54 +332,20 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int button, int action, int
             return;
         }
 
+        // The overlay goes first, before anything reads the screen, and the
+        // mode with it: the selection is over.
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        Kaiwa::Platform::Overlay::hide(window);
 #ifdef KAIWA_HAS_PADDLEOCR
-        // On Windows the overlay is a layered window, which BitBlt leaves out
-        // of the picture. On Linux it is an ordinary window and would be read
-        // with the screen - OCR saw only the overlay. Hidden first, with a
-        // moment for what was under it to be drawn again [H] (spec 026 US3).
-        // macOS leaves KaiwaLens's own windows out of the picture (spec 028
-        // R7), so nothing is hidden and nothing flickers there.
-        if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::Linux)
-        {
-            Kaiwa::Platform::Overlay::hide(window);
-            std::this_thread::sleep_for(std::chrono::milliseconds(120));
-        }
-        // Capture screen region and submit to OCR engine
-        double w = screenEndX - screenInitX;
-        double h = screenEndY - screenInitY;
-        // The platform reads the screen (spec 026 T015); an empty capture
-        // is an error it has logged, never a black image.
-        const Kaiwa::Platform::Image capture = Kaiwa::Platform::ScreenCapture::grab(
-            {static_cast<int>(screenInitX), static_cast<int>(screenInitY), static_cast<int>(w), static_cast<int>(h)});
-        if (capture.empty())
-        {
-            // The system said no, or could not: said where the selection
-            // was, not only in the log (spec 026 FR-007, US4).
-            showCaptureFailed(screenInitX, screenInitY,
-                              Kaiwa::Platform::ScreenCapture::state() == Kaiwa::Platform::ServiceState::Refused,
-                              Kaiwa::Platform::ScreenCapture::lastError());
-        }
-        else
-        {
-            cv::Mat mat = Kaiwa::OCR::imageToMat(capture);
-            if (!mat.empty())
-            {
-                auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
-                // Give the capture a visible sign of life (#278) — the overlay is
-                // minimized immediately below, so its own indicator is never seen.
-                noteCaptureSubmitted(screenInitX, screenInitY, ocrMgr.isReady());
-                ocrMgr.submitCapture(mat, screenInitX, screenInitY, w, h);
-            }
-        }
+        readSelection(screenInitX, screenInitY, screenEndX - screenInitX, screenEndY - screenInitY);
 #else
         LOG_WARN("Capture ignored: this build has no OCR engine\n");
 #endif
-        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-        Kaiwa::Platform::Overlay::hide(window);
     }
 }
 
-void captureOverlayKeystrokeCb(GLFWwindow * /*window*/, int key, int /*scancode*/, int action, int /*mods*/)
+void captureOverlayKeystrokeCb(GLFWwindow * /*window*/, int32_t key, int32_t /*scancode*/, int32_t action,
+                               int32_t /*mods*/)
 {
     RECORD_CALL();
     if (key == GLFW_KEY_LEFT_SHIFT && action == GLFW_PRESS)

@@ -24,6 +24,8 @@ dictionary.status.no_results = По запросу «{query}» ничего не
 dictionary.status.results[one] = Найден {count} результат
 dictionary.status.results[few] = Найдено {count} результата
 dictionary.status.results[many] = Найдено {count} результатов
+# en: Searching…
+dictionary.status.searching = Поиск…
 # en: Results
 dictionary.results = Результаты
 # en: Entry {id}

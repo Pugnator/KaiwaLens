@@ -25,6 +25,7 @@
 #include <ctime>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -116,9 +117,9 @@ struct View
     /// (Hepburn or Polivanov); empty when off.
     std::string romanizedReading;
     /// UniDic accent types of the dictionary form.
-    std::vector<int> accents;
+    std::vector<int32_t> accents;
     /// How often the word was looked up, and since when (#368).
-    int lookups = 0;
+    int32_t lookups = 0;
     std::time_t firstSeen = 0;
     std::vector<Entry> entries;
     /// The example sentences are still text: their words are made when the
@@ -149,7 +150,10 @@ struct View
     /// For a demonstration (spec 031 T026): the pitch explanation shown
     /// without a hover, and the kanji row @c zoomKanji enlarged without one.
     bool explainPitch = false;
-    int zoomKanji = -1;
+    /// The relationships panel's contents, once the press's query answered;
+    /// nothing while it runs.
+    std::optional<RelationshipsView> relations;
+    int32_t zoomKanji = -1;
     /// Where an enlarged diagram must stay; unset, the window's work area.
     bool zoomWithinSet = false;
     ImVec2 zoomWithinMin;
@@ -168,8 +172,9 @@ struct Sink
     std::function<void()> setupVoice;
     /// Draws the voice-setup popup, every frame, at its place in the row.
     std::function<void()> voicePopup;
-    /// The relationships panel was opened: its contents, one query a press.
-    std::function<RelationshipsView()> relationships;
+    /// The relationships panel was opened: ask for its contents, one query
+    /// a press, made off the UI thread; they arrive in View::relations.
+    std::function<void()> relationships;
     /// The Examples page is open and View::exampleWordsPending: make the
     /// sentences' words. Asked every frame until they arrive.
     std::function<void()> exampleWords;
@@ -217,11 +222,10 @@ struct State
     std::string stateFor;
     Page page = Page::Word;
     /// The Word page's entry pager (#338 Q3).
-    int entry = 0;
+    int32_t entry = 0;
     /// The header's measured height, reused the next frame.
     float headerHeight = 150.0f;
     Panel panel = Panel::None;
-    RelationshipsView relations;
 };
 
 /// The card from its header down, into the current ImGui window, filling it.

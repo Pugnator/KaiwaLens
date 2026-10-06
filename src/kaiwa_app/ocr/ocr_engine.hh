@@ -2,6 +2,7 @@
 /// @file ocr_engine.hh
 /// @brief IOCREngine interface and result types for the OCR abstraction layer.
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,16 @@ struct Point2f
     float y = 0.f;
 };
 
+/// A grammar construction in a recognised line, found by the result
+/// post-processor (#271): codepoints [from, to) of the line's text.
+struct OCRConstruction
+{
+    std::string surface;
+    std::string name;
+    std::size_t from = 0;
+    std::size_t to = 0;
+};
+
 /// A single recognised text region.
 struct OCRTextResult
 {
@@ -28,6 +39,10 @@ struct OCRTextResult
     /// Presentation form of @ref text, filled in by the result post-processor
     /// (word-separated for display). Empty when no post-processor ran.
     std::string display_text{};
+    /// The constructions in @ref text, filled in by the result
+    /// post-processor beside @ref display_text: the grammar catalogue is
+    /// Lua, and the popups are built on the UI thread.
+    std::vector<OCRConstruction> constructions{};
     /// Vertical writing: the region was recognised as a column (spec 025
     /// FR-013). Decided once, here, by isVerticalTextCrop; the popups and
     /// the reading order used to re-derive it from the box with the same
@@ -45,7 +60,7 @@ struct OCRTextResult
 /// The engine tiles such a crop's cells into a strip before recognition
 /// (#399 is about what that costs), so the decision that shaped the text
 /// is the one every consumer reads.
-inline bool isVerticalTextCrop(int rows, int cols)
+inline bool isVerticalTextCrop(int32_t rows, int32_t cols)
 {
     return static_cast<float>(rows) > static_cast<float>(cols) * 1.5f;
 }
@@ -71,7 +86,7 @@ class IOCREngine
 #endif
 
     /// Run OCR on raw BGR pixel data (fallback for non-OpenCV builds).
-    virtual OCREngineResult recognizeRaw(const uint8_t *bgrData, int width, int height, int stride) = 0;
+    virtual OCREngineResult recognizeRaw(const uint8_t *bgrData, int32_t width, int32_t height, int32_t stride) = 0;
 
     /// Human-readable engine name for logging / UI.
     virtual std::string name() const = 0;

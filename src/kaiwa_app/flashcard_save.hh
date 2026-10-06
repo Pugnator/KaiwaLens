@@ -17,6 +17,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -37,7 +38,7 @@ enum class SaveOutcome
 };
 
 /// The AnkiConnect library's error code, as the card's outcome.
-SaveOutcome outcomeFromAnki(int acErrorCode);
+SaveOutcome outcomeFromAnki(int32_t acErrorCode);
 
 /// Phrase key for an outcome; its text takes {word}, {deck}, {model} and
 /// {error}.
@@ -102,7 +103,9 @@ std::optional<Result> takeResult();
 void shutdown();
 
 /// Whether @p word is in the flashcards, from the local record alone -
-/// never contacts Anki, so it is safe per line.
+/// never contacts Anki, so it is safe per line. Still a file and a query:
+/// off the UI thread (ui_tasks.hh). Any thread may ask; the record locks
+/// itself (AcStore).
 bool isSaved(const std::string &word);
 
 } // namespace KaiwaUI::Flashcards

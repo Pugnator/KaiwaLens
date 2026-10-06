@@ -7,11 +7,12 @@
  * Flow: Ctrl+Alt+W → KaiwaMode::WatchSelect (rubber-band selection, same UI as
  * one-shot OCR) → mouse-up stores the region via setWatchRegion() and enters
  * KaiwaMode::Watch. drawKaiwa_watchWindow() then runs once per rendered frame:
- * on a throttled interval it captures the region, compares it against the
- * previous capture, and submits it to the OCR worker only when the pixels
- * actually changed — an unchanged subtitle costs one small BitBlt and one
- * absdiff, no inference. Results are presented without taking focus so the
- * video keeps playing undisturbed. Ctrl+Alt+W again exits.
+ * on a throttled interval it has the region captured and compared against the
+ * previous capture on the screen-reading thread (watch_window.hh), and submits
+ * it to the OCR worker only when the pixels actually changed — an unchanged
+ * subtitle costs one small BitBlt and one absdiff, no inference, and neither
+ * on the UI thread. Results are presented without taking focus so the video
+ * keeps playing undisturbed. Ctrl+Alt+W again exits.
  *
  * ── Two presentations, and why both are still here ──────────────────────
  *
@@ -35,12 +36,15 @@
 #include "settings/manager.hh"
 #include "flashcard_save.hh"
 #include "translation_worker.hh"
+#include "ui_tasks.hh"
+#include "watch_window.hh"
 // LOG_WARN/LOG_ERROR are defined here, not by the project logger. This must be
 // unconditional: the no-PaddleOCR branch below logs a warning, and pulling the
 // macro in only under KAIWA_HAS_PADDLEOCR meant that branch never compiled.
 #include "ocr/ocr_log.hh"
 
 #define GLFW_INCLUDE_NONE
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #include "kaiwa/platform/overlay.hh"
 
@@ -67,6 +71,100 @@
 #include <vector>
 #endif
 
+#include <condition_variable>
+#include <deque>
+#include <exception>
+#include <mutex>
+#include <thread>
+
+/* ── The screen-reading thread ─────────────────────────────────────────── */
+
+namespace KaiwaUI::ScreenReads
+{
+namespace
+{
+struct Reader
+{
+    std::mutex mutex;
+    std::condition_variable wake;
+    std::deque<std::function<void()>> reads;
+    bool stopping = false;
+    std::thread thread;
+};
+
+// Never destroyed, as ui_tasks.cc's state: if the exit never reaches
+// shutdown(), the thread ends with the process instead of a joinable
+// std::thread's destructor ending the process with std::terminate.
+Reader &reader()
+{
+    static Reader *r = new Reader;
+    return *r;
+}
+
+void loop(Reader &r)
+{
+    for (;;)
+    {
+        std::function<void()> next;
+        {
+            std::unique_lock lock(r.mutex);
+            r.wake.wait(lock, [&r] { return r.stopping || !r.reads.empty(); });
+            if (r.stopping)
+            {
+                return;
+            }
+            next = std::move(r.reads.front());
+            r.reads.pop_front();
+        }
+        // A read that throws is one tick without a picture, not the end of
+        // the thread every later tick needs.
+        try
+        {
+            next();
+        }
+        catch (const std::exception &e)
+        {
+            LOG_ERROR("Screen read failed: {}\n", e.what());
+        }
+    }
+}
+} // namespace
+
+void run(std::function<void()> read)
+{
+    Reader &r = reader();
+    {
+        std::lock_guard lock(r.mutex);
+        if (r.stopping)
+        {
+            return;
+        }
+        if (!r.thread.joinable())
+        {
+            r.thread = std::thread(loop, std::ref(r));
+        }
+        r.reads.push_back(std::move(read));
+    }
+    r.wake.notify_one();
+}
+
+void shutdown()
+{
+    Reader &r = reader();
+    {
+        std::lock_guard lock(r.mutex);
+        r.stopping = true;
+        // Nobody is left to see what a waiting read would find.
+        r.reads.clear();
+    }
+    r.wake.notify_one();
+    if (r.thread.joinable())
+    {
+        r.thread.join();
+    }
+}
+} // namespace KaiwaUI::ScreenReads
+
 namespace
 {
 struct WatchState
@@ -75,21 +173,37 @@ struct WatchState
     double intervalSec = 0.4;
     double diffThreshold = 2.0;
     double lastCaptureTime = 0.0;
-#ifdef KAIWA_HAS_PADDLEOCR
-    cv::Mat prevFrame;
-#endif
+    /// Which watch this is: moved on whenever a region is armed, so a read
+    /// that answers an earlier one is dropped when it lands.
+    uint32_t session = 0;
+    /// A read is out on the screen-reading thread. A tick that comes due
+    /// meanwhile is skipped, not queued behind it: a slow grab must not
+    /// turn into a backlog of stale pictures.
+    bool reading = false;
+    /// A refused share has been said, once (spec 032 T021).
+    bool toldRefused = false;
 };
 
 WatchState g_watch;
 
 #ifdef KAIWA_HAS_PADDLEOCR
+/// The screen-reading thread's own memory: the frame the last change was
+/// measured against, and the watch it belongs to. No other thread touches
+/// it, so it needs no lock; a re-armed region is noticed by its session.
+struct ReadMemory
+{
+    cv::Mat prevFrame;
+    uint32_t session = 0;
+};
+
+ReadMemory g_readMemory;
+
 /// Mean absolute per-pixel difference against the previous capture.
 /// Cheap on a subtitle-strip-sized region; the threshold absorbs
 /// compression/dithering noise so a static frame never reaches OCR.
-bool frameChanged(const cv::Mat &frame)
+bool frameChanged(const cv::Mat &frame, const cv::Mat &previous, double threshold)
 {
-    if (g_watch.prevFrame.empty() || frame.size() != g_watch.prevFrame.size() ||
-        frame.type() != g_watch.prevFrame.type())
+    if (previous.empty() || frame.size() != previous.size() || frame.type() != previous.type())
     {
         return true;
     }
@@ -98,29 +212,29 @@ bool frameChanged(const cv::Mat &frame)
     // of two and no temporary the size of the frame, which on a subtitle
     // strip re-read every 400 ms is the difference between allocating
     // nothing and allocating constantly.
-    const int channels = frame.channels();
+    const int32_t channels = frame.channels();
     double total = 0.0;
     std::size_t count = 0;
-    for (int y = 0; y < frame.rows; ++y)
+    for (int32_t y = 0; y < frame.rows; ++y)
     {
         const uint8_t *a = frame.ptr<uint8_t>(y);
-        const uint8_t *b = g_watch.prevFrame.ptr<uint8_t>(y);
-        const int n = frame.cols * channels;
-        for (int i = 0; i < n; ++i)
+        const uint8_t *b = previous.ptr<uint8_t>(y);
+        const int32_t n = frame.cols * channels;
+        for (int32_t i = 0; i < n; ++i)
         {
-            total += std::abs(static_cast<int>(a[i]) - static_cast<int>(b[i]));
+            total += std::abs(static_cast<int32_t>(a[i]) - static_cast<int32_t>(b[i]));
         }
         count += static_cast<std::size_t>(n);
     }
     const double score = count != 0 ? total / static_cast<double>(count) : 0.0;
-    return score > g_watch.diffThreshold;
+    return score > threshold;
 }
 
 /* ── The strip ──────────────────────────────────────────────────────── */
 
 /// The overlay's own size floor, from captureOverlayInit (NC-2).
-constexpr int kOverlayMinW = 640;
-constexpr int kOverlayMinH = 480;
+constexpr int32_t kOverlayMinW = 640;
+constexpr int32_t kOverlayMinH = 480;
 
 struct StripState
 {
@@ -134,8 +248,8 @@ struct StripState
     /// (NC-2); a subtitle strip is a fraction of that in both directions,
     /// and without this the window simply refuses to be the size the
     /// placement asked for.
-    int savedMinW = 640;
-    int savedMinH = 480;
+    int32_t savedMinW = 640;
+    int32_t savedMinH = 480;
     /// The text last turned into a line. Watch re-OCRs whenever pixel noise
     /// trips the change gate, and rebuilding an identical line would throw
     /// away the measurement and flicker for nothing.
@@ -150,13 +264,17 @@ struct StripState
     /// The word under the pointer, since when, and whether its card was
     /// opened: a card opens after a short rest on a word, not as the
     /// pointer crosses the strip on its way somewhere else.
-    int hoverToken = -1;
+    int32_t hoverToken = -1;
     double hoverSince = 0.0;
     bool cardOpened = false;
     /// A card was opened from the strip: on the way back, the line is
     /// coloured again, since the card was a lookup and may have saved
     /// the word.
     bool recolour = false;
+    /// Which request for the line's words is the latest. The words come
+    /// back from the Local lane; an answer to an older request - a line
+    /// since replaced, a colouring since asked again - is dropped.
+    uint32_t wordsAsked = 0;
 };
 
 /// How long the pointer rests on a word before its card opens. [H]
@@ -164,8 +282,10 @@ constexpr double kCardDwellSec = 0.35;
 
 StripState g_strip;
 
-/// Distinct days this word was looked up. One log, opened once.
-int distinctDaysOf(const std::string &surface)
+/// Distinct days this word was looked up. One log, opened once - on the
+/// Local lane, the only thread that asks (requestWords): opening it is the
+/// user database's open and its schema, and each count is a query.
+int32_t distinctDaysOf(const std::string &surface)
 {
     static Notes::LookupLog log;
     try
@@ -251,8 +371,8 @@ Recognised joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
 ///
 /// The dictionary work is per OCR result, not per frame (research R7), and
 /// under `lockSearch()` because DictSearch is not internally synchronized
-/// (#328). Held across the tokenize and the per-token queries, then dropped
-/// before anything is drawn.
+/// (#328). Held across the tokenize and the per-token queries. On the Local
+/// lane (requestWords): the lock can wait out a whole card being built.
 std::vector<KaiwaUI::Strip::Token> tokenizeForStrip(const std::string &text)
 {
     std::vector<KaiwaUI::Strip::Token> out;
@@ -296,18 +416,139 @@ std::vector<KaiwaUI::Strip::Token> tokenizeForStrip(const std::string &text)
     return out;
 }
 
+/// The words of @p text - their readings, and how well each is known - made
+/// on the Local lane and put on the strip when they come back, if the strip
+/// still shows @p text. The tokenizer (Lua, under lockSearch), the lookup
+/// counts and the flashcard check are all queries, and until 2026-10-06 they
+/// ran in the frame that found the line: the UI thread waits for none of
+/// them (owner, 2026-10-06). Until the answer, the strip shows what it had:
+/// the line plain, or its earlier colours.
+void requestWords(const std::string &text)
+{
+    const uint32_t asked = ++g_strip.wordsAsked;
+    const KaiwaUI::FamiliarityRule rule = g_strip.rule;
+    KaiwaUI::Tasks::run(
+        [text, rule, asked]
+        {
+            // Saved to the flashcards: Anki has it, by the local record -
+            // never a request to Anki per line.
+            const KaiwaUI::Strip::Line words = KaiwaUI::Strip::buildLine(
+                text, tokenizeForStrip(text), rule, distinctDaysOf, KaiwaUI::Flashcards::isSaved, {});
+            KaiwaUI::Tasks::post(
+                [words, asked]
+                {
+                    if (asked != g_strip.wordsAsked || !KaiwaUI::Strip::hasLine() ||
+                        KaiwaUI::Strip::currentLine().text != words.text)
+                    {
+                        return; // another line, or a later colouring of this one
+                    }
+                    // The line as it is now: its translation may have come
+                    // back while the words were being looked up.
+                    KaiwaUI::Strip::Line line = KaiwaUI::Strip::currentLine();
+                    line.tokens = words.tokens;
+                    line.noWordsRecognised = words.noWordsRecognised;
+                    line.wordsPending = false;
+                    KaiwaUI::Strip::setLine(std::move(line));
+                    g_strip.pendingLog = true;
+                });
+        });
+}
+
+/// What a read of the watched region found, on the UI thread: the toast a
+/// refused share earns, and a changed frame for the OCR worker.
+void onWatchRead(uint32_t session, bool got, bool refused, const std::string &why, const cv::Mat &changed)
+{
+    g_watch.reading = false;
+    // A read for a region since re-armed, or one that lands after Watch was
+    // left - a card opened from the strip, Escape: its frame belongs to
+    // nobody, and submitted now it would come back as a result in whatever
+    // mode came next.
+    if (session != g_watch.session || kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Watch)
+    {
+        if (!changed.empty() && session == g_watch.session)
+        {
+            // The reader counts this frame as seen; it was not. A new
+            // session makes the next read compare against nothing.
+            ++g_watch.session;
+        }
+        return;
+    }
+    // A refused or stopped share says so once, where Watch is, rather
+    // than leave Watch looking at nothing (spec 032 T021).
+    if (refused)
+    {
+        if (!g_watch.toldRefused)
+        {
+            g_watch.toldRefused = true;
+            showCaptureFailed(g_watch.x, g_watch.y, /*refused=*/true, why);
+        }
+    }
+    else if (got)
+    {
+        g_watch.toldRefused = false;
+    }
+    if (!changed.empty())
+    {
+        // Watch mode refreshes continuously; a per-frame toast would be noise.
+        hideCaptureStatus();
+        // Latest-wins single-slot queue: a burst of changes never backs up.
+        Kaiwa::OCR::OCRManager::get().submitCapture(changed, g_watch.x, g_watch.y, g_watch.w, g_watch.h);
+    }
+}
+
+/// One tick's look at the region, on the screen-reading thread: the grab (a
+/// BitBlt, or a portal that may be waiting on its dialog), the conversion,
+/// and the diff over every pixel. All three ran in the frame until
+/// 2026-10-06. The frame is submitted from the UI thread, after the answer
+/// is checked to be current, so a picture of a region since re-armed never
+/// reaches OCR.
+void readWatchRegion()
+{
+    g_watch.reading = true;
+    const uint32_t session = g_watch.session;
+    const double threshold = g_watch.diffThreshold;
+    const Kaiwa::Platform::Rect area{static_cast<int32_t>(g_watch.x), static_cast<int32_t>(g_watch.y),
+                                     static_cast<int32_t>(g_watch.w), static_cast<int32_t>(g_watch.h)};
+    KaiwaUI::ScreenReads::run(
+        [session, threshold, area]
+        {
+            const Kaiwa::Platform::Image capture = Kaiwa::Platform::ScreenCapture::grab(area);
+            const bool got = !capture.empty();
+            const bool refused =
+                !got && Kaiwa::Platform::ScreenCapture::state() == Kaiwa::Platform::ServiceState::Refused;
+            const std::string why = refused ? Kaiwa::Platform::ScreenCapture::lastError() : std::string();
+            if (g_readMemory.session != session)
+            {
+                g_readMemory.prevFrame.release();
+                g_readMemory.session = session;
+            }
+            cv::Mat changed;
+            if (got)
+            {
+                cv::Mat frame = Kaiwa::OCR::imageToMat(capture);
+                if (!frame.empty() && frameChanged(frame, g_readMemory.prevFrame, threshold))
+                {
+                    g_readMemory.prevFrame = frame.clone();
+                    changed = std::move(frame);
+                }
+            }
+            KaiwaUI::Tasks::post([session, got, refused, why, changed]
+                                 { onWatchRead(session, got, refused, why, changed); });
+        });
+}
+
 /// The monitor the watched region sits on, as a rectangle in the same
 /// virtual-desktop coordinates the region uses.
 KaiwaUI::Strip::Rect screenAround(const KaiwaUI::Strip::Rect &region)
 {
-    int count = 0;
+    int32_t count = 0;
     GLFWmonitor **monitors = glfwGetMonitors(&count);
     const float cx = region.x + region.w * 0.5f;
     const float cy = region.y + region.h * 0.5f;
-    for (int i = 0; i < count; ++i)
+    for (int32_t i = 0; i < count; ++i)
     {
         const GLFWvidmode *mode = glfwGetVideoMode(monitors[i]);
-        int mx = 0, my = 0;
+        int32_t mx = 0, my = 0;
         glfwGetMonitorPos(monitors[i], &mx, &my);
         if (mode == nullptr)
         {
@@ -331,7 +572,7 @@ KaiwaUI::Strip::Rect screenAround(const KaiwaUI::Strip::Rect &region)
     {
         return KaiwaUI::Strip::Rect{0.0f, 0.0f, 1920.0f, 1080.0f};
     }
-    int mx = 0, my = 0;
+    int32_t mx = 0, my = 0;
     glfwGetMonitorPos(primary, &mx, &my);
     return KaiwaUI::Strip::Rect{static_cast<float>(mx), static_cast<float>(my), static_cast<float>(mode->width),
                                 static_cast<float>(mode->height)};
@@ -409,9 +650,10 @@ void setWatchRegion(double x, double y, double w, double h)
     g_watch.w = w;
     g_watch.h = h;
     g_watch.lastCaptureTime = 0.0; // capture immediately on the first tick
-#ifdef KAIWA_HAS_PADDLEOCR
-    g_watch.prevFrame.release();
-#endif
+    // A new watch: the reader forgets the last frame it compared against
+    // (it owns that frame; this is how it hears), and a read still out
+    // for the old region is dropped when it lands.
+    ++g_watch.session;
 
     // Read the tuning once per watch session — not per frame (settings reads
     // walk a locked YAML tree).
@@ -512,34 +754,12 @@ void drawKaiwa_watchWindow()
             }
         }
 
-        const Kaiwa::Platform::Image capture =
-            Kaiwa::Platform::ScreenCapture::grab({static_cast<int>(g_watch.x), static_cast<int>(g_watch.y),
-                                                  static_cast<int>(g_watch.w), static_cast<int>(g_watch.h)});
-        // A refused or stopped share says so once, where Watch is, rather
-        // than leave Watch looking at nothing (spec 032 T021).
-        static bool toldRefused = false;
-        if (capture.empty() && Kaiwa::Platform::ScreenCapture::state() == Kaiwa::Platform::ServiceState::Refused)
+        // The look itself is off this thread (readWatchRegion); its answer
+        // comes back in a later frame. The previous one still out - a
+        // portal waiting on its dialog, a busy machine - drops this tick.
+        if (!g_watch.reading)
         {
-            if (!toldRefused)
-            {
-                toldRefused = true;
-                showCaptureFailed(g_watch.x, g_watch.y, /*refused=*/true, Kaiwa::Platform::ScreenCapture::lastError());
-            }
-        }
-        else if (!capture.empty())
-        {
-            toldRefused = false;
-        }
-        {
-            cv::Mat frame = Kaiwa::OCR::imageToMat(capture);
-            if (!frame.empty() && frameChanged(frame))
-            {
-                g_watch.prevFrame = frame.clone();
-                // Watch mode refreshes continuously; a per-frame toast would be noise.
-                hideCaptureStatus();
-                // Latest-wins single-slot queue: a burst of changes never backs up.
-                ocrMgr.submitCapture(std::move(frame), g_watch.x, g_watch.y, g_watch.w, g_watch.h);
-            }
+            readWatchRegion();
         }
     }
 
@@ -552,17 +772,16 @@ void drawKaiwa_watchWindow()
 
     /* ── The strip ───────────────────────────────────────────────────── */
 
-    // A result lands: build the line ONCE, here, on the result path.
-    // Back from a card: the same line, coloured afresh. Its video frame
-    // has not changed, so no result is coming to do it.
+    // A result lands: the line's words are asked for ONCE, here, on the
+    // result path. Back from a card: the same line, coloured afresh. Its
+    // video frame has not changed, so no result is coming to do it.
     std::optional<std::string> rebuild;
-    // The translation a rebuild of the SAME line keeps: it was looked up
-    // for this text already.
-    std::optional<KaiwaUI::TranslationLine> kept;
+    // A text not on the strip before, rather than the same one coloured
+    // again: it needs a translation, and has no colours to keep meanwhile.
+    bool fresh = false;
     if (g_strip.recolour && KaiwaUI::Strip::hasLine())
     {
         rebuild = g_strip.lastText;
-        kept = KaiwaUI::Strip::currentLine().translation;
     }
     g_strip.recolour = false;
     if (ocrMgr.hasResult())
@@ -576,39 +795,36 @@ void drawKaiwa_watchWindow()
         if (recognised.text != g_strip.lastText)
         {
             rebuild = recognised.text;
-            kept.reset();
+            fresh = true;
         }
     }
     if (rebuild)
     {
         const std::string &text = *rebuild;
         g_strip.lastText = text;
-        // A new line's translation is looked for off this thread (the
-        // corpus scan alone is about 25 ms); until it comes back the row
-        // says it is looking, not that there is none.
-        KaiwaUI::TranslationLine translation;
-        if (kept)
-        {
-            translation = *kept;
-        }
-        else
-        {
-            translation.pending = true;
-            KaiwaUI::Translation::request(text);
-        }
         // The thresholds as Settings has them now: a change there is
         // used from the next line (FR-004), not the next Watch.
         const auto &settings = Settings::SettingsManager::get();
         g_strip.rule.learningDays = settings.getInt("strip.familiarity.learning_days", 2);
         g_strip.rule.knownDays = settings.getInt("strip.familiarity.known_days", 5);
-        KaiwaUI::Strip::Line line =
-            KaiwaUI::Strip::buildLine(text, tokenizeForStrip(text), g_strip.rule, distinctDaysOf,
-                                      // Saved to the flashcards: Anki has it, by the local
-                                      // record - never a request to Anki per line.
-                                      KaiwaUI::Flashcards::isSaved, translation);
-        line.glyphSize = g_strip.glyphSize; // the words at the size they were read at (spec 036)
-        KaiwaUI::Strip::setLine(std::move(line));
-        g_strip.pendingLog = true;
+        if (fresh)
+        {
+            // On the strip at once, as it was read; its words follow from
+            // the Local lane (requestWords). Its translation is looked for
+            // off this thread too (the corpus scan alone is about 25 ms);
+            // until it comes back the row says it is looking, not that
+            // there is none.
+            KaiwaUI::Strip::Line plain;
+            plain.text = text;
+            plain.wordsPending = true;
+            plain.translation.pending = true;
+            plain.glyphSize = g_strip.glyphSize; // the words at the size they were read at (spec 036)
+            KaiwaUI::Strip::setLine(std::move(plain));
+            KaiwaUI::Translation::request(text);
+        }
+        // Back from a card, the line keeps its colours until the new ones
+        // come; the log line is written when they do.
+        requestWords(text);
     }
 
     // The translation, when it comes back for the line still showing. One
@@ -646,9 +862,9 @@ void drawKaiwa_watchWindow()
     const bool stripHadFocus = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
 
     glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-    glfwSetWindowPos(overlayWindow, static_cast<int>(placement.rect.x), static_cast<int>(placement.rect.y));
-    glfwSetWindowSize(overlayWindow, std::max(1, static_cast<int>(placement.rect.w)),
-                      std::max(1, static_cast<int>(placement.rect.h)));
+    glfwSetWindowPos(overlayWindow, static_cast<int32_t>(placement.rect.x), static_cast<int32_t>(placement.rect.y));
+    glfwSetWindowSize(overlayWindow, std::max(1, static_cast<int32_t>(placement.rect.w)),
+                      std::max(1, static_cast<int32_t>(placement.rect.h)));
     glfwSetWindowOpacity(overlayWindow, 0.96f);
 
     if (g_strip.pendingLog)
@@ -692,7 +908,7 @@ void drawKaiwa_watchWindow()
         g_strip.cardOpened = false;
     }
     const auto &tokens = KaiwaUI::Strip::currentLine().tokens;
-    if (hover.token >= 0 && hover.token < static_cast<int>(tokens.size()) && !g_strip.cardOpened &&
+    if (hover.token >= 0 && hover.token < static_cast<int32_t>(tokens.size()) && !g_strip.cardOpened &&
         now - g_strip.hoverSince >= kCardDwellSec)
     {
         g_strip.cardOpened = true;

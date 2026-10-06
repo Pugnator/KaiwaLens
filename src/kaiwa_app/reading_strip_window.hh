@@ -16,17 +16,19 @@
  * Measured twice rather than cached because the caller needs the size BEFORE
  * it sizes the host window and the contents AFTER — and a subtitle is a
  * handful of tokens, so the second pass is not worth a cache that could go
- * stale against a font change.
+ * stale against a font change. What no font changes - which characters each
+ * reading sits over - is worked out once, when the line is set.
  */
 #pragma once
 
 #include "reading_strip.hh"
+#include <cstdint>
 
 namespace KaiwaUI::Strip
 {
 
-/// Hand the window the line to show. Called once per OCR result, never per
-/// frame (research R7).
+/// Hand the window the line to show. Called per OCR result and again when
+/// its words come back, never per frame (research R7).
 void setLine(Line line);
 
 /// The line's translation, arrived after the line did: it is looked up
@@ -61,7 +63,7 @@ void setNote(std::string note);
 /// watch mode decides what pointing at something means.
 struct Hover
 {
-    int token = -1;           ///< index into currentLine().tokens, or -1
+    int32_t token = -1;       ///< index into currentLine().tokens, or -1
     bool legend = false;      ///< the familiarity legend's swatches
     bool translation = false; ///< the translation line
 };

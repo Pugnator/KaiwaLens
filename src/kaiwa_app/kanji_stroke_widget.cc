@@ -11,7 +11,9 @@
 #include "kaiwa_app.hh"
 #include "kaiwa_snippet.hh"
 #include "nihongo/kanji_strokes.hh"
+#include "ui_tasks.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -30,10 +32,17 @@ namespace
 /// "no strokes" answer from a database that did not have its KanjiVG rows
 /// yet. Empties now retry on a timer, so the cells heal themselves a couple
 /// of seconds after the data lands. UI-thread only, like every ImGui call.
+///
+/// A miss is asked of the corpus in the background (ui_tasks.hh) and drawn
+/// as the font's glyph until it arrives: the query used to run inside the
+/// frame, under the search lock the card's worker holds for a whole lookup
+/// (2026-10-06).
 struct CachedStrokes
 {
     std::vector<Nihongo::KanjiStroke> strokes;
     double retryAfter = 0.0; ///< meaningful only while strokes is empty
+    double retryStep = 0.0;  ///< the wait before the next retry, doubling
+    bool asked = false;      ///< a query is out
 };
 
 std::unordered_map<uint32_t, CachedStrokes> &strokeCache()
@@ -45,39 +54,46 @@ std::unordered_map<uint32_t, CachedStrokes> &strokeCache()
 const std::vector<Nihongo::KanjiStroke> &strokesFor(uint32_t codepoint)
 {
     auto &cache = strokeCache();
-    const double now = ImGui::GetTime();
-    if (const auto it = cache.find(codepoint); it != cache.end())
+    CachedStrokes &entry = cache[codepoint];
+    if (!entry.strokes.empty() || entry.asked || ImGui::GetTime() < entry.retryAfter)
     {
-        if (!it->second.strokes.empty() || now < it->second.retryAfter)
+        return entry.strokes;
+    }
+    entry.asked = true;
+    Tasks::run(
+        [codepoint]
         {
-            return it->second.strokes;
-        }
-    }
-
-    CachedStrokes entry;
-    // Held only for the query; parsing happens outside the lock (#328).
-    Search::KanjiStrokePaths paths;
-    {
-        auto search = SnippetProcessor::get().lockSearch();
-        if (search && search->graph)
-        {
-            paths = search->graph->stroke_paths_for_code_point(codepoint);
-        }
-    }
-    if (!paths.d.empty())
-    {
-        entry.strokes = Nihongo::buildKanjiStrokes(paths.d, paths.type);
-    }
-    else
-    {
-        // A short leash, not a long one: the 2s heal was visible in the
-        // field — the table kanji sat as a font glyph before its strokes
-        // arrived. A retry is one cheap indexed query; a quarter second
-        // keeps the heal invisible while still not hammering a corpus
-        // that is mid-rebuild.
-        entry.retryAfter = now + 0.25;
-    }
-    return (cache[codepoint] = std::move(entry)).strokes;
+            Search::KanjiStrokePaths paths;
+            {
+                auto search = SnippetProcessor::get().lockSearch();
+                if (search && search->graph)
+                {
+                    paths = search->graph->stroke_paths_for_code_point(codepoint);
+                }
+            }
+            // Parsed here too, outside the lock (#328).
+            auto strokes =
+                paths.d.empty() ? std::vector<Nihongo::KanjiStroke>{} : Nihongo::buildKanjiStrokes(paths.d, paths.type);
+            Tasks::post(
+                [codepoint, strokes = std::move(strokes)]() mutable
+                {
+                    CachedStrokes &answered = strokeCache()[codepoint];
+                    answered.asked = false;
+                    answered.strokes = std::move(strokes);
+                    if (answered.strokes.empty())
+                    {
+                        // A short leash first, not a long one: the 2s heal
+                        // was visible in the field — the table kanji sat as
+                        // a font glyph before its strokes arrived. Then
+                        // longer: a kana KanjiVG does not draw has no
+                        // strokes to heal into, and was asked four times a
+                        // second for as long as it was on screen.
+                        answered.retryStep = answered.retryStep == 0.0 ? 0.25 : (std::min)(answered.retryStep * 2, 8.0);
+                        answered.retryAfter = ImGui::GetTime() + answered.retryStep;
+                    }
+                });
+        });
+    return entry.strokes;
 }
 
 } // namespace
@@ -100,7 +116,7 @@ void drawKanjiZoom(uint32_t codepoint, ImVec2 cellMin)
                   ImVec2(viewport->WorkPos.x + viewport->WorkSize.x, viewport->WorkPos.y + viewport->WorkSize.y));
 }
 
-int drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> &selected)
+int32_t drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> &selected)
 {
     const auto &strokes = strokesFor(codepoint);
     if (strokes.empty() || size <= 0.0f)
@@ -124,7 +140,7 @@ int drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> &sel
     // The stroke under the mouse: nearest polyline within a finger-sized
     // reach. Distance to segments, not points — a long straight stroke
     // has few points.
-    int hot = -1;
+    int32_t hot = -1;
     if (hovered)
     {
         float best = (std::max)(10.0f, thickness * 2.5f);
@@ -145,7 +161,7 @@ int drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> &sel
                 if (dist < best)
                 {
                     best = dist;
-                    hot = static_cast<int>(s);
+                    hot = static_cast<int32_t>(s);
                 }
             }
         }
@@ -170,12 +186,12 @@ int drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> &sel
             scratch.emplace_back(origin.x + p.x * scale, origin.y + p.y * scale);
         }
         const bool isSel = selected[s] != 0;
-        const bool isHot = static_cast<int>(s) == hot;
+        const bool isHot = static_cast<int32_t>(s) == hot;
         const ImU32 colour = isSel ? gold : (isHot ? bright : plain);
-        draw->AddPolyline(scratch.data(), static_cast<int>(scratch.size()), colour, ImDrawFlags_None,
+        draw->AddPolyline(scratch.data(), static_cast<int32_t>(scratch.size()), colour, ImDrawFlags_None,
                           isSel || isHot ? thickness * 1.35f : thickness);
     }
-    return static_cast<int>(strokes.size());
+    return static_cast<int32_t>(strokes.size());
 }
 
 void drawKanjiLens(uint32_t codepoint, ImVec2 cellMin, float cellSize, float lensSize, float zoom)
@@ -213,7 +229,7 @@ void drawKanjiLens(uint32_t codepoint, ImVec2 cellMin, float cellSize, float len
             const float cellY = cellMin.y + p.y * cellScale;
             scratch.emplace_back(mouse.x + (cellX - mouse.x) * zoom, mouse.y + (cellY - mouse.y) * zoom);
         }
-        draw->AddPolyline(scratch.data(), static_cast<int>(scratch.size()), ImGui::GetColorU32(ImGuiCol_Text),
+        draw->AddPolyline(scratch.data(), static_cast<int32_t>(scratch.size()), ImGui::GetColorU32(ImGuiCol_Text),
                           ImDrawFlags_None, thickness);
     }
 

@@ -176,6 +176,12 @@ bool KnownWords::empty() const
     return size() == 0;
 }
 
+bool KnownWords::built() const
+{
+    std::lock_guard lock(mutex_);
+    return built_;
+}
+
 uint64_t KnownWords::generation() const
 {
     const_cast<KnownWords *>(this)->ensureBuilt();

@@ -61,6 +61,9 @@ class KAIWA_API KnownWords
     /// Counts the builds: what was computed from the set is stale when it
     /// has moved on.
     uint64_t generation() const;
+    /// Whether a set is in, without building one: the UI thread asks this
+    /// and waits for the warm-up rather than reading two databases itself.
+    bool built() const;
 
   private:
     void ensureBuilt();

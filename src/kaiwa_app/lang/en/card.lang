@@ -175,6 +175,7 @@ card.relations.sounds_like = Sounds like:
 card.relations.opposite = Opposite of:
 card.relations.family = Same family:
 card.relations.none = No related words in the dictionaries.
+card.relations.loading = Finding related words…
 # Shown when the pointer rests on a related word. {reading} is its kana reading.
 card.relations.reading = {reading}. Click to open its card.
 card.relations.open = Click to open its card.

@@ -14,6 +14,7 @@
 #include <ctime>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -28,6 +29,7 @@
 #include "welcome_window.hh"
 #include "kaiwalens.hh"
 #include "settings/manager.hh"
+#include "ui_tasks.hh"
 #include "ui_text.hh"
 #include "update/model_updater.hh"
 #include "metrics/profiler.hh"
@@ -104,7 +106,7 @@ void saveLanguageChoice(const std::string &code)
 {
     auto &settings = Settings::SettingsManager::get();
     settings.setString("ui.language", code);
-    settings.save();
+    KaiwaUI::Tasks::saveSettings();
 }
 
 /// The interface language (spec 024, FR-016): each language named in
@@ -176,7 +178,7 @@ void drawTextSetting(const char *labelKey, const char *key, const char *fallback
     if (ImGui::IsItemDeactivatedAfterEdit() && (allowEmpty || !it->second.empty()))
     {
         settings.setString(key, it->second);
-        settings.save();
+        KaiwaUI::Tasks::saveSettings();
     }
 }
 
@@ -197,7 +199,7 @@ bool drawProgressRow(float fraction, const char *buttonKey, bool cancelling, con
     else
     {
         const std::string percent =
-            ui::fill("common.percent", {{"value", ui::number(static_cast<long long>(fraction * 100.0f + 0.5f))}});
+            ui::fill("common.percent", {{"value", ui::number(static_cast<int64_t>(fraction * 100.0f + 0.5f))}});
         ImGui::ProgressBar(fraction, ImVec2(barWidth, 0), percent.c_str());
     }
     ImGui::SameLine();
@@ -262,7 +264,7 @@ void drawRomanizationChoice()
             if (ImGui::Selectable(labelOf(mode).c_str(), mode == shown))
             {
                 sm.setString("card.romanization", mode);
-                sm.save();
+                KaiwaUI::Tasks::saveSettings();
             }
         }
         ImGui::EndCombo();
@@ -276,7 +278,7 @@ void drawAppearance()
     // Applied on the spot rather than on restart: a theme you cannot see
     // until next launch is a theme nobody picks correctly first time.
     // applyKaiwaTheme only rewrites ImGuiStyle, which is safe between frames.
-    int current = (kaiwaThemeMode() == KaiwaThemeMode::Dark) ? 1 : 0;
+    int32_t current = (kaiwaThemeMode() == KaiwaThemeMode::Dark) ? 1 : 0;
     ImGui::TextUnformatted(ui::tr("settings.theme"));
     ImGui::SameLine();
     ImGui::SetNextItemWidth(180.0f);
@@ -307,8 +309,8 @@ void drawWordCard()
 void drawReadingStrip()
 {
     auto &settings = Settings::SettingsManager::get();
-    int learningDays = settings.getInt("strip.familiarity.learning_days", 2);
-    int knownDays = settings.getInt("strip.familiarity.known_days", 5);
+    int32_t learningDays = settings.getInt("strip.familiarity.learning_days", 2);
+    int32_t knownDays = settings.getInt("strip.familiarity.known_days", 5);
     // The switch the 0.40.32 notes sent learners here for (spec 023 FR-025,
     // #388). Watch re-reads it on its capture tick, so it takes effect
     // without leaving Watch.
@@ -316,7 +318,7 @@ void drawReadingStrip()
     if (ImGui::Checkbox(ui::label("settings.strip.enabled"), &stripOn))
     {
         settings.setBool("strip.enabled", stripOn);
-        settings.save();
+        KaiwaUI::Tasks::saveSettings();
     }
     kaiwaHint(ui::tr("settings.strip.hint"));
     ImGui::SetNextItemWidth(160.0f);
@@ -328,7 +330,7 @@ void drawReadingStrip()
         {
             settings.setInt("strip.familiarity.known_days", learningDays + 1);
         }
-        settings.save();
+        KaiwaUI::Tasks::saveSettings();
     }
     ImGui::SetNextItemWidth(160.0f);
     if (ImGui::InputInt(ui::label("settings.strip.known_days"), &knownDays))
@@ -339,7 +341,7 @@ void drawReadingStrip()
         {
             settings.setInt("strip.familiarity.learning_days", knownDays - 1);
         }
-        settings.save();
+        KaiwaUI::Tasks::saveSettings();
     }
     // An external translator, off unless an address is set: with none, no
     // line is sent anywhere (FR-009). Folded: most learners never set one.
@@ -363,23 +365,71 @@ void drawAnki()
 }
 
 #ifdef KAIWA_HAS_PADDLEOCR
+/// The model set's version as last read; nullopt while it is being read.
+/// UI thread only.
+std::optional<std::string> g_modelVersion;
+/// The generation g_modelVersion was asked for, and the frame the section
+/// was last drawn on (a gap means it was folded and opened again).
+uint32_t g_modelVersionFor = 0;
+int32_t g_modelSetDrawnFrame = -2;
+/// Raised by a model update that installed a new set: read it again.
+std::atomic<uint32_t> g_modelSetGeneration{1};
+
+/// The model set's version, read on the Local lane (2026-10-06): the
+/// section is drawn every frame it is open, and the version file - two,
+/// when there is no download - was read on every one of them. Read again
+/// each time the section opens and after an update installs a set.
+const std::optional<std::string> &modelSetVersion()
+{
+    const int32_t frame = ImGui::GetFrameCount();
+    const bool reopened = frame > g_modelSetDrawnFrame + 1;
+    g_modelSetDrawnFrame = frame;
+    const uint32_t generation = g_modelSetGeneration.load(std::memory_order_acquire);
+    if (reopened || g_modelVersionFor != generation)
+    {
+        g_modelVersionFor = generation;
+        g_modelVersion.reset();
+        KaiwaUI::Tasks::run(
+            [generation]
+            {
+                std::string version = Update::installedModelVersion(Settings::getModelsDir() + "/ppocr");
+                if (version.empty())
+                {
+                    // Nothing downloaded: the bundle the program shipped
+                    // with, which an installed copy keeps apart from its
+                    // downloads.
+                    version = Update::installedModelVersion(Settings::getResourcesDir() + "/models/ppocr");
+                }
+                KaiwaUI::Tasks::post(
+                    [generation, version]
+                    {
+                        if (g_modelVersionFor == generation)
+                        {
+                            g_modelVersion = version;
+                        }
+                    });
+            });
+    }
+    return g_modelVersion;
+}
+
 /// The model set in use, and a check for a newer one where a manifest is
 /// published (#281). Under Advanced: the set changes with the program.
 void drawModelSet(Settings::SettingsManager &sm)
 {
-    const std::string modelsDir = Settings::getModelsDir() + "/ppocr";
-    std::string installedVersion = Update::installedModelVersion(modelsDir);
-    if (installedVersion.empty())
+    const std::optional<std::string> &installedVersion = modelSetVersion();
+    if (!installedVersion.has_value())
     {
-        // Nothing downloaded: the bundle the program shipped with, which an
-        // installed copy keeps apart from its downloads.
-        installedVersion = Update::installedModelVersion(Settings::getResourcesDir() + "/models/ppocr");
+        ImGui::TextDisabled("%s", ui::tr("setup.checking"));
     }
-    ImGui::TextUnformatted(
-        ui::fill("settings.recognition.bundle",
-                 {{"version", installedVersion.empty() ? std::string(ui::tr("settings.recognition.unversioned"))
-                                                       : installedVersion}})
-            .c_str());
+    else
+    {
+        ImGui::TextUnformatted(
+            ui::fill("settings.recognition.bundle",
+                     {{"version", installedVersion->empty() ? std::string(ui::tr("settings.recognition.unversioned"))
+                                                            : *installedVersion}})
+                .c_str());
+    }
 
     static std::atomic<bool> modelUpdateRunning{false};
     static std::mutex modelUpdateMutex;
@@ -401,13 +451,13 @@ void drawModelSet(Settings::SettingsManager &sm)
     {
         modelUpdateRunning.store(true, std::memory_order_release);
         std::thread(
-            [manifestUrl, modelsDir]()
+            [manifestUrl]()
             {
                 std::string message;
                 auto status = Update::ModelUpdateStatus::DownloadFailed;
                 try
                 {
-                    status = Update::updateModels(manifestUrl, modelsDir, message);
+                    status = Update::updateModels(manifestUrl, Settings::getModelsDir() + "/ppocr", message);
                 }
                 catch (const std::exception &e)
                 {
@@ -421,6 +471,8 @@ void drawModelSet(Settings::SettingsManager &sm)
                 {
                     Kaiwa::OCR::OCRManager::get().requestEngineReload();
                 }
+                // Whatever it did, the version shown is read again.
+                g_modelSetGeneration.fetch_add(1, std::memory_order_acq_rel);
                 modelUpdateRunning.store(false, std::memory_order_release);
             })
             .detach();
@@ -450,7 +502,7 @@ void drawTextRecognition()
     if (ImGui::Checkbox(ui::label("settings.recognition.hide_furigana"), &hideFurigana))
     {
         sm.setBool("ocr.hide_printed_furigana", hideFurigana);
-        sm.save();
+        KaiwaUI::Tasks::saveSettings();
     }
     kaiwaHint(ui::tr("settings.recognition.hide_furigana.hint"));
 
@@ -458,11 +510,11 @@ void drawTextRecognition()
     // One choice for everyone: how large the screen is read. Larger finds
     // small text and takes longer. The numbers behind it are under
     // Advanced, for someone who knows what they do.
-    static constexpr std::array<int, 4> kSides = {640, 960, 1280, 1600}; // [H] 960 is the default
+    static constexpr std::array<int32_t, 4> kSides = {640, 960, 1280, 1600}; // [H] 960 is the default
     static const std::array<const char *, 4> kSteps = {
         ui::key("settings.recognition.speed.fastest"), ui::key("settings.recognition.speed.balanced"),
         ui::key("settings.recognition.speed.accurate"), ui::key("settings.recognition.speed.most_accurate")};
-    const int side = ocrMgr.maxSide();
+    const int32_t side = ocrMgr.maxSide();
     std::size_t nearest = 0;
     for (std::size_t i = 1; i < kSides.size(); ++i)
     {
@@ -483,7 +535,7 @@ void drawTextRecognition()
         {
             ocrMgr.setMaxSide(kSides[i]);
             sm.setInt("ocr.paddleocr.max_side", kSides[i]);
-            sm.save();
+            KaiwaUI::Tasks::saveSettings();
         }
     }
     kaiwaHint(ui::tr("settings.recognition.speed.tip"));
@@ -517,7 +569,7 @@ void drawTextRecognition()
         const bool recLetGo = ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.rec_threshold.tip"));
 
-        int maxSide = ocrMgr.maxSide();
+        int32_t maxSide = ocrMgr.maxSide();
         if (ImGui::SliderInt(ui::label("settings.recognition.max_side"), &maxSide, 320, 1920))
         {
             ocrMgr.setMaxSide(maxSide);
@@ -526,7 +578,7 @@ void drawTextRecognition()
         const bool sideLetGo = ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.max_side.tip"));
 
-        int timeoutMs = ocrMgr.timeoutMs();
+        int32_t timeoutMs = ocrMgr.timeoutMs();
         if (ImGui::SliderInt(ui::label("settings.recognition.timeout"), &timeoutMs, 1000, 15000))
         {
             ocrMgr.setTimeoutMs(timeoutMs);
@@ -536,7 +588,7 @@ void drawTextRecognition()
         ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.timeout.tip"));
         if (detLetGo || recLetGo || sideLetGo || timeoutLetGo)
         {
-            sm.save();
+            KaiwaUI::Tasks::saveSettings();
         }
 
         // The defaults the engine is built with (ocr_engine_factory.cc,
@@ -551,7 +603,7 @@ void drawTextRecognition()
             sm.setFloat("ocr.rec_threshold", 0.3f);
             sm.setInt("ocr.paddleocr.max_side", 960);
             sm.setInt("ocr.timeout_ms", 5000);
-            sm.save();
+            KaiwaUI::Tasks::saveSettings();
         }
 
         ImGui::Spacing();
@@ -625,7 +677,7 @@ void drawCorpusBlock(const PublishedCorpusView &corpus, bool buildRunning)
     const std::string offerSize =
         offer.downloadBytes > 0
             ? ui::fill("settings.dictionaries.download_size",
-                       {{"size", ui::number(static_cast<long long>((offer.downloadBytes + 500000) / 1000000))}})
+                       {{"size", ui::number(static_cast<int64_t>((offer.downloadBytes + 500000) / 1000000))}})
             : std::string();
     const std::string installed = versionDate(offer.installed);
     if (firstRunSetupNeeded())
@@ -759,7 +811,15 @@ void drawSourceBuild(const DictionaryUpdateView &build, bool corpusRunning,
             ImGui::BeginDisabled(build.running);
             if (ImGui::Checkbox("##include", &entry.enabled))
             {
-                Settings::setDictionaryEnabled(entry.name, entry.enabled);
+                // It writes the settings file itself: on the Local lane. A
+                // dictionary turned off is one setup no longer waits for,
+                // so the corpus is judged again after it.
+                KaiwaUI::Tasks::run(
+                    [name = entry.name, enabled = entry.enabled]
+                    {
+                        Settings::setDictionaryEnabled(name, enabled);
+                        invalidateCorpusStateCache();
+                    });
             }
             ImGui::EndDisabled();
             ImGui::PopID();
@@ -792,7 +852,7 @@ void drawDictionaries(std::vector<DictionaryDisplayEntry> &dictionaries)
         if (ImGui::Checkbox(ui::label("settings.build_from_source"), &fromSource))
         {
             settings.setBool("corpus.build_from_source", fromSource);
-            settings.save();
+            KaiwaUI::Tasks::saveSettings();
         }
         kaiwaHint(ui::tr("settings.build_from_source.hint"));
         if (fromSource || build.running || build.hasResult)
@@ -803,6 +863,20 @@ void drawDictionaries(std::vector<DictionaryDisplayEntry> &dictionaries)
     }
 }
 
+/// The folders the Help tab names. Found once, on the Local lane: finding
+/// one makes it when it is missing (Locations::get), and the tab is drawn
+/// every frame it is open - five folders made, or looked for, per frame.
+struct FolderPaths
+{
+    std::string settings;
+    std::string data;
+    std::string dictionaryFile;
+    std::string logs;
+    std::string crashDumps;
+};
+std::optional<FolderPaths> g_folders; ///< UI thread only
+bool g_foldersAsked = false;
+
 /// Where your files are (spec 027 FR-014, T017). Nothing the program writes
 /// is beside it any more, so the learner is told where it went: to back it
 /// up, to attach a log to a report, or to find a crash dump.
@@ -812,20 +886,37 @@ void drawFolders()
     {
         return;
     }
-    using Kaiwa::Platform::LocationRole;
-    namespace Locations = Kaiwa::Platform::Locations;
-    const std::string logs = Locations::get(LocationRole::State).string();
-    // Shown as a path reads, not as the system joined it:
-    // "C:\...\KaiwaLens\./db/corpus.db3" looked like a mistake.
-    static const std::string dictionaryFile =
-        std::filesystem::path(Settings::getMainDatabasePath()).lexically_normal().make_preferred().string();
-    if (ImGui::BeginTable("##folders", 2, ImGuiTableFlags_SizingFixedFit))
+    if (!g_foldersAsked)
     {
-        kaiwaLabelValue(ui::tr("settings.folders.settings"), Locations::get(LocationRole::Config).string());
-        kaiwaLabelValue(ui::tr("settings.folders.data"), Locations::get(LocationRole::Data).string());
-        kaiwaLabelValue(ui::tr("settings.folders.dictionary_file"), dictionaryFile);
-        kaiwaLabelValue(ui::tr("settings.folders.logs"), logs);
-        kaiwaLabelValue(ui::tr("settings.folders.crash_dumps"), Locations::get(LocationRole::CrashDumps).string());
+        g_foldersAsked = true;
+        KaiwaUI::Tasks::run(
+            []
+            {
+                using Kaiwa::Platform::LocationRole;
+                namespace Locations = Kaiwa::Platform::Locations;
+                FolderPaths found;
+                found.settings = Locations::get(LocationRole::Config).string();
+                found.data = Locations::get(LocationRole::Data).string();
+                // Shown as a path reads, not as the system joined it:
+                // "C:\...\KaiwaLens\./db/corpus.db3" looked like a mistake.
+                found.dictionaryFile =
+                    std::filesystem::path(Settings::getMainDatabasePath()).lexically_normal().make_preferred().string();
+                found.logs = Locations::get(LocationRole::State).string();
+                found.crashDumps = Locations::get(LocationRole::CrashDumps).string();
+                KaiwaUI::Tasks::post([found] { g_folders = found; });
+            });
+    }
+    if (!g_folders.has_value())
+    {
+        ImGui::TextDisabled("%s", ui::tr("setup.checking"));
+    }
+    else if (ImGui::BeginTable("##folders", 2, ImGuiTableFlags_SizingFixedFit))
+    {
+        kaiwaLabelValue(ui::tr("settings.folders.settings"), g_folders->settings);
+        kaiwaLabelValue(ui::tr("settings.folders.data"), g_folders->data);
+        kaiwaLabelValue(ui::tr("settings.folders.dictionary_file"), g_folders->dictionaryFile);
+        kaiwaLabelValue(ui::tr("settings.folders.logs"), g_folders->logs);
+        kaiwaLabelValue(ui::tr("settings.folders.crash_dumps"), g_folders->crashDumps);
         // On the Mac that folder is the system's (spec 028 T037): macOS
         // writes crash reports, KaiwaLens writes none.
         if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::MacOS)
@@ -834,10 +925,14 @@ void drawFolders()
         }
         ImGui::EndTable();
     }
-    if (kaiwaSecondaryButton(ui::label("settings.folders.open_logs")))
+    ImGui::BeginDisabled(!g_folders.has_value());
+    if (kaiwaSecondaryButton(ui::label("settings.folders.open_logs")) && g_folders.has_value())
     {
-        (void)Kaiwa::Platform::Process::openFolder(logs); // a failure is logged
+        // Another program is started: not on this thread, which only draws.
+        KaiwaUI::Tasks::run([logs = g_folders->logs] { (void)Kaiwa::Platform::Process::openFolder(logs); },
+                            KaiwaUI::Tasks::Lane::Network); // a failure is logged
     }
+    ImGui::EndDisabled();
 }
 
 void drawHotkeys()
@@ -895,11 +990,10 @@ void drawGettingStarted()
                 ImGui::TextDisabled("%s", ui::tr("settings.tour.not_started"));
                 break;
             case Tour::ChapterStatus::InProgress:
-                ImGui::TextDisabled("%s",
-                                    ui::fill("settings.tour.in_progress",
-                                             {{"index", ui::number(static_cast<long long>(state.step) + 1)},
-                                              {"count", ui::number(static_cast<long long>(chapter.steps.size()))}})
-                                        .c_str());
+                ImGui::TextDisabled("%s", ui::fill("settings.tour.in_progress",
+                                                   {{"index", ui::number(static_cast<int64_t>(state.step) + 1)},
+                                                    {"count", ui::number(static_cast<int64_t>(chapter.steps.size()))}})
+                                              .c_str());
                 break;
             case Tour::ChapterStatus::Done:
                 ImGui::TextDisabled("%s", ui::tr("settings.tour.done"));
@@ -1026,7 +1120,7 @@ void drawKaiwa_settingsWindow()
 
     // Skip frame if framebuffer is in a transient invalid state
     {
-        int fbW = 0, fbH = 0, wW = 0, wH = 0;
+        int32_t fbW = 0, fbH = 0, wW = 0, wH = 0;
         glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
         glfwGetWindowSize(overlayWindow, &wW, &wH);
         if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)

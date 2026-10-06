@@ -26,9 +26,11 @@
 #include "tour/tour_screen_state.hh"
 #include "tour/tour_timeline.hh"
 #include "tour_script.hh"
+#include "ui_tasks.hh"
 #include "ui_text.hh"
 #include "window_show.hh"
 
+#include <cstdint>
 #include <GLFW/glfw3.h>
 
 #include <algorithm>
@@ -36,6 +38,8 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace ui = KaiwaUI::Text;
 
@@ -44,16 +48,16 @@ namespace Tour::Window
 
 namespace
 {
-constexpr int kDefaultWidth = 960;  // [H]
-constexpr int kDefaultHeight = 640; // [H]
+constexpr int32_t kDefaultWidth = 960;  // [H]
+constexpr int32_t kDefaultHeight = 640; // [H]
 /// Below this the canvas is not drawn: captions and the pretend card could
 /// not be read, so the tour asks for a larger window instead [H].
 constexpr float kMinimumCanvasWidth = 640.0f;
 constexpr float kMinimumCanvasHeight = 400.0f;
 /// Under the canvas's own minimum the window may still be made: the line
 /// asking for more room has to be drawable.
-constexpr int kWindowMinWidth = 420;
-constexpr int kWindowMinHeight = 300;
+constexpr int32_t kWindowMinWidth = 420;
+constexpr int32_t kWindowMinHeight = 300;
 
 struct Session
 {
@@ -64,7 +68,7 @@ struct Session
     Canvas canvas;
     /// The step whose screen and demonstration are set up.
     std::string shownStep;
-    int shownIndex = -1;
+    int32_t shownIndex = -1;
     /// The demonstration, once the scene is drawn and its geometry known.
     std::optional<Timeline> demo;
     bool demoPending = false;
@@ -75,8 +79,8 @@ struct Session
     std::optional<double> openedMs;
     bool openedLogged = false;
     bool canvasShown = false;
-    int savedWidth = 0;
-    int savedHeight = 0;
+    int32_t savedWidth = 0;
+    int32_t savedHeight = 0;
     bool entering = true;
     /// A second start asked for the window: done on the next frame, on the
     /// thread that owns the window.
@@ -147,15 +151,48 @@ void saveStates(const ChapterStates &states)
 #ifndef KAIWA_UI_TESTS
     if (changed)
     {
-        settings.save();
+        KaiwaUI::Tasks::saveSettings();
     }
 #else
     (void)changed;
 #endif
 }
 
-/// Append what happened at each step to `tour_record.txt` beside the
-/// learner's databases (FR-022). Local only; nothing is sent anywhere.
+/// Append @p records to `tour_record.txt` beside the learner's databases
+/// (FR-022). Local only; nothing is sent anywhere. Written on the Local
+/// lane, which runs in the order asked, so the lines stay in the order the
+/// steps happened; and finishes what it was asked at shutdown, so the
+/// "quit" line main.cc leaves with is written too.
+void appendRecords(const std::vector<StepRecord> &records)
+{
+    if (records.empty())
+    {
+        return;
+    }
+    std::vector<std::string> lines;
+    lines.reserve(records.size());
+    for (const auto &record : records)
+    {
+        lines.push_back(formatRecord(record));
+        LOG_INFO("Tour: {}\n", lines.back());
+    }
+    KaiwaUI::Tasks::run(
+        [lines]
+        {
+            // The path too: finding it can make the folder.
+            const auto path = std::filesystem::path(Settings::getUserDatabasePath()).parent_path() / "tour_record.txt";
+            std::ofstream out(path, std::ios::app | std::ios::binary);
+            for (const auto &line : lines)
+            {
+                if (out)
+                {
+                    out << line << '\n';
+                }
+            }
+        });
+}
+
+/// The steps' records since the last flush, and the chapters' progress.
 void flushRecords()
 {
     if (!g_session || !g_session->model)
@@ -167,17 +204,7 @@ void flushRecords()
     {
         return;
     }
-    const auto path = std::filesystem::path(Settings::getUserDatabasePath()).parent_path() / "tour_record.txt";
-    std::ofstream out(path, std::ios::app | std::ios::binary);
-    for (const auto &record : records)
-    {
-        const std::string line = formatRecord(record);
-        if (out)
-        {
-            out << line << '\n';
-        }
-        LOG_INFO("Tour: {}\n", line);
-    }
+    appendRecords(records);
     saveStates(g_session->model->states());
 }
 
@@ -197,7 +224,7 @@ void showStep()
     // The word the learner pointed at stays the card's word: the card step
     // shows their word, not the script's.
     const std::optional<std::string> learnersWord = s.screen.cardWord;
-    const int subtitle = s.screen.subtitle;
+    const int32_t subtitle = s.screen.subtitle;
     // The pretend theme is the tour's for the whole visit: switched in the
     // pretend Settings, it stays switched in the next step.
     const bool pretendDark = firstStep ? kaiwaThemeMode() == KaiwaThemeMode::Dark : s.screen.pretendDark;
@@ -389,8 +416,8 @@ void manageWindow()
     {
         s.entering = false;
         auto &settings = Settings::SettingsManager::get();
-        const int width = std::max(kWindowMinWidth, settings.getInt("ui.tour.width", kDefaultWidth));
-        const int height = std::max(kWindowMinHeight, settings.getInt("ui.tour.height", kDefaultHeight));
+        const int32_t width = std::max(kWindowMinWidth, settings.getInt("ui.tour.width", kDefaultWidth));
+        const int32_t height = std::max(kWindowMinHeight, settings.getInt("ui.tour.height", kDefaultHeight));
         glfwSetWindowSizeLimits(overlayWindow, kWindowMinWidth, kWindowMinHeight, GLFW_DONT_CARE, GLFW_DONT_CARE);
         centerWindowOnCursorMonitor(overlayWindow, width, height);
         if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
@@ -404,8 +431,8 @@ void manageWindow()
     glfwSetWindowOpacity(overlayWindow, 1.0f);
 
     // The learner's resize, remembered once the button is up.
-    int width = 0;
-    int height = 0;
+    int32_t width = 0;
+    int32_t height = 0;
     glfwGetWindowSize(overlayWindow, &width, &height);
     if ((width != s.savedWidth || height != s.savedHeight) && !ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
         glfwGetWindowAttrib(overlayWindow, GLFW_MAXIMIZED) == GLFW_FALSE && width > 0 && height > 0)
@@ -416,7 +443,7 @@ void manageWindow()
         settings.setInt("ui.tour.width", width);
         settings.setInt("ui.tour.height", height);
 #ifndef KAIWA_UI_TESTS
-        settings.save();
+        KaiwaUI::Tasks::saveSettings();
 #endif
     }
 }
@@ -491,8 +518,8 @@ void drawCaption(const Step &step)
 
     ImGui::SetCursorPos(start);
     const std::string where =
-        ui::fill("tour.step_of", {{"index", ui::number(static_cast<long long>(s.model->stepIndex()) + 1)},
-                                  {"count", ui::number(static_cast<long long>(s.model->stepCount()))}});
+        ui::fill("tour.step_of", {{"index", ui::number(static_cast<int64_t>(s.model->stepIndex()) + 1)},
+                                  {"count", ui::number(static_cast<int64_t>(s.model->stepCount()))}});
     ImGui::TextDisabled("%s", where.c_str());
     const std::string caption = substituteKeys(ui::tr(step.caption.c_str()), shownKey);
     ImGui::PushTextWrapPos(std::max(start.x + 1.0f, controlsX - style.ItemSpacing.x * 2.0f));
@@ -606,6 +633,13 @@ void maybeAutoStart()
     {
         return;
     }
+    // Not before the corpus check has answered: it is read in the
+    // background now (first_run_window.cc), and a newcomer's first frames
+    // used to find setup raised before the tour could open over it.
+    if (!corpusStateKnown())
+    {
+        return;
+    }
     checked = true;
     const bool oldTourDone = Settings::SettingsManager::get().getBool("app.tour_done", false);
     if (shouldAutoStart(loadStates(), oldTourDone))
@@ -633,24 +667,14 @@ void leave(const std::string &reason)
             {
                 record.reason = reason;
             }
-            const auto path = std::filesystem::path(Settings::getUserDatabasePath()).parent_path() / "tour_record.txt";
-            std::ofstream out(path, std::ios::app | std::ios::binary);
-            for (const auto &record : records)
-            {
-                const std::string line = formatRecord(record);
-                if (out)
-                {
-                    out << line << '\n';
-                }
-                LOG_INFO("Tour: {}\n", line);
-            }
+            appendRecords(records);
         }
     }
     saveStates(g_session->model->states());
     closeTour();
 }
 
-void onShortcut(int hotkeyId)
+void onShortcut(int32_t hotkeyId)
 {
     if (!g_session)
     {
@@ -691,7 +715,7 @@ void draw()
         glfwFocusWindow(overlayWindow);
     }
     {
-        int fbW = 0, fbH = 0, wW = 0, wH = 0;
+        int32_t fbW = 0, fbH = 0, wW = 0, wH = 0;
         glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
         glfwGetWindowSize(overlayWindow, &wW, &wH);
         if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
@@ -856,7 +880,7 @@ Snapshot snapshot()
         const ImVec2 centre = s.canvas.toScreen(rect.centre());
         out.parts[name] = {centre.x, centre.y};
     }
-    out.cardPage = static_cast<int>(s.screen.cardPage);
+    out.cardPage = static_cast<int32_t>(s.screen.cardPage);
     out.resumed = s.resumed;
     return out;
 }

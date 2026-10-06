@@ -3,6 +3,7 @@
 #include "imgui_internal.h" // SetKeyOwner: the card owns Space
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #include <algorithm>
 #include <atomic>
@@ -34,6 +35,8 @@
 #include "kanji_stroke_widget.hh"
 #include "nihongo/kanji_similarity.hh"
 #include "card_body.hh"
+#include "card_details.hh"
+#include "ui_tasks.hh"
 #include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/parts_of_speech.hh"
 #include "known_words.hh"
@@ -55,79 +58,6 @@
 #include "window_show.hh"
 
 namespace ui = KaiwaUI::Text;
-
-namespace
-{
-
-/// KANJIDIC facts for one character of the current word (#338): shown in
-/// the Kanji tab and in the headline hover tooltip. Built once per word
-/// under lockSearch and cached — both consumers redraw every frame.
-struct KanjiCardRow
-{
-    uint32_t cp = 0;
-    std::string kun;
-    std::string on;
-    std::string meanings;
-    uint32_t strokes = 0;
-};
-static std::string s_kanjiRowsFor;
-static std::vector<KanjiCardRow> s_kanjiRows;
-
-/// Rebuild s_kanjiRows for @p snippet if stale: the kanji of what was
-/// looked up or, for a word looked up in kana, of the one spelling the
-/// card shows under it, each with its KANJIDIC facts. Callers gate on
-/// hasWordInfo so a mid-lookup frame cannot pin an empty cache under the
-/// final key.
-static void ensureKanjiRows(const std::string &snippet, const SnippetInfo &info)
-{
-    if (s_kanjiRowsFor == snippet)
-    {
-        return;
-    }
-    s_kanjiRowsFor = snippet;
-    s_kanjiRows.clear();
-
-    // The spelling the card shows under the word: the top entry's first.
-    const std::string shownSpelling = !info.getWords().empty() && !info.getWords().front().getKanji().empty()
-                                          ? info.getWords().front().getKanji().front()
-                                          : std::string();
-    const std::vector<uint32_t> orderedCps = KaiwaUI::cardKanji(snippet, shownSpelling);
-
-    auto search = SnippetProcessor::get().lockSearch();
-    for (const uint32_t cp : orderedCps)
-    {
-        KanjiCardRow row;
-        row.cp = cp;
-        if (search && search->kanjidict)
-        {
-            const uint32_t id = search->kanjidict->id_by_code_point(cp);
-            if (id != 0)
-            {
-                row.strokes = search->kanjidict->stroke_number_by_id(id);
-                for (const auto &k : search->kanjidict->kun_by_id(id))
-                {
-                    row.kun += row.kun.empty() ? k : ("  " + k);
-                }
-                for (const auto &o : search->kanjidict->on_by_id(id))
-                {
-                    row.on += row.on.empty() ? o : ("  " + o);
-                }
-                std::size_t shown = 0;
-                for (const auto &m : search->kanjidict->meaning_by_id(id))
-                {
-                    if (shown++ == 5)
-                    {
-                        break;
-                    }
-                    row.meanings += row.meanings.empty() ? m : (", " + m);
-                }
-            }
-        }
-        s_kanjiRows.push_back(std::move(row));
-    }
-}
-
-} // namespace
 
 /* ── The Japanese-voice popup (spec 022, US5) ────────────────────────────
  *
@@ -164,39 +94,64 @@ static std::vector<ExampleSentence> s_examplesForTests;
 static std::vector<ExampleToken> s_exampleMarksForTests;
 #endif
 
-/// The learner's word list, as entry ids: read once, kept with the list
-/// as the card changes it (spec 032 T062). User 0, as the word list's other
-/// callers.
-static std::set<uint32_t> &myWords()
+/// The learner's word list, as entry ids: read once in the background,
+/// kept with the list as the card changes it (spec 032 T062). User 0, as
+/// the word list's other callers. UI-thread state; until the read answers,
+/// no entry is marked as listed.
+struct MyWords
+{
+    std::set<uint32_t> ids;
+    bool asked = false;
+};
+static MyWords &myWords()
 {
     RECORD_CALL();
-    static std::set<uint32_t> ids = []
+    static MyWords words;
+    return words;
+}
+
+void primeWordInfoWindow()
+{
+    RECORD_CALL();
+    // Opening the user database took 200 ms, in the first card's frame.
+    MyWords &words = myWords();
+    if (words.asked)
     {
-        const auto listed = Notes::notesGetUserWordNotesList(0);
-        return std::set<uint32_t>(listed.begin(), listed.end());
-    }();
-    return ids;
+        return;
+    }
+    words.asked = true;
+    KaiwaUI::Tasks::run(
+        []
+        {
+            const auto listed = Notes::notesGetUserWordNotesList(0);
+            KaiwaUI::Tasks::post([listed] { myWords().ids.insert(listed.begin(), listed.end()); });
+        });
 }
 
 /// The order SentenceSearch.rank gives each entry's examples (spec 032
-/// T061), by entry id; computed again when the word, the known set or the
-/// examples' words change.
-static std::vector<std::size_t> exampleOrder(const std::vector<ExampleSentence> &examples)
+/// T061), by entry id. Lua: called in the background only.
+static std::map<uint32_t, std::vector<std::size_t>>
+exampleOrders(const std::vector<std::pair<uint32_t, std::vector<ExampleSentence>>> &entries)
 {
     RECORD_CALL();
-    std::vector<std::vector<Nihongo::SentenceSearch::Word>> sentences;
-    std::vector<std::size_t> lengths;
-    for (const auto &example : examples)
+    std::map<uint32_t, std::vector<std::size_t>> orders;
+    for (const auto &[id, examples] : entries)
     {
-        std::vector<Nihongo::SentenceSearch::Word> words;
-        for (const auto &token : example.tokens)
+        std::vector<std::vector<Nihongo::SentenceSearch::Word>> sentences;
+        std::vector<std::size_t> lengths;
+        for (const auto &example : examples)
         {
-            words.push_back({token.lookup ? token.word : token.text, token.reading, token.lookup});
+            std::vector<Nihongo::SentenceSearch::Word> words;
+            for (const auto &token : example.tokens)
+            {
+                words.push_back({token.lookup ? token.word : token.text, token.reading, token.lookup});
+            }
+            sentences.push_back(std::move(words));
+            lengths.push_back(UnicodeConvert::detail::utf8ToUtf32(example.japanese).size());
         }
-        sentences.push_back(std::move(words));
-        lengths.push_back(UnicodeConvert::detail::utf8ToUtf32(example.japanese).size());
+        orders[id] = Nihongo::SentenceSearch::rank(sentences, lengths);
     }
-    return Nihongo::SentenceSearch::rank(sentences, lengths);
+    return orders;
 }
 
 #ifdef KAIWA_UI_TESTS
@@ -233,6 +188,11 @@ std::pair<std::string, std::string> cardPartsOfSpeechForTests()
 /// What the last setup run did, as the token runJapaneseVoiceSetup()
 /// returns; empty until one has run.
 static std::string s_voiceSetupResult;
+/// A setup run is out: it waits on an administrator prompt, in the
+/// background, and the popup offers nothing more until it answers.
+static bool s_voiceSetupRunning = false;
+/// The voice check answered: open the popup where it is drawn.
+static bool s_voicePopupWanted = false;
 
 /// The state and the outcome arrive as tokens; these are their words
 /// (spec 024, research R17 F11). Written out, not built from the token,
@@ -358,14 +318,14 @@ static void drawVoiceSetupPopup()
 
     // The buttons share a row when they fit and stack when they do not: a
     // narrow window must never push one of them out of reach.
-    const bool offerAction = s_voiceSetup.actionable() && s_voiceSetupResult.empty();
+    const bool offerAction = s_voiceSetup.actionable() && s_voiceSetupResult.empty() && !s_voiceSetupRunning;
     // Windows' language settings exist only on Windows.
     const bool windows = Kaiwa::Platform::session().system == Kaiwa::Platform::System::Windows;
     const char *labels[3] = {offerAction ? voiceActionLabel(s_voiceSetup.status) : nullptr,
                              windows ? ui::label("card.voice.open_settings") : nullptr, ui::label("card.voice.close")};
     const ImGuiStyle &style = ImGui::GetStyle();
     float rowWidth = 0.0f;
-    int count = 0;
+    int32_t count = 0;
     for (const char *label : labels)
     {
         if (label != nullptr)
@@ -393,10 +353,23 @@ static void drawVoiceSetupPopup()
         place();
         if (ImGui::Button(voiceActionLabel(s_voiceSetup.status), ImVec2(stackedWidth, 0.0f)))
         {
-            // Blocks while the administrator prompt is up, which is the one
-            // moment the user is not looking at this window anyway.
-            s_voiceSetupResult = Kaiwa::Speech::runJapaneseVoiceSetup();
-            s_voiceSetup = voiceSetupForThisSystem();
+            // Waits while the administrator prompt is up: on the lane for
+            // waiting on other programs, so the card's own work goes on.
+            s_voiceSetupRunning = true;
+            KaiwaUI::Tasks::run(
+                []
+                {
+                    std::string result = Kaiwa::Speech::runJapaneseVoiceSetup();
+                    Kaiwa::Speech::VoiceSetup setup = voiceSetupForThisSystem();
+                    KaiwaUI::Tasks::post(
+                        [result = std::move(result), setup = std::move(setup)]() mutable
+                        {
+                            s_voiceSetupResult = std::move(result);
+                            s_voiceSetup = std::move(setup);
+                            s_voiceSetupRunning = false;
+                        });
+                },
+                KaiwaUI::Tasks::Lane::Network);
         }
     }
     if (windows)
@@ -405,7 +378,7 @@ static void drawVoiceSetupPopup()
         if (ImGui::Button(ui::label("card.voice.open_settings"), ImVec2(stackedWidth, 0.0f)))
         {
             // The route for someone who would rather not hand us a UAC prompt.
-            Kaiwa::Speech::openLanguageSettings();
+            KaiwaUI::Tasks::run([] { Kaiwa::Speech::openLanguageSettings(); });
         }
     }
     place();
@@ -424,10 +397,10 @@ namespace
 /// That is why the resize grip in the screenshot belonged to an ImGui panel
 /// which could only move inside the real window.  The native host owns size
 /// now; these are only its first-use dimensions and its usable floor.
-constexpr int kCardHostDefaultW = 680;
-constexpr int kCardHostDefaultH = 560;
-constexpr int kCardHostMinW = 520;
-constexpr int kCardHostMinH = 360;
+constexpr int32_t kCardHostDefaultW = 680;
+constexpr int32_t kCardHostDefaultH = 560;
+constexpr int32_t kCardHostMinW = 520;
+constexpr int32_t kCardHostMinH = 360;
 
 /// Where the card appears: beside the captured region, never over it.
 ///
@@ -449,9 +422,9 @@ constexpr int kCardHostMinH = 360;
 /// Placing the host is also the only version of this that can honour
 /// UI-OCR-005 at all. The host is the card's presence on the display; the
 /// ImGui window inside it cannot move out of its way.
-ImVec2 wordCardHostPos(int cardW, int cardH)
+ImVec2 wordCardHostPos(int32_t cardW, int32_t cardH)
 {
-    int workX = 0, workY = 0, workW = 1280, workH = 720; // no monitor seen: a sleeping display
+    int32_t workX = 0, workY = 0, workW = 1280, workH = 720; // no monitor seen: a sleeping display
     if (GLFWmonitor *monitor = getMonitorAtCursor(); monitor != nullptr)
     {
         glfwGetMonitorWorkarea(monitor, &workX, &workY, &workW, &workH);
@@ -499,8 +472,8 @@ void drawKaiwa_wordInfoWindow()
     // drawKaiwa_wordInfoWindow is called only in Lookup mode.  A gap in frame
     // numbers therefore means the shared overlay has just entered this mode,
     // even when the user looks up the same spelling twice in a row.
-    static int lastLookupFrame = -2;
-    const int thisFrame = ImGui::GetFrameCount();
+    static int32_t lastLookupFrame = -2;
+    const int32_t thisFrame = ImGui::GetFrameCount();
     const bool enteringLookup = thisFrame != lastLookupFrame + 1;
     lastLookupFrame = thisFrame;
 
@@ -535,29 +508,29 @@ void drawKaiwa_wordInfoWindow()
     // Ensure the word info overlay stays above OCR popup windows
     Kaiwa::Platform::Overlay::raise(overlayWindow);
 
-    static int observedWidth = 0;
-    static int observedHeight = 0;
+    static int32_t observedWidth = 0;
+    static int32_t observedHeight = 0;
     // Read only outside the UI-test build, which never saves.
     [[maybe_unused]] static bool sizeSavePending = false;
     // Frames left for the window manager to apply the size asked for. X11
     // applies it later, and until then the window reports the size it had
     // (the monitor-sized capture overlay's): that is not the user's resize.
-    static int settleFrames = 0;
+    static int32_t settleFrames = 0;
     if (enteringLookup)
     {
         auto &settings = Settings::SettingsManager::get();
-        int workX = 0, workY = 0, workW = 1280, workH = 720; // no monitor seen: a sleeping display
+        int32_t workX = 0, workY = 0, workW = 1280, workH = 720; // no monitor seen: a sleeping display
         if (GLFWmonitor *monitor = getMonitorAtCursor(); monitor != nullptr)
         {
             glfwGetMonitorWorkarea(monitor, &workX, &workY, &workW, &workH);
         }
-        const int width =
+        const int32_t width =
             (std::max)(kCardHostMinW, (std::min)(settings.getInt("ui.word_lookup.width", kCardHostDefaultW), workW));
-        const int height =
+        const int32_t height =
             (std::max)(kCardHostMinH, (std::min)(settings.getInt("ui.word_lookup.height", kCardHostDefaultH), workH));
         glfwSetWindowSize(overlayWindow, width, height);
         const ImVec2 pos = wordCardHostPos(width, height);
-        glfwSetWindowPos(overlayWindow, static_cast<int>(pos.x), static_cast<int>(pos.y));
+        glfwSetWindowPos(overlayWindow, static_cast<int32_t>(pos.x), static_cast<int32_t>(pos.y));
         observedWidth = width;
         observedHeight = height;
         sizeSavePending = false;
@@ -570,7 +543,7 @@ void drawKaiwa_wordInfoWindow()
     // render loop during a non-client drag, so this runs once on release.  The
     // mouse check also coalesces platforms which continue rendering while the
     // border is being dragged, avoiding a settings-file write for every pixel.
-    int liveWidth = 0, liveHeight = 0;
+    int32_t liveWidth = 0, liveHeight = 0;
     glfwGetWindowSize(overlayWindow, &liveWidth, &liveHeight);
     const bool sized = liveWidth == observedWidth && liveHeight == observedHeight;
     if (settleFrames > 0)
@@ -599,15 +572,15 @@ void drawKaiwa_wordInfoWindow()
 #ifndef KAIWA_UI_TESTS
     if (sizeSavePending && !Kaiwa::Platform::Display::primaryButtonDown())
     {
-        Settings::SettingsManager::get().save();
+        KaiwaUI::Tasks::saveSettings();
         sizeSavePending = false;
     }
 #endif
 
     // Skip frame if framebuffer is in a transient invalid state
-    int fbW = 0, fbH = 0;
+    int32_t fbW = 0, fbH = 0;
     {
-        int wW = 0, wH = 0;
+        int32_t wW = 0, wH = 0;
         glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
         glfwGetWindowSize(overlayWindow, &wW, &wH);
         if (fbW <= 0 || fbH <= 0 || wW <= 0 || wH <= 0)
@@ -651,157 +624,50 @@ void drawKaiwa_wordInfoWindow()
     const bool hasWordInfo = info.ok && !info.getWords().empty();
 
     KaiwaUI::Card::State &s_cardState = cardState();
-    static std::vector<int> s_cardAccents;
-    static Notes::LookupStats s_lookupStats;
+    static std::vector<int32_t> s_cardAccents;
 
-    // Construction matching is Lua-backed; per-frame would re-enter the
-    // interpreter sixty times a second for an answer that only changes with
-    // the snippet. Cached on the snippet text, like the strokes (#337).
+    // The analysis, the conjugation table, the accent, the classes and the
+    // kanji come made, with the entries (card_details.hh): this only turns
+    // them into the header, once per word. It used to run the analyzer and
+    // the construction catalogue in Lua and query four dictionaries here,
+    // inside the first frame of every word (2026-10-06).
     static std::string cachedFor;
     static KaiwaUI::WordCardModel cardModel;
     const bool lookupSettled = hasWordInfo || (info.ok && !isLoading);
+    const CardDetails *details = info.details.get();
     if (cachedFor != snippet || !lookupSettled)
     {
-        std::string dictForm;
-        std::string dictReading;
-        std::string gloss;
-        if (hasWordInfo)
-        {
-            const auto &top = info.getWords().front();
-            dictForm = !top.getKanji().empty() ? top.getKanji().front()
-                                               : (!top.getReadings().empty() ? top.getReadings().front() : "");
-            if (!top.getReadings().empty())
-            {
-                dictReading = top.getReadings().front();
-            }
-            if (!top.getMeanings().empty())
-            {
-                gloss = top.getMeanings().front();
-            }
-        }
-        static Grammar::ConstructionFinder constructionFinder; // Lua-locked (#329)
-
-        // ません is inflection, not a catalogue construction; its label comes
-        // from the analyzer's own vocabulary ("polite negative").
         std::string inflectionLabel;
-        static Grammar::WordAnalyzer analyzer; // Lua-locked (#329)
-        std::optional<Grammar::WordAnalysisResult> analyzed;
-        if (hasWordInfo && snippet != dictForm)
+        if (details != nullptr && details->inflectionFamily == "combination")
         {
-            try
-            {
-                const auto &analysis = analyzed.emplace(analyzer.analyze(snippet));
-                if (analysis.conjugation)
-                {
-                    const auto &c = *analysis.conjugation;
-                    // Which grammar goes into the bracket, and in which order,
-                    // is inflection/conjugation_tables.lua's (AGENTS.md). The
-                    // key names the combination as one phrase, ordered as
-                    // each language orders it (spec 024, research R17 F9);
-                    // the card only translates it.
-                    const auto label =
-                        Grammar::ConjugationTables::cardLabel(c.tense, c.polarity, c.formality, c.form_type);
-                    if (label.family == "combination")
-                    {
-                        inflectionLabel = ui::term("card.inflection.", label.key);
-                    }
-                    else if (label.family == "form")
-                    {
-                        inflectionLabel = ui::term("grammar.term.", label.key);
-                    }
-                }
-            }
-            catch (const std::exception &e)
-            {
-                // No analysis, no bracket - the header still stands.
-                LOG_DEBUG("Word card: no inflection label for {}: {}\n", snippet, e.what());
-            }
+            inflectionLabel = ui::term("card.inflection.", details->inflectionKey);
         }
-
-        cardModel = KaiwaUI::buildWordCardModel(snippet, dictForm, dictReading, gloss, constructionFinder.find(snippet),
-                                                inflectionLabel);
-        // The conjugation table (spec 032 T055): the stored one of the entry
-        // the analysis settled on, or of the card's first entry when the word
-        // was looked up as written; the row that is the snippet is marked.
+        else if (details != nullptr && details->inflectionFamily == "form")
+        {
+            inflectionLabel = ui::term("grammar.term.", details->inflectionKey);
+        }
+        cardModel = details != nullptr
+                        ? KaiwaUI::buildWordCardModel(snippet, details->dictionaryForm, details->dictionaryReading,
+                                                      details->gloss, details->constructions, inflectionLabel)
+                        : KaiwaUI::buildWordCardModel(snippet, "", "", "", {}, "");
         s_cardConjugation.clear();
         s_cardConjugationEntry = 0;
-        if (hasWordInfo)
-        {
-            try
-            {
-                std::vector<Grammar::ConjugationForm> table;
-                std::string method;
-                if (analyzed && analyzed->entry_id != 0)
-                {
-                    table = analyzed->conjugation_table;
-                    s_cardConjugationEntry = analyzed->entry_id;
-                    method = analyzed->conjugation ? analyzed->conjugation->method : std::string();
-                }
-                else
-                {
-                    s_cardConjugationEntry = info.getWords().front().getId();
-                    table = analyzer.storedTable(s_cardConjugationEntry);
-                }
-                const int marked = Grammar::conjugationHighlight(table, snippet, method);
-                for (std::size_t i = 0; i < table.size(); ++i)
-                {
-                    s_cardConjugation.push_back(
-                        {table[i].form_label, table[i].conjugation, static_cast<int>(i) == marked});
-                }
-            }
-            catch (const std::exception &e)
-            {
-                LOG_DEBUG("Word card: no conjugation table for {}: {}\n", snippet, e.what());
-                s_cardConjugation.clear();
-            }
-        }
-        // Pitch accent for the dictionary form (#341): one query per new word,
-        // only once the entry is in - while the lookup is still in flight this
-        // block runs per frame and must not touch the lock.
         s_cardAccents.clear();
         s_cardPartsOfSpeech = {};
-        if (hasWordInfo && !dictForm.empty())
+        if (details != nullptr)
         {
-            // The two dictionaries' classes (spec 032 T050): gathered under
-            // the search lock, compared after it, in Lua.
-            std::vector<std::string> jmdictPos;
-            std::vector<Grammar::PartsOfSpeech::Morpheme> unidicRows;
+            for (const auto &row : details->conjugation)
             {
-                auto search = SnippetProcessor::get().lockSearch();
-                if (search && search->unidict)
-                {
-                    s_cardAccents =
-                        Nihongo::parseAccentTypes(search->unidict->accent_type_by_surface(dictForm, dictReading));
-                    for (const uint32_t id : search->unidict->lookup(dictForm))
-                    {
-                        const auto row = search->unidict->get_entry(id);
-                        if (row.found)
-                        {
-                            unidicRows.push_back({row.pos1, row.conjugation_type, row.conjugation_form, row.lemma});
-                        }
-                    }
-                }
-                if (search && search->jmdict)
-                {
-                    jmdictPos = search->jmdict->pos_by_id(info.getWords().front().getId());
-                }
+                s_cardConjugation.push_back({row.label, row.form, row.highlighted});
             }
-            s_cardPartsOfSpeech = Grammar::PartsOfSpeech::compare(jmdictPos, unidicRows);
+            s_cardConjugationEntry = details->conjugationEntry;
+            s_cardAccents = details->accents;
+            s_cardPartsOfSpeech = details->partsOfSpeech;
         }
-        // The forget counter (#368): how many times this word has been looked
-        // up. One indexed read per new word; the worker records this very
-        // lookup just before the card publishes, so the count shown includes
-        // today's meeting.
-        if (hasWordInfo)
+        if (lookupSettled)
         {
-            static Notes::LookupLog lookupLog;
-            s_lookupStats = lookupLog.stats(snippet);
-            cachedFor = snippet; // only pin the cache once the entry is in
-        }
-        else if (info.ok && !isLoading)
-        {
-            // Finished with no entry (a construction on its own): pin it too,
-            // or this block re-enters Lua every frame.
+            // Pinned only once the entry is in (or the lookup finished with
+            // none, a construction on its own).
             cachedFor = snippet;
         }
     }
@@ -825,56 +691,102 @@ void drawKaiwa_wordInfoWindow()
     view.conjugationEntry = s_cardConjugationEntry;
     view.conjugation = s_cardConjugation;
     view.accents = s_cardAccents;
-    view.lookups = s_lookupStats.count;
-    view.firstSeen = s_lookupStats.firstSeen;
+    // The forget counter (#368): read by the worker once it recorded this
+    // lookup, so the count shown includes today's meeting.
     if (hasWordInfo)
     {
+        if (const auto stats = snippetProcessor.lookupStats(snippet))
+        {
+            view.lookups = stats->count;
+            view.firstSeen = stats->firstSeen;
+        }
+    }
+    // The relationships panel's answer, for this word only.
+    static std::string s_relationsFor;
+    static std::optional<KaiwaUI::RelationshipsView> s_relations;
+    static uint64_t s_relationsAsked = 0;
+    if (s_relationsFor != snippet)
+    {
+        s_relationsFor = snippet;
+        s_relations.reset();
+        ++s_relationsAsked; // an answer still out is for the last word
+    }
+    view.relations = s_relations;
+    if (hasWordInfo)
+    {
+        primeWordInfoWindow();
         for (const auto &wordInfo : info.getWords())
         {
             view.entries.push_back({wordInfo.getId(), wordInfo.getSurface(), wordInfo.getKanji(),
                                     wordInfo.getReadings(), wordInfo.getMeanings(), wordInfo.getExamples(),
-                                    myWords().contains(wordInfo.getId())});
+                                    myWords().ids.contains(wordInfo.getId())});
         }
+        // The known words are built by the warm-up; until they are, nothing
+        // is marked known and nothing is reordered, rather than this frame
+        // reading two databases to build them.
+        const auto &knownWords = Notes::KnownWords::shared();
+        const bool knownReady = knownWords.built();
+        view.iPlusOne = Settings::SettingsManager::get().getBool("card.examples.i_plus_one", false);
+        view.knownWordsEmpty = !knownReady || knownWords.empty();
+        view.exampleWordsPending = info.exampleWordsPending();
         // i+1 first (spec 032 T061): each entry's fetched examples, in the
         // order SentenceSearch.rank gives them against the known words, once
-        // the sentences are words.
-        const auto &knownWords = Notes::KnownWords::shared();
-        view.iPlusOne = Settings::SettingsManager::get().getBool("card.examples.i_plus_one", false);
-        view.knownWordsEmpty = knownWords.empty();
-        if (view.iPlusOne && s_cardState.page == KaiwaUI::Card::Page::Examples && !view.exampleWordsPending)
+        // the sentences are words. Ranked in the background: Lua.
+        if (knownReady && view.iPlusOne && s_cardState.page == KaiwaUI::Card::Page::Examples &&
+            !view.exampleWordsPending)
         {
             static std::string orderedFor;
             static uint64_t orderedKnown = 0;
             static std::map<uint32_t, std::vector<std::size_t>> orders;
-            if (orderedFor != snippet || orderedKnown != knownWords.generation())
+            static std::string askedFor;
+            static uint64_t askedKnown = 0;
+            const uint64_t generation = knownWords.generation();
+            if ((orderedFor != snippet || orderedKnown != generation) &&
+                (askedFor != snippet || askedKnown != generation))
             {
-                orders.clear();
+                askedFor = snippet;
+                askedKnown = generation;
+                std::vector<std::pair<uint32_t, std::vector<ExampleSentence>>> entries;
                 for (const auto &entry : view.entries)
                 {
-                    orders[entry.id] = exampleOrder(entry.examples);
+                    entries.emplace_back(entry.id, entry.examples);
                 }
-                orderedFor = snippet;
-                orderedKnown = knownWords.generation();
+                KaiwaUI::Tasks::run(
+                    [entries = std::move(entries), snippet, generation]
+                    {
+                        auto ranked = exampleOrders(entries);
+                        KaiwaUI::Tasks::post(
+                            [ranked = std::move(ranked), snippet, generation]() mutable
+                            {
+                                orders = std::move(ranked);
+                                orderedFor = snippet;
+                                orderedKnown = generation;
+                            });
+                    });
             }
-            for (auto &entry : view.entries)
+            if (orderedFor == snippet)
             {
-                const auto order = orders.find(entry.id);
-                if (order == orders.end() || order->second.size() != entry.examples.size())
+                for (auto &entry : view.entries)
                 {
-                    continue;
+                    const auto order = orders.find(entry.id);
+                    if (order == orders.end() || order->second.size() != entry.examples.size())
+                    {
+                        continue;
+                    }
+                    std::vector<ExampleSentence> ordered;
+                    ordered.reserve(entry.examples.size());
+                    for (const std::size_t i : order->second)
+                    {
+                        ordered.push_back(std::move(entry.examples[i]));
+                    }
+                    entry.examples = std::move(ordered);
                 }
-                std::vector<ExampleSentence> ordered;
-                ordered.reserve(entry.examples.size());
-                for (const std::size_t i : order->second)
-                {
-                    ordered.push_back(std::move(entry.examples[i]));
-                }
-                entry.examples = std::move(ordered);
             }
         }
         // Which example words the learner knows (spec 032 T060), asked each
         // frame the examples are open, so a word just added is known at once.
-        if (s_cardState.page == KaiwaUI::Card::Page::Examples)
+        // The set is in memory: a lookup, not a query.
+        if (knownReady && s_cardState.page == KaiwaUI::Card::Page::Examples)
         {
 #ifdef KAIWA_UI_TESTS
             s_exampleMarksForTests.clear();
@@ -898,29 +810,19 @@ void drawKaiwa_wordInfoWindow()
                 }
             }
         }
-        view.exampleWordsPending = info.exampleWordsPending();
-        ensureKanjiRows(snippet, info);
-        // The look-alike pool (spec 032 T046): read from the corpus once, on
-        // a worker, the first time a card has kanji; until then no list.
-        Nihongo::LookAlikes &lookAlikes = Nihongo::LookAlikes::shared();
-        static std::atomic<bool> s_lookAlikesStarted{false};
-        const bool lookAlikesReady = lookAlikes.loaded();
-        if (!lookAlikesReady && !s_kanjiRows.empty() && !s_lookAlikesStarted.exchange(true))
+        // The kanji with their KANJIDIC facts and look-alikes (#338, spec
+        // 032 T046), made by the worker; their strokes come from the stroke
+        // cache, which asks the corpus in the background.
+        if (details != nullptr)
         {
-            std::thread([path = Settings::getMainDatabasePath()] { (void)Nihongo::LookAlikes::shared().load(path); })
-                .detach();
-        }
-        for (const auto &row : s_kanjiRows)
-        {
-            view.kanji.push_back(
-                {row.cp, row.kun, row.on, row.meanings, row.strokes, &KaiwaUI::kanjiStrokesFor(row.cp), {}});
-            if (lookAlikesReady)
+            for (const auto &row : details->kanji)
             {
-                for (const auto &look : lookAlikes.find(row.cp))
+                view.kanji.push_back(
+                    {row.cp, row.kun, row.on, row.meanings, row.strokeCount, &KaiwaUI::kanjiStrokesFor(row.cp), {}});
+                for (const auto &look : row.lookAlikes)
                 {
-                    view.kanji.back().lookAlikes.push_back({look.codepoint, look.literal,
-                                                            look.onlyInTarget.empty() ? "" : look.onlyInTarget.front(),
-                                                            look.onlyInThis.empty() ? "" : look.onlyInThis.front(),
+                    view.kanji.back().lookAlikes.push_back({look.codepoint, look.literal, look.onlyInTarget,
+                                                            look.onlyInThis,
                                                             &KaiwaUI::kanjiStrokesFor(look.codepoint)});
                 }
             }
@@ -945,7 +847,22 @@ void drawKaiwa_wordInfoWindow()
         {
             s_actionsFor = snippet;
             s_saveMessage.clear();
-            s_saved = KaiwaUI::Flashcards::isSaved(word);
+            // The local record is a file and a query: asked in the
+            // background, and Save reads as not saved until it answers.
+            s_saved = false;
+            KaiwaUI::Tasks::run(
+                [snippet, word]
+                {
+                    const bool saved = KaiwaUI::Flashcards::isSaved(word);
+                    KaiwaUI::Tasks::post(
+                        [snippet, saved]
+                        {
+                            if (s_actionsFor == snippet)
+                            {
+                                s_saved = s_saved || saved;
+                            }
+                        });
+                });
         }
         if (auto saved = KaiwaUI::Flashcards::takeResult(); saved && saved->word == word)
         {
@@ -983,26 +900,74 @@ void drawKaiwa_wordInfoWindow()
         };
         sink.hear = [&word]
         {
-            // The system's own synthesiser, not a recording (US5).
-            if (!word.empty() && KaiwaUI::Speech::speakJapanese(word))
+            // The system's own synthesiser, not a recording (US5). Choosing
+            // the voice walks SAPI's: in the background, and the row says it
+            // is speaking from the press.
+            if (word.empty())
             {
-                s_speakingUntil = ImGui::GetTime() + kSpeakingSeconds;
+                return;
             }
+            s_speakingUntil = ImGui::GetTime() + kSpeakingSeconds;
+            KaiwaUI::Tasks::run(
+                [word]
+                {
+                    if (!KaiwaUI::Speech::speakJapanese(word))
+                    {
+                        KaiwaUI::Tasks::post([] { s_speakingUntil = 0.0; });
+                    }
+                });
         };
         sink.setupVoice = []
         {
-            s_voiceSetup = voiceSetupForThisSystem();
-            s_voiceSetupResult.clear();
-            ImGui::OpenPopup(ui::label("card.voice.title"));
+            // Windows' voice stores are asked in the background; the popup
+            // opens when they answer (voicePopup, below).
+            KaiwaUI::Tasks::run(
+                []
+                {
+                    Kaiwa::Speech::VoiceSetup setup = voiceSetupForThisSystem();
+                    KaiwaUI::Tasks::post(
+                        [setup = std::move(setup)]() mutable
+                        {
+                            s_voiceSetup = std::move(setup);
+                            s_voiceSetupResult.clear();
+                            s_voicePopupWanted = true;
+                        });
+                });
         };
-        sink.voicePopup = [] { drawVoiceSetupPopup(); };
+        sink.voicePopup = []
+        {
+            if (s_voicePopupWanted)
+            {
+                s_voicePopupWanted = false;
+                ImGui::OpenPopup(ui::label("card.voice.title"));
+            }
+            drawVoiceSetupPopup();
+        };
         sink.relationships = [topId, &word]
         {
-            // One query per press, from the search layer (research R9).
-            auto search = SnippetProcessor::get().lockSearch();
-            return search ? KaiwaUI::relationshipsView(
-                                KaiwaUI::gatherRelationships(*search, topId, cardModel.dictionaryReading, word))
-                          : KaiwaUI::relationshipsView({});
+            // One query per press, from the search layer (research R9), in
+            // the background; the panel says it is looking until it answers.
+            s_relations.reset();
+            const uint64_t asked = ++s_relationsAsked;
+            KaiwaUI::Tasks::run(
+                [topId, reading = cardModel.dictionaryReading, word = word, asked]
+                {
+                    KaiwaUI::RelationshipsView found;
+                    {
+                        auto search = SnippetProcessor::get().lockSearch();
+                        found = search ? KaiwaUI::relationshipsView(
+                                             KaiwaUI::gatherRelationships(*search, topId, reading, word))
+                                       : KaiwaUI::relationshipsView({});
+                    }
+                    KaiwaUI::Tasks::post(
+                        [found = std::move(found), asked]() mutable
+                        {
+                            if (s_relationsAsked == asked)
+                            {
+                                s_relations = std::move(found);
+                            }
+                        });
+                });
         };
     }
     // A related word or an example's word: the card moves to it, as a lookup
@@ -1011,26 +976,37 @@ void drawKaiwa_wordInfoWindow()
     sink.exampleWords = [] { SnippetProcessor::get().requestExampleWords(); };
     sink.myWords = [](uint32_t entryId, bool add)
     {
-        const bool done = add ? Notes::notesAddWord(entryId, 0) : Notes::notesRmWord(entryId, 0);
-        if (done)
-        {
-            if (add)
+        // A write to the user database, then the known words read again:
+        // both in the background; the mark follows when the write is in.
+        KaiwaUI::Tasks::run(
+            [entryId, add]
             {
-                myWords().insert(entryId);
-            }
-            else
-            {
-                myWords().erase(entryId);
-            }
-            // The examples mark it known from the next frame.
-            Notes::KnownWords::shared().refresh();
-        }
+                const bool done = add ? Notes::notesAddWord(entryId, 0) : Notes::notesRmWord(entryId, 0);
+                if (!done)
+                {
+                    return;
+                }
+                // The examples mark it known once this is in.
+                Notes::KnownWords::shared().refresh();
+                KaiwaUI::Tasks::post(
+                    [entryId, add]
+                    {
+                        if (add)
+                        {
+                            myWords().ids.insert(entryId);
+                        }
+                        else
+                        {
+                            myWords().ids.erase(entryId);
+                        }
+                    });
+            });
     };
     sink.iPlusOneChanged = [](bool on)
     {
         Settings::SettingsManager::get().setBool("card.examples.i_plus_one", on);
 #ifndef KAIWA_UI_TESTS
-        Settings::SettingsManager::get().save();
+        KaiwaUI::Tasks::saveSettings();
 #endif
     };
 

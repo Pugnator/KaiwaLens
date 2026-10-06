@@ -13,6 +13,7 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
 #include "settings/manager.hh"
+#include "ui_tasks.hh"
 #include "ui_text.hh"
 
 bool ensureScreenPermission()
@@ -35,7 +36,7 @@ bool ensureScreenPermission()
         if (settings.getBool(kExplained, false))
         {
             settings.setBool(kExplained, false);
-            settings.save();
+            KaiwaUI::Tasks::saveSettings();
         }
         return true;
     }
@@ -47,7 +48,9 @@ bool ensureScreenPermission()
         Kaiwa::Platform::Prompt::tell(KaiwaUI::Text::tr("capture.permission.title"),
                                       KaiwaUI::Text::tr("capture.permission.explain"), Kind::Information);
         settings.setBool(kExplained, true);
-        settings.save();
+        // In the background: the box above is the platform's own and stays
+        // on this thread (macOS shows it only there); the file is not.
+        KaiwaUI::Tasks::saveSettings();
         Capture::askPermission();
         return false;
     }
