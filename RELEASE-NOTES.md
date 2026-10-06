@@ -19,6 +19,17 @@ on screen.
 
 ---
 
+## 0.80.6 — Cards that open at once
+
+- The first word you point at after a capture opens its card at once.
+  Before, it could take a second, and the screen stood still while it did.
+- KaiwaLens keeps answering while it works: looking words up, searching
+  the dictionary, talking to Anki and saving your settings no longer
+  freeze its windows. Where an answer takes a moment, it says what it is
+  doing until the answer is in.
+- The first start after this update takes a few seconds longer, once,
+  while KaiwaLens prepares the dictionaries for quicker lookups.
+
 ## 0.80.5 — New dictionaries, offered where you see them
 
 - When newer dictionaries are out, or yours are too old for this
