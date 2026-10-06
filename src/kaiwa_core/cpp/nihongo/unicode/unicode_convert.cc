@@ -48,7 +48,7 @@ bool decodeNextUtf8(const char *&it, const char *end, char32_t &out)
         return false;
     }
 
-    auto lead = static_cast<unsigned char>(*it); // NOSONAR — UTF-8 byte decoding
+    auto lead = static_cast<uint8_t>(*it); // NOSONAR — UTF-8 byte decoding
     std::size_t length = 0;
     char32_t codepoint = 0;
 
@@ -86,8 +86,8 @@ bool decodeNextUtf8(const char *&it, const char *end, char32_t &out)
 
     for (std::size_t offset = 1; offset < length; ++offset)
     {
-        auto trail = static_cast<unsigned char>(*(it + offset)); // NOSONAR — UTF-8 continuation byte
-        if ((trail >> 6) != 0x2)                                 // NOSONAR
+        auto trail = static_cast<uint8_t>(*(it + offset)); // NOSONAR — UTF-8 continuation byte
+        if ((trail >> 6) != 0x2)                           // NOSONAR
         {
             it += offset;
             return false;

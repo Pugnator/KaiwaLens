@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "settings/manager.hh"
@@ -23,13 +24,13 @@ namespace
 std::filesystem::path generateUniqueTempPath(const std::string &prefix, const std::string &suffix)
 {
     static thread_local std::mt19937 mt(std::random_device{}());
-    std::uniform_int_distribution<int> dist(0, 0xFFFF);
+    std::uniform_int_distribution<int32_t> dist(0, 0xFFFF);
     std::filesystem::path candidate;
     do
     {
         // No fixed buffer: a long prefix would have cut the suffix off.
-        const int high = dist(mt);
-        const int low = dist(mt);
+        const int32_t high = dist(mt);
+        const int32_t low = dist(mt);
         candidate =
             std::filesystem::temp_directory_path() / std::format("{}-{:04x}-{:04x}{}", prefix, high, low, suffix);
     } while (std::filesystem::exists(candidate));
@@ -297,7 +298,7 @@ TEST(KaiwaCliConfigOption, MissingConfigFails)
     // reaches the shell, and the test needs the exit code, which
     // Platform::Process::launch does not wait for. No other thread runs in
     // this test, so system()'s signal juggling has nothing to race.
-    const int exitCode = std::system(command.c_str()); // NOLINT(cert-env33-c,concurrency-mt-unsafe)
+    const int32_t exitCode = std::system(command.c_str()); // NOLINT(cert-env33-c,concurrency-mt-unsafe)
 
 #ifdef _WIN32
     EXPECT_NE(exitCode, 0);

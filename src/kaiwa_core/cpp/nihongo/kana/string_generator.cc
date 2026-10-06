@@ -3,6 +3,7 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
 
+#include <cstdint>
 #include <string_view>
 #include <random>
 
@@ -26,7 +27,7 @@ static const std::vector<std::u32string> hiraganaList = {
     U"ぷ", U"ぺ",   U"ぽ", U"わ", U"を", U"あ", U"い",   U"う", U"え",   U"お", U"ん",
 };
 
-static std::u32string generateKanaString32(unsigned len, float hiraganaPercentage)
+static std::u32string generateKanaString32(uint32_t len, float hiraganaPercentage)
 {
     if (!len || hiraganaPercentage < 0.0f || hiraganaPercentage > 1.0f)
     {
@@ -51,7 +52,7 @@ static std::u32string generateKanaString32(unsigned len, float hiraganaPercentag
 
     std::u32string lastChar;
 
-    auto hiraganaCount = static_cast<unsigned>(static_cast<float>(len) * hiraganaPercentage);
+    auto hiraganaCount = static_cast<uint32_t>(static_cast<float>(len) * hiraganaPercentage);
 
     auto getRandomChar = [&](const std::vector<std::u32string> &chars, std::u32string_view prevChar)
     {
@@ -67,7 +68,7 @@ static std::u32string generateKanaString32(unsigned len, float hiraganaPercentag
     };
 
     std::u32string result;
-    for (unsigned i = 0; i < len; ++i)
+    for (uint32_t i = 0; i < len; ++i)
     {
         if (i < hiraganaCount)
         {
@@ -84,22 +85,22 @@ static std::u32string generateKanaString32(unsigned len, float hiraganaPercentag
     return result;
 }
 
-std::string generateKanaString(unsigned /*len*/, float /*hiraganaPercentage*/, float /*difficulty*/)
+std::string generateKanaString(uint32_t /*len*/, float /*hiraganaPercentage*/, float /*difficulty*/)
 {
     return std::string();
 }
 
-std::string generateKanaString(unsigned len, float hiraganaPercentage)
+std::string generateKanaString(uint32_t len, float hiraganaPercentage)
 {
     return UnicodeConvert::toUTF8(generateKanaString32(len, hiraganaPercentage));
 }
 
-std::string generateRomajiString(unsigned len)
+std::string generateRomajiString(uint32_t len)
 {
     return toRomaji(generateKanaString(len, 1.0f));
 }
 
-std::string generateKirijiString(unsigned len)
+std::string generateKirijiString(uint32_t len)
 {
     return toKiriji(generateKanaString(len, 1.0f));
 }

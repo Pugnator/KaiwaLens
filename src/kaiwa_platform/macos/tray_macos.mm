@@ -14,6 +14,7 @@
 #import <AppKit/AppKit.h>
 #import <UserNotifications/UserNotifications.h>
 
+#include <cstdint>
 #include <atomic>
 
 #include "logger/log.hpp"
@@ -73,7 +74,7 @@ std::atomic<bool> g_notesRefused{false};
 
 - (void)choose:(NSMenuItem *)sender
 {
-    Kaiwa::Platform::post(Kaiwa::Platform::TrayCommand{static_cast<int>(sender.tag)});
+    Kaiwa::Platform::post(Kaiwa::Platform::TrayCommand{static_cast<int32_t>(sender.tag)});
 }
 
 @end

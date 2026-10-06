@@ -13,6 +13,7 @@
 #include "metrics/profiler.hh"
 #include "settings/manager.hh"
 
+#include <cstdint>
 #include <chrono>
 #include <cmath>
 #include <format>
@@ -104,7 +105,7 @@ Answered respond(std::string_view line, const std::string &userDataDir)
 }
 } // namespace
 
-int serve(std::istream &in, std::ostream &out, std::ostream &err, const std::string &userDataDir, bool timing)
+int32_t serve(std::istream &in, std::ostream &out, std::ostream &err, const std::string &userDataDir, bool timing)
 {
     RECORD_CALL();
     // The engine, before the first line is read: the corpus and its tables,

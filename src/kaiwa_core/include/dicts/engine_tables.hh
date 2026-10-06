@@ -18,6 +18,7 @@
 
 #include "kaiwa_api.hh"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -30,7 +31,7 @@ class Database;
 namespace DictManagement::EngineTables
 {
 /// The format these functions write and read.
-inline constexpr int kFormat = 1;
+inline constexpr int32_t kFormat = 1;
 
 inline constexpr std::string_view kManifest = "manifest";
 inline constexpr std::string_view kUniDicSurfaces = "unidic.surfaces";

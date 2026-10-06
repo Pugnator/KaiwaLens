@@ -14,6 +14,7 @@
 #include "kaiwa/platform/locale.hh"
 #include "posix_internal.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cstdio>
 
@@ -69,7 +70,7 @@ std::vector<std::string> uiLanguages()
     return languages;
 }
 
-std::string formatNumber(std::string_view language, std::string_view digits, int decimals)
+std::string formatNumber(std::string_view language, std::string_view digits, int32_t decimals)
 {
     const std::string_view code = base(language);
     const bool comma = code == "ru" || code == "uk" || code == "pl" || code == "de";
@@ -119,7 +120,7 @@ std::string shortDate(std::string_view language, std::time_t when)
     static const char *const kEnglish[12] = {"January", "February", "March",     "April",   "May",      "June",
                                              "July",    "August",   "September", "October", "November", "December"};
     const std::string_view code = base(language);
-    const int month = std::clamp(local.tm_mon, 0, 11);
+    const int32_t month = std::clamp(local.tm_mon, 0, 11);
     if (code == "ru")
     {
         return std::to_string(local.tm_mday) + " " + kRussian[month];
@@ -139,7 +140,7 @@ std::string shortTime(std::string_view language, std::time_t when)
     const std::string_view code = base(language);
     if (code == "en" || code == "pseudo")
     {
-        const int hour = local.tm_hour % 12 == 0 ? 12 : local.tm_hour % 12;
+        const int32_t hour = local.tm_hour % 12 == 0 ? 12 : local.tm_hour % 12;
         (void)std::snprintf(text, sizeof text, "%d:%02d %s", hour, local.tm_min, local.tm_hour < 12 ? "AM" : "PM");
         return text;
     }

@@ -7,6 +7,7 @@
 
 #include "kaiwa/platform/instance.hh"
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -21,7 +22,7 @@ namespace Kaiwa::Platform::Posix
 /// <session> is $XDG_SESSION_ID ("default" when unset), so two logins of
 /// one user each run their own copy, as on Windows.
 std::filesystem::path instanceDir(const std::string &appId, const std::function<const char *(const char *)> &getenv,
-                                  unsigned uid);
+                                  uint32_t uid);
 
 /// flock(LOCK_EX | LOCK_NB) on a file, held while this object lives. The
 /// kernel drops it when the process ends, crash included, so a stale lock
@@ -48,7 +49,7 @@ class InstanceLock
     }
 
   private:
-    int fd_ = -1;
+    int32_t fd_ = -1;
     std::string error_;
 };
 
@@ -67,7 +68,7 @@ class CommandServer
     CommandServer &operator=(const CommandServer &) = delete;
 
     /// Replace whatever is at @p socketPath and listen there, on a thread.
-    bool start(const std::filesystem::path &socketPath, unsigned expectedUid, Handler handler);
+    bool start(const std::filesystem::path &socketPath, uint32_t expectedUid, Handler handler);
     /// Stop listening and remove the socket.
     void stop();
     std::string lastError() const
@@ -77,11 +78,11 @@ class CommandServer
 
   private:
     void serve();
-    void answer(int client);
+    void answer(int32_t client);
 
-    int listenFd_ = -1;
-    int wakeFd_[2] = {-1, -1};
-    unsigned expectedUid_ = 0;
+    int32_t listenFd_ = -1;
+    int32_t wakeFd_[2] = {-1, -1};
+    uint32_t expectedUid_ = 0;
     Handler handler_;
     std::filesystem::path path_;
     std::thread thread_;
@@ -91,6 +92,6 @@ class CommandServer
 /// Send @p line (a newline is added when missing) to the server at
 /// @p socketPath; its one-line reply without the newline, or "" when
 /// nothing listens there or it did not answer within @p timeoutMs.
-std::string sendCommand(const std::filesystem::path &socketPath, std::string line, int timeoutMs);
+std::string sendCommand(const std::filesystem::path &socketPath, std::string line, int32_t timeoutMs);
 
 } // namespace Kaiwa::Platform::Posix

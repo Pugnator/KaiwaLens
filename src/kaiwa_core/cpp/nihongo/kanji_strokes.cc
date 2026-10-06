@@ -5,6 +5,7 @@
 
 #include "nihongo/kanji_strokes.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -36,7 +37,7 @@ class PathReader
             return 0;
         }
         const char c = d_[pos_];
-        if (std::isalpha(static_cast<unsigned char>(c)))
+        if (std::isalpha(static_cast<uint8_t>(c)))
         {
             return c;
         }
@@ -102,7 +103,7 @@ class PathReader
   private:
     void skipSeparators()
     {
-        while (pos_ < d_.size() && (d_[pos_] == ',' || std::isspace(static_cast<unsigned char>(d_[pos_]))))
+        while (pos_ < d_.size() && (d_[pos_] == ',' || std::isspace(static_cast<uint8_t>(d_[pos_]))))
         {
             ++pos_;
         }
@@ -115,9 +116,9 @@ class PathReader
 /// Append the cubic (p0, c1, c2, p1) as @p segments straight lines. p0 is
 /// already in the output, so emission starts at t = 1/segments.
 void flattenCubic(std::vector<StrokePoint> &out, StrokePoint p0, StrokePoint c1, StrokePoint c2, StrokePoint p1,
-                  int segments)
+                  int32_t segments)
 {
-    for (int i = 1; i <= segments; ++i)
+    for (int32_t i = 1; i <= segments; ++i)
     {
         const float t = static_cast<float>(i) / static_cast<float>(segments);
         const float u = 1.0f - t;
@@ -132,7 +133,7 @@ void flattenCubic(std::vector<StrokePoint> &out, StrokePoint p0, StrokePoint c1,
 }
 } // namespace
 
-std::vector<StrokePoint> flattenSvgPath(std::string_view d, int segmentsPerCurve)
+std::vector<StrokePoint> flattenSvgPath(std::string_view d, int32_t segmentsPerCurve)
 {
     if (d.empty() || segmentsPerCurve < 1)
     {
@@ -166,8 +167,8 @@ std::vector<StrokePoint> flattenSvgPath(std::string_view d, int segmentsPerCurve
             return {};
         }
 
-        const bool relative = std::islower(static_cast<unsigned char>(cmd)) != 0;
-        switch (std::toupper(static_cast<unsigned char>(cmd)))
+        const bool relative = std::islower(static_cast<uint8_t>(cmd)) != 0;
+        switch (std::toupper(static_cast<uint8_t>(cmd)))
         {
         case 'M':
         {
@@ -191,7 +192,7 @@ std::vector<StrokePoint> flattenSvgPath(std::string_view d, int segmentsPerCurve
         case 'C':
         case 'S':
         {
-            const bool smooth = std::toupper(static_cast<unsigned char>(cmd)) == 'S';
+            const bool smooth = std::toupper(static_cast<uint8_t>(cmd)) == 'S';
             StrokePoint c1;
             if (smooth)
             {
@@ -244,7 +245,7 @@ std::vector<StrokePoint> flattenSvgPath(std::string_view d, int segmentsPerCurve
 }
 
 std::vector<KanjiStroke> buildKanjiStrokes(const std::vector<std::string> &strokePaths,
-                                           const std::vector<std::string> &strokeTypes, int segmentsPerCurve)
+                                           const std::vector<std::string> &strokeTypes, int32_t segmentsPerCurve)
 {
     std::vector<KanjiStroke> strokes;
     strokes.reserve(strokePaths.size());
@@ -309,7 +310,7 @@ std::vector<StrokePoint> placeStrokeNumbers(const std::vector<KanjiStroke> &stro
     // radius plus half the pen and one unit of air.
     constexpr float kPenHalf = 1.5f;
     constexpr float kAir = 1.0f;
-    constexpr int kAngles = 24;
+    constexpr int32_t kAngles = 24;
     constexpr float kPi = 3.14159265f;
 
     for (const auto &stroke : strokes)
@@ -344,7 +345,7 @@ std::vector<StrokePoint> placeStrokeNumbers(const std::vector<KanjiStroke> &stro
         for (const float ring : {1.0f, 1.5f, 2.2f})
         {
             const float reach = (radius + kPenHalf + kAir) * ring;
-            for (int a = 0; a < kAngles; ++a)
+            for (int32_t a = 0; a < kAngles; ++a)
             {
                 const float theta = 2.0f * kPi * static_cast<float>(a) / static_cast<float>(kAngles);
                 const StrokePoint c{p0.x + reach * std::cos(theta), p0.y + reach * std::sin(theta)};

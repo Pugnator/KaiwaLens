@@ -4,6 +4,7 @@
  */
 
 #include "ac_json.hh"
+#include <cstdint>
 #include <array>
 #include <cctype>
 #include <cstdlib>
@@ -144,7 +145,7 @@ std::string JsonBuilder::escapeString(const std::string &s)
     out += '"';
     for (const char raw : s)
     {
-        const auto c = static_cast<unsigned char>(raw);
+        const auto c = static_cast<uint8_t>(raw);
         switch (c)
         {
         case '"':
@@ -238,7 +239,7 @@ JsonBuilder &JsonBuilder::value(int64_t v)
     needComma_ = true;
     return *this;
 }
-JsonBuilder &JsonBuilder::value(int v)
+JsonBuilder &JsonBuilder::value(int32_t v)
 {
     return value(static_cast<int64_t>(v));
 }
@@ -269,7 +270,7 @@ JsonBuilder &JsonBuilder::kv(const std::string &k, int64_t v)
 {
     return key(k).value(v);
 }
-JsonBuilder &JsonBuilder::kv(const std::string &k, int v)
+JsonBuilder &JsonBuilder::kv(const std::string &k, int32_t v)
 {
     return key(k).value(v);
 }
@@ -287,7 +288,7 @@ JsonBuilder &JsonBuilder::kvNull(const std::string &k)
 namespace
 {
 
-void appendCodePointUtf8(unsigned long cp, std::string &out)
+void appendCodePointUtf8(uint32_t cp, std::string &out)
 {
     if (cp < 0x80)
     {
@@ -357,7 +358,7 @@ class Parser
 
     void skipWhitespace()
     {
-        while (pos_ < data_.size() && std::isspace(static_cast<unsigned char>(data_[pos_])))
+        while (pos_ < data_.size() && std::isspace(static_cast<uint8_t>(data_[pos_])))
         {
             ++pos_;
         }
@@ -403,7 +404,7 @@ class Parser
         {
             return parseNull();
         }
-        if (c == '-' || std::isdigit(static_cast<unsigned char>(c)))
+        if (c == '-' || std::isdigit(static_cast<uint8_t>(c)))
         {
             return parseNumber();
         }
@@ -508,7 +509,7 @@ class Parser
         }
         std::string hex = data_.substr(pos_, 4);
         pos_ += 4;
-        unsigned long cp = std::strtoul(hex.c_str(), nullptr, 16);
+        const auto cp = static_cast<uint32_t>(std::strtoul(hex.c_str(), nullptr, 16));
 
         if (cp >= 0xD800 && cp <= 0xDBFF)
         {
@@ -525,7 +526,7 @@ class Parser
         return true;
     }
 
-    bool parseSurrogatePair(unsigned long highSurrogate, std::string &result)
+    bool parseSurrogatePair(uint32_t highSurrogate, std::string &result)
     {
         if (pos_ + 6 > data_.size() || data_[pos_] != '\\' || data_[pos_ + 1] != 'u')
         {
@@ -536,7 +537,7 @@ class Parser
         pos_ += 2;
         std::string hex2 = data_.substr(pos_, 4);
         pos_ += 4;
-        unsigned long cp2 = std::strtoul(hex2.c_str(), nullptr, 16);
+        const auto cp2 = static_cast<uint32_t>(std::strtoul(hex2.c_str(), nullptr, 16));
 
         if (cp2 < 0xDC00 || cp2 > 0xDFFF)
         {
@@ -544,7 +545,7 @@ class Parser
             return true;
         }
 
-        unsigned long full = 0x10000 + ((highSurrogate - 0xD800) << 10) + (cp2 - 0xDC00);
+        const uint32_t full = 0x10000 + ((highSurrogate - 0xD800) << 10) + (cp2 - 0xDC00);
         appendCodePointUtf8(full, result);
         return true;
     }
@@ -622,7 +623,7 @@ class Parser
         {
             ++pos_;
         }
-        while (pos_ < data_.size() && std::isdigit(static_cast<unsigned char>(data_[pos_])))
+        while (pos_ < data_.size() && std::isdigit(static_cast<uint8_t>(data_[pos_])))
         {
             ++pos_;
         }
@@ -632,7 +633,7 @@ class Parser
         {
             isFloat = true;
             ++pos_;
-            while (pos_ < data_.size() && std::isdigit(static_cast<unsigned char>(data_[pos_])))
+            while (pos_ < data_.size() && std::isdigit(static_cast<uint8_t>(data_[pos_])))
             {
                 ++pos_;
             }
@@ -645,7 +646,7 @@ class Parser
             {
                 ++pos_;
             }
-            while (pos_ < data_.size() && std::isdigit(static_cast<unsigned char>(data_[pos_])))
+            while (pos_ < data_.size() && std::isdigit(static_cast<uint8_t>(data_[pos_])))
             {
                 ++pos_;
             }

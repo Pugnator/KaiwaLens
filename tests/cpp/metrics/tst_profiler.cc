@@ -73,7 +73,7 @@ TEST(ProfilerHistogram, EveryBucketContainsTheValuesItClaims)
     for (std::uint64_t value : {0ULL, 1ULL, 7ULL, 8ULL, 9ULL, 10ULL, 63ULL, 64ULL, 1'000ULL, 1'024ULL, 9'999ULL,
                                 1'000'000ULL, 1'048'576ULL, 999'999'999ULL, 4'000'000'000ULL})
     {
-        const int bucket = bucketIndex(value);
+        const int32_t bucket = bucketIndex(value);
         ASSERT_GE(bucket, 0) << value;
         ASSERT_LT(bucket, kBucketCount) << value;
         EXPECT_LE(bucketLowerBound(bucket), value) << "bucket starts above its own value: " << value;
@@ -88,10 +88,10 @@ TEST(ProfilerHistogram, IsMonotonic)
 {
     // A larger duration can never land in an earlier bucket, or the histogram
     // would report percentiles that run backwards.
-    int previous = -1;
+    int32_t previous = -1;
     for (std::uint64_t value = 0; value < 100'000; value += 7)
     {
-        const int bucket = bucketIndex(value);
+        const int32_t bucket = bucketIndex(value);
         EXPECT_GE(bucket, previous) << "bucket went backwards at " << value;
         previous = bucket;
     }
@@ -102,7 +102,7 @@ TEST(ProfilerHistogram, ResolutionIsWithinTwentyFivePercent)
     // The claim the report prints. Buckets carry two significant bits, so the
     // gap between consecutive lower bounds is never more than a quarter of the
     // value.
-    for (int bucket = 8; bucket + 1 < kBucketCount && bucketLowerBound(bucket) < (1ULL << 40); ++bucket)
+    for (int32_t bucket = 8; bucket + 1 < kBucketCount && bucketLowerBound(bucket) < (1ULL << 40); ++bucket)
     {
         const double lower = static_cast<double>(bucketLowerBound(bucket));
         const double upper = static_cast<double>(bucketLowerBound(bucket + 1));
@@ -230,15 +230,15 @@ TEST(ProfilerTimer, PerCallOverheadStaysUnderTheStatedBound)
     // cost with the least interference - and the median is printed beside
     // it so a genuine regression cannot hide behind one lucky round either.
     static Site site{"overhead", __FILE__, __LINE__};
-    constexpr int kIterations = 200'000;
-    constexpr int kRounds = 5;
+    constexpr int32_t kIterations = 200'000;
+    constexpr int32_t kRounds = 5;
 
     const Counters before = Counters::of(site);
 
     auto round = []
     {
         const std::uint64_t started = nowNanos();
-        for (int i = 0; i < kIterations; ++i)
+        for (int32_t i = 0; i < kIterations; ++i)
         {
             ScopedTimer timer(site);
         }
@@ -248,7 +248,7 @@ TEST(ProfilerTimer, PerCallOverheadStaysUnderTheStatedBound)
     round(); // warm-up: page in the code and the site, prime the clock
     std::vector<double> samples;
     samples.reserve(kRounds);
-    for (int r = 0; r < kRounds; ++r)
+    for (int32_t r = 0; r < kRounds; ++r)
     {
         samples.push_back(round());
     }
@@ -268,18 +268,18 @@ TEST(ProfilerTimer, ThreadsDoNotSerialiseOnEachOther)
     // the concurrency it was supposed to be observing. Four threads hammering
     // one site must all get their counts through.
     static Site site{"threaded", __FILE__, __LINE__};
-    constexpr int kPerThread = 20'000;
-    constexpr int kThreads = 4;
+    constexpr int32_t kPerThread = 20'000;
+    constexpr int32_t kThreads = 4;
     const Counters before = Counters::of(site);
 
     std::vector<std::thread> workers;
     workers.reserve(kThreads);
-    for (int t = 0; t < kThreads; ++t)
+    for (int32_t t = 0; t < kThreads; ++t)
     {
         workers.emplace_back(
             []
             {
-                for (int i = 0; i < kPerThread; ++i)
+                for (int32_t i = 0; i < kPerThread; ++i)
                 {
                     ScopedTimer timer(site);
                 }

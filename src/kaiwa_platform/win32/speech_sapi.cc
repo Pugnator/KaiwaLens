@@ -11,6 +11,7 @@
 #include <objbase.h>
 #include <sapi.h>
 
+#include <cstdint>
 #include <mutex>
 
 namespace Kaiwa::Platform::Speech
@@ -53,10 +54,10 @@ std::string cultureFromSapiLanguage(const std::string &lcidHex)
     // A voice may claim several languages, separated by ';'. The first is its
     // primary one, which is the one worth speaking Japanese with.
     const std::string first = lcidHex.substr(0, lcidHex.find(';'));
-    unsigned long lcid = 0;
+    uint32_t lcid = 0;
     try
     {
-        lcid = std::stoul(first, nullptr, 16);
+        lcid = static_cast<uint32_t>(std::stoul(first, nullptr, 16));
     }
     catch (...)
     {

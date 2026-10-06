@@ -54,8 +54,8 @@ struct KanjiPlacedComponent
 struct KanjiRadicalAnswer
 {
     std::string element;
-    std::string kind;         ///< "general", "tradit", "nelson"
-    std::vector<int> strokes; ///< 0-based ordinals, sorted
+    std::string kind;             ///< "general", "tradit", "nelson"
+    std::vector<int32_t> strokes; ///< 0-based ordinals, sorted
 };
 class TatoebaSearch;
 class SynonymsSearch;
@@ -128,8 +128,8 @@ class KAIWA_API DictSearch
 
         /// Sense-aware companions to gloss_by_id. See nihongo/jmdict_search.hh;
         /// all three are inert on a corpus without sense numbers.
-        std::vector<std::string> gloss_by_sense(uint32_t id, int senseNo);
-        std::unordered_set<int> hiddenSenses(uint32_t id);
+        std::vector<std::string> gloss_by_sense(uint32_t id, int32_t senseNo);
+        std::unordered_set<int32_t> hiddenSenses(uint32_t id);
         bool allSensesHidden(uint32_t id);
         bool corpusHasSenseNumbers();
         std::vector<std::string> reading_by_id(uint32_t id);

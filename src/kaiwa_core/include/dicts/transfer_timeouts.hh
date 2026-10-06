@@ -24,6 +24,8 @@
 
 #include <curl/curl.h>
 
+#include <cstdint>
+
 namespace Transfer
 {
 
@@ -35,10 +37,10 @@ enum class Kind
 
 struct Timeouts
 {
-    long connectSeconds;
-    long totalSeconds;        ///< 0: no overall limit
-    long stallBytesPerSecond; ///< slower than this for stallSeconds is a stall
-    long stallSeconds;
+    int32_t connectSeconds;
+    int32_t totalSeconds;        ///< 0: no overall limit
+    int32_t stallBytesPerSecond; ///< slower than this for stallSeconds is a stall
+    int32_t stallSeconds;
 };
 
 /// The rule, pure (tests/cpp/update/tst_transfer_timeouts.cc).
@@ -51,10 +53,11 @@ constexpr Timeouts timeoutsFor(Kind kind)
 inline void applyTimeouts(CURL *curl, Kind kind)
 {
     const Timeouts t = timeoutsFor(kind);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, t.connectSeconds);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, t.totalSeconds);
-    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, t.stallBytesPerSecond);
-    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, t.stallSeconds);
+    // curl reads these options as long: given as one, whatever ours are.
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, static_cast<long>(t.connectSeconds));
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, static_cast<long>(t.totalSeconds));
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, static_cast<long>(t.stallBytesPerSecond));
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, static_cast<long>(t.stallSeconds));
 }
 
 } // namespace Transfer

@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 /// @file paddleocr_engine.hh
 /// @brief PaddleOCR engine implementation using ONNX Runtime for inference.
 
@@ -23,13 +24,13 @@ struct PaddleOCRConfig
     std::string rec_model_path; ///< Path to rec.onnx
     std::string dict_path;      ///< Path to japan_dict.txt
     bool use_gpu = false;
-    int cpu_threads = 4;
+    int32_t cpu_threads = 4;
     std::string precision = "fp32"; ///< "fp32" | "fp16"
     float det_thresh = 0.3f;
     float rec_thresh = 0.3f;
-    int max_side = 960;
-    int rec_height = 48;
-    int rec_width = 1280; ///< Max rec input width; model supports dynamic dims
+    int32_t max_side = 960;
+    int32_t rec_height = 48;
+    int32_t rec_width = 1280; ///< Max rec input width; model supports dynamic dims
 };
 
 /// PaddleOCR inference via ONNX Runtime.
@@ -44,7 +45,7 @@ class PaddleOCREngine : public IOCREngine
 
     // IOCREngine interface
     OCREngineResult recognize(const cv::Mat &image) override;
-    OCREngineResult recognizeRaw(const uint8_t *bgrData, int width, int height, int stride) override;
+    OCREngineResult recognizeRaw(const uint8_t *bgrData, int32_t width, int32_t height, int32_t stride) override;
     std::string name() const override
     {
         return "PaddleOCR (ONNX Runtime)";
@@ -88,7 +89,7 @@ class PaddleOCREngine : public IOCREngine
     {
         rec_thresh_.store(t, std::memory_order_relaxed);
     }
-    void setMaxSide(int s)
+    void setMaxSide(int32_t s)
     {
         max_side_.store(s, std::memory_order_relaxed);
     }
@@ -100,7 +101,7 @@ class PaddleOCREngine : public IOCREngine
     {
         return rec_thresh_.load(std::memory_order_relaxed);
     }
-    int maxSide() const
+    int32_t maxSide() const
     {
         return max_side_.load(std::memory_order_relaxed);
     }
@@ -110,11 +111,11 @@ class PaddleOCREngine : public IOCREngine
 
     /// Run detection once, at one scale. Returns boxes in source-image
     /// coordinates. Throws Ort::Exception on an inference failure.
-    std::vector<DetectedBox> detectAtScale(const cv::Mat &image, int max_side, float det_thresh);
+    std::vector<DetectedBox> detectAtScale(const cv::Mat &image, int32_t max_side, float det_thresh);
 
     /// Run detection, re-running it at a coarser scale if the first pass
     /// came back as stroke debris rather than text (issue #386).
-    std::vector<DetectedBox> detectText(const cv::Mat &image, int max_side, float det_thresh);
+    std::vector<DetectedBox> detectText(const cv::Mat &image, int32_t max_side, float det_thresh);
 
     PaddleOCRConfig config_;
     /// The live-tunable subset of config_, held separately because the
@@ -123,7 +124,7 @@ class PaddleOCREngine : public IOCREngine
     /// and by reinitialize().
     std::atomic<float> det_thresh_{0.3f};
     std::atomic<float> rec_thresh_{0.3f};
-    std::atomic<int> max_side_{960};
+    std::atomic<int32_t> max_side_{960};
     /// Read from the UI thread (status indicator, tray tooltip) while the
     /// OCR worker thread performs the load.
     std::atomic<bool> ready_{false};

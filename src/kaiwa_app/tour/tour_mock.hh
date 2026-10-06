@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -63,7 +64,7 @@ struct MockWord
     /// dictionary form.
     std::string inflection;
     /// UniDic accent types.
-    std::vector<int> accent;
+    std::vector<int32_t> accent;
     bool kanaOnly = false;
     /// The card's kanji page shows every kanji of the dictionary form.
     bool kanjiPage = false;
@@ -82,7 +83,7 @@ struct MockStroke
 struct MockKanji
 {
     std::string character;
-    int strokeCount = 0;
+    int32_t strokeCount = 0;
     std::vector<std::string> kun;
     std::vector<std::string> on;
     PerLanguage meanings;
@@ -91,7 +92,7 @@ struct MockKanji
 
 struct MockSet
 {
-    int version = 0;
+    int32_t version = 0;
     std::vector<MockLine> page;
     std::vector<MockLine> subtitles;
     std::map<std::string, MockWord> words;
@@ -104,7 +105,7 @@ struct MockSet
 };
 
 /// The one version this build reads (contract rule 1).
-inline constexpr int kMockVersion = 1;
+inline constexpr int32_t kMockVersion = 1;
 
 /// The set as written, or why it could not be read: a YAML error, a missing
 /// field, another version. Nothing is checked beyond reading; see validate.

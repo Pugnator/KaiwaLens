@@ -66,7 +66,7 @@ void drawKanjiZoom(uint32_t codepoint, ImVec2 cellMin);
  * @return The stroke count, 0 when the kanji has no stroke data (nothing
  *         drawn, no space consumed).
  */
-int drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> &selected);
+int32_t drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> &selected);
 
 /**
  * @brief Magnifier loupe over a stroke cell: the area of the kanji under

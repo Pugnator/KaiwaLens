@@ -1,3 +1,4 @@
+#include <cstdint>
 /// @file postprocess.cc
 /// @brief Implementation of PaddleOCR post-processing (DB detection + CTC recognition).
 
@@ -119,9 +120,9 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
 
     // Use OpenCV's offset approach: dilate the filled polygon
     cv::Rect bbox = boundsOf(poly);
-    int pad = static_cast<int>(std::ceil(offset)) + 2;
-    int w = bbox.width + 2 * pad;
-    int h = bbox.height + 2 * pad;
+    int32_t pad = static_cast<int32_t>(std::ceil(offset)) + 2;
+    int32_t w = bbox.width + 2 * pad;
+    int32_t h = bbox.height + 2 * pad;
 
     Raster::Mask mask(w, h);
     std::vector<Geom::Point> shifted;
@@ -133,7 +134,7 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
     Raster::fillPolygon(mask, shifted, 255);
 
     // Dilate
-    int ksize = static_cast<int>(std::ceil(offset * 2));
+    int32_t ksize = static_cast<int32_t>(std::ceil(offset * 2));
     if (ksize < 1)
     {
         ksize = 1;
@@ -197,7 +198,7 @@ static std::vector<cv::Point2f> getMinAreaQuad(const std::vector<cv::Point> &con
 // Detection post-processing
 // ---------------------------------------------------------------------------
 
-std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_w, float ratio_h, float ratio_w,
+std::vector<DetectedBox> detPostprocess(const float *output, int32_t out_h, int32_t out_w, float ratio_h, float ratio_w,
                                         float box_thresh, float unclip_ratio)
 {
     if (!output)
@@ -211,9 +212,9 @@ std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_
     // is already a contiguous float array in exactly this layout, so the
     // averaging below reads it directly.
     Raster::Mask bitmap(out_w, out_h);
-    for (int y = 0; y < out_h; ++y)
+    for (int32_t y = 0; y < out_h; ++y)
     {
-        for (int x = 0; x < out_w; ++x)
+        for (int32_t x = 0; x < out_w; ++x)
         {
             bitmap.at(x, y) = (output[y * out_w + x] > kBinThresh) ? 255 : 0;
         }
@@ -439,7 +440,8 @@ std::vector<DetectedBox> mergeRescaledBoxes(const std::vector<DetectedBox> &fine
 // Recognition post-processing (CTC greedy decode)
 // ---------------------------------------------------------------------------
 
-RecResult recPostprocess(const float *output, int seq_len, int num_chars, const std::vector<std::string> &dictionary)
+RecResult recPostprocess(const float *output, int32_t seq_len, int32_t num_chars,
+                         const std::vector<std::string> &dictionary)
 {
     RecResult res;
     if (!output || seq_len <= 0 || num_chars <= 0)
@@ -455,7 +457,7 @@ RecResult recPostprocess(const float *output, int seq_len, int num_chars, const 
     {
         float lo = output[0];
         float hi = output[0];
-        for (int c = 1; c < num_chars; ++c)
+        for (int32_t c = 1; c < num_chars; ++c)
         {
             lo = std::min(lo, output[c]);
             hi = std::max(hi, output[c]);
@@ -464,18 +466,18 @@ RecResult recPostprocess(const float *output, int seq_len, int num_chars, const 
     }
 
     // Greedy decode: argmax at each time step
-    std::vector<int> indices;
+    std::vector<int32_t> indices;
     std::vector<float> confidences;
-    int prev_idx = 0; // blank
+    int32_t prev_idx = 0; // blank
 
-    for (int t = 0; t < seq_len; ++t)
+    for (int32_t t = 0; t < seq_len; ++t)
     {
         const float *probs = output + static_cast<std::ptrdiff_t>(t) * num_chars;
 
         // Find argmax
-        int best_idx = 0;
+        int32_t best_idx = 0;
         float best_val = probs[0];
-        for (int c = 1; c < num_chars; ++c)
+        for (int32_t c = 1; c < num_chars; ++c)
         {
             if (probs[c] > best_val)
             {
@@ -492,7 +494,7 @@ RecResult recPostprocess(const float *output, int seq_len, int num_chars, const 
             {
                 // Softmax probability of the argmax over this row.
                 float sumExp = 0.f;
-                for (int c = 0; c < num_chars; ++c)
+                for (int32_t c = 0; c < num_chars; ++c)
                 {
                     sumExp += std::exp(probs[c] - best_val);
                 }
@@ -507,10 +509,10 @@ RecResult recPostprocess(const float *output, int seq_len, int num_chars, const 
     // Map indices to characters
     // Dictionary index 0 = blank, characters start at index 1
     // japan_dict.txt has characters starting from line 0 → dictionary[0] maps to index 1
-    for (int idx : indices)
+    for (int32_t idx : indices)
     {
-        int dict_idx = idx - 1; // Offset by 1 (blank is index 0)
-        if (dict_idx >= 0 && dict_idx < static_cast<int>(dictionary.size()))
+        int32_t dict_idx = idx - 1; // Offset by 1 (blank is index 0)
+        if (dict_idx >= 0 && dict_idx < static_cast<int32_t>(dictionary.size()))
         {
             res.text += dictionary[static_cast<std::size_t>(dict_idx)];
         }
@@ -581,19 +583,19 @@ float measureGlyphSize(const cv::Mat &lineCrop)
     {
         cv::bitwise_not(ink, ink);
     }
-    const int minPerRow = std::max(2, ink.cols / 50);
-    std::vector<int> perRow(static_cast<std::size_t>(ink.rows), 0);
-    for (int r = 0; r < ink.rows; ++r)
+    const int32_t minPerRow = std::max(2, ink.cols / 50);
+    std::vector<int32_t> perRow(static_cast<std::size_t>(ink.rows), 0);
+    for (int32_t r = 0; r < ink.rows; ++r)
     {
-        const int n = cv::countNonZero(ink.row(r));
+        const int32_t n = cv::countNonZero(ink.row(r));
         perRow[static_cast<std::size_t>(r)] = n >= minPerRow ? n : 0;
     }
     // Bands of ink rows, a gap of a few rows inside a glyph line allowed.
-    const int maxGap = std::max(1, ink.rows / 12);
-    int bestFirst = -1, bestLast = -1;
-    long bestWeight = 0;
-    int first = -1, last = -1, gap = 0;
-    long weight = 0;
+    const int32_t maxGap = std::max(1, ink.rows / 12);
+    int32_t bestFirst = -1, bestLast = -1;
+    int64_t bestWeight = 0;
+    int32_t first = -1, last = -1, gap = 0;
+    int64_t weight = 0;
     const auto close = [&]()
     {
         if (first >= 0 && weight > bestWeight)
@@ -606,9 +608,9 @@ float measureGlyphSize(const cv::Mat &lineCrop)
         weight = 0;
         gap = 0;
     };
-    for (int r = 0; r < ink.rows; ++r)
+    for (int32_t r = 0; r < ink.rows; ++r)
     {
-        const int n = perRow[static_cast<std::size_t>(r)];
+        const int32_t n = perRow[static_cast<std::size_t>(r)];
         if (n > 0)
         {
             if (first < 0)

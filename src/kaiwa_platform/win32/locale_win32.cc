@@ -9,6 +9,7 @@
 #include "kaiwa/platform/locale.hh"
 #include "win32_internal.hh"
 
+#include <cstdint>
 #include <cstdio>
 #include <map>
 
@@ -96,7 +97,7 @@ std::vector<std::string> uiLanguages()
     return languages;
 }
 
-std::string formatNumber(std::string_view language, std::string_view digits, int decimals)
+std::string formatNumber(std::string_view language, std::string_view digits, int32_t decimals)
 {
     const std::wstring locale = localeFor(language);
     const std::wstring wideDigits = Win32::widen(digits);

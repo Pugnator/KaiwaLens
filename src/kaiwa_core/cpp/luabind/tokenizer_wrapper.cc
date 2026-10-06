@@ -13,6 +13,7 @@
 #include "dict_search.hh"
 #include "nihongo/segmenter.hh"
 #include "nihongo/tokenizer_dicts.hh"
+#include <cstdint>
 #include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
@@ -25,7 +26,7 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
     return Search::DictSearch::sharedInstance();
 }
 
-static int Tokenizer_tokenize(lua_State *L)
+static int32_t Tokenizer_tokenize(lua_State *L)
 {
     RECORD_CALL();
 
@@ -35,7 +36,7 @@ static int Tokenizer_tokenize(lua_State *L)
     const auto tk = Segmenter::engine(dict, *ds);
     const std::vector<Tokenizer::Token> tokens = tk->tokenize(input);
 
-    lua_createtable(L, static_cast<int>(tokens.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(tokens.size()), 0);
     for (std::size_t i = 0; i < tokens.size(); ++i)
     {
         const Tokenizer::Token &t = tokens[i];
@@ -59,12 +60,12 @@ static int Tokenizer_tokenize(lua_State *L)
         }
         lua_setfield(L, -2, "dict_id");
 
-        lua_rawseti(L, -2, static_cast<int>(i + 1));
+        lua_rawseti(L, -2, static_cast<int32_t>(i + 1));
     }
     return 1;
 }
 
-static int Tokenizer_words(lua_State *L)
+static int32_t Tokenizer_words(lua_State *L)
 {
     RECORD_CALL();
 

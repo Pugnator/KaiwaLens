@@ -204,7 +204,7 @@ bool derive(SQLite::Database &db, std::string &why)
             insert.bind(1, std::string(name));
             insert.bind(2, kFormat);
             insert.bind(3, built);
-            insert.bind(4, bytes.data(), static_cast<int>(bytes.size()));
+            insert.bind(4, bytes.data(), static_cast<int32_t>(bytes.size()));
             insert.exec();
         };
         put(kManifest, manifest);

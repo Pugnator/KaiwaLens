@@ -10,26 +10,26 @@
 namespace Kaiwa::Platform
 {
 
-Rect mapAreaToImage(const Rect &area, const Rect &monitor, int imageWidth, int imageHeight)
+Rect mapAreaToImage(const Rect &area, const Rect &monitor, int32_t imageWidth, int32_t imageHeight)
 {
     if (area.empty() || monitor.empty() || imageWidth <= 0 || imageHeight <= 0)
     {
         return {};
     }
-    const int left = std::max(area.x, monitor.x);
-    const int top = std::max(area.y, monitor.y);
-    const int right = std::min(area.x + area.width, monitor.x + monitor.width);
-    const int bottom = std::min(area.y + area.height, monitor.y + monitor.height);
+    const int32_t left = std::max(area.x, monitor.x);
+    const int32_t top = std::max(area.y, monitor.y);
+    const int32_t right = std::min(area.x + area.width, monitor.x + monitor.width);
+    const int32_t bottom = std::min(area.y + area.height, monitor.y + monitor.height);
     if (right <= left || bottom <= top)
     {
         return {};
     }
     const double sx = static_cast<double>(imageWidth) / monitor.width;
     const double sy = static_cast<double>(imageHeight) / monitor.height;
-    const int x0 = static_cast<int>(std::floor((left - monitor.x) * sx));
-    const int y0 = static_cast<int>(std::floor((top - monitor.y) * sy));
-    const int x1 = std::min(imageWidth, static_cast<int>(std::ceil((right - monitor.x) * sx)));
-    const int y1 = std::min(imageHeight, static_cast<int>(std::ceil((bottom - monitor.y) * sy)));
+    const int32_t x0 = static_cast<int32_t>(std::floor((left - monitor.x) * sx));
+    const int32_t y0 = static_cast<int32_t>(std::floor((top - monitor.y) * sy));
+    const int32_t x1 = std::min(imageWidth, static_cast<int32_t>(std::ceil((right - monitor.x) * sx)));
+    const int32_t y1 = std::min(imageHeight, static_cast<int32_t>(std::ceil((bottom - monitor.y) * sy)));
     if (x1 <= x0 || y1 <= y0)
     {
         return {};
@@ -37,7 +37,7 @@ Rect mapAreaToImage(const Rect &area, const Rect &monitor, int imageWidth, int i
     return {x0, y0, x1 - x0, y1 - y0};
 }
 
-Rect mapImageToArea(const Rect &pixels, const Rect &monitor, int imageWidth, int imageHeight)
+Rect mapImageToArea(const Rect &pixels, const Rect &monitor, int32_t imageWidth, int32_t imageHeight)
 {
     if (pixels.empty() || monitor.empty() || imageWidth <= 0 || imageHeight <= 0)
     {
@@ -45,14 +45,14 @@ Rect mapImageToArea(const Rect &pixels, const Rect &monitor, int imageWidth, int
     }
     const double sx = static_cast<double>(monitor.width) / imageWidth;
     const double sy = static_cast<double>(monitor.height) / imageHeight;
-    const int x0 = monitor.x + static_cast<int>(std::floor(pixels.x * sx));
-    const int y0 = monitor.y + static_cast<int>(std::floor(pixels.y * sy));
-    const int x1 = monitor.x + static_cast<int>(std::ceil((pixels.x + pixels.width) * sx));
-    const int y1 = monitor.y + static_cast<int>(std::ceil((pixels.y + pixels.height) * sy));
+    const int32_t x0 = monitor.x + static_cast<int32_t>(std::floor(pixels.x * sx));
+    const int32_t y0 = monitor.y + static_cast<int32_t>(std::floor(pixels.y * sy));
+    const int32_t x1 = monitor.x + static_cast<int32_t>(std::ceil((pixels.x + pixels.width) * sx));
+    const int32_t y1 = monitor.y + static_cast<int32_t>(std::ceil((pixels.y + pixels.height) * sy));
     return {x0, y0, std::max(1, x1 - x0), std::max(1, y1 - y0)};
 }
 
-float imageScale(const Rect &monitor, int imageWidth)
+float imageScale(const Rect &monitor, int32_t imageWidth)
 {
     if (monitor.width <= 0 || imageWidth <= 0)
     {
@@ -68,10 +68,10 @@ Rect toLogical(const Rect &area, const Rect &layout, float factor)
         return area;
     }
     const double f = static_cast<double>(factor);
-    const int x0 = layout.x + static_cast<int>(std::floor(area.x / f));
-    const int y0 = layout.y + static_cast<int>(std::floor(area.y / f));
-    const int x1 = layout.x + static_cast<int>(std::ceil((area.x + area.width) / f));
-    const int y1 = layout.y + static_cast<int>(std::ceil((area.y + area.height) / f));
+    const int32_t x0 = layout.x + static_cast<int32_t>(std::floor(area.x / f));
+    const int32_t y0 = layout.y + static_cast<int32_t>(std::floor(area.y / f));
+    const int32_t x1 = layout.x + static_cast<int32_t>(std::ceil((area.x + area.width) / f));
+    const int32_t y1 = layout.y + static_cast<int32_t>(std::ceil((area.y + area.height) / f));
     return {x0, y0, x1 - x0, y1 - y0};
 }
 
@@ -82,10 +82,10 @@ Rect fromLogical(const Rect &area, const Rect &layout, float factor)
         return area;
     }
     const double f = static_cast<double>(factor);
-    const int x0 = static_cast<int>(std::floor((area.x - layout.x) * f));
-    const int y0 = static_cast<int>(std::floor((area.y - layout.y) * f));
-    const int x1 = static_cast<int>(std::ceil((area.x + area.width - layout.x) * f));
-    const int y1 = static_cast<int>(std::ceil((area.y + area.height - layout.y) * f));
+    const int32_t x0 = static_cast<int32_t>(std::floor((area.x - layout.x) * f));
+    const int32_t y0 = static_cast<int32_t>(std::floor((area.y - layout.y) * f));
+    const int32_t x1 = static_cast<int32_t>(std::ceil((area.x + area.width - layout.x) * f));
+    const int32_t y1 = static_cast<int32_t>(std::ceil((area.y + area.height - layout.y) * f));
     return {x0, y0, x1 - x0, y1 - y0};
 }
 
@@ -93,8 +93,8 @@ Rect boundingBox(const std::vector<Rect> &rects)
 {
     Rect box;
     bool any = false;
-    int right = 0;
-    int bottom = 0;
+    int32_t right = 0;
+    int32_t bottom = 0;
     for (const Rect &rect : rects)
     {
         if (rect.empty())
@@ -122,7 +122,7 @@ Rect boundingBox(const std::vector<Rect> &rects)
     return box;
 }
 
-Image resampled(const Image &image, int width, int height)
+Image resampled(const Image &image, int32_t width, int32_t height)
 {
     if (image.empty() || width <= 0 || height <= 0 || (width == image.width && height == image.height))
     {
@@ -137,25 +137,25 @@ Image resampled(const Image &image, int width, int height)
     out.pixels.resize(static_cast<std::size_t>(out.stride) * static_cast<std::size_t>(height));
     const double sx = static_cast<double>(image.width) / width;
     const double sy = static_cast<double>(image.height) / height;
-    const auto at = [&image](int x, int y, int c)
+    const auto at = [&image](int32_t x, int32_t y, int32_t c)
     {
         return static_cast<double>(image.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride) +
                                                 static_cast<std::size_t>(x) * 4 + static_cast<std::size_t>(c)]);
     };
-    for (int y = 0; y < height; ++y)
+    for (int32_t y = 0; y < height; ++y)
     {
         // Pixel centres, clamped to the source.
         const double fy = std::clamp((y + 0.5) * sy - 0.5, 0.0, static_cast<double>(image.height - 1));
-        const int y0 = static_cast<int>(fy);
-        const int y1 = std::min(y0 + 1, image.height - 1);
+        const int32_t y0 = static_cast<int32_t>(fy);
+        const int32_t y1 = std::min(y0 + 1, image.height - 1);
         const double wy = fy - y0;
-        for (int x = 0; x < width; ++x)
+        for (int32_t x = 0; x < width; ++x)
         {
             const double fx = std::clamp((x + 0.5) * sx - 0.5, 0.0, static_cast<double>(image.width - 1));
-            const int x0 = static_cast<int>(fx);
-            const int x1 = std::min(x0 + 1, image.width - 1);
+            const int32_t x0 = static_cast<int32_t>(fx);
+            const int32_t x1 = std::min(x0 + 1, image.width - 1);
             const double wx = fx - x0;
-            for (int c = 0; c < 4; ++c)
+            for (int32_t c = 0; c < 4; ++c)
             {
                 const double top = at(x0, y0, c) * (1.0 - wx) + at(x1, y0, c) * wx;
                 const double bottom = at(x0, y1, c) * (1.0 - wx) + at(x1, y1, c) * wx;

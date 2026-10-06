@@ -12,6 +12,7 @@
 
 #include "kaiwa/platform/locations.hh"
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -53,8 +54,8 @@ Plan plan(const std::filesystem::path &legacyDir, const Targets &to, const std::
 
 struct Result
 {
-    int moved = 0;                                   ///< files in their new place
-    int pending = 0;                                 ///< files still in the old place
+    int32_t moved = 0;                               ///< files in their new place
+    int32_t pending = 0;                             ///< files still in the old place
     std::vector<std::filesystem::path> pendingFiles; ///< relative, as in the plan
     std::vector<std::string> reasons;                ///< "<file>: <why>", one per pending file
     std::vector<std::string> steps;                  ///< FR-015's log lines, for the shell to log

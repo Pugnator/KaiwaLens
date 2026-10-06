@@ -1,9 +1,10 @@
+#include <cstdint>
 #include <luabind/lua_bind.hh>
 #include "metrics/profiler.hh"
 
 namespace LuaScripting
 {
-std::vector<char32_t> luaPopChar32Array(lua_State *L, int argPosition)
+std::vector<char32_t> luaPopChar32Array(lua_State *L, int32_t argPosition)
 {
     RECORD_CALL();
     std::vector<char32_t> charArray;
@@ -25,7 +26,7 @@ std::vector<char32_t> luaPopChar32Array(lua_State *L, int argPosition)
     return charArray;
 }
 
-std::u32string luaPopU32String(lua_State *L, int argPosition)
+std::u32string luaPopU32String(lua_State *L, int32_t argPosition)
 {
     RECORD_CALL();
     if (!lua_istable(L, argPosition))
@@ -46,7 +47,7 @@ std::u32string luaPopU32String(lua_State *L, int argPosition)
     return input;
 }
 
-std::string luaPopString(lua_State *L, int argPosition)
+std::string luaPopString(lua_State *L, int32_t argPosition)
 {
     RECORD_CALL();
     if (!lua_istable(L, argPosition))
@@ -69,12 +70,12 @@ std::string luaPopString(lua_State *L, int argPosition)
     return input;
 }
 
-int luaPushU32String(lua_State *L, const std::u32string &str)
+int32_t luaPushU32String(lua_State *L, const std::u32string &str)
 {
     RECORD_CALL();
     lua_newtable(L);
-    int index = 1;
-    int tableStackPos = lua_gettop(L);
+    int32_t index = 1;
+    int32_t tableStackPos = lua_gettop(L);
     for (const char32_t c : str)
     {
         lua_pushinteger(L, static_cast<lua_Integer>(c));
@@ -84,19 +85,19 @@ int luaPushU32String(lua_State *L, const std::u32string &str)
     return 1;
 }
 
-int luaPushString(lua_State *L, const std::string &str)
+int32_t luaPushString(lua_State *L, const std::string &str)
 {
     RECORD_CALL();
     lua_pushlstring(L, str.c_str(), str.length()); // Push the entire string as a single Lua string
     return 1;
 }
 
-int luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec)
+int32_t luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec)
 {
     RECORD_CALL();
     // Always create a table, even if empty - return empty table not nil
-    lua_createtable(L, static_cast<int>(vec.size()), 0); // a size hint
-    int newTable = lua_gettop(L);
+    lua_createtable(L, static_cast<int32_t>(vec.size()), 0); // a size hint
+    int32_t newTable = lua_gettop(L);
 
     for (size_t index = 0; index < vec.size(); ++index)
     {
@@ -106,7 +107,7 @@ int luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec)
     return 1;
 }
 
-int luaPushMapStringInt(lua_State *L, const std::map<std::string, int, std::less<>> &map)
+int32_t luaPushMapStringInt(lua_State *L, const std::map<std::string, int32_t, std::less<>> &map)
 {
     RECORD_CALL();
     if (map.empty())
@@ -115,7 +116,7 @@ int luaPushMapStringInt(lua_State *L, const std::map<std::string, int, std::less
         return 1;
     }
 
-    lua_createtable(L, 0, static_cast<int>(map.size())); // a size hint
+    lua_createtable(L, 0, static_cast<int32_t>(map.size())); // a size hint
 
     for (const auto &[key, value] : map)
     {
@@ -127,7 +128,7 @@ int luaPushMapStringInt(lua_State *L, const std::map<std::string, int, std::less
     return 1; // The table is on top of the stack
 }
 
-int luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &strVector)
+int32_t luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &strVector)
 {
     RECORD_CALL();
     if (strVector.empty())
@@ -137,8 +138,8 @@ int luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &strVe
     }
 
     lua_newtable(L);
-    int index = 1;
-    int tableStackPos = lua_gettop(L);
+    int32_t index = 1;
+    int32_t tableStackPos = lua_gettop(L);
 
     for (const std::u32string &str : strVector)
     {
@@ -150,7 +151,7 @@ int luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &strVe
     return 1;
 }
 
-int luaPushVectorString(lua_State *L, const std::vector<std::string> &strVector)
+int32_t luaPushVectorString(lua_State *L, const std::vector<std::string> &strVector)
 {
     RECORD_CALL();
     if (strVector.empty())
@@ -160,8 +161,8 @@ int luaPushVectorString(lua_State *L, const std::vector<std::string> &strVector)
     }
 
     lua_newtable(L);
-    int index = 1;
-    int tableStackPos = lua_gettop(L);
+    int32_t index = 1;
+    int32_t tableStackPos = lua_gettop(L);
 
     for (const std::string &str : strVector)
     {

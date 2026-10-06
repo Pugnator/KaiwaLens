@@ -14,16 +14,16 @@
 
 namespace PopupText
 {
-int utf8CharCount(const char *text)
+int32_t utf8CharCount(const char *text)
 {
     if (text == nullptr)
     {
         return 0;
     }
-    int count = 0;
+    int32_t count = 0;
     while (*text)
     {
-        const unsigned char lead = static_cast<unsigned char>(*text);
+        const uint8_t lead = static_cast<uint8_t>(*text);
         if (lead < 0x80)
         {
             text += 1;

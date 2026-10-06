@@ -18,6 +18,7 @@
  *
  * Corpus-backed: skips without JMdict and UniDic. Suite `GrammarCorpus.*`.
  */
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "../dict_requirements.hh"
@@ -70,7 +71,7 @@ std::filesystem::path repositoryRoot()
     return {};
 }
 
-std::string stringField(lua_State *L, int index, const char *field)
+std::string stringField(lua_State *L, int32_t index, const char *field)
 {
     std::string value;
     lua_getfield(L, index, field);
@@ -88,13 +89,13 @@ std::string stringField(lua_State *L, int index, const char *field)
     return value;
 }
 
-std::vector<std::string> stringList(lua_State *L, int index, const char *field)
+std::vector<std::string> stringList(lua_State *L, int32_t index, const char *field)
 {
     std::vector<std::string> values;
     lua_getfield(L, index, field);
     if (lua_istable(L, -1))
     {
-        const int table = lua_absindex(L, -1);
+        const int32_t table = lua_absindex(L, -1);
         lua_pushnil(L);
         while (lua_next(L, table) != 0)
         {
@@ -113,7 +114,7 @@ std::vector<std::string> stringList(lua_State *L, int index, const char *field)
 
 /// The first citation as "(p. 98, \xc2\xa751)" (the section sign is written as an escape: the
 /// file holds no non-ASCII literal).
-std::string firstCitation(lua_State *L, int entry)
+std::string firstCitation(lua_State *L, int32_t entry)
 {
     std::string text = "(no citation)";
     lua_getfield(L, entry, "citations");
@@ -122,7 +123,7 @@ std::string firstCitation(lua_State *L, int entry)
         lua_rawgeti(L, -1, 1);
         if (lua_istable(L, -1))
         {
-            const int citation = lua_absindex(L, -1);
+            const int32_t citation = lua_absindex(L, -1);
             text = "(p. " + stringField(L, citation, "page");
             const std::string paragraph = stringField(L, citation, "paragraph");
             if (!paragraph.empty())
@@ -148,22 +149,22 @@ std::vector<Family> loadFamilies(const std::filesystem::path &file)
     std::vector<Family> families;
     LuaScripting::LuaLock lock(LuaScripting::LuaContextManager::getInstance().stateMutex());
     auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
-    const int top = lua_gettop(L);
+    const int32_t top = lua_gettop(L);
     if (luaL_dofile(L, file.string().c_str()) != LUA_OK)
     {
         const std::string error = lua_tostring(L, -1) ? lua_tostring(L, -1) : "unknown error";
         lua_settop(L, top);
         throw std::runtime_error(file.string() + ": " + error);
     }
-    const int corpus = lua_absindex(L, -1);
+    const int32_t corpus = lua_absindex(L, -1);
     lua_getfield(L, corpus, "families");
     if (lua_istable(L, -1))
     {
-        const int list = lua_absindex(L, -1);
+        const int32_t list = lua_absindex(L, -1);
         lua_pushnil(L);
         while (lua_next(L, list) != 0)
         {
-            const int entry = lua_absindex(L, -1);
+            const int32_t entry = lua_absindex(L, -1);
             Family family;
             family.id = stringField(L, entry, "id");
             family.citation = firstCitation(L, entry);
@@ -176,11 +177,11 @@ std::vector<Family> loadFamilies(const std::filesystem::path &file)
             lua_getfield(L, entry, "examples");
             if (lua_istable(L, -1))
             {
-                const int examples = lua_absindex(L, -1);
+                const int32_t examples = lua_absindex(L, -1);
                 lua_pushnil(L);
                 while (lua_next(L, examples) != 0)
                 {
-                    const int example = lua_absindex(L, -1);
+                    const int32_t example = lua_absindex(L, -1);
                     Example item;
                     item.surface = stringField(L, example, "surface");
                     item.lemma = stringField(L, example, "lemma");
@@ -324,7 +325,7 @@ void writeResults(const std::filesystem::path &dir, const std::string &source,
 TEST_F(GrammarCorpus, AnalyzerAndCardHoldOrRise)
 {
     std::vector<std::string> regressions;
-    int families = 0;
+    int32_t families = 0;
     for (const char *source : kSources)
     {
         const std::filesystem::path file = root / "tests" / "data" / "grammar" / (std::string(source) + ".lua");

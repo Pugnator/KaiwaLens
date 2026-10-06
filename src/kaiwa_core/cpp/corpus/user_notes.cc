@@ -1,4 +1,5 @@
 #include "user_notes.hh"
+#include <cstdint>
 #include <format>
 #include <filesystem>
 #include <fstream>
@@ -340,7 +341,7 @@ bool UserNotes::exportWordList(int64_t userId, const std::string &filename) cons
         query.bind(1, userId);
         while (query.executeStep())
         {
-            int id = query.getColumn("ID");
+            int32_t id = query.getColumn("ID");
             csvFile << id << ","
                     << "\n";
         }
@@ -371,7 +372,7 @@ bool UserNotes::exportKanjiList(int64_t userId, const std::string &filename) con
         query.bind(1, userId);
         while (query.executeStep())
         {
-            int id = query.getColumn("ID");
+            int32_t id = query.getColumn("ID");
             csvFile << id << ","
                     << "\n";
         }
@@ -402,7 +403,7 @@ bool UserNotes::exportSentenceList(int64_t userId, const std::string &filename) 
         query.bind(1, userId);
         while (query.executeStep())
         {
-            int id = query.getColumn("ID");
+            int32_t id = query.getColumn("ID");
             csvFile << id << ","
                     << "\n";
         }
@@ -432,7 +433,7 @@ bool UserNotes::importWordList(int64_t userId, const std::string &filename) cons
         std::string line;
         while (std::getline(csvFile, line))
         {
-            int id = std::stoi(line);
+            int32_t id = std::stoi(line);
             SQLite::Statement query(*db, "INSERT INTO WordList(jmid, USERID) VALUES(?, ?);");
             query.bind(1, id);
             query.bind(2, userId);
@@ -464,7 +465,7 @@ bool UserNotes::importKanjiList(int64_t userId, const std::string &filename) con
         std::string line;
         while (std::getline(csvFile, line))
         {
-            int id = std::stoi(line);
+            int32_t id = std::stoi(line);
             SQLite::Statement query(*db, "INSERT INTO KanjiList(kanjiid, USERID) VALUES(?, ?);");
             query.bind(1, id);
             query.bind(2, userId);
@@ -496,7 +497,7 @@ bool UserNotes::importSentenceList(int64_t userId, const std::string &filename) 
         std::string line;
         while (std::getline(csvFile, line))
         {
-            int id = std::stoi(line);
+            int32_t id = std::stoi(line);
             SQLite::Statement query(*db, "INSERT INTO ExampleList(tatoebaid, USERID) VALUES(?, ?);");
             query.bind(1, id);
             query.bind(2, userId);

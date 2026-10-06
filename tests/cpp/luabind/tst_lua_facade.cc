@@ -19,6 +19,7 @@
  * the same call path the app uses.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "luabind/lua_facade.hh"
@@ -71,7 +72,7 @@ TEST(LuaFacadeTest, StringWhereTableExpectedThrowsInsteadOfLongjmp)
     LuaTableFacade stemmer(kStemmer);
     EXPECT_THROW((void)stemmer.callFunction<std::vector<std::string>>("scanPrefix", std::string("食べた")),
                  LuaException);
-    EXPECT_THROW((void)stemmer.callFunction<std::vector<unsigned>>("scanPrefix", std::string("食べた")), LuaException);
+    EXPECT_THROW((void)stemmer.callFunction<std::vector<uint32_t>>("scanPrefix", std::string("食べた")), LuaException);
 }
 
 TEST(LuaFacadeTest, SurvivesAndKeepsWorkingAfterATypeError)
@@ -97,7 +98,7 @@ TEST(LuaFacadeTest, RepeatedTypeErrorsDoNotAccumulateState)
     // on the Lua stack unless it unwinds cleanly. Looping makes any leak show
     // up as a failure rather than as slow growth nobody notices.
     LuaTableFacade deinflector(kDeinflector);
-    for (int i = 0; i < 200; ++i)
+    for (int32_t i = 0; i < 200; ++i)
     {
         EXPECT_THROW((void)deinflector.callFunction<std::string>("deinflect", std::string("食べた")), LuaException);
     }

@@ -12,6 +12,7 @@
 #include "kaiwa/platform/platform.hh"
 #include "linux_internal.hh"
 #include "x11_internal.hh"
+#include <cstdint>
 
 namespace Kaiwa::Platform
 {
@@ -19,7 +20,7 @@ namespace Kaiwa::Platform
 namespace
 {
 /// The pointer and the button state, where the X server can tell.
-bool queryPointer(int &x, int &y, unsigned &mask)
+bool queryPointer(int32_t &x, int32_t &y, uint32_t &mask)
 {
     if (session().session != SessionType::X11)
     {
@@ -32,8 +33,8 @@ bool queryPointer(int &x, int &y, unsigned &mask)
     }
     ::Window root = 0;
     ::Window child = 0;
-    int wx = 0;
-    int wy = 0;
+    int32_t wx = 0;
+    int32_t wy = 0;
     X11::ErrorTrap trap;
     return XQueryPointer(display, DefaultRootWindow(display), &root, &child, &x, &y, &wx, &wy, &mask) != False;
 }
@@ -41,11 +42,11 @@ bool queryPointer(int &x, int &y, unsigned &mask)
 
 namespace Display
 {
-std::optional<std::pair<int, int>> pointer()
+std::optional<std::pair<int32_t, int32_t>> pointer()
 {
-    int x = 0;
-    int y = 0;
-    unsigned mask = 0;
+    int32_t x = 0;
+    int32_t y = 0;
+    uint32_t mask = 0;
     if (!queryPointer(x, y, mask))
     {
         return std::nullopt;
@@ -57,12 +58,12 @@ GLFWmonitor *monitorAtPointer()
 {
     if (const auto at = pointer())
     {
-        int count = 0;
+        int32_t count = 0;
         GLFWmonitor **monitors = glfwGetMonitors(&count);
-        for (int i = 0; i < count; ++i)
+        for (int32_t i = 0; i < count; ++i)
         {
-            int mx = 0;
-            int my = 0;
+            int32_t mx = 0;
+            int32_t my = 0;
             glfwGetMonitorPos(monitors[i], &mx, &my);
             const GLFWvidmode *mode = glfwGetVideoMode(monitors[i]);
             if (mode != nullptr && at->first >= mx && at->first < mx + mode->width && at->second >= my &&
@@ -86,10 +87,10 @@ float scale(GLFWmonitor *monitor)
     return x;
 }
 
-std::pair<int, int> clientToDesktop(GLFWwindow *window, int x, int y)
+std::pair<int32_t, int32_t> clientToDesktop(GLFWwindow *window, int32_t x, int32_t y)
 {
-    int wx = 0;
-    int wy = 0;
+    int32_t wx = 0;
+    int32_t wy = 0;
     if (window != nullptr)
     {
         // X11 has one pixel space: a window's position and its client's
@@ -105,14 +106,14 @@ Rect windowRect(GLFWwindow *window)
     {
         return {};
     }
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
-    int left = 0;
-    int top = 0;
-    int right = 0;
-    int bottom = 0;
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t width = 0;
+    int32_t height = 0;
+    int32_t left = 0;
+    int32_t top = 0;
+    int32_t right = 0;
+    int32_t bottom = 0;
     glfwGetWindowPos(window, &x, &y);
     glfwGetWindowSize(window, &width, &height);
     glfwGetWindowFrameSize(window, &left, &top, &right, &bottom);
@@ -126,9 +127,9 @@ bool isVisible(GLFWwindow *window)
 
 bool primaryButtonDown()
 {
-    int x = 0;
-    int y = 0;
-    unsigned mask = 0;
+    int32_t x = 0;
+    int32_t y = 0;
+    uint32_t mask = 0;
     // Unknown (a Wayland session): "not down", so nothing waits for a
     // release that would never be seen.
     return queryPointer(x, y, mask) && (mask & Button1Mask) != 0;

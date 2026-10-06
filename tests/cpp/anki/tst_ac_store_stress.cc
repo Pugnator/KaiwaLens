@@ -4,6 +4,7 @@
  *        upsert idempotency, and session determinism at scale.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 #include "nihongo/anki/ac_store.hh"
 #include "nihongo/anki/ac_session.hh"
@@ -59,7 +60,7 @@ TEST_F(AcStoreStress, Insert10000Items)
 {
     auto start = std::chrono::steady_clock::now();
 
-    for (int i = 0; i < 10000; ++i)
+    for (int32_t i = 0; i < 10000; ++i)
     {
         auto item = makeItem(1000000 + static_cast<int64_t>(i), "word_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
@@ -88,7 +89,7 @@ TEST_F(AcStoreStress, Insert10000Items)
 TEST_F(AcStoreStress, Upsert10000SameIds)
 {
     // Insert 10K items
-    for (int i = 0; i < 10000; ++i)
+    for (int32_t i = 0; i < 10000; ++i)
     {
         auto item = makeItem(2000000 + static_cast<int64_t>(i), "upsert_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
@@ -97,7 +98,7 @@ TEST_F(AcStoreStress, Upsert10000SameIds)
     EXPECT_EQ(store_->getStudyItemCount(), 10000);
 
     // Upsert same IDs with updated meanings
-    for (int i = 0; i < 10000; ++i)
+    for (int32_t i = 0; i < 10000; ++i)
     {
         auto item = makeItem(2000000 + static_cast<int64_t>(i), "upsert_" + std::to_string(i));
         item.meaning = "updated_meaning_" + std::to_string(i);
@@ -117,7 +118,7 @@ TEST_F(AcStoreStress, Upsert10000SameIds)
 
 TEST_F(AcStoreStress, SessionDeterminismWith10000Items)
 {
-    for (int i = 0; i < 10000; ++i)
+    for (int32_t i = 0; i < 10000; ++i)
     {
         auto item = makeItem(3000000 + static_cast<int64_t>(i), "session_" + std::to_string(i));
         store_->insertOrReplaceStudyItem(item);
@@ -130,16 +131,16 @@ TEST_F(AcStoreStress, SessionDeterminismWith10000Items)
     config.deck_filter = nullptr;
     config.tag_filter = nullptr;
 
-    int count1 = 0;
+    int32_t count1 = 0;
     auto *items1 = getSessionItems(*store_, config, &count1);
     ASSERT_EQ(count1, 100);
 
     // Same seed → same order
-    int count2 = 0;
+    int32_t count2 = 0;
     auto *items2 = getSessionItems(*store_, config, &count2);
     ASSERT_EQ(count2, 100);
 
-    for (int i = 0; i < 100; ++i)
+    for (int32_t i = 0; i < 100; ++i)
     {
         ASSERT_STREQ(items1[i].surface, items2[i].surface) << "Mismatch at index " << i;
     }
@@ -156,7 +157,7 @@ TEST_F(AcStoreStress, SessionDeterminismWith10000Items)
 TEST_F(AcStoreStress, DeckFilterWith5000PerDeck)
 {
     // Insert 5K items in "Japanese" and 5K in "Mining"
-    for (int i = 0; i < 5000; ++i)
+    for (int32_t i = 0; i < 5000; ++i)
     {
         auto item = makeItem(4000000 + static_cast<int64_t>(i), "jp_" + std::to_string(i));
         item.deckName = "Japanese";

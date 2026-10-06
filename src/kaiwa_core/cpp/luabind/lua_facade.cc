@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <luabind/lua_facade.hh>
 
 namespace LuaScripting
@@ -15,7 +16,7 @@ LuaTableFacade::LuaTableFacade(const std::string &luaModule) : L_(LuaContextMana
     // every call; both need the state to itself (#329).
     LuaLock luaLock(LuaContextManager::getInstance().stateMutex());
 
-    const int requireType = lua_getglobal(L_, "require");
+    const int32_t requireType = lua_getglobal(L_, "require");
     if (requireType != LUA_TFUNCTION)
     {
         lua_pop(L_, 1);
@@ -50,7 +51,7 @@ LuaTableFacade::~LuaTableFacade()
     }
 }
 
-void LuaTableFacade::newSelfInstance(int self)
+void LuaTableFacade::newSelfInstance(int32_t self)
 {
     LuaLock luaLock(LuaContextManager::getInstance().stateMutex());
     if (!checkLuaTable(L_, self))
@@ -63,7 +64,7 @@ void LuaTableFacade::newSelfInstance(int self)
     tableRef_ = self;
 }
 
-bool LuaTableFacade::checkLuaTable(lua_State *L, int tableRef)
+bool LuaTableFacade::checkLuaTable(lua_State *L, int32_t tableRef)
 {
     lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
     bool isTable = lua_istable(L, -1);

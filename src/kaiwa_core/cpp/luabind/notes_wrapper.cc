@@ -2,10 +2,11 @@
 #include "luabind/lua_bind.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include <cstdint>
 
 namespace LuaScripting
 {
-static int Notes_notesAddWord(lua_State *L)
+static int32_t Notes_notesAddWord(lua_State *L)
 {
     RECORD_CALL();
     auto jmid = luaCheckInteger<uint32_t>(L, 1);
@@ -15,7 +16,7 @@ static int Notes_notesAddWord(lua_State *L)
     return 1;
 }
 
-static int Notes_notesRmWord(lua_State *L)
+static int32_t Notes_notesRmWord(lua_State *L)
 {
     RECORD_CALL();
     auto jmid = luaCheckInteger<uint32_t>(L, 1);
@@ -25,7 +26,7 @@ static int Notes_notesRmWord(lua_State *L)
     return 1;
 }
 
-static int Notes_notesAddKanji(lua_State *L)
+static int32_t Notes_notesAddKanji(lua_State *L)
 {
     RECORD_CALL();
     auto kanjiId = luaCheckInteger<uint32_t>(L, 1);
@@ -35,7 +36,7 @@ static int Notes_notesAddKanji(lua_State *L)
     return 1;
 }
 
-static int Notes_notesRmKanji(lua_State *L)
+static int32_t Notes_notesRmKanji(lua_State *L)
 {
     RECORD_CALL();
     auto kanjiId = luaCheckInteger<uint32_t>(L, 1);
@@ -45,7 +46,7 @@ static int Notes_notesRmKanji(lua_State *L)
     return 1;
 }
 
-static int Notes_notesAddSentence(lua_State *L)
+static int32_t Notes_notesAddSentence(lua_State *L)
 {
     RECORD_CALL();
     auto tatoebaId = luaCheckInteger<uint32_t>(L, 1);
@@ -55,7 +56,7 @@ static int Notes_notesAddSentence(lua_State *L)
     return 1;
 }
 
-static int Notes_notesRmSentence(lua_State *L)
+static int32_t Notes_notesRmSentence(lua_State *L)
 {
     RECORD_CALL();
     auto tatoebaId = luaCheckInteger<uint32_t>(L, 1);
@@ -65,7 +66,7 @@ static int Notes_notesRmSentence(lua_State *L)
     return 1;
 }
 
-static int Notes_notesIsWordAdded(lua_State *L)
+static int32_t Notes_notesIsWordAdded(lua_State *L)
 {
     RECORD_CALL();
     auto jmid = luaCheckInteger<uint32_t>(L, 1);
@@ -75,7 +76,7 @@ static int Notes_notesIsWordAdded(lua_State *L)
     return 1;
 }
 
-static int Notes_notesIsKanjiAdded(lua_State *L)
+static int32_t Notes_notesIsKanjiAdded(lua_State *L)
 {
     RECORD_CALL();
     auto kanjiId = luaCheckInteger<uint32_t>(L, 1);
@@ -85,7 +86,7 @@ static int Notes_notesIsKanjiAdded(lua_State *L)
     return 1;
 }
 
-static int Notes_notesIsSentenceAdded(lua_State *L)
+static int32_t Notes_notesIsSentenceAdded(lua_State *L)
 {
     RECORD_CALL();
     auto tatoebaId = luaCheckInteger<uint32_t>(L, 1);
@@ -95,7 +96,7 @@ static int Notes_notesIsSentenceAdded(lua_State *L)
     return 1;
 }
 
-static int Notes_notesWordNotesListClear(lua_State *L)
+static int32_t Notes_notesWordNotesListClear(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -103,7 +104,7 @@ static int Notes_notesWordNotesListClear(lua_State *L)
     return 0;
 }
 
-static int Notes_notesKanjiNotesListClear(lua_State *L)
+static int32_t Notes_notesKanjiNotesListClear(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -111,7 +112,7 @@ static int Notes_notesKanjiNotesListClear(lua_State *L)
     return 0;
 }
 
-static int Notes_notesSentenceNotesListClear(lua_State *L)
+static int32_t Notes_notesSentenceNotesListClear(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -119,7 +120,7 @@ static int Notes_notesSentenceNotesListClear(lua_State *L)
     return 0;
 }
 
-static int Notes_notesExportWordList(lua_State *L)
+static int32_t Notes_notesExportWordList(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -129,7 +130,7 @@ static int Notes_notesExportWordList(lua_State *L)
     return 1;
 }
 
-static int Notes_notesExportKanjiList(lua_State *L)
+static int32_t Notes_notesExportKanjiList(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -139,7 +140,7 @@ static int Notes_notesExportKanjiList(lua_State *L)
     return 1;
 }
 
-static int Notes_notesExportSentenceList(lua_State *L)
+static int32_t Notes_notesExportSentenceList(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -149,7 +150,7 @@ static int Notes_notesExportSentenceList(lua_State *L)
     return 1;
 }
 
-static int Notes_notesImportWordList(lua_State *L)
+static int32_t Notes_notesImportWordList(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -159,7 +160,7 @@ static int Notes_notesImportWordList(lua_State *L)
     return 1;
 }
 
-static int Notes_notesImportKanjiList(lua_State *L)
+static int32_t Notes_notesImportKanjiList(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -169,7 +170,7 @@ static int Notes_notesImportKanjiList(lua_State *L)
     return 1;
 }
 
-static int Notes_notesImportSentenceList(lua_State *L)
+static int32_t Notes_notesImportSentenceList(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -179,7 +180,7 @@ static int Notes_notesImportSentenceList(lua_State *L)
     return 1;
 }
 
-static int Notes_notesGetUserWordNotesList(lua_State *L)
+static int32_t Notes_notesGetUserWordNotesList(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -187,7 +188,7 @@ static int Notes_notesGetUserWordNotesList(lua_State *L)
     return luaPushVectorInt(L, list);
 }
 
-static int Notes_notesGetUserKanjiNotesList(lua_State *L)
+static int32_t Notes_notesGetUserKanjiNotesList(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);
@@ -195,7 +196,7 @@ static int Notes_notesGetUserKanjiNotesList(lua_State *L)
     return luaPushVectorInt(L, list);
 }
 
-static int Notes_notesGetUserSentenceNotesList(lua_State *L)
+static int32_t Notes_notesGetUserSentenceNotesList(lua_State *L)
 {
     RECORD_CALL();
     int64_t userId = luaL_checkinteger(L, 1);

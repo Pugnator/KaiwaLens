@@ -4,13 +4,14 @@
  */
 
 #include "ac_store.hh"
+#include <cstdint>
 #include <format>
 #include <stdexcept>
 
 namespace Anki
 {
 
-static constexpr int CURRENT_SCHEMA_VERSION = 2;
+static constexpr int32_t CURRENT_SCHEMA_VERSION = 2;
 
 AcStore::AcStore(const std::string &dbPath)
 {
@@ -87,7 +88,7 @@ void AcStore::createSchema()
 
 void AcStore::runMigrations()
 {
-    int version = getSchemaVersion();
+    int32_t version = getSchemaVersion();
     if (version >= CURRENT_SCHEMA_VERSION)
     {
         return;
@@ -144,7 +145,7 @@ void AcStore::insertOrReplaceStudyItem(const StudyItemData &item)
 }
 
 std::vector<StudyItemData> AcStore::queryStudyItems(const std::string &deckFilter, const std::string &tagFilter,
-                                                    int limit)
+                                                    int32_t limit)
 {
     std::scoped_lock lock(mutex_);
 
@@ -182,7 +183,7 @@ std::vector<StudyItemData> AcStore::queryStudyItems(const std::string &deckFilte
     }
 
     SQLite::Statement stmt(*db_, sql);
-    int bindIdx = 1;
+    int32_t bindIdx = 1;
     if (!deckFilter.empty())
     {
         stmt.bind(bindIdx, deckFilter);
@@ -218,7 +219,7 @@ std::vector<StudyItemData> AcStore::queryStudyItems(const std::string &deckFilte
     return results;
 }
 
-int AcStore::getStudyItemCount(const std::string &deckFilter)
+int32_t AcStore::getStudyItemCount(const std::string &deckFilter)
 {
     std::scoped_lock lock(mutex_);
 
@@ -384,7 +385,7 @@ void AcStore::writeSyncMeta(const std::string &key, const std::string &value)
     stmt.exec();
 }
 
-int AcStore::getSchemaVersion()
+int32_t AcStore::getSchemaVersion()
 {
     std::string ver = readSyncMeta("schema_version");
     if (ver.empty())

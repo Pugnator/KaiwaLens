@@ -9,6 +9,7 @@
 #include "speech.hh"
 #include "ui_text.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cctype>
 
@@ -20,7 +21,7 @@ std::string lower(std::string s)
 {
     for (auto &c : s)
     {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        c = static_cast<char>(std::tolower(static_cast<uint8_t>(c)));
     }
     return s;
 }

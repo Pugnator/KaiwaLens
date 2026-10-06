@@ -19,6 +19,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -63,7 +64,7 @@ std::vector<Entry> parseNotes(const std::string &markdown);
  * "1.2.0". A component that is not a number counts as 0 rather than
  * throwing: a version somebody hand-edited should not crash the greeting.
  */
-int compareVersions(const std::string &a, const std::string &b);
+int32_t compareVersions(const std::string &a, const std::string &b);
 
 /// What this launch should open with.
 enum class Greeting

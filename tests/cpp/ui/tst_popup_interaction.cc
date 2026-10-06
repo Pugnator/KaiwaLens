@@ -9,6 +9,7 @@
  * words and skips what is not one, Escape has two stages.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "popup_interaction.hh"
@@ -172,14 +173,14 @@ TEST(PopupInteraction, SteppingWithNoWordsGoesNowhere)
 
 TEST(PopupInteraction, EscapeDismissesInTwoStages)
 {
-    constexpr unsigned kVkEscape = 0x1B;
+    constexpr uint32_t kVkEscape = 0x1B;
     EXPECT_EQ(onKey(kVkEscape, /*inLookupMode=*/true, "向いています").action, Action::ReturnToResults);
     EXPECT_EQ(onKey(kVkEscape, /*inLookupMode=*/false, "向いています").action, Action::Dismiss);
 }
 
 TEST(PopupInteraction, EnterLooksUpTheWholeLine)
 {
-    constexpr unsigned kVkReturn = 0x0D;
+    constexpr uint32_t kVkReturn = 0x0D;
     const auto decision = onKey(kVkReturn, false, "向いています");
     EXPECT_EQ(decision.action, Action::LookupExact);
     EXPECT_EQ(decision.payload, "向いています");

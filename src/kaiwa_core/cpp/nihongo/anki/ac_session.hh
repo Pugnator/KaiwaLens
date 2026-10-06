@@ -23,7 +23,7 @@ namespace Anki
  * @return            Heap-allocated array of AcStudyItem (caller frees via
  *                    ac_free_items). NULL if no items.
  */
-AcStudyItem *getSessionItems(AcStore &store, const AcSessionConfig &config, int *outCount);
+AcStudyItem *getSessionItems(AcStore &store, const AcSessionConfig &config, int32_t *outCount);
 
 } // namespace Anki
 

@@ -9,6 +9,7 @@
  * locked.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/clipboard.hh"
@@ -40,7 +41,7 @@ void drain()
 }
 
 /// Run the main run loop and pump() until an event of type T, or @p ms.
-template <typename T> bool arrives(int ms)
+template <typename T> bool arrives(int32_t ms)
 {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
     while (std::chrono::steady_clock::now() < deadline)

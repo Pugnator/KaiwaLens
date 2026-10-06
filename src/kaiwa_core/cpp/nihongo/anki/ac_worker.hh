@@ -6,6 +6,7 @@
 #ifndef AC_WORKER_HPP
 #define AC_WORKER_HPP
 
+#include <cstdint>
 #include <nihongo/anki/ac_types.h>
 #include <atomic>
 #include <condition_variable>
@@ -94,7 +95,7 @@ class AcWorker
     void setLogCallback(AcLogCallback cb, void *userData);
 
     /** Report progress (called from command handlers). */
-    void reportProgress(int percent, const char *stage, const std::string &message);
+    void reportProgress(int32_t percent, const char *stage, const std::string &message);
 
     /** Log a message (called from command handlers). */
     void log(AcLogLevel level, const std::string &message);

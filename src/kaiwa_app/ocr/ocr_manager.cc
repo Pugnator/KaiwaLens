@@ -3,6 +3,7 @@
 
 #include "ocr_manager.hh"
 
+#include <cstdint>
 #include <chrono>
 #ifdef KAIWA_HAS_PADDLEOCR
 #include <opencv2/imgproc.hpp>
@@ -201,7 +202,7 @@ void OCRManager::setRecThreshold(float t)
     (void)t;
 #endif
 }
-void OCRManager::setMaxSide(int s)
+void OCRManager::setMaxSide(int32_t s)
 {
 #ifdef KAIWA_HAS_PADDLEOCR
     auto engine = engine_.load();
@@ -235,7 +236,7 @@ float OCRManager::recThreshold() const
 #endif
     return 0.3f;
 }
-int OCRManager::maxSide() const
+int32_t OCRManager::maxSide() const
 {
 #ifdef KAIWA_HAS_PADDLEOCR
     auto engine = engine_.load();
@@ -284,15 +285,15 @@ void warmUpEngine(Kaiwa::OCR::IOCREngine &engine)
     // was the last thing in the tree pulling in a font renderer for four
     // characters nobody sees.
     cv::Mat canvas(96, 320, CV_8UC3, cv::Scalar(255, 255, 255));
-    for (int i = 0; i < 4; ++i)
+    for (int32_t i = 0; i < 4; ++i)
     {
-        const int x = 16 + i * 72;
-        for (int y = 20; y < 76; ++y)
+        const int32_t x = 16 + i * 72;
+        for (int32_t y = 20; y < 76; ++y)
         {
             uint8_t *row = canvas.ptr<uint8_t>(y);
-            for (int w = 0; w < 24; ++w)
+            for (int32_t w = 0; w < 24; ++w)
             {
-                const int px = x + w;
+                const int32_t px = x + w;
                 row[px * 3 + 0] = 0;
                 row[px * 3 + 1] = 0;
                 row[px * 3 + 2] = 0;

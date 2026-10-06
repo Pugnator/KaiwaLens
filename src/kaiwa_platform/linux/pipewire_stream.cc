@@ -11,6 +11,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <pipewire/pipewire.h>
 #include <spa/param/buffers.h>
 #include <spa/param/format-utils.h>
@@ -167,8 +168,8 @@ class Streams::Impl
         close();
     }
 
-    bool open(int fd, const std::vector<std::uint32_t> &nodes, std::string &error);
-    bool latestFrame(std::uint32_t node, Image &out, int waitMs, std::string &error);
+    bool open(int32_t fd, const std::vector<std::uint32_t> &nodes, std::string &error);
+    bool latestFrame(std::uint32_t node, Image &out, int32_t waitMs, std::string &error);
     void close();
     bool isOpen() const
     {
@@ -216,7 +217,7 @@ void Streams::Impl::onStateChanged(void *data, pw_stream_state, pw_stream_state 
     // Said at info: a stream that stops at "paused" is the one fact a field
     // log needs to tell a link that never formed from a format never agreed.
     static constexpr const char *kNames[] = {"unconnected", "connecting", "paused", "streaming"};
-    const int index = static_cast<int>(state);
+    const int32_t index = static_cast<int32_t>(state);
     LOG_INFO("PipeWire: node {} {}\n", self->node, index >= 0 && index < 4 ? kNames[index] : "in an unknown state");
 }
 
@@ -248,7 +249,7 @@ void Streams::Impl::onParamChanged(void *data, std::uint32_t id, const spa_pod *
         self->haveFormat = true;
     }
     LOG_INFO("PipeWire: node {} gives {}x{} format {}\n", self->node, format.size.width, format.size.height,
-             static_cast<int>(format.format));
+             static_cast<int32_t>(format.format));
 
     // Buffers in memory the process can read (no DMA-BUF): the stream maps
     // them (PW_STREAM_FLAG_MAP_BUFFERS).
@@ -271,26 +272,28 @@ void Streams::Impl::copyFrame(StreamState &state, const spa_buffer *buffer)
     {
         return;
     }
-    int width = static_cast<int>(state.format.size.width);
-    int height = static_cast<int>(state.format.size.height);
+    int32_t width = static_cast<int32_t>(state.format.size.width);
+    int32_t height = static_cast<int32_t>(state.format.size.height);
     if (width <= 0 || height <= 0)
     {
         return;
     }
-    const int sourceStride = data.chunk->stride > 0 ? data.chunk->stride : static_cast<int>(data.chunk->size) / height;
-    int cropX = 0;
-    int cropY = 0;
+    const int32_t sourceStride =
+        data.chunk->stride > 0 ? data.chunk->stride : static_cast<int32_t>(data.chunk->size) / height;
+    int32_t cropX = 0;
+    int32_t cropY = 0;
     // The compositor may share a larger buffer and say which part is the
     // screen.
     if (const auto *crop = static_cast<const spa_meta_region *>(
             spa_buffer_find_meta_data(buffer, SPA_META_VideoCrop, sizeof(spa_meta_region)));
         crop != nullptr && crop->region.size.width > 0 && crop->region.size.height > 0 &&
-        static_cast<int>(crop->region.size.width) <= width && static_cast<int>(crop->region.size.height) <= height)
+        static_cast<int32_t>(crop->region.size.width) <= width &&
+        static_cast<int32_t>(crop->region.size.height) <= height)
     {
         cropX = crop->region.position.x;
         cropY = crop->region.position.y;
-        width = static_cast<int>(crop->region.size.width);
-        height = static_cast<int>(crop->region.size.height);
+        width = static_cast<int32_t>(crop->region.size.width);
+        height = static_cast<int32_t>(crop->region.size.height);
     }
     const auto *source = static_cast<const std::uint8_t *>(data.data);
     const std::size_t available = static_cast<std::size_t>(data.chunk->offset) + data.chunk->size;
@@ -307,14 +310,14 @@ void Streams::Impl::copyFrame(StreamState &state, const spa_buffer *buffer)
     image.pixels.resize(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(height));
     const bool swapRedBlue =
         state.format.format == SPA_VIDEO_FORMAT_RGBx || state.format.format == SPA_VIDEO_FORMAT_RGBA;
-    for (int y = 0; y < height; ++y)
+    for (int32_t y = 0; y < height; ++y)
     {
         const std::uint8_t *in = source + static_cast<std::size_t>(cropY + y) * static_cast<std::size_t>(sourceStride) +
                                  static_cast<std::size_t>(cropX) * 4;
         std::uint8_t *out = image.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride);
         if (swapRedBlue)
         {
-            for (int x = 0; x < width; ++x)
+            for (int32_t x = 0; x < width; ++x)
             {
                 out[x * 4 + 0] = in[x * 4 + 2];
                 out[x * 4 + 1] = in[x * 4 + 1];
@@ -325,7 +328,7 @@ void Streams::Impl::copyFrame(StreamState &state, const spa_buffer *buffer)
         else
         {
             std::memcpy(out, in, static_cast<std::size_t>(image.stride));
-            for (int x = 0; x < width; ++x)
+            for (int32_t x = 0; x < width; ++x)
             {
                 out[x * 4 + 3] = 255;
             }
@@ -359,7 +362,7 @@ void Streams::Impl::onProcess(void *data)
     pw->streamQueueBuffer(self->stream, newest);
 }
 
-bool Streams::Impl::open(int fd, const std::vector<std::uint32_t> &nodes, std::string &error)
+bool Streams::Impl::open(int32_t fd, const std::vector<std::uint32_t> &nodes, std::string &error)
 {
     api = PipeWire::api(error);
     if (api == nullptr)
@@ -429,7 +432,7 @@ bool Streams::Impl::open(int fd, const std::vector<std::uint32_t> &nodes, std::s
         // the cast, and the combined value is one the library expects.
         // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
         const auto flags = static_cast<pw_stream_flags>(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS);
-        const int connected = api->streamConnect(state->stream, PW_DIRECTION_INPUT, node, flags, params, 1);
+        const int32_t connected = api->streamConnect(state->stream, PW_DIRECTION_INPUT, node, flags, params, 1);
         if (connected < 0)
         {
             LOG_ERROR("PipeWire: node {} refused the connection ({})\n", node, connected);
@@ -448,7 +451,7 @@ bool Streams::Impl::open(int fd, const std::vector<std::uint32_t> &nodes, std::s
     return true;
 }
 
-bool Streams::Impl::latestFrame(std::uint32_t node, Image &out, int waitMs, std::string &error)
+bool Streams::Impl::latestFrame(std::uint32_t node, Image &out, int32_t waitMs, std::string &error)
 {
     StreamState *found = nullptr;
     for (const auto &state : streams_)
@@ -519,13 +522,13 @@ Streams::Streams() : impl_(std::make_unique<Impl>())
 
 Streams::~Streams() = default;
 
-bool Streams::open(int fd, const std::vector<std::uint32_t> &nodes, std::string &error)
+bool Streams::open(int32_t fd, const std::vector<std::uint32_t> &nodes, std::string &error)
 {
     close();
     return impl_->open(fd, nodes, error);
 }
 
-bool Streams::latestFrame(std::uint32_t node, Image &out, int waitMs, std::string &error)
+bool Streams::latestFrame(std::uint32_t node, Image &out, int32_t waitMs, std::string &error)
 {
     return impl_->latestFrame(node, out, waitMs, error);
 }

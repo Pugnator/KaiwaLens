@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <cstdio>
 #include <lua.hpp>
 #include <luabind/lua_bind.hh>
@@ -14,10 +15,10 @@
 /// emitted dots and an exit code and nothing else. CI could say a Lua test
 /// broke but never which one, and the detail that would have named the
 /// culprit went to a log file nobody reads.
-static int lua_print(lua_State *L)
+static int32_t lua_print(lua_State *L)
 {
-    int nargs = lua_gettop(L);
-    for (int i = 1; i <= nargs; i++)
+    int32_t nargs = lua_gettop(L);
+    for (int32_t i = 1; i <= nargs; i++)
     {
         if (lua_isstring(L, i))
         {
@@ -43,7 +44,7 @@ static int lua_print(lua_State *L)
     return 0;
 }
 
-extern "C" KAIWA_API int luaopen_kaiwa_core(lua_State *L)
+extern "C" KAIWA_API int32_t luaopen_kaiwa_core(lua_State *L)
 {
     LOG_DEBUG("Loading Kaiwa module\n");
 

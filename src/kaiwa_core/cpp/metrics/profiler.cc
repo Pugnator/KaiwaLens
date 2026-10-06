@@ -8,6 +8,8 @@
  */
 #include "metrics/profiler.hh"
 
+#include <cinttypes>
+#include <cstdint>
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -99,7 +101,7 @@ std::uint64_t percentile(const Site &site, std::uint64_t calls, double fraction)
     target += static_cast<double>(target) < wanted ? 1 : 0;
     target = target == 0 ? 1 : target;
     std::uint64_t seen = 0;
-    for (int i = 0; i < kBucketCount; ++i)
+    for (int32_t i = 0; i < kBucketCount; ++i)
     {
         seen += site.buckets[i].load(std::memory_order_relaxed);
         if (seen >= target)
@@ -160,27 +162,27 @@ double toMs(std::uint64_t nanos) noexcept
 }
 } // namespace
 
-int bucketIndex(std::uint64_t nanos) noexcept
+int32_t bucketIndex(std::uint64_t nanos) noexcept
 {
     // Below 8 ns every value gets its own bucket; there is nothing to
     // approximate and the arithmetic below needs a leading bit to work with.
     if (nanos < 8)
     {
-        return static_cast<int>(nanos);
+        return static_cast<int32_t>(nanos);
     }
-    int exponent = 63;
+    int32_t exponent = 63;
     while (exponent > 0 && ((nanos >> exponent) & 1U) == 0)
     {
         --exponent;
     }
     // Two significant bits after the leading one: bucket width is 25% of the
     // value, so a reported percentile is never more than that far out.
-    const auto significand = static_cast<int>((nanos >> (exponent - 2)) & 0x3U);
-    const int index = 8 + ((exponent - 3) * 4) + significand;
+    const auto significand = static_cast<int32_t>((nanos >> (exponent - 2)) & 0x3U);
+    const int32_t index = 8 + ((exponent - 3) * 4) + significand;
     return index < kBucketCount ? index : kBucketCount - 1;
 }
 
-std::uint64_t bucketLowerBound(int bucket) noexcept
+std::uint64_t bucketLowerBound(int32_t bucket) noexcept
 {
     if (bucket < 0)
     {
@@ -190,7 +192,7 @@ std::uint64_t bucketLowerBound(int bucket) noexcept
     {
         return static_cast<std::uint64_t>(bucket);
     }
-    const int exponent = 3 + ((bucket - 8) / 4);
+    const int32_t exponent = 3 + ((bucket - 8) / 4);
     const auto significand = static_cast<std::uint64_t>((bucket - 8) % 4);
     return (4U + significand) << (exponent - 2);
 }
@@ -234,7 +236,7 @@ void reset() noexcept
         site->selfNanos.store(0, std::memory_order_relaxed);
         site->minNanos.store(UINT64_MAX, std::memory_order_relaxed);
         site->maxNanos.store(0, std::memory_order_relaxed);
-        for (int i = 0; i < kBucketCount; ++i)
+        for (int32_t i = 0; i < kBucketCount; ++i)
         {
             site->buckets[i].store(0, std::memory_order_relaxed);
         }
@@ -302,9 +304,9 @@ bool dumpText(const std::string &path)
         const double share =
             totalSelf > 0 ? (100.0 * static_cast<double>(row.self) / static_cast<double>(totalSelf)) : 0.0;
         const double avgUs = static_cast<double>(row.inclusive) / static_cast<double>(row.calls) / 1000.0;
-        (void)std::snprintf(line, sizeof(line), "%-46.46s %10llu %7.1f%% %12.3f %12.3f %10.1f %10.1f %10.1f\n", name,
-                            static_cast<unsigned long long>(row.calls), share, toMs(row.self), toMs(row.inclusive),
-                            avgUs, static_cast<double>(row.p50) / 1000.0, static_cast<double>(row.p95) / 1000.0);
+        (void)std::snprintf(line, sizeof(line), "%-46.46s %10" PRIu64 " %7.1f%% %12.3f %12.3f %10.1f %10.1f %10.1f\n",
+                            name, static_cast<uint64_t>(row.calls), share, toMs(row.self), toMs(row.inclusive), avgUs,
+                            static_cast<double>(row.p50) / 1000.0, static_cast<double>(row.p95) / 1000.0);
         out << line;
     }
     return true;

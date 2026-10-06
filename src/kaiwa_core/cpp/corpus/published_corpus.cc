@@ -16,6 +16,7 @@
 #include "update/model_updater.hh"
 #include "nihongo/anki/ac_json.hh"
 
+#include <cstdint>
 #include <fstream>
 #include <curl/curl.h>
 #include <cstdio>
@@ -307,11 +308,11 @@ std::size_t writeToString(void *data, std::size_t size, std::size_t count, void 
 
 struct TransferState
 {
-    const std::function<void(const std::string &, int)> *progress;
+    const std::function<void(const std::string &, int32_t)> *progress;
     const std::function<bool()> *cancelled;
 };
 
-int reportTransfer(void *state, curl_off_t total, curl_off_t got, curl_off_t, curl_off_t)
+int32_t reportTransfer(void *state, curl_off_t total, curl_off_t got, curl_off_t, curl_off_t)
 {
     auto *s = static_cast<TransferState *>(state);
     if (s->cancelled != nullptr && *s->cancelled && (*s->cancelled)())
@@ -320,7 +321,7 @@ int reportTransfer(void *state, curl_off_t total, curl_off_t got, curl_off_t, cu
     }
     if (s->progress != nullptr && *s->progress)
     {
-        const int percent = total > 0 ? static_cast<int>((got * 100) / total) : -1;
+        const int32_t percent = total > 0 ? static_cast<int32_t>((got * 100) / total) : -1;
         (*s->progress)("downloading", percent);
     }
     return 0;
@@ -417,9 +418,9 @@ std::string heldBySomeone(const std::string &destPath)
     }
     catch (const SQLite::Exception &e)
     {
-        constexpr int kSqliteBusy = 5;   // SQLITE_BUSY
-        constexpr int kSqliteLocked = 6; // SQLITE_LOCKED
-        const int code = e.getErrorCode() & 0xFF;
+        constexpr int32_t kSqliteBusy = 5;   // SQLITE_BUSY
+        constexpr int32_t kSqliteLocked = 6; // SQLITE_LOCKED
+        const int32_t code = e.getErrorCode() & 0xFF;
         if (code == kSqliteBusy || code == kSqliteLocked)
         {
             return destPath;
@@ -599,11 +600,11 @@ bool newerCorpusPublished(const std::string &installed, const std::string &publi
 }
 
 CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::string &destPath,
-                                 const std::function<void(const std::string &, int)> &progress,
+                                 const std::function<void(const std::string &, int32_t)> &progress,
                                  const std::function<bool()> &cancelled, CorpusInstall install)
 {
     CorpusFetch result;
-    const auto say = [&progress](const std::string &stage, int percent)
+    const auto say = [&progress](const std::string &stage, int32_t percent)
     {
         LOG_INFO("Corpus fetch: {} ({}%)\n", stage, percent);
         if (progress)
@@ -791,7 +792,7 @@ CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::stri
     // Thirty attempts over fifteen seconds, not three: the likeliest thing
     // holding a freshly written 195 MB file on a user's machine is the
     // antivirus scanning it, and that takes far longer than a moment.
-    for (int attempt = 0; attempt < 30; ++attempt)
+    for (int32_t attempt = 0; attempt < 30; ++attempt)
     {
         if (attempt > 0)
         {

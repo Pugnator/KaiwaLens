@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <utility>
 
 #include "dicts/corpus_base.hh"
@@ -31,7 +32,7 @@ class JmdictSearch
     /// The glosses of ONE sense, empty when the corpus has no sense
     /// numbers. A sense may have several glosses, so this is not
     /// gloss_by_id()[senseNo - 1].
-    std::vector<std::string> gloss_by_sense(uint32_t id, int senseNo);
+    std::vector<std::string> gloss_by_sense(uint32_t id, int32_t senseNo);
 
     /// True when dictionary.senses.hide covers EVERY sense of this word
     /// that has an English gloss. gloss_by_id deliberately falls back to
@@ -43,7 +44,7 @@ class JmdictSearch
     /// Sense numbers hidden by dictionary.senses.hide for this entry.
     /// Empty when the corpus has no sense numbers, which disables the
     /// whole feature rather than guessing at it.
-    std::unordered_set<int> hiddenSenses(uint32_t id);
+    std::unordered_set<int32_t> hiddenSenses(uint32_t id);
 
     /// Whether this corpus records sense numbers at all.
     bool corpusHasSenseNumbers();

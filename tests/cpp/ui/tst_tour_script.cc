@@ -9,6 +9,7 @@
  * "OCR" speaks the codebase's language, not theirs (FR-019, constitution IV).
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "lang_catalog.hh"
@@ -32,7 +33,7 @@ namespace
 std::string lower(std::string text)
 {
     std::transform(text.begin(), text.end(), text.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                   [](uint8_t c) { return static_cast<char>(std::tolower(c)); });
     return text;
 }
 
@@ -55,9 +56,9 @@ bool containsWord(const std::string &text, const std::string &word)
     const std::string haystack = lower(text);
     for (std::size_t at = haystack.find(word); at != std::string::npos; at = haystack.find(word, at + 1))
     {
-        const bool startOk = at == 0 || !std::isalpha(static_cast<unsigned char>(haystack[at - 1]));
+        const bool startOk = at == 0 || !std::isalpha(static_cast<uint8_t>(haystack[at - 1]));
         const std::size_t end = at + word.size();
-        const bool endOk = end >= haystack.size() || !std::isalpha(static_cast<unsigned char>(haystack[end]));
+        const bool endOk = end >= haystack.size() || !std::isalpha(static_cast<uint8_t>(haystack[end]));
         if (startOk && endOk)
         {
             return true;
@@ -72,7 +73,7 @@ std::string foldCase(const std::string &text)
     std::string out = lower(text);
     for (std::size_t i = 0; i + 1 < out.size(); ++i)
     {
-        auto *b = reinterpret_cast<unsigned char *>(&out[i]);
+        auto *b = reinterpret_cast<uint8_t *>(&out[i]);
         if (b[0] == 0xD0 && b[1] >= 0x90 && b[1] <= 0x9F)
         {
             b[1] += 0x20; // А-П -> а-п
@@ -98,7 +99,7 @@ bool usesTerm(const std::string &text, const std::string &term)
 {
     const auto wordByte = [](char c)
     {
-        const auto u = static_cast<unsigned char>(c);
+        const auto u = static_cast<uint8_t>(c);
         return u >= 0x80 || std::isalnum(u) != 0;
     };
     // Placeholders are names the code fills, not words anyone reads:

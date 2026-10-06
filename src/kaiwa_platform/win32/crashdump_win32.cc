@@ -7,6 +7,7 @@
 #include "win32_internal.hh"
 
 // Its own block: dbghelp.h needs windows.h (win32_internal.hh) first.
+#include <cstdint>
 #include <dbghelp.h>
 
 #include <cstdlib>
@@ -27,7 +28,7 @@ LONG WINAPI writeDump(EXCEPTION_POINTERS *exception)
     SYSTEMTIME now;
     GetLocalTime(&now);
     wchar_t path[1024];
-    const int length =
+    const int32_t length =
         std::swprintf(path, sizeof(path) / sizeof(path[0]), L"%ls%04u%02u%02u-%02u%02u%02u.dmp", g_prefix.c_str(),
                       now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond);
     if (length > 0)

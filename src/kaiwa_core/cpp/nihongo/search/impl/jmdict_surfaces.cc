@@ -7,6 +7,7 @@
 
 #include "corpus/blob_io.hh"
 
+#include <cstdint>
 #include <SQLiteCpp/SQLiteCpp.h>
 
 #include <algorithm>
@@ -24,9 +25,9 @@ constexpr std::uint32_t kFormat = 1;
 /// One form of one entry, ranked as id_by_kanji and id_by_reading rank.
 struct Form
 {
-    int irregular = 0;     ///< ke_inf / re_inf set: last
-    int unprioritised = 0; ///< ke_pri / re_pri empty: after the prioritised
-    std::string entryText; ///< the entry id as the corpus stores it; ties sort as text, as the SQL does
+    int32_t irregular = 0;     ///< ke_inf / re_inf set: last
+    int32_t unprioritised = 0; ///< ke_pri / re_pri empty: after the prioritised
+    std::string entryText;     ///< the entry id as the corpus stores it; ties sort as text, as the SQL does
     std::uint32_t entry = 0;
 
     bool operator<(const Form &o) const
@@ -93,7 +94,7 @@ std::vector<std::pair<std::size_t, std::size_t>> JmdictSurfaces::prefixes(std::s
     std::size_t from = 0;
     for (std::size_t length = 1; length <= maxCodepoints && bytes < text.size(); ++length)
     {
-        const auto lead = static_cast<unsigned char>(text[bytes]);
+        const auto lead = static_cast<uint8_t>(text[bytes]);
         bytes = std::min(text.size(), bytes + (lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1));
         const std::string_view prefix = text.substr(0, bytes);
         std::size_t lo = from;

@@ -2,13 +2,14 @@
 /// @brief The tray menu model (spec 026, data-model.md "TrayMenu").
 
 #include "kaiwa/platform/tray.hh"
+#include <cstdint>
 
 namespace Kaiwa::Platform
 {
 
 namespace
 {
-void collect(const std::vector<TrayItem> &items, std::vector<int> &out)
+void collect(const std::vector<TrayItem> &items, std::vector<int32_t> &out)
 {
     for (const auto &item : items)
     {
@@ -22,9 +23,9 @@ void collect(const std::vector<TrayItem> &items, std::vector<int> &out)
 }
 } // namespace
 
-std::vector<int> itemIds(const TrayMenu &menu)
+std::vector<int32_t> itemIds(const TrayMenu &menu)
 {
-    std::vector<int> ids;
+    std::vector<int32_t> ids;
     collect(menu.items, ids);
     return ids;
 }

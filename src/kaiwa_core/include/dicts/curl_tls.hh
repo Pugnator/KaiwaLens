@@ -50,6 +50,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <curl/curl.h>
 
 #include <algorithm>
@@ -76,7 +77,7 @@ inline std::string redirectProtocolsFor(const std::string &url)
 {
     std::string scheme = url.substr(0, url.find("://"));
     std::transform(scheme.begin(), scheme.end(), scheme.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                   [](uint8_t c) { return static_cast<char>(std::tolower(c)); });
     return scheme == "https" && url.find("://") != std::string::npos ? "https" : "";
 }
 

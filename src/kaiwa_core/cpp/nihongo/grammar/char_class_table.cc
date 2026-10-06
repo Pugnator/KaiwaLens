@@ -9,6 +9,7 @@
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
 
+#include <cstdint>
 #include <map>
 #include <mutex>
 
@@ -19,7 +20,7 @@ namespace
 constexpr char32_t kBmp = 0x10000;
 
 /// The classes and ranges of the module on top of the stack.
-CharClasses readTable(lua_State *L, int module)
+CharClasses readTable(lua_State *L, int32_t module)
 {
     CharClasses table;
     std::map<std::string, std::uint8_t> index;
@@ -43,7 +44,7 @@ CharClasses readTable(lua_State *L, int module)
                 c.group = lua_toboolean(L, -1) != 0;
                 lua_pop(L, 1);
                 lua_getfield(L, -1, "length");
-                c.length = static_cast<int>(lua_tointeger(L, -1));
+                c.length = static_cast<int32_t>(lua_tointeger(L, -1));
                 lua_pop(L, 1);
                 lua_getfield(L, -1, "whole");
                 c.whole = lua_toboolean(L, -1) != 0;
@@ -127,7 +128,7 @@ CharClasses load()
         LOG_INFO("Character classes: no Lua state; unknown words go a character at a time\n");
         return {};
     }
-    const int top = lua_gettop(L);
+    const int32_t top = lua_gettop(L);
     CharClasses table;
     lua_getglobal(L, "require");
     lua_pushstring(L, "CharClasses");

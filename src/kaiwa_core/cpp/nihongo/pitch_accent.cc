@@ -5,6 +5,7 @@
 
 #include "nihongo/pitch_accent.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <charconv>
 
@@ -13,7 +14,7 @@ namespace Nihongo
 namespace
 {
 /// Decode one UTF-8 sequence at @p pos. Returns its length in bytes.
-std::size_t utf8Length(unsigned char lead)
+std::size_t utf8Length(uint8_t lead)
 {
     if (lead < 0x80)
     {
@@ -37,7 +38,7 @@ char32_t decodeUtf8(std::string_view s, std::size_t pos, std::size_t len)
     {
         return 0;
     }
-    const auto byte = [&](std::size_t i) { return static_cast<unsigned char>(s[pos + i]); };
+    const auto byte = [&](std::size_t i) { return static_cast<uint8_t>(s[pos + i]); };
     switch (len)
     {
     case 1:
@@ -89,7 +90,7 @@ std::vector<std::string> getKanaMorae(std::string_view kana)
     std::size_t pos = 0;
     while (pos < kana.size())
     {
-        const std::size_t len = utf8Length(static_cast<unsigned char>(kana[pos]));
+        const std::size_t len = utf8Length(static_cast<uint8_t>(kana[pos]));
         if (pos + len > kana.size())
         {
             break; // malformed tail; stop rather than read past the end
@@ -112,9 +113,9 @@ std::vector<std::string> getKanaMorae(std::string_view kana)
     return morae;
 }
 
-std::vector<int> parseAccentTypes(std::string_view aType)
+std::vector<int32_t> parseAccentTypes(std::string_view aType)
 {
-    std::vector<int> accents;
+    std::vector<int32_t> accents;
     if (aType.empty() || aType == "*")
     {
         return accents;
@@ -132,7 +133,7 @@ std::vector<int> parseAccentTypes(std::string_view aType)
         // ignored rather than turned into 0, which reads as heiban.
         if (!field.empty() && std::all_of(field.begin(), field.end(), [](char c) { return c >= '0' && c <= '9'; }))
         {
-            int value = 0;
+            int32_t value = 0;
             if (std::from_chars(field.data(), field.data() + field.size(), value).ec == std::errc{})
             {
                 accents.push_back(value);
@@ -148,7 +149,7 @@ std::vector<int> parseAccentTypes(std::string_view aType)
     return accents;
 }
 
-std::vector<MoraPitch> getMoraPitches(int accentType, std::size_t moraCount)
+std::vector<MoraPitch> getMoraPitches(int32_t accentType, std::size_t moraCount)
 {
     if (moraCount == 0 || accentType < 0)
     {
@@ -187,7 +188,7 @@ std::vector<MoraPitch> getMoraPitches(int accentType, std::size_t moraCount)
     return pitches;
 }
 
-bool isFollowingParticleHigh(int accentType, std::size_t moraCount)
+bool isFollowingParticleHigh(int32_t accentType, std::size_t moraCount)
 {
     // Only heiban carries the pitch onto what follows. Everything else has
     // dropped by then — including 尾高, which is the whole distinction.
@@ -195,7 +196,7 @@ bool isFollowingParticleHigh(int accentType, std::size_t moraCount)
     return accentType == 0;
 }
 
-std::optional<PitchCategory> getPitchCategory(int accentType, std::size_t moraCount)
+std::optional<PitchCategory> getPitchCategory(int32_t accentType, std::size_t moraCount)
 {
     if (moraCount == 0 || accentType < 0 || static_cast<std::size_t>(accentType) > moraCount)
     {

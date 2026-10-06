@@ -5,6 +5,7 @@
 
 #include "kanji_stroke_draw.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cfloat>
 #include <cstdio>
@@ -54,8 +55,8 @@ void renderStrokes(ImDrawList *draw, ImVec2 origin, float size, const std::vecto
         {
             scratch.emplace_back(origin.x + p.x * scale, origin.y + p.y * scale);
         }
-        draw->AddPolyline(scratch.data(), static_cast<int>(scratch.size()), strokeColour(s, strokes.size(), showOrder),
-                          ImDrawFlags_None, thickness);
+        draw->AddPolyline(scratch.data(), static_cast<int32_t>(scratch.size()),
+                          strokeColour(s, strokes.size(), showOrder), ImDrawFlags_None, thickness);
     }
 
     if (showOrder)

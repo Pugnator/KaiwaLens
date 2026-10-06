@@ -10,6 +10,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace CaptureToast
@@ -17,7 +18,7 @@ namespace CaptureToast
 
 /// Show @p text with its top-left corner at screen pixel (@p x, @p y),
 /// replacing whatever it said before. @p error colours it as a failure.
-void show(const std::string &text, bool error, int x, int y);
+void show(const std::string &text, bool error, int32_t x, int32_t y);
 
 void hide();
 
@@ -28,8 +29,8 @@ bool visible();
 struct Snapshot
 {
     bool shown = false;
-    int width = 0;
-    int height = 0;
+    int32_t width = 0;
+    int32_t height = 0;
     bool tookFocus = false;
 };
 Snapshot snapshot();

@@ -12,6 +12,7 @@
  * is one end of a pipe, and the test only checks it arrived.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/session.hh"
@@ -147,7 +148,7 @@ class FakePortal
         std::lock_guard lock(mutex_);
         return registered_;
     }
-    int closed()
+    int32_t closed()
     {
         std::lock_guard lock(mutex_);
         return closed_;
@@ -253,7 +254,8 @@ class FakePortal
                         "streams", "a(ua{sv})",
                         [](DBus::Writer &v)
                         {
-                            auto stream = [](DBus::Writer &list, std::uint32_t node, int x, int y, int w, int h)
+                            auto stream =
+                                [](DBus::Writer &list, std::uint32_t node, int32_t x, int32_t y, int32_t w, int32_t h)
                             {
                                 list.structure(
                                     [&](DBus::Writer &s)
@@ -283,7 +285,7 @@ class FakePortal
         }
         if (interface == "org.freedesktop.portal.ScreenCast" && member == "OpenPipeWireRemote")
         {
-            int ends[2] = {-1, -1};
+            int32_t ends[2] = {-1, -1};
             if (::pipe(ends) != 0)
             {
                 bus_->send(DBus::Message::error(call, "org.freedesktop.portal.Error.Failed", "no pipe"));
@@ -332,7 +334,7 @@ class FakePortal
     std::map<std::string, std::string> selectOptions_;
     std::vector<std::pair<std::string, std::string>> shortcuts_;
     bool registered_ = false;
-    int closed_ = 0;
+    int32_t closed_ = 0;
 };
 
 class Portals : public ::testing::Test
@@ -349,7 +351,7 @@ class Portals : public ::testing::Test
         clearEvents();
     }
     /// Pump the client's bus until @p done or @p ms pass.
-    static bool pumpUntil(DBus::Connection &connection, int ms, const std::function<bool()> &done)
+    static bool pumpUntil(DBus::Connection &connection, int32_t ms, const std::function<bool()> &done)
     {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
         while (std::chrono::steady_clock::now() < deadline)

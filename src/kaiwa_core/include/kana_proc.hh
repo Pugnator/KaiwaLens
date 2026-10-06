@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <vector>
 #include <unordered_map>
 #include <string>
@@ -84,10 +85,10 @@ KAIWA_API std::u32string handleYouonKiriji(const std::u32string &input);
 
 KAIWA_API std::u32string replaceIrregularChouon(const std::u32string &input);
 
-KAIWA_API std::string generateKanaString(unsigned len, float hiraganaPercentage = 0.5f);
-KAIWA_API std::string generateKanaString(unsigned len, float hiraganaPercentage, float difficulty);
-KAIWA_API std::string generateRomajiString(unsigned len);
-KAIWA_API std::string generateKirijiString(unsigned len);
+KAIWA_API std::string generateKanaString(uint32_t len, float hiraganaPercentage = 0.5f);
+KAIWA_API std::string generateKanaString(uint32_t len, float hiraganaPercentage, float difficulty);
+KAIWA_API std::string generateRomajiString(uint32_t len);
+KAIWA_API std::string generateKirijiString(uint32_t len);
 
 substitution_map mergeMaps(const substitution_map &map1, const substitution_map &map2);
 pair_substitution_map mergeMaps(const pair_substitution_map &map1, const pair_substitution_map &map2);

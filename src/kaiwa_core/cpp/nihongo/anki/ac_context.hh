@@ -6,6 +6,7 @@
 #ifndef AC_CONTEXT_HPP
 #define AC_CONTEXT_HPP
 
+#include <cstdint>
 #include <nihongo/anki/ac_types.h>
 #include "ac_protocol.hh"
 #include "ac_store.hh"
@@ -38,7 +39,7 @@ class AcContext
     ~AcContext();
 
     // ──────── Configuration ────────
-    void configure(const std::string &host, int port, int timeoutMs);
+    void configure(const std::string &host, int32_t port, int32_t timeoutMs);
     void setDefaults(std::string_view deck, std::string_view model, std::string_view tagPrefix);
     void setFieldMapping(std::string_view field, std::string_view ankiFieldName);
     void setProgressCallback(AcProgressCallback cb, void *userData);
@@ -49,28 +50,28 @@ class AcContext
 
     // ──────── Connection ────────
     AcStatus checkConnection();
-    int getVersion() const
+    int32_t getVersion() const
     {
         return version_.load();
     }
 
-    int getDeckNames(char ***names) const;
+    int32_t getDeckNames(char ***names) const;
     /// Deck names from the LOCAL cache — no Anki, no network. Not const:
     /// the store is queried through a mutable connection.
-    int getCachedDeckNames(char ***names);
+    int32_t getCachedDeckNames(char ***names);
     /// Seconds since the last completed import, or -1 if there has never
     /// been one (or the stamp cannot be read).
     int64_t secondsSinceLastImport();
     bool createDeck(const std::string &deckName) const;
-    int getModelNames(char ***names) const;
-    int getModelFields(const std::string &model, char ***fields) const;
+    int32_t getModelNames(char ***names) const;
+    int32_t getModelFields(const std::string &model, char ***fields) const;
 
     // ──────── Import (Async) ────────
-    AcErrorCode importDue(std::string_view query, int limit);
+    AcErrorCode importDue(std::string_view query, int32_t limit);
 
     // ──────── Add Note (Async) ────────
     AcErrorCode addNote(const AcNoteFields &note);
-    AcErrorCode addNotesBatch(const AcNoteFields *notes, int count);
+    AcErrorCode addNotesBatch(const AcNoteFields *notes, int32_t count);
 
     // ──────── Control ────────
     bool isBusy() const;
@@ -79,8 +80,8 @@ class AcContext
     std::string getLastError() const;
 
     // ──────── Query ────────
-    AcStudyItem *getSessionItems(const AcSessionConfig &config, int *outCount);
-    int getItemCount(const std::string &deckFilter);
+    AcStudyItem *getSessionItems(const AcSessionConfig &config, int32_t *outCount);
+    int32_t getItemCount(const std::string &deckFilter);
     bool hasNoteFor(const std::string &surface);
     AcStudyItem *getItem(int64_t localId);
 
@@ -101,11 +102,11 @@ class AcContext
     {
         return host_;
     }
-    int port() const
+    int32_t port() const
     {
         return port_;
     }
-    int timeoutMs() const
+    int32_t timeoutMs() const
     {
         return timeoutMs_;
     }
@@ -127,14 +128,14 @@ class AcContext
     AcResult handleCommand(AcCommand &cmd, std::atomic<bool> &cancelFlag);
 
     // Helper: convert string array result to char** for C API
-    int stringVecToCharArray(const std::vector<std::string> &vec, char ***out) const;
+    int32_t stringVecToCharArray(const std::vector<std::string> &vec, char ***out) const;
 
     std::unique_ptr<AcStore> store_;
     std::unique_ptr<AcWorker> worker_;
 
     std::string host_ = "127.0.0.1";
-    int port_ = 8765;
-    int timeoutMs_ = 5000;
+    int32_t port_ = 8765;
+    int32_t timeoutMs_ = 5000;
 
     std::string defaultDeck_ = "Default";
     std::string defaultModel_ = "Basic";
@@ -142,7 +143,7 @@ class AcContext
 
     FieldMapping fieldMapping_;
 
-    std::atomic<int> version_{0};
+    std::atomic<int32_t> version_{0};
     std::atomic<AcStatus> status_{AcStatus::AC_STATUS_UNKNOWN};
 };
 

@@ -11,6 +11,7 @@
 
 #define INCBIN_PREFIX font_
 #include "../kaiwa_core/cpp/incbin.h"
+#include <cstdint>
 
 INCBIN(FontNotoSans, "fonts/NotoSansJP-Regular.ttf");
 INCBIN(FontFallback, "fonts/KaiwaFallback-Regular.ttf");
@@ -27,7 +28,7 @@ namespace
 /// 23.2/21.9/26.9/28.5%, full 31.5/27.5/30.6/30.2%, Chrome 15.7/24.0/30.9/42.3%
 /// - full matches or passes Chrome up to 16 px, where ruby, the strip and
 /// small popups are, with the shapes intact and ink within 3-8%.
-constexpr unsigned int kHinting = 0;
+constexpr uint32_t kHinting = 0;
 
 } // namespace
 
@@ -53,14 +54,15 @@ ImFont *addBundled(ImFontAtlas *atlas, float size, const PrepareMain &prepareMai
         prepareMain(main, japanese);
     }
     ImFont *font = atlas->AddFontFromMemoryTTF(const_cast<uint8_t *>(japanese.data()),
-                                               static_cast<int>(japanese.size()), size, &main);
+                                               static_cast<int32_t>(japanese.size()), size, &main);
 
     ImFontConfig rest;
     rest.MergeMode = true;
     rest.FontDataOwnedByAtlas = false;
     rest.FontLoaderFlags = kHinting;
     JText::useGlyphAliases(rest, fallback, {});
-    atlas->AddFontFromMemoryTTF(const_cast<uint8_t *>(fallback.data()), static_cast<int>(fallback.size()), size, &rest);
+    atlas->AddFontFromMemoryTTF(const_cast<uint8_t *>(fallback.data()), static_cast<int32_t>(fallback.size()), size,
+                                &rest);
     return font;
 }
 

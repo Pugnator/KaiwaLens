@@ -5,6 +5,7 @@
 #include "kaiwa/platform/fatal.hh"
 
 #include "logger/log.hpp"
+#include <cstdint>
 #include <tinylog/tinylog.hpp>
 
 #include <atomic>
@@ -100,7 +101,7 @@ void install(Tell tell, std::function<void()> dump)
     std::set_terminate(onTerminate);
 }
 
-int guard(const std::function<int()> &body) noexcept
+int32_t guard(const std::function<int32_t()> &body) noexcept
 {
     try
     {

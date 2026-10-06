@@ -14,6 +14,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -39,7 +40,7 @@ struct Request
         Bind,
         Unbind
     } kind = Bind;
-    int id = 0;
+    int32_t id = 0;
     UINT modifiers = 0;
     UINT key = 0;
     std::promise<bool> done;
@@ -69,7 +70,7 @@ void listen()
     // A thread has no message queue until it asks for one; make it now, so
     // no request posted after `ready` can be lost.
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-    std::set<int> registered;
+    std::set<int32_t> registered;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_threadId.store(GetCurrentThreadId(), std::memory_order_release);
@@ -119,13 +120,13 @@ void listen()
         }
         if (msg.message == WM_HOTKEY)
         {
-            post(HotkeyPressed{static_cast<int>(msg.wParam), HotkeySource::Win32});
+            post(HotkeyPressed{static_cast<int32_t>(msg.wParam), HotkeySource::Win32});
             continue;
         }
         DispatchMessageW(&msg);
     }
 
-    for (int id : registered)
+    for (int32_t id : registered)
     {
         UnregisterHotKey(nullptr, id);
     }
@@ -173,7 +174,7 @@ void start()
     g_readyCv.wait(lock, [] { return g_ready.load(std::memory_order_acquire); });
 }
 
-bool bind(int id, const Combo &combo)
+bool bind(int32_t id, const Combo &combo)
 {
     auto request = std::make_shared<Request>();
     request->kind = Request::Bind;
@@ -189,7 +190,7 @@ bool bind(int id, const Combo &combo)
     return submit(request);
 }
 
-void unbind(int id)
+void unbind(int32_t id)
 {
     auto request = std::make_shared<Request>();
     request->kind = Request::Unbind;
@@ -197,7 +198,7 @@ void unbind(int id)
     submit(request);
 }
 
-void setDismissActive(bool active, int id)
+void setDismissActive(bool active, int32_t id)
 {
     if (active)
     {
@@ -232,7 +233,7 @@ void stop()
     PostThreadMessageW(g_threadId.load(std::memory_order_acquire), WM_QUIT, 0, 0);
     // Its keys are released before it says it has stopped; a second is
     // plenty for that [H].
-    for (int i = 0; i < 100 && g_ready.load(std::memory_order_acquire); ++i)
+    for (int32_t i = 0; i < 100 && g_ready.load(std::memory_order_acquire); ++i)
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }

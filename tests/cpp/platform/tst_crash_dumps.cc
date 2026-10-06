@@ -4,6 +4,7 @@
  * the newest three, as Windows Error Reporting's DumpCount=3 did.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/crashdump.hh"
@@ -18,7 +19,7 @@ namespace fs = std::filesystem;
 
 namespace
 {
-fs::file_time_type at(int minutes)
+fs::file_time_type at(int32_t minutes)
 {
     return fs::file_time_type{} + std::chrono::minutes(minutes);
 }
@@ -54,7 +55,7 @@ TEST(CrashDumps, PruningTouchesOnlyThisApplicationsDumps)
     const fs::path folder = fs::temp_directory_path() / "kaiwa_tst_crash_dumps";
     fs::remove_all(folder);
     fs::create_directories(folder);
-    const auto touch = [&](const char *name, int minutes)
+    const auto touch = [&](const char *name, int32_t minutes)
     {
         std::ofstream(folder / name) << "x";
         fs::last_write_time(folder / name, fs::file_time_type::clock::now() - std::chrono::minutes(minutes));

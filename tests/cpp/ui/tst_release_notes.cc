@@ -13,6 +13,7 @@
  * would have shown nothing at all.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "release_notes.hh"
@@ -176,7 +177,7 @@ TEST(ReleaseNotesSelection, TheShippedNotesAreScreenTextNotMarkdown)
     {
         for (char &c : s)
         {
-            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            c = static_cast<char>(std::tolower(static_cast<uint8_t>(c)));
         }
         return s;
     };
@@ -185,8 +186,8 @@ TEST(ReleaseNotesSelection, TheShippedNotesAreScreenTextNotMarkdown)
         for (std::size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1))
         {
             const std::size_t end = at + word.size();
-            const bool startOk = at == 0 || !std::isalpha(static_cast<unsigned char>(text[at - 1]));
-            const bool endOk = end >= text.size() || !std::isalpha(static_cast<unsigned char>(text[end]));
+            const bool startOk = at == 0 || !std::isalpha(static_cast<uint8_t>(text[at - 1]));
+            const bool endOk = end >= text.size() || !std::isalpha(static_cast<uint8_t>(text[end]));
             if (startOk && endOk)
             {
                 return true;

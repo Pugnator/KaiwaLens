@@ -13,6 +13,7 @@
 #include "tour/tour_views.hh"
 #include "ui_text.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cfloat>
 #include <optional>
@@ -78,7 +79,7 @@ void drawDocument(ImDrawList *draw, const Canvas &canvas, const KaiwaPalette &pa
     draw->AddRectFilled(min, ImVec2(max.x, min.y + kTitleBar * canvas.scale), colour(palette.surfaceAlt), rounding,
                         ImDrawFlags_RoundCornersTop);
     draw->AddRect(min, max, colour(palette.line), rounding);
-    for (int i = 0; i < 3; ++i)
+    for (int32_t i = 0; i < 3; ++i)
     {
         const ImVec2 dot(min.x + (22.0f + 20.0f * static_cast<float>(i)) * canvas.scale,
                          min.y + kTitleBar * 0.5f * canvas.scale);
@@ -270,8 +271,8 @@ void drawPopups(const Canvas &canvas, const ScreenContext &context, const SceneG
         const ImVec2 min = canvas.toScreen(geometry.textLines[i].min);
         const ImVec2 max = canvas.toScreen(geometry.textLines[i].max);
         const float pad = 4.0f;
-        models.push_back(popupOf(set.page[i], {static_cast<int>(min.x - pad), static_cast<int>(min.y - pad),
-                                               static_cast<int>(max.x + pad), static_cast<int>(max.y + pad)}));
+        models.push_back(popupOf(set.page[i], {static_cast<int32_t>(min.x - pad), static_cast<int32_t>(min.y - pad),
+                                               static_cast<int32_t>(max.x + pad), static_cast<int32_t>(max.y + pad)}));
     }
     KaiwaUI::Popups::Sink sink;
     sink.pointed = [&set, &acts](const PopupInteraction::Word &word)

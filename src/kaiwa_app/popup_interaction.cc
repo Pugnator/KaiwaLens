@@ -6,6 +6,7 @@
 #include "popup_interaction.hh"
 
 #include "popup_text.hh"
+#include <cstdint>
 
 namespace PopupInteraction
 {
@@ -18,17 +19,17 @@ bool isWord(const std::string &utf8)
     return PopupText::hasJapanese(utf8);
 }
 
-Decision onClick(const std::vector<Word> &words, int index, const std::vector<std::string> &spanSurfaces)
+Decision onClick(const std::vector<Word> &words, int32_t index, const std::vector<std::string> &spanSurfaces)
 {
     Decision decision;
-    if (index < 0 || index >= static_cast<int>(words.size()))
+    if (index < 0 || index >= static_cast<int32_t>(words.size()))
     {
         return decision;
     }
     const Word &word = words[static_cast<std::size_t>(index)];
 
     // A construction wins over the word inside it, and only inside it.
-    if (!word.overhangs && word.span >= 0 && word.span < static_cast<int>(spanSurfaces.size()) &&
+    if (!word.overhangs && word.span >= 0 && word.span < static_cast<int32_t>(spanSurfaces.size()) &&
         !spanSurfaces[static_cast<std::size_t>(word.span)].empty())
     {
         decision.action = Action::LookupExact;
@@ -54,7 +55,7 @@ Decision onClick(const std::vector<Word> &words, int index, const std::vector<st
     return decision;
 }
 
-Decision onHover(const std::vector<Word> &words, int index, const std::vector<std::string> &spanSurfaces,
+Decision onHover(const std::vector<Word> &words, int32_t index, const std::vector<std::string> &spanSurfaces,
                  const std::string &lastRequested)
 {
     Decision decision = onClick(words, index, spanSurfaces);
@@ -73,37 +74,37 @@ Decision onHover(const std::vector<Word> &words, int index, const std::vector<st
     return decision;
 }
 
-WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition from, int step)
+WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition from, int32_t step)
 {
     // Every word in reading order, and where `from` sits among them.
     std::vector<WordPosition> order;
     std::vector<bool> isWordAt;
-    int at = -1;
-    for (int p = 0; p < static_cast<int>(words.size()); ++p)
+    int32_t at = -1;
+    for (int32_t p = 0; p < static_cast<int32_t>(words.size()); ++p)
     {
-        for (int t = 0; t < static_cast<int>(words[static_cast<std::size_t>(p)].size()); ++t)
+        for (int32_t t = 0; t < static_cast<int32_t>(words[static_cast<std::size_t>(p)].size()); ++t)
         {
             if (from == WordPosition{p, t})
             {
-                at = static_cast<int>(order.size());
+                at = static_cast<int32_t>(order.size());
             }
             order.push_back({p, t});
             isWordAt.push_back(words[static_cast<std::size_t>(p)][static_cast<std::size_t>(t)]);
         }
     }
-    const int count = static_cast<int>(order.size());
+    const int32_t count = static_cast<int32_t>(order.size());
     if (count == 0)
     {
         return {};
     }
-    const int direction = step < 0 ? -1 : 1;
+    const int32_t direction = step < 0 ? -1 : 1;
     if (at < 0)
     {
         at = direction > 0 ? -1 : count; // one before the first, or one after the last
     }
-    for (int i = 1; i <= count; ++i)
+    for (int32_t i = 1; i <= count; ++i)
     {
-        const int index = ((at + direction * i) % count + count) % count;
+        const int32_t index = ((at + direction * i) % count + count) % count;
         if (isWordAt[static_cast<std::size_t>(index)])
         {
             return order[static_cast<std::size_t>(index)];
@@ -112,7 +113,7 @@ WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition 
     return {};
 }
 
-Decision onKey(unsigned virtualKey, bool inLookupMode, const std::string &wholeLine)
+Decision onKey(uint32_t virtualKey, bool inLookupMode, const std::string &wholeLine)
 {
     Decision decision;
     switch (virtualKey)

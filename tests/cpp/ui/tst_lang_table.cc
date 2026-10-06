@@ -10,6 +10,7 @@
  * disagree about what a file means without one of them failing.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "lang_table.hh"
@@ -191,7 +192,7 @@ TEST(LangTable, TheTermsTableIsRead)
 TEST(LangTable, EnglishPluralIsOneOrOther)
 {
     EXPECT_EQ(category(PluralRule::En, 1), PluralCategory::One);
-    for (long long n : {0LL, 2LL, 5LL, 11LL, 21LL, 101LL})
+    for (int64_t n : {0LL, 2LL, 5LL, 11LL, 21LL, 101LL})
     {
         EXPECT_EQ(category(PluralRule::En, n), PluralCategory::Other) << n;
     }
@@ -199,15 +200,15 @@ TEST(LangTable, EnglishPluralIsOneOrOther)
 
 TEST(LangTable, RussianPluralFollowsCldr)
 {
-    for (long long n : {1LL, 21LL, 101LL, 1001LL})
+    for (int64_t n : {1LL, 21LL, 101LL, 1001LL})
     {
         EXPECT_EQ(category(PluralRule::Ru, n), PluralCategory::One) << n;
     }
-    for (long long n : {2LL, 4LL, 22LL, 24LL, 102LL})
+    for (int64_t n : {2LL, 4LL, 22LL, 24LL, 102LL})
     {
         EXPECT_EQ(category(PluralRule::Ru, n), PluralCategory::Few) << n;
     }
-    for (long long n : {0LL, 5LL, 11LL, 12LL, 14LL, 25LL, 111LL, 112LL})
+    for (int64_t n : {0LL, 5LL, 11LL, 12LL, 14LL, 25LL, 111LL, 112LL})
     {
         EXPECT_EQ(category(PluralRule::Ru, n), PluralCategory::Many) << n;
     }
@@ -250,12 +251,12 @@ TEST(LangTable, PseudoBracketsAccentsAndLengthens)
     EXPECT_EQ(p.front(), '[');
     EXPECT_EQ(p.back(), ']');
     // No plain ASCII letter survives outside a placeholder.
-    EXPECT_EQ(std::count_if(p.begin(), p.end(), [](unsigned char c) { return std::isalpha(c) != 0; }), 0) << p;
+    EXPECT_EQ(std::count_if(p.begin(), p.end(), [](uint8_t c) { return std::isalpha(c) != 0; }), 0) << p;
     // Measured in characters, not bytes: accented letters are two bytes.
     std::size_t chars = 0;
     for (const char raw : p)
     {
-        const auto c = static_cast<unsigned char>(raw);
+        const auto c = static_cast<uint8_t>(raw);
         chars += (c & 0xC0) != 0x80 ? 1 : 0;
     }
     EXPECT_GE(chars * 10, english.size() * 14) << p;

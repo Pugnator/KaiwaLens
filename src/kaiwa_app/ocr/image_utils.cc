@@ -1,3 +1,4 @@
+#include <cstdint>
 /// @file image_utils.cc
 /// @brief A screen capture as the recogniser's input.
 
@@ -31,7 +32,7 @@ cv::Mat imageToMat(const Kaiwa::Platform::Image &image)
     }
 
     cv::Mat bgr(three.height, three.width, CV_8UC3);
-    for (int y = 0; y < three.height; ++y)
+    for (int32_t y = 0; y < three.height; ++y)
     {
         std::memcpy(bgr.ptr<uint8_t>(y), three.row(y), static_cast<std::size_t>(three.width) * 3);
     }

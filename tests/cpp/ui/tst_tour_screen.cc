@@ -4,6 +4,7 @@
  *        The same events come from a demonstration and from the learner.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "tour/tour_screen_state.hh"
@@ -96,12 +97,12 @@ TEST(TourScreen, TheReadingLineFollowsTheSubtitle)
     EXPECT_FALSE(screen.captureArmed) << "Watch's shortcut is not capture's";
     screen.apply(Event::SubtitleBoxDrawn, {}, mock(), 1.0f);
     EXPECT_TRUE(screen.stripFollowing);
-    const int count = static_cast<int>(mock().subtitles.size());
+    const int32_t count = static_cast<int32_t>(mock().subtitles.size());
     ASSERT_GE(count, 3);
     screen.apply(Event::SubtitleAdvanced, {}, mock(), 2.0f);
     screen.apply(Event::SubtitleAdvanced, {}, mock(), 3.0f);
     EXPECT_EQ(screen.subtitle, 2);
-    for (int i = 2; i < count; ++i)
+    for (int32_t i = 2; i < count; ++i)
     {
         screen.apply(Event::SubtitleAdvanced, {}, mock(), 4.0f);
     }

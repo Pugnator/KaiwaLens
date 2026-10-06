@@ -10,6 +10,7 @@
 #include "luabind/lua_facade.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include <cstdint>
 
 namespace Grammar::ConjugationTables
 {
@@ -17,7 +18,7 @@ namespace
 {
 constexpr const char *kModule = "ConjugationTables";
 
-std::string readString(lua_State *L, int tableIndex, const char *field)
+std::string readString(lua_State *L, int32_t tableIndex, const char *field)
 {
     std::string result;
     lua_getfield(L, tableIndex, field);
@@ -31,7 +32,7 @@ std::string readString(lua_State *L, int tableIndex, const char *field)
     return result;
 }
 
-bool readBool(lua_State *L, int tableIndex, const char *field)
+bool readBool(lua_State *L, int32_t tableIndex, const char *field)
 {
     lua_getfield(L, tableIndex, field);
     const bool result = lua_toboolean(L, -1) != 0;
@@ -40,13 +41,13 @@ bool readBool(lua_State *L, int tableIndex, const char *field)
 }
 
 /// The strings of the array @p field, in order.
-std::vector<std::string> readStrings(lua_State *L, int tableIndex, const char *field)
+std::vector<std::string> readStrings(lua_State *L, int32_t tableIndex, const char *field)
 {
     std::vector<std::string> result;
     lua_getfield(L, tableIndex, field);
     if (lua_istable(L, -1))
     {
-        const int arrayIndex = lua_absindex(L, -1);
+        const int32_t arrayIndex = lua_absindex(L, -1);
         const auto count = static_cast<lua_Integer>(lua_rawlen(L, arrayIndex));
         for (lua_Integer i = 1; i <= count; ++i)
         {
@@ -100,7 +101,7 @@ WordClass classOf(const std::string &pos)
     WordClass result;
     callAndRead(
         "classOf",
-        [&result](lua_State *L, int index)
+        [&result](lua_State *L, int32_t index)
         {
             result.known = !readString(L, index, "pos").empty();
             result.conjugates = readBool(L, index, "conjugates");
@@ -119,14 +120,14 @@ std::string entryPos(const std::vector<std::string> &posTexts)
     std::string result;
     LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
     auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
-    const int top = lua_gettop(L);
+    const int32_t top = lua_gettop(L);
     // The facade passes only scalars, and this takes a list.
     lua_getglobal(L, "require");
     lua_pushstring(L, kModule);
     if (lua_pcall(L, 1, 1, 0) == LUA_OK && lua_istable(L, -1))
     {
         lua_getfield(L, -1, "entryPos");
-        lua_createtable(L, static_cast<int>(posTexts.size()), 0);
+        lua_createtable(L, static_cast<int32_t>(posTexts.size()), 0);
         for (std::size_t i = 0; i < posTexts.size(); ++i)
         {
             lua_pushlstring(L, posTexts[i].data(), posTexts[i].size());
@@ -156,7 +157,7 @@ std::vector<Row> rows(const std::string &className, const std::string &purpose)
     std::vector<Row> result;
     callAndRead(
         "rows",
-        [&result](lua_State *L, int index)
+        [&result](lua_State *L, int32_t index)
         {
             const auto count = static_cast<lua_Integer>(lua_rawlen(L, index));
             for (lua_Integer i = 1; i <= count; ++i)
@@ -164,7 +165,7 @@ std::vector<Row> rows(const std::string &className, const std::string &purpose)
                 lua_rawgeti(L, index, i);
                 if (lua_istable(L, -1))
                 {
-                    const int rowIndex = lua_absindex(L, -1);
+                    const int32_t rowIndex = lua_absindex(L, -1);
                     Row row;
                     row.method = readString(L, rowIndex, "method");
                     row.label = readString(L, rowIndex, "label");
@@ -188,7 +189,7 @@ CardLabel cardLabel(const std::string &tense, const std::string &polarity, const
     CardLabel result;
     callAndRead(
         "cardLabel",
-        [&result](lua_State *L, int index)
+        [&result](lua_State *L, int32_t index)
         {
             result.family = readString(L, index, "family");
             result.key = readString(L, index, "key");

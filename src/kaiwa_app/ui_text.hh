@@ -86,12 +86,12 @@ std::string fill(std::string_view key, Lang::Args args);
 
 /// The form for n under the phrase's own language's rule, with {count} set
 /// to number(n) and the other placeholders filled (FR-006).
-std::string plural(std::string_view key, long long n, Lang::Args args = {});
+std::string plural(std::string_view key, int64_t n, Lang::Args args = {});
 
 /// Numbers as the interface language writes them: grouping and decimal
 /// mark (research R17, F6).
-std::string number(long long n);
-std::string number(double value, int decimals);
+std::string number(int64_t n);
+std::string number(double value, int32_t decimals);
 
 /// Whether English (the source) has a phrase for this key.
 bool has(std::string_view key);

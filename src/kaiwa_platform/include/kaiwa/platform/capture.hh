@@ -13,10 +13,10 @@ namespace Kaiwa::Platform
 
 struct Rect
 {
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t width = 0;
+    int32_t height = 0;
 
     bool empty() const
     {
@@ -29,12 +29,12 @@ struct Rect
 /// give without converting on the common path.
 struct Image
 {
-    int width = 0;
-    int height = 0;
-    int stride = 0; ///< bytes per row
+    int32_t width = 0;
+    int32_t height = 0;
+    int32_t stride = 0; ///< bytes per row
     std::vector<std::uint8_t> pixels;
-    int originX = 0; ///< desktop coordinates of pixel (0,0)
-    int originY = 0;
+    int32_t originX = 0; ///< desktop coordinates of pixel (0,0)
+    int32_t originY = 0;
     float scale = 1.0f; ///< physical pixels per desktop unit (research R4)
 
     bool empty() const

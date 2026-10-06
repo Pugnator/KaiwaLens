@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 /// @file postprocess.hh
 /// @brief PaddleOCR post-processing: DB detection output → polygons,
 ///        CTC recognition output → text strings.
@@ -51,7 +52,7 @@ std::size_t countFragments(const std::vector<DetectedBox> &boxes);
 /// @param box_thresh   Minimum box threshold (default 0.6).
 /// @param unclip_ratio Polygon expansion ratio (default 1.5).
 /// @return             Vector of detected text regions as 4-point polygons.
-std::vector<DetectedBox> detPostprocess(const float *output, int out_h, int out_w, float ratio_h, float ratio_w,
+std::vector<DetectedBox> detPostprocess(const float *output, int32_t out_h, int32_t out_w, float ratio_h, float ratio_w,
                                         float box_thresh = 0.6f, float unclip_ratio = 1.5f);
 
 /// Substitute a coarser detection pass into a shattered fine one.
@@ -85,7 +86,8 @@ struct RecResult
     float confidence = 0.f;
 };
 
-RecResult recPostprocess(const float *output, int seq_len, int num_chars, const std::vector<std::string> &dictionary);
+RecResult recPostprocess(const float *output, int32_t seq_len, int32_t num_chars,
+                         const std::vector<std::string> &dictionary);
 
 /// How tall the glyphs of a recognised line are (spec 036): the extent of
 /// the ink across @p lineCrop, a crop of the line laid horizontally (a

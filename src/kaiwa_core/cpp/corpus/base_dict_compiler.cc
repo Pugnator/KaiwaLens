@@ -1,6 +1,7 @@
 #include "base_dict_compiler.hh"
 #include "dicts/transfer_timeouts.hh"
 #include "dict_mgmt.hh"
+#include <cstdint>
 #include <curl/curl.h>
 #include "logger/log.hpp"
 #include "dicts/curl_tls.hh"
@@ -24,7 +25,7 @@ void applyCaBundle(CURL *handle)
 }
 } // namespace
 
-void sleepMs(int milliseconds)
+void sleepMs(int32_t milliseconds)
 {
     std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
 }
@@ -64,7 +65,7 @@ namespace
  *
  *  A non-zero return aborts the transfer with CURLE_ABORTED_BY_CALLBACK.
  */
-extern "C" int abortOnCancel(void *, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+extern "C" int32_t abortOnCancel(void *, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
 {
     return DictManagement::isUpdateCancelled() ? 1 : 0;
 }
@@ -72,10 +73,10 @@ extern "C" int abortOnCancel(void *, curl_off_t, curl_off_t, curl_off_t, curl_of
 /// Back-off sleep that wakes up to notice a cancel. The retry ladder waits
 /// 5s, 10s, 15s, 20s between attempts; sleeping through that flag is the
 /// other half of an unresponsive Cancel.
-void cancellableSleepMs(int totalMs)
+void cancellableSleepMs(int32_t totalMs)
 {
-    constexpr int kSliceMs = 100;
-    for (int elapsed = 0; elapsed < totalMs; elapsed += kSliceMs)
+    constexpr int32_t kSliceMs = 100;
+    for (int32_t elapsed = 0; elapsed < totalMs; elapsed += kSliceMs)
     {
         if (DictManagement::isUpdateCancelled())
         {
@@ -205,7 +206,7 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
     FILE *targetFile;
 
 #ifdef _WIN32
-    if (int fileErr = fopen_s(&targetFile, targetFilename.c_str(), "wb"); fileErr != 0)
+    if (int32_t fileErr = fopen_s(&targetFile, targetFilename.c_str(), "wb"); fileErr != 0)
     {
         LOG_DEBUG("Error occurred while opening file: {} ({})\n", targetFilename, strerror(errno));
         return std::string();
@@ -226,10 +227,10 @@ std::string BaseDictCompiler::downloadURL(const std::string &url, const std::str
 #endif
 
     curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, targetFile);
-    const int max_attempts = 5;
+    const int32_t max_attempts = 5;
     CURLcode retcode = CURLE_FAILED_INIT;
 
-    for (int i = 1; i <= max_attempts; i++)
+    for (int32_t i = 1; i <= max_attempts; i++)
     {
         if (DictManagement::isUpdateCancelled())
         {

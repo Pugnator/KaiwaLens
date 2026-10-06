@@ -6,6 +6,7 @@
 #ifndef AC_IMPORTER_HPP
 #define AC_IMPORTER_HPP
 
+#include <cstdint>
 #include <nihongo/anki/ac_types.h>
 #include "ac_protocol.hh"
 #include "ac_store.hh"
@@ -43,7 +44,7 @@ class AcImporter
      * @param cancel  Cancellation flag.
      * @return        Result with count of imported items.
      */
-    AcResult importDue(const std::string &query, int limit, const std::atomic<bool> &cancel);
+    AcResult importDue(const std::string &query, int32_t limit, const std::atomic<bool> &cancel);
 
   private:
     /**

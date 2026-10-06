@@ -5,6 +5,7 @@
 
 #include "kaiwa/platform/events.hh"
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <string>
@@ -41,8 +42,8 @@ enum class SpeechEngine
 struct MonitorInfo
 {
     std::string name;
-    int x = 0, y = 0, width = 0, height = 0; ///< desktop coordinates
-    int workX = 0, workY = 0, workWidth = 0, workHeight = 0;
+    int32_t x = 0, y = 0, width = 0, height = 0; ///< desktop coordinates
+    int32_t workX = 0, workY = 0, workWidth = 0, workHeight = 0;
     float scale = 1.0f; ///< physical per logical
 };
 
@@ -55,12 +56,12 @@ struct SessionProfile
     std::string xwaylandVersion; ///< "24.1.0"; "" when unknown or not Wayland
     /// Portal interfaces present and their versions: "ScreenCast" -> 5,
     /// "GlobalShortcuts" -> 1, "Registry" -> 1. Absent means not offered.
-    std::map<std::string, int> portals;
+    std::map<std::string, int32_t> portals;
     bool appRegistered = false; ///< the desktop knows the app ID (FR-019)
     bool trayHost = true;       ///< a tray to put an icon in
     std::vector<MonitorInfo> monitors;
     SpeechEngine speech = SpeechEngine::None;
-    int japaneseVoices = 0;
+    int32_t japaneseVoices = 0;
 };
 
 /// One boundary function's implementation on this system, and how ready

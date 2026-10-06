@@ -11,6 +11,7 @@
 #include "kaiwa/platform/overlay.hh"
 #include "metrics/profiler.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -36,14 +37,14 @@ constexpr float kMargin = 12.0f;
 constexpr float kTextSize = 15.0f;
 constexpr float kAlpha = 225.0f / 255.0f;
 
-ImU32 rgba(int r, int g, int b, float a = 1.0f)
+ImU32 rgba(int32_t r, int32_t g, int32_t b, float a = 1.0f)
 {
     return ImGui::ColorConvertFloat4ToU32(
         ImVec4(static_cast<float>(r) / 255.0f, static_cast<float>(g) / 255.0f, static_cast<float>(b) / 255.0f, a));
 }
 } // namespace
 
-void show(const std::string &text, bool error, int x, int y)
+void show(const std::string &text, bool error, int32_t x, int32_t y)
 {
     RECORD_CALL();
     if (!g_host.create())
@@ -63,8 +64,9 @@ void show(const std::string &text, bool error, int x, int y)
     float textWidth = 0.0f;
     g_host.withContext(
         [&] { textWidth = g_host.font()->CalcTextSizeA(kTextSize * g_scale, FLT_MAX, 0.0f, g_text.c_str()).x; });
-    const int width = static_cast<int>(std::lround((std::max)(kMinWidth * g_scale, textWidth + 2 * kMargin * g_scale)));
-    const int height = static_cast<int>(std::lround(kHeight * g_scale));
+    const int32_t width =
+        static_cast<int32_t>(std::lround((std::max)(kMinWidth * g_scale, textWidth + 2 * kMargin * g_scale)));
+    const int32_t height = static_cast<int32_t>(std::lround(kHeight * g_scale));
     g_host.place(x, y, width, height);
     g_host.setInputRegion({}); // every click reaches what is below
     g_host.show();

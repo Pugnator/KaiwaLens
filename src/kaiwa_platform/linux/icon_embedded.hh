@@ -3,6 +3,7 @@
 /// each application defines the table through cmake/embedded_icons.cmake.
 #pragma once
 
+#include <cstdint>
 #include <cstddef>
 
 namespace Kaiwa::Platform::Icon
@@ -10,8 +11,8 @@ namespace Kaiwa::Platform::Icon
 
 struct EmbeddedIcon
 {
-    int size;                  ///< width and height
-    const unsigned char *rgba; ///< size * size * 4 bytes, top row first
+    int32_t size;        ///< width and height
+    const uint8_t *rgba; ///< size * size * 4 bytes, top row first
 };
 
 extern const EmbeddedIcon kEmbeddedIcons[];

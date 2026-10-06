@@ -14,6 +14,7 @@
  * Needs the corpus with the table; skips without it, saying how to build it.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "../dict_requirements.hh"
@@ -66,17 +67,17 @@ std::vector<CorpusExample> lavrentievExamples()
     }
     LuaScripting::LuaLock lock(LuaScripting::LuaContextManager::getInstance().stateMutex());
     auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
-    const int top = lua_gettop(L);
+    const int32_t top = lua_gettop(L);
     if (luaL_dofile(L, file.string().c_str()) != LUA_OK)
     {
         lua_settop(L, top);
         return out;
     }
     lua_getfield(L, -1, "families");
-    const int families = lua_absindex(L, -1);
+    const int32_t families = lua_absindex(L, -1);
     for (lua_Integer f = 1; lua_rawgeti(L, families, f) == LUA_TTABLE; ++f)
     {
-        const int family = lua_absindex(L, -1);
+        const int32_t family = lua_absindex(L, -1);
         lua_getfield(L, family, "id");
         const std::string id = lua_isstring(L, -1) ? lua_tostring(L, -1) : "";
         lua_pop(L, 1);
@@ -92,7 +93,7 @@ std::vector<CorpusExample> lavrentievExamples()
         lua_getfield(L, family, "examples");
         if (lua_istable(L, -1))
         {
-            const int examples = lua_absindex(L, -1);
+            const int32_t examples = lua_absindex(L, -1);
             for (lua_Integer e = 1; lua_rawgeti(L, examples, e) == LUA_TTABLE; ++e)
             {
                 lua_getfield(L, -1, "surface");
@@ -231,10 +232,10 @@ TEST_F(ConjugatedForms, TheCardReadsStoredRows)
     EXPECT_EQ(shown, stored(result.entry_id));
     EXPECT_GE(shown.size(), 9U);
     // And the looked-up form is the past negative row.
-    const int row = Grammar::conjugationHighlight(result.conjugation_table,
-                                                  "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x81"
-                                                  "\xaa\xe3\x81\x8b\xe3\x81\xa3\xe3\x81\x9f",
-                                                  result.conjugation ? result.conjugation->method : "");
+    const int32_t row = Grammar::conjugationHighlight(result.conjugation_table,
+                                                      "\xe9\xa3\x9f\xe3\x81\xb9\xe3\x81"
+                                                      "\xaa\xe3\x81\x8b\xe3\x81\xa3\xe3\x81\x9f",
+                                                      result.conjugation ? result.conjugation->method : "");
     ASSERT_GE(row, 0);
     EXPECT_EQ(result.conjugation_table[static_cast<std::size_t>(row)].method, "pastSimpleNegativeForm");
 }
@@ -247,8 +248,8 @@ TEST_F(ConjugatedForms, EveryCoveredFamilyHighlightsItsForm)
     const auto examples = lavrentievExamples();
     ASSERT_FALSE(examples.empty()) << "tests/data/grammar/lavrentiev.lua not found from "
                                    << std::filesystem::current_path();
-    int highlighted = 0;
-    int withTable = 0;
+    int32_t highlighted = 0;
+    int32_t withTable = 0;
     for (const auto &example : examples)
     {
         if (!example.covered)
@@ -263,8 +264,8 @@ TEST_F(ConjugatedForms, EveryCoveredFamilyHighlightsItsForm)
         ++withTable;
         const bool shown = std::ranges::any_of(result.conjugation_table, [&example](const auto &row)
                                                { return row.conjugation == example.surface; });
-        const int row = Grammar::conjugationHighlight(result.conjugation_table, example.surface,
-                                                      result.conjugation ? result.conjugation->method : "");
+        const int32_t row = Grammar::conjugationHighlight(result.conjugation_table, example.surface,
+                                                          result.conjugation ? result.conjugation->method : "");
         if (shown)
         {
             ASSERT_GE(row, 0) << example.family << ": " << example.surface;

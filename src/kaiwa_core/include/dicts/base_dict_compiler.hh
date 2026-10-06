@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <fstream>
 #include <vector>
 #include <sstream>
@@ -446,7 +447,7 @@ class SQLBuilder
                     {
                         if constexpr (std::is_enum_v<T>)
                         {
-                            return static_cast<int>(id) == 0;
+                            return static_cast<int32_t>(id) == 0;
                         }
                         return false;
                     },

@@ -1,6 +1,7 @@
 #include "dict_search.hh"
 #include "nihongo/jmdict_search.hh"
 #include "nihongo/search/impl/jmdict_surfaces.hh"
+#include <cstdint>
 #include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
@@ -16,7 +17,7 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
     return Search::DictSearch::sharedInstance();
 }
 
-static int DictSearch_JMDICT_search(lua_State *L)
+static int32_t DictSearch_JMDICT_search(lua_State *L)
 {
     RECORD_CALL();
 
@@ -111,7 +112,7 @@ static int DictSearch_JMDICT_search(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_JMDICT_cross_refs_by_id(lua_State *L)
+static int32_t DictSearch_JMDICT_cross_refs_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -122,7 +123,7 @@ static int DictSearch_JMDICT_cross_refs_by_id(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_JMDICT_gloss_by_id(lua_State *L)
+static int32_t DictSearch_JMDICT_gloss_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -133,7 +134,7 @@ static int DictSearch_JMDICT_gloss_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_JMDICT_reading_by_id(lua_State *L)
+static int32_t DictSearch_JMDICT_reading_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -144,7 +145,7 @@ static int DictSearch_JMDICT_reading_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_JMDICT_misc_by_id(lua_State *L)
+static int32_t DictSearch_JMDICT_misc_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -155,7 +156,7 @@ static int DictSearch_JMDICT_misc_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_JMDICT_sense_info_by_id(lua_State *L)
+static int32_t DictSearch_JMDICT_sense_info_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -166,7 +167,7 @@ static int DictSearch_JMDICT_sense_info_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_JMDICT_kanji_by_id(lua_State *L)
+static int32_t DictSearch_JMDICT_kanji_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -177,7 +178,7 @@ static int DictSearch_JMDICT_kanji_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_JMDICT_pos_by_id(lua_State *L)
+static int32_t DictSearch_JMDICT_pos_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -188,28 +189,28 @@ static int DictSearch_JMDICT_pos_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_JMDICT_all_possible_misc_values(lua_State *L)
+static int32_t DictSearch_JMDICT_all_possible_misc_values(lua_State *L)
 {
     RECORD_CALL();
     std::vector<std::string> result = getDictSearchInstance()->jmdict->all_possible_relevantInfo_values();
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_JMDICT_all_possible_dialect_values(lua_State *L)
+static int32_t DictSearch_JMDICT_all_possible_dialect_values(lua_State *L)
 {
     RECORD_CALL();
     std::vector<std::string> result = getDictSearchInstance()->jmdict->all_possible_dialect_values();
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_JMDICT_all_possible_field_values(lua_State *L)
+static int32_t DictSearch_JMDICT_all_possible_field_values(lua_State *L)
 {
     RECORD_CALL();
     std::vector<std::string> result = getDictSearchInstance()->jmdict->all_possible_fieldOfApplication_values();
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_JMDICT_all_possible_pos_values(lua_State *L)
+static int32_t DictSearch_JMDICT_all_possible_pos_values(lua_State *L)
 {
     RECORD_CALL();
     auto result = getDictSearchInstance()->jmdict->all_possible_pos_values();
@@ -219,7 +220,7 @@ static int DictSearch_JMDICT_all_possible_pos_values(lua_State *L)
 /// Ids as a Lua array.
 static void pushIds(lua_State *L, std::span<const uint32_t> ids)
 {
-    lua_createtable(L, static_cast<int>(ids.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(ids.size()), 0);
     for (std::size_t i = 0; i < ids.size(); ++i)
     {
         lua_pushinteger(L, static_cast<lua_Integer>(ids[i]));
@@ -232,7 +233,7 @@ static void pushIds(lua_State *L, std::span<const uint32_t> ids)
 // order, with no query and no log line; the scan asks a few hundred a
 // line. A corpus without the map (one being built, or a test's own) is
 // asked as before.
-static int DictSearch_JMDICT_id_by_kanji(lua_State *L)
+static int32_t DictSearch_JMDICT_id_by_kanji(lua_State *L)
 {
     RECORD_CALL();
     std::size_t length = 0;
@@ -247,7 +248,7 @@ static int DictSearch_JMDICT_id_by_kanji(lua_State *L)
     return luaPushVectorInt(L, jmdict->id_by_kanji(std::string(word, length)));
 }
 
-static int DictSearch_id_by_reading(lua_State *L)
+static int32_t DictSearch_id_by_reading(lua_State *L)
 {
     RECORD_CALL();
     std::size_t length = 0;
@@ -264,7 +265,7 @@ static int DictSearch_id_by_reading(lua_State *L)
 
 // A spelling's ids as a keb and as a reb, two arrays, in one crossing where
 // the scan made two (spec 038). Which one counts first is the stemmer's.
-static int DictSearch_JMDICT_ids_of_spelling(lua_State *L)
+static int32_t DictSearch_JMDICT_ids_of_spelling(lua_State *L)
 {
     RECORD_CALL();
     std::size_t length = 0;
@@ -287,7 +288,7 @@ static int DictSearch_JMDICT_ids_of_spelling(lua_State *L)
 // keb or a reb: {[length] = {kanji = ids, reading = ids}}. The scan asks it
 // once a position, where it asked two lookups a prefix (spec 038); empty
 // without the map.
-static int DictSearch_JMDICT_ids_of_prefixes(lua_State *L)
+static int32_t DictSearch_JMDICT_ids_of_prefixes(lua_State *L)
 {
     RECORD_CALL();
     std::size_t length = 0;
@@ -312,7 +313,7 @@ static int DictSearch_JMDICT_ids_of_prefixes(lua_State *L)
 }
 
 // Binding for id_by_glossary method
-static int DictSearch_id_by_gloss(lua_State *L)
+static int32_t DictSearch_id_by_gloss(lua_State *L)
 {
     RECORD_CALL();
     const char *word = luaL_checkstring(L, -1);
@@ -323,7 +324,7 @@ static int DictSearch_id_by_gloss(lua_State *L)
 }
 
 // Binding for id_by_field method
-static int DictSearch_id_by_field(lua_State *L)
+static int32_t DictSearch_id_by_field(lua_State *L)
 {
     RECORD_CALL();
     const char *word = luaL_checkstring(L, -1);
@@ -334,7 +335,7 @@ static int DictSearch_id_by_field(lua_State *L)
 }
 
 // Binding for id_by_pos method
-static int DictSearch_id_by_pos(lua_State *L)
+static int32_t DictSearch_id_by_pos(lua_State *L)
 {
     RECORD_CALL();
     const char *word = luaL_checkstring(L, -1);
@@ -345,7 +346,7 @@ static int DictSearch_id_by_pos(lua_State *L)
 }
 
 // Binding for id_by_misc method
-static int DictSearch_id_by_misc(lua_State *L)
+static int32_t DictSearch_id_by_misc(lua_State *L)
 {
     RECORD_CALL();
     const char *word = luaL_checkstring(L, -1);
@@ -356,7 +357,7 @@ static int DictSearch_id_by_misc(lua_State *L)
 }
 
 // Binding for id_by_dialect method
-static int DictSearch_id_by_dialect(lua_State *L)
+static int32_t DictSearch_id_by_dialect(lua_State *L)
 {
     RECORD_CALL();
     const char *word = luaL_checkstring(L, -1);

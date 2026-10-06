@@ -1,3 +1,4 @@
+#include <cstdint>
 /// @file tst_det_rescale.cc
 /// @brief The multi-scale detection merge that rescues oversized glyphs (#386).
 ///
@@ -73,7 +74,7 @@ TEST(DetRescale, FragmentsAreCountedInDetectorSpace)
 TEST(DetRescale, CoarseBoxReplacesTheDebrisItCovers)
 {
     std::vector<DetectedBox> fine;
-    for (int i = 0; i < 12; ++i)
+    for (int32_t i = 0; i < 12; ++i)
     {
         fine.push_back(fragmentAt(110.f + static_cast<float>(i) * 20.f, 120.f));
     }
@@ -127,7 +128,7 @@ TEST(DetRescale, CoarseBlobOverRealLinesIsRejected)
 TEST(DetRescale, UnclaimedFragmentsSurvive)
 {
     std::vector<DetectedBox> fine;
-    for (int i = 0; i < 6; ++i)
+    for (int32_t i = 0; i < 6; ++i)
     {
         fine.push_back(fragmentAt(110.f + static_cast<float>(i) * 20.f, 120.f));
     }
@@ -154,12 +155,12 @@ TEST(DetRescale, UnclaimedFragmentsSurvive)
 TEST(DetRescale, CoarseFragmentsCannotRescue)
 {
     std::vector<DetectedBox> fine;
-    for (int i = 0; i < 10; ++i)
+    for (int32_t i = 0; i < 10; ++i)
     {
         fine.push_back(fragmentAt(110.f + static_cast<float>(i) * 20.f, 120.f));
     }
     std::vector<DetectedBox> coarse;
-    for (int i = 0; i < 4; ++i)
+    for (int32_t i = 0; i < 4; ++i)
     {
         coarse.push_back(fragmentAt(120.f + static_cast<float>(i) * 40.f, 125.f));
     }

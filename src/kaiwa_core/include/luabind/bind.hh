@@ -21,20 +21,20 @@
 typedef struct
 {
     const char *lua_func_name;
-    int (*lua_c_api)(lua_State *);
-    int (*args[16])(lua_State *, int index);
+    int32_t (*lua_c_api)(lua_State *);
+    int32_t (*args[16])(lua_State *, int32_t index);
 } luaBindFunc;
 
 namespace LuaScripting
 {
-std::vector<char32_t> luaPopChar32Array(lua_State *L, int argPosition = 1);
-std::u32string luaPopU32String(lua_State *L, int argPosition = 1);
-std::string luaPopString(lua_State *L, int argPosition = 1);
-int luaPushU32String(lua_State *L, const std::u32string &str);
-int luaPushString(lua_State *L, const std::string &str);
-int luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec);
-int luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &vec);
-int luaPushVectorString(lua_State *L, const std::vector<std::string> &vec);
+std::vector<char32_t> luaPopChar32Array(lua_State *L, int32_t argPosition = 1);
+std::u32string luaPopU32String(lua_State *L, int32_t argPosition = 1);
+std::string luaPopString(lua_State *L, int32_t argPosition = 1);
+int32_t luaPushU32String(lua_State *L, const std::u32string &str);
+int32_t luaPushString(lua_State *L, const std::string &str);
+int32_t luaPushVectorInt(lua_State *L, const std::vector<uint32_t> &vec);
+int32_t luaPushVectorString32(lua_State *L, const std::vector<std::u32string> &vec);
+int32_t luaPushVectorString(lua_State *L, const std::vector<std::string> &vec);
 
 void registerDictManagement(lua_State *ctx);
 void registerKanaProcessor(lua_State *ctx);

@@ -1,6 +1,7 @@
 #include "kaiwalens.hh"
 #include "luabind/lua_bind.hh"
 #include "logger/log.hpp"
+#include <cstdint>
 #include <utility>
 #include "metrics/profiler.hh"
 #include "nihongo/grammar/word_analyzer.hh"
@@ -36,7 +37,7 @@ Grammar::BaseInflector *checkInflector(lua_State *L)
     return *ud;
 }
 
-template <typename Inflector> int createInflector(lua_State *L)
+template <typename Inflector> int32_t createInflector(lua_State *L)
 {
     RECORD_CALL();
     auto **ud = static_cast<Grammar::BaseInflector **>(lua_newuserdatauv(L, sizeof(Grammar::BaseInflector *), 0));
@@ -61,32 +62,32 @@ void pushString(lua_State *L, const std::string &value)
 }
 } // namespace
 
-static int Grammar_createIchidan(lua_State *L)
+static int32_t Grammar_createIchidan(lua_State *L)
 {
     return createInflector<Grammar::IchidanInflector>(L);
 }
 
-static int Grammar_createGodan(lua_State *L)
+static int32_t Grammar_createGodan(lua_State *L)
 {
     return createInflector<Grammar::GodanInflector>(L);
 }
 
-static int Grammar_createCopula(lua_State *L)
+static int32_t Grammar_createCopula(lua_State *L)
 {
     return createInflector<Grammar::CopulaInflector>(L);
 }
 
-static int Grammar_createAdjective(lua_State *L)
+static int32_t Grammar_createAdjective(lua_State *L)
 {
     return createInflector<Grammar::AdjectiveInflector>(L);
 }
 
-static int Grammar_createAdverb(lua_State *L)
+static int32_t Grammar_createAdverb(lua_State *L)
 {
     return createInflector<Grammar::AdverbInflector>(L);
 }
 
-static int Grammar_createAny(lua_State *L)
+static int32_t Grammar_createAny(lua_State *L)
 {
     RECORD_CALL();
     const char *plainForm = luaL_checkstring(L, 1);
@@ -105,7 +106,7 @@ static int Grammar_createAny(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_gc(lua_State *L)
+static int32_t Grammar_inflector_gc(lua_State *L)
 {
     RECORD_CALL();
     if (auto **ud = static_cast<Grammar::BaseInflector **>(luaL_checkudata(L, 1, INFLECTOR_METATABLE)); ud && *ud)
@@ -116,7 +117,7 @@ static int Grammar_inflector_gc(lua_State *L)
     return 0;
 }
 
-static int Grammar_inflector_plainForm(lua_State *L)
+static int32_t Grammar_inflector_plainForm(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -126,7 +127,7 @@ static int Grammar_inflector_plainForm(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_presentNegative(lua_State *L)
+static int32_t Grammar_inflector_presentNegative(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -135,7 +136,7 @@ static int Grammar_inflector_presentNegative(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_presentPlain(lua_State *L)
+static int32_t Grammar_inflector_presentPlain(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -144,7 +145,7 @@ static int Grammar_inflector_presentPlain(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_pastPlain(lua_State *L)
+static int32_t Grammar_inflector_pastPlain(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -153,7 +154,7 @@ static int Grammar_inflector_pastPlain(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_pastNegative(lua_State *L)
+static int32_t Grammar_inflector_pastNegative(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -162,7 +163,7 @@ static int Grammar_inflector_pastNegative(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_presentNegativeContinuous(lua_State *L)
+static int32_t Grammar_inflector_presentNegativeContinuous(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -171,7 +172,7 @@ static int Grammar_inflector_presentNegativeContinuous(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_presumptiveVolitional(lua_State *L)
+static int32_t Grammar_inflector_presumptiveVolitional(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -180,7 +181,7 @@ static int Grammar_inflector_presumptiveVolitional(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_pastPresumptive(lua_State *L)
+static int32_t Grammar_inflector_pastPresumptive(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -189,7 +190,7 @@ static int Grammar_inflector_pastPresumptive(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_passive(lua_State *L)
+static int32_t Grammar_inflector_passive(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -198,7 +199,7 @@ static int Grammar_inflector_passive(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_potential(lua_State *L)
+static int32_t Grammar_inflector_potential(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -207,7 +208,7 @@ static int Grammar_inflector_potential(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_causative(lua_State *L)
+static int32_t Grammar_inflector_causative(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -216,7 +217,7 @@ static int Grammar_inflector_causative(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_causativePassive(lua_State *L)
+static int32_t Grammar_inflector_causativePassive(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -225,7 +226,7 @@ static int Grammar_inflector_causativePassive(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_politeForm(lua_State *L)
+static int32_t Grammar_inflector_politeForm(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -234,7 +235,7 @@ static int Grammar_inflector_politeForm(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_desire(lua_State *L)
+static int32_t Grammar_inflector_desire(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -243,7 +244,7 @@ static int Grammar_inflector_desire(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_easyToDo(lua_State *L)
+static int32_t Grammar_inflector_easyToDo(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -252,7 +253,7 @@ static int Grammar_inflector_easyToDo(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_difficultyToDo(lua_State *L)
+static int32_t Grammar_inflector_difficultyToDo(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -261,7 +262,7 @@ static int Grammar_inflector_difficultyToDo(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_excessiveness(lua_State *L)
+static int32_t Grammar_inflector_excessiveness(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -270,7 +271,7 @@ static int Grammar_inflector_excessiveness(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_simultaneous(lua_State *L)
+static int32_t Grammar_inflector_simultaneous(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -279,7 +280,7 @@ static int Grammar_inflector_simultaneous(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_politeImperative(lua_State *L)
+static int32_t Grammar_inflector_politeImperative(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -288,7 +289,7 @@ static int Grammar_inflector_politeImperative(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_negative(lua_State *L)
+static int32_t Grammar_inflector_negative(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -297,7 +298,7 @@ static int Grammar_inflector_negative(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_past(lua_State *L)
+static int32_t Grammar_inflector_past(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -306,7 +307,7 @@ static int Grammar_inflector_past(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_conjunctive(lua_State *L)
+static int32_t Grammar_inflector_conjunctive(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -315,7 +316,7 @@ static int Grammar_inflector_conjunctive(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_imperative(lua_State *L)
+static int32_t Grammar_inflector_imperative(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -324,7 +325,7 @@ static int Grammar_inflector_imperative(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_restart(lua_State *L)
+static int32_t Grammar_inflector_restart(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -333,7 +334,7 @@ static int Grammar_inflector_restart(lua_State *L)
     return 1;
 }
 
-static int Grammar_inflector_toString(lua_State *L)
+static int32_t Grammar_inflector_toString(lua_State *L)
 {
     RECORD_CALL();
     auto *self = checkInflector(L);
@@ -371,7 +372,7 @@ static int Grammar_inflector_toString(lua_State *L)
  *   note = ""          -- optional
  * }
  */
-static int Grammar_analyzeWord(lua_State *L)
+static int32_t Grammar_analyzeWord(lua_State *L)
 {
     RECORD_CALL();
     const char *word = luaL_checkstring(L, 1);

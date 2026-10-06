@@ -27,6 +27,7 @@
 #include "imgui.h"
 #include "kaiwa/platform/capture.hh" // Kaiwa::Platform::Rect
 
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -58,7 +59,7 @@ class HostWindow
     bool create();
 
     /// Screen pixels.
-    void place(int x, int y, int width, int height);
+    void place(int32_t x, int32_t y, int32_t width, int32_t height);
 
     /// An overlay: shown and topmost, without activating it. An ordinary
     /// window: shown, restored and brought forward.
@@ -99,9 +100,9 @@ class HostWindow
     void destroy();
 
   private:
-    static void onMouseButton(GLFWwindow *window, int button, int action, int mods);
+    static void onMouseButton(GLFWwindow *window, int32_t button, int32_t action, int32_t mods);
     static void onCursorPos(GLFWwindow *window, double x, double y);
-    static void onCursorEnter(GLFWwindow *window, int entered);
+    static void onCursorEnter(GLFWwindow *window, int32_t entered);
 
     Options m_options;
     GLFWwindow *m_window = nullptr;

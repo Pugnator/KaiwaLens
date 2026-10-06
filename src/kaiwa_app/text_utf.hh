@@ -8,6 +8,7 @@
 /// read past.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -20,7 +21,7 @@ inline std::wstring widen(std::string_view utf8)
     out.reserve(utf8.size());
     for (std::size_t i = 0; i < utf8.size();)
     {
-        const auto lead = static_cast<unsigned char>(utf8[i]);
+        const auto lead = static_cast<uint8_t>(utf8[i]);
         char32_t code = 0;
         std::size_t extra = 0;
         if (lead < 0x80)
@@ -48,7 +49,7 @@ inline std::wstring widen(std::string_view utf8)
         }
         for (std::size_t k = 1; k <= extra; ++k)
         {
-            code = (code << 6) | (static_cast<unsigned char>(utf8[i + k]) & 0x3F);
+            code = (code << 6) | (static_cast<uint8_t>(utf8[i + k]) & 0x3F);
         }
         if constexpr (sizeof(wchar_t) == 2)
         {

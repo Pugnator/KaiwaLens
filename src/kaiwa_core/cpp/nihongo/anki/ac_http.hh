@@ -6,6 +6,7 @@
 #ifndef AC_HTTP_HPP
 #define AC_HTTP_HPP
 
+#include <cstdint>
 #include <string>
 
 namespace Anki
@@ -16,9 +17,9 @@ namespace Anki
  */
 struct HttpResult
 {
-    int statusCode = 0; ///< HTTP status code (0 on connection error)
-    std::string body;   ///< Response body
-    std::string error;  ///< Error message (empty on success)
+    int32_t statusCode = 0; ///< HTTP status code (0 on connection error)
+    std::string body;       ///< Response body
+    std::string error;      ///< Error message (empty on success)
     bool ok() const
     {
         return statusCode >= 200 && statusCode < 300 && error.empty();
@@ -35,7 +36,7 @@ struct HttpResult
  * @param timeoutMs Timeout in milliseconds (0 = no timeout).
  * @return          HttpResult with status, body, and error.
  */
-HttpResult httpPostJson(const std::string &url, const std::string &jsonBody, int timeoutMs = 5000);
+HttpResult httpPostJson(const std::string &url, const std::string &jsonBody, int32_t timeoutMs = 5000);
 
 /**
  * Validate that a host is in the localhost allowlist.
@@ -59,8 +60,8 @@ bool isLocalhostHost(const std::string &host);
  *                   Size must be >= maxRetries.
  * @return           HttpResult from last attempt.
  */
-HttpResult httpPostJsonWithRetry(const std::string &url, const std::string &jsonBody, int timeoutMs, int maxRetries,
-                                 const int *backoffMs);
+HttpResult httpPostJsonWithRetry(const std::string &url, const std::string &jsonBody, int32_t timeoutMs,
+                                 int32_t maxRetries, const int32_t *backoffMs);
 
 } // namespace Anki
 

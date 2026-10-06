@@ -1,3 +1,4 @@
+#include <cstdint>
 /// @file tst_image_utils.cc
 /// @brief A platform capture as the recogniser's input (spec 026 T015).
 ///
@@ -17,7 +18,7 @@ namespace
 {
 /// A @p width x @p height BGRA capture of one colour, rows padded to
 /// @p stride bytes as a real capture's may be.
-Image solid(int width, int height, std::uint8_t b, std::uint8_t g, std::uint8_t r, int stride = 0)
+Image solid(int32_t width, int32_t height, std::uint8_t b, std::uint8_t g, std::uint8_t r, int32_t stride = 0)
 {
     Image image;
     image.width = width;
@@ -25,9 +26,9 @@ Image solid(int width, int height, std::uint8_t b, std::uint8_t g, std::uint8_t 
     image.stride = stride > 0 ? stride : width * 4;
     image.pixels.assign(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(height),
                         0xEE); // padding shows if read
-    for (int y = 0; y < height; ++y)
+    for (int32_t y = 0; y < height; ++y)
     {
-        for (int x = 0; x < width; ++x)
+        for (int32_t x = 0; x < width; ++x)
         {
             std::uint8_t *px = image.pixels.data() +
                                static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride) +
@@ -73,9 +74,9 @@ TEST(ImageUtils, TheStrideIsHonoured)
     ASSERT_FALSE(mat.empty());
     EXPECT_EQ(mat.cols, 5);
     EXPECT_EQ(mat.rows, 3);
-    for (int y = 0; y < 3; ++y)
+    for (int32_t y = 0; y < 3; ++y)
     {
-        for (int x = 0; x < 5; ++x)
+        for (int32_t x = 0; x < 5; ++x)
         {
             const cv::Vec3b &p = mat.at<cv::Vec3b>(y, x);
             ASSERT_EQ(p[0], 10) << x << "," << y;

@@ -4,6 +4,7 @@
  */
 
 #include "ac_worker.hh"
+#include <cstdint>
 
 namespace Anki
 {
@@ -73,7 +74,7 @@ void AcWorker::setLogCallback(AcLogCallback cb, void *userData)
     logUserData_ = userData;
 }
 
-void AcWorker::reportProgress(int percent, const char *stage, const std::string &message)
+void AcWorker::reportProgress(int32_t percent, const char *stage, const std::string &message)
 {
     std::scoped_lock lock(callbackMutex_);
     if (progressCb_)
@@ -87,7 +88,7 @@ void AcWorker::log(AcLogLevel level, const std::string &message)
     std::scoped_lock lock(callbackMutex_);
     if (logCb_)
     {
-        logCb_(static_cast<int>(level), message.c_str(), logUserData_);
+        logCb_(static_cast<int32_t>(level), message.c_str(), logUserData_);
     }
 }
 

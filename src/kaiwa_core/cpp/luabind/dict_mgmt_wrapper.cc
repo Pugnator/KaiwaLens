@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <lua.hpp>
 #include "dict_mgmt.hh"
 #include <luabind/lua_bind.hh>
@@ -5,7 +6,7 @@
 
 namespace LuaScripting
 {
-static int DictMgmt_updateDatabases(lua_State *L)
+static int32_t DictMgmt_updateDatabases(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::updateDatabases();
@@ -13,7 +14,7 @@ static int DictMgmt_updateDatabases(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_removeDictionaries(lua_State *L)
+static int32_t DictMgmt_removeDictionaries(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::removeDictionaries();
@@ -21,7 +22,7 @@ static int DictMgmt_removeDictionaries(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_reindexDatabases(lua_State *L)
+static int32_t DictMgmt_reindexDatabases(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::reindexDatabases();
@@ -29,7 +30,7 @@ static int DictMgmt_reindexDatabases(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_cancelUpdate(lua_State *L)
+static int32_t DictMgmt_cancelUpdate(lua_State *L)
 {
     (void)L;
     RECORD_CALL();
@@ -37,7 +38,7 @@ static int DictMgmt_cancelUpdate(lua_State *L)
     return 0;
 }
 
-static int DictMgmt_isUpdateCancelled(lua_State *L)
+static int32_t DictMgmt_isUpdateCancelled(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::isUpdateCancelled();
@@ -45,7 +46,7 @@ static int DictMgmt_isUpdateCancelled(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_updateKanji(lua_State *L)
+static int32_t DictMgmt_updateKanji(lua_State *L)
 {
     RECORD_CALL();
     bool force = false;
@@ -58,7 +59,7 @@ static int DictMgmt_updateKanji(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_updateKanjiVG(lua_State *L)
+static int32_t DictMgmt_updateKanjiVG(lua_State *L)
 {
     RECORD_CALL();
     bool force = false;
@@ -71,7 +72,7 @@ static int DictMgmt_updateKanjiVG(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_updateJmDict(lua_State *L)
+static int32_t DictMgmt_updateJmDict(lua_State *L)
 {
     RECORD_CALL();
     bool force = false;
@@ -84,7 +85,7 @@ static int DictMgmt_updateJmDict(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_updateTatoebaDict(lua_State *L)
+static int32_t DictMgmt_updateTatoebaDict(lua_State *L)
 {
     RECORD_CALL();
     bool force = false;
@@ -98,7 +99,7 @@ static int DictMgmt_updateTatoebaDict(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_updateTatoebaAudio(lua_State *L)
+static int32_t DictMgmt_updateTatoebaAudio(lua_State *L)
 {
     RECORD_CALL();
     bool force = false;
@@ -111,7 +112,7 @@ static int DictMgmt_updateTatoebaAudio(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_updateJLPTdict(lua_State *L)
+static int32_t DictMgmt_updateJLPTdict(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::updateJLPTdict();
@@ -119,7 +120,7 @@ static int DictMgmt_updateJLPTdict(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_updateWordNetSynonyms(lua_State *L)
+static int32_t DictMgmt_updateWordNetSynonyms(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::updateWordNetSynonyms();
@@ -127,12 +128,12 @@ static int DictMgmt_updateWordNetSynonyms(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_updateWordNetSynDict(lua_State *L)
+static int32_t DictMgmt_updateWordNetSynDict(lua_State *L)
 {
     return DictMgmt_updateWordNetSynonyms(L);
 }
 
-static int DictMgmt_updateUniDic(lua_State *L)
+static int32_t DictMgmt_updateUniDic(lua_State *L)
 {
     RECORD_CALL();
     bool force = false;
@@ -145,7 +146,7 @@ static int DictMgmt_updateUniDic(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_updateOneDictionary(lua_State *L)
+static int32_t DictMgmt_updateOneDictionary(lua_State *L)
 {
     RECORD_CALL();
     const char *dictName = luaL_checkstring(L, 1);
@@ -159,7 +160,7 @@ static int DictMgmt_updateOneDictionary(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_isKanjiEmpty(lua_State *L)
+static int32_t DictMgmt_isKanjiEmpty(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::isKanjiEmpty();
@@ -167,7 +168,7 @@ static int DictMgmt_isKanjiEmpty(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_isKanjiVGEmpty(lua_State *L)
+static int32_t DictMgmt_isKanjiVGEmpty(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::isKanjiVGEmpty();
@@ -175,7 +176,7 @@ static int DictMgmt_isKanjiVGEmpty(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_isJmDictEmpty(lua_State *L)
+static int32_t DictMgmt_isJmDictEmpty(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::isJmDictEmpty();
@@ -183,7 +184,7 @@ static int DictMgmt_isJmDictEmpty(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_isTatoebaDictEmpty(lua_State *L)
+static int32_t DictMgmt_isTatoebaDictEmpty(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::isTatoebaDictEmpty();
@@ -191,7 +192,7 @@ static int DictMgmt_isTatoebaDictEmpty(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_isTatoebaAudioEmpty(lua_State *L)
+static int32_t DictMgmt_isTatoebaAudioEmpty(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::isTatoebaAudioEmpty();
@@ -199,7 +200,7 @@ static int DictMgmt_isTatoebaAudioEmpty(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_isJLPTdictEmpty(lua_State *L)
+static int32_t DictMgmt_isJLPTdictEmpty(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::isJLPTdictEmpty();
@@ -207,7 +208,7 @@ static int DictMgmt_isJLPTdictEmpty(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_isUniDicEmpty(lua_State *L)
+static int32_t DictMgmt_isUniDicEmpty(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::isUniDicEmpty();
@@ -215,7 +216,7 @@ static int DictMgmt_isUniDicEmpty(lua_State *L)
     return 1;
 }
 
-static int DictMgmt_isWordNetSynonymsEmpty(lua_State *L)
+static int32_t DictMgmt_isWordNetSynonymsEmpty(lua_State *L)
 {
     RECORD_CALL();
     bool result = DictManagement::isWordNetSynonymsEmpty();

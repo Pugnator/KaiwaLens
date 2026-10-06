@@ -18,6 +18,7 @@
  * suite. Also prints a latency summary per profile (seeds issue #272).
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "dict_search.hh"
@@ -121,7 +122,7 @@ struct ProfileScore
     double precision = 0.0;
     double recall = 0.0;
     double f1 = 0.0;
-    int exactSentences = 0;
+    int32_t exactSentences = 0;
     double totalMs = 0.0;
 };
 
@@ -132,7 +133,7 @@ struct ProfileScore
 template <typename Tokenizer> ProfileScore scoreProfile(const std::string &name, const Tokenizer &tk)
 {
     std::size_t truePositive = 0, predicted = 0, expected = 0;
-    int exact = 0;
+    int32_t exact = 0;
 
     const auto t0 = std::chrono::steady_clock::now();
     for (const auto &sentence : kCorpus)

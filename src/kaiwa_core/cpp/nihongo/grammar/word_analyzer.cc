@@ -22,6 +22,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -87,7 +88,7 @@ class WordAnalyzer::Impl
         std::string source;
         std::string surface;
         std::string lemma;
-        int score = 0;
+        int32_t score = 0;
         /// The JMdict entry it validated through; 0 for UniDic.
         uint32_t entry_id = 0;
     };
@@ -96,19 +97,19 @@ class WordAnalyzer::Impl
     ValidationResult validateCandidate(const Candidate &candidate) const;
     ValidationResult validateSuruCompound(const Candidate &candidate) const;
     ValidationResult validateViaStemmer(const Candidate &candidate) const;
-    int scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const;
-    int scoreUniDicEntry(const Candidate &candidate, const Search::UniDicEntry &entry) const;
+    int32_t scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const;
+    int32_t scoreUniDicEntry(const Candidate &candidate, const Search::UniDicEntry &entry) const;
     std::string sanitizeUniDicLemma(const Candidate &candidate, const Search::UniDicEntry &entry) const;
     bool isLikelySuruConjugation(const std::string &word) const;
     void normalizeIrregularResults(const std::string &word, WordAnalysisResult &result) const;
-    int jmdictPosPriority(std::string_view normalizedPos) const;
+    int32_t jmdictPosPriority(std::string_view normalizedPos) const;
     bool isPosCompatible(CandidateType type, const std::string &pos) const;
     std::string normalizePosFromJmdict(const std::string &raw) const;
     std::string normalizePosFromUniDic(const Search::UniDicEntry &entry) const;
     bool containsJapaneseScript(const std::u32string &text) const;
     std::string toLowerAscii(const std::string &value) const;
-    int scoreCandidate(const Candidate &candidate, const ValidationResult &validation, bool posCompatible) const;
-    int baseScoreForType(CandidateType type) const;
+    int32_t scoreCandidate(const Candidate &candidate, const ValidationResult &validation, bool posCompatible) const;
+    int32_t baseScoreForType(CandidateType type) const;
 
     /// A row of inflection/conjugation_tables.lua and the form it makes of
     /// one word.
@@ -159,8 +160,8 @@ class WordAnalyzer::Impl
     {
         uint32_t bestId = 0;
         std::string bestPos;
-        int bestScore = std::numeric_limits<int>::min();
-        int bestPriority = std::numeric_limits<int>::min();
+        int32_t bestScore = std::numeric_limits<int32_t>::min();
+        int32_t bestPriority = std::numeric_limits<int32_t>::min();
         std::vector<std::string> bestKanjiForms;
         std::vector<std::string> bestReadings;
         uint32_t fallbackId = 0;
@@ -237,10 +238,10 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
         auto candidates = collectCandidates(stemmer, word);
 
         ValidationResult bestCompatible;
-        int bestCompatibleScore = std::numeric_limits<int>::min();
+        int32_t bestCompatibleScore = std::numeric_limits<int32_t>::min();
         bool hasCompatible = false;
         ValidationResult bestOverall;
-        int bestOverallScore = std::numeric_limits<int>::min();
+        int32_t bestOverallScore = std::numeric_limits<int32_t>::min();
 
         // Ranking is lexicographic on (tier, score), not on the score alone (#290).
         //
@@ -310,10 +311,10 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
             }
             return candidate.preferred ? 1 : 0;
         };
-        int bestCompatibleTier = std::numeric_limits<int>::min();
-        int bestOverallTier = std::numeric_limits<int>::min();
-        int bestCompatiblePreferred = std::numeric_limits<int>::min();
-        int bestOverallPreferred = std::numeric_limits<int>::min();
+        int32_t bestCompatibleTier = std::numeric_limits<int32_t>::min();
+        int32_t bestOverallTier = std::numeric_limits<int32_t>::min();
+        int32_t bestCompatiblePreferred = std::numeric_limits<int32_t>::min();
+        int32_t bestOverallPreferred = std::numeric_limits<int32_t>::min();
 
         // Some surfaces are both a listed entry and an inflection of another
         // word: 食べられる and 見られる are in the dictionary *and* are the
@@ -325,7 +326,7 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
         // recover the conjugation when the entry alone yields nothing beyond
         // "this is a dictionary form".
         ValidationResult bestDerived;
-        int bestDerivedScore = std::numeric_limits<int>::min();
+        int32_t bestDerivedScore = std::numeric_limits<int32_t>::min();
 
         for (const auto &candidate : candidates)
         {
@@ -343,7 +344,7 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
             const bool isBookWord =
                 !bookLemma.empty() && candidate.type != CandidateType::Original && candidate.form == bookLemma;
             const bool posCompatible = isBookWord || isPosCompatible(candidate.type, attempt.pos);
-            const int score = scoreCandidate(candidate, attempt, posCompatible);
+            const int32_t score = scoreCandidate(candidate, attempt, posCompatible);
 
             if (posCompatible)
             {
@@ -360,7 +361,7 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
             LOG_DEBUG("WordAnalyzer::analyze - candidate '{}' assigned score {}",
                       attempt.dictionary_form.empty() ? candidate.form : attempt.dictionary_form, score);
 
-            const int tier = candidateTier(candidate, attempt);
+            const int32_t tier = candidateTier(candidate, attempt);
 
             if (tier < 2 && score > bestDerivedScore)
             {
@@ -371,7 +372,7 @@ WordAnalysisResult WordAnalyzer::Impl::analyze(
             // The stemmer's pick breaks exact ties (#322). 行った validates as
             // both 行く and 行う, same class and therefore same score; without
             // this the winner was whichever the loop happened to see last.
-            const int preferred = candidate.preferred ? 1 : 0;
+            const int32_t preferred = candidate.preferred ? 1 : 0;
 
             // >= on the tuple preserves the previous tie behaviour (a later
             // candidate wins an exact tie); only the added keys change which
@@ -578,7 +579,7 @@ std::vector<WordAnalyzer::Impl::Candidate> WordAnalyzer::Impl::collectCandidates
     LOG_DEBUG("WordAnalyzer::collectCandidates - '{}' produced {} unique candidates", word, ordered.size());
     for (const auto &candidate : ordered)
     {
-        LOG_DEBUG("  candidate='{}' type={}", candidate.form, static_cast<int>(candidate.type));
+        LOG_DEBUG("  candidate='{}' type={}", candidate.form, static_cast<int32_t>(candidate.type));
     }
 
     return ordered;
@@ -592,7 +593,7 @@ bool WordAnalyzer::Impl::isLikelySuruConjugation(const std::string &word) const
     return Grammar::BaseStemmer::mayBeSuru(word);
 }
 
-int WordAnalyzer::Impl::scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const
+int32_t WordAnalyzer::Impl::scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const
 {
     if (normalizedPos.empty())
     {
@@ -600,7 +601,7 @@ int WordAnalyzer::Impl::scoreJmdictPos(const Candidate &candidate, const std::st
     }
 
     const auto lowered = toLowerAscii(normalizedPos);
-    int score = 0;
+    int32_t score = 0;
 
     if (lowered.contains("particle"))
     {
@@ -646,7 +647,7 @@ int WordAnalyzer::Impl::scoreJmdictPos(const Candidate &candidate, const std::st
     return score;
 }
 
-int WordAnalyzer::Impl::jmdictPosPriority(std::string_view normalizedPos) const
+int32_t WordAnalyzer::Impl::jmdictPosPriority(std::string_view normalizedPos) const
 {
     if (normalizedPos == "Irregular verb")
     {
@@ -683,14 +684,14 @@ int WordAnalyzer::Impl::jmdictPosPriority(std::string_view normalizedPos) const
     return 0;
 }
 
-int WordAnalyzer::Impl::scoreUniDicEntry(const Candidate &candidate, const Search::UniDicEntry &entry) const
+int32_t WordAnalyzer::Impl::scoreUniDicEntry(const Candidate &candidate, const Search::UniDicEntry &entry) const
 {
     if (!entry.found)
     {
         return 0;
     }
 
-    int score = 0;
+    int32_t score = 0;
 
     const auto &pos1 = entry.pos1;
     auto containsPos = [&pos1](const char *needle) { return needle && pos1.contains(needle); };
@@ -931,13 +932,13 @@ std::string WordAnalyzer::Impl::toLowerAscii(const std::string &value) const
     lowered.reserve(value.size());
     for (const char raw : value)
     {
-        const auto ch = static_cast<unsigned char>(raw);
+        const auto ch = static_cast<uint8_t>(raw);
         lowered.push_back(static_cast<char>(std::tolower(ch)));
     }
     return lowered;
 }
 
-int WordAnalyzer::Impl::baseScoreForType(CandidateType type) const
+int32_t WordAnalyzer::Impl::baseScoreForType(CandidateType type) const
 {
     switch (type)
     {
@@ -955,10 +956,10 @@ int WordAnalyzer::Impl::baseScoreForType(CandidateType type) const
     }
 }
 
-int WordAnalyzer::Impl::scoreCandidate(const Candidate &candidate, const ValidationResult &validation,
-                                       bool posCompatible) const
+int32_t WordAnalyzer::Impl::scoreCandidate(const Candidate &candidate, const ValidationResult &validation,
+                                           bool posCompatible) const
 {
-    int score = baseScoreForType(candidate.type);
+    int32_t score = baseScoreForType(candidate.type);
 
     if (posCompatible)
     {
@@ -987,8 +988,8 @@ int WordAnalyzer::Impl::scoreCandidate(const Candidate &candidate, const Validat
         }
     }
 
-    if (const int lengthDiff =
-            static_cast<int>(validation.dictionary_form.size()) - static_cast<int>(candidate.form.size());
+    if (const int32_t lengthDiff =
+            static_cast<int32_t>(validation.dictionary_form.size()) - static_cast<int32_t>(candidate.form.size());
         std::abs(lengthDiff) >= 2)
     {
         score -= 60;
@@ -1462,7 +1463,7 @@ void WordAnalyzer::Impl::updateJmdictScoring(const Candidate &candidate, uint32_
     for (const auto &rawPos : posList)
     {
         const auto normalizedPos = normalizePosFromJmdict(rawPos);
-        int posScore = scoreJmdictPos(candidate, normalizedPos);
+        int32_t posScore = scoreJmdictPos(candidate, normalizedPos);
         if (surfaceMatches)
         {
             posScore += 90;
@@ -1471,7 +1472,7 @@ void WordAnalyzer::Impl::updateJmdictScoring(const Candidate &candidate, uint32_
         {
             posScore += 50;
         }
-        const int priority = jmdictPosPriority(normalizedPos);
+        const int32_t priority = jmdictPosPriority(normalizedPos);
 
         if (posScore > scoring.bestScore || (posScore == scoring.bestScore && priority > scoring.bestPriority))
         {
@@ -1678,10 +1679,10 @@ std::vector<ConjugationForm> WordAnalyzer::storedTable(uint32_t entryId) const
     return pImpl->storedTable(entryId);
 }
 
-int conjugationHighlight(const std::vector<ConjugationForm> &rows, const std::string &surface,
-                         const std::string &chainMethod)
+int32_t conjugationHighlight(const std::vector<ConjugationForm> &rows, const std::string &surface,
+                             const std::string &chainMethod)
 {
-    int first = -1;
+    int32_t first = -1;
     for (std::size_t i = 0; i < rows.size(); ++i)
     {
         if (rows[i].conjugation != surface)
@@ -1690,11 +1691,11 @@ int conjugationHighlight(const std::vector<ConjugationForm> &rows, const std::st
         }
         if (!chainMethod.empty() && rows[i].method == chainMethod)
         {
-            return static_cast<int>(i);
+            return static_cast<int32_t>(i);
         }
         if (first < 0)
         {
-            first = static_cast<int>(i);
+            first = static_cast<int32_t>(i);
         }
     }
     return first;

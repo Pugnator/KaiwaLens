@@ -3,6 +3,7 @@
 #include "luabind/lua_bind.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include <cstdint>
 
 namespace LuaScripting
 {
@@ -11,7 +12,7 @@ namespace
 void pushCodePoints(lua_State *L, const std::u32string &value)
 {
     lua_newtable(L);
-    int index = 1;
+    int32_t index = 1;
     for (char32_t codepoint : value)
     {
         lua_pushinteger(L, static_cast<lua_Integer>(codepoint));
@@ -20,7 +21,7 @@ void pushCodePoints(lua_State *L, const std::u32string &value)
     }
 }
 
-std::u32string buildCodePoints(lua_State *L, int index)
+std::u32string buildCodePoints(lua_State *L, int32_t index)
 {
     std::u32string buffer;
     size_t length = lua_rawlen(L, index);
@@ -35,7 +36,7 @@ std::u32string buildCodePoints(lua_State *L, int index)
     return buffer;
 }
 
-std::u16string buildUtf16String(lua_State *L, int index)
+std::u16string buildUtf16String(lua_State *L, int32_t index)
 {
     std::u16string buffer;
     size_t length = lua_rawlen(L, index);
@@ -51,7 +52,7 @@ std::u16string buildUtf16String(lua_State *L, int index)
 }
 } // namespace
 
-static int Unicode_toUTF32(lua_State *L)
+static int32_t Unicode_toUTF32(lua_State *L)
 {
     RECORD_CALL();
 
@@ -80,7 +81,7 @@ static int Unicode_toUTF32(lua_State *L)
     return luaL_error(L, "Unicode.toUTF32 expects a UTF-8 string or an array of UTF-16 code units");
 }
 
-static int Unicode_fromUTF32(lua_State *L)
+static int32_t Unicode_fromUTF32(lua_State *L)
 {
     RECORD_CALL();
 

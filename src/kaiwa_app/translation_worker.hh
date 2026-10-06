@@ -18,6 +18,7 @@
 
 #include "translation_source.hh"
 
+#include <cstdint>
 #include <atomic>
 #include <optional>
 #include <string>
@@ -47,13 +48,13 @@ struct Reply
 std::string requestBody(const std::string &text);
 
 /// Reads an answer: HTTP @p status and its @p body.
-Reply parseReply(long status, const std::string &body);
+Reply parseReply(int32_t status, const std::string &body);
 
 /// One request to @p translator, blocking up to @p timeoutMs. Never called
 /// with an empty endpoint. When @p cancel is given and becomes true, the
 /// request ends within about a second, unanswered, instead of running out
 /// its timeout (shutdown() uses it).
-Reply translate(const Translator &translator, const std::string &text, int timeoutMs = 8000,
+Reply translate(const Translator &translator, const std::string &text, int32_t timeoutMs = 8000,
                 const std::atomic<bool> *cancel = nullptr);
 
 /// The recognised text as the corpus would store it: without the spaces

@@ -12,6 +12,7 @@
 
 #include "kaiwa/platform/capture.hh"
 
+#include <cstdint>
 #include <vector>
 
 namespace Kaiwa::Platform
@@ -20,13 +21,13 @@ namespace Kaiwa::Platform
 /// The part of an image of @p monitor (whose pixels are @p imageWidth by
 /// @p imageHeight) that shows @p area; empty when @p area lies outside
 /// @p monitor. Edges round outward, so the whole selection is inside.
-Rect mapAreaToImage(const Rect &area, const Rect &monitor, int imageWidth, int imageHeight);
+Rect mapAreaToImage(const Rect &area, const Rect &monitor, int32_t imageWidth, int32_t imageHeight);
 
 /// The desktop rectangle that image rectangle @p pixels shows, the inverse.
-Rect mapImageToArea(const Rect &pixels, const Rect &monitor, int imageWidth, int imageHeight);
+Rect mapImageToArea(const Rect &pixels, const Rect &monitor, int32_t imageWidth, int32_t imageHeight);
 
 /// Physical pixels per desktop unit of @p monitor's image, horizontally.
-float imageScale(const Rect &monitor, int imageWidth);
+float imageScale(const Rect &monitor, int32_t imageWidth);
 
 /// XWayland's coordinates and the portal's are not the same on a scaled
 /// desktop: GNOME's native XWayland scaling gives X11 the logical layout
@@ -44,6 +45,6 @@ Rect boundingBox(const std::vector<Rect> &rects);
 
 /// @p image resampled to @p width x @p height (bilinear), so one pixel is
 /// one desktop unit again, as the application places what it reads.
-Image resampled(const Image &image, int width, int height);
+Image resampled(const Image &image, int32_t width, int32_t height);
 
 } // namespace Kaiwa::Platform

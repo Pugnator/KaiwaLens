@@ -9,6 +9,7 @@
  * orientation, and the two together as VerticalFont answers them.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "jtext/font_tables.hh"
@@ -59,10 +60,10 @@ TEST(FontTables, EveryLineAgreesWithFontTools)
     std::ifstream expect(KAIWA_FONT_VERTICAL_EXPECT);
     ASSERT_TRUE(expect.good()) << KAIWA_FONT_VERTICAL_EXPECT;
     std::string line;
-    int cmapLines = 0;
-    int vertLines = 0;
-    int loclLines = 0;
-    int vmtxLines = 0;
+    int32_t cmapLines = 0;
+    int32_t vertLines = 0;
+    int32_t loclLines = 0;
+    int32_t vmtxLines = 0;
     while (std::getline(expect, line))
     {
         std::istringstream in(line);
@@ -70,7 +71,7 @@ TEST(FontTables, EveryLineAgreesWithFontTools)
         in >> kind;
         if (kind == "metrics")
         {
-            int upm = 0, asc = 0, desc = 0, typoAsc = 0, typoDesc = 0, glyphs = 0;
+            int32_t upm = 0, asc = 0, desc = 0, typoAsc = 0, typoDesc = 0, glyphs = 0;
             in >> upm >> asc >> desc >> typoAsc >> typoDesc >> glyphs;
             EXPECT_EQ(t.unitsPerEm(), upm);
             EXPECT_EQ(t.ascender(), asc);
@@ -82,7 +83,7 @@ TEST(FontTables, EveryLineAgreesWithFontTools)
         else if (kind == "cmap")
         {
             std::string hex;
-            int glyph = 0;
+            int32_t glyph = 0;
             in >> hex >> glyph;
             const uint32_t cp = static_cast<uint32_t>(std::stoul(hex, nullptr, 16));
             EXPECT_EQ(t.glyphOf(cp), glyph) << "U+" << hex;
@@ -90,21 +91,21 @@ TEST(FontTables, EveryLineAgreesWithFontTools)
         }
         else if (kind == "vert")
         {
-            int from = 0, to = 0;
+            int32_t from = 0, to = 0;
             in >> from >> to;
             EXPECT_EQ(t.verticalOf(static_cast<uint16_t>(from)), to) << "glyph " << from;
             ++vertLines;
         }
         else if (kind == "locl")
         {
-            int from = 0, to = 0;
+            int32_t from = 0, to = 0;
             in >> from >> to;
             EXPECT_EQ(t.localizedOf(static_cast<uint16_t>(from)), to) << "glyph " << from;
             ++loclLines;
         }
         else if (kind == "vmtx")
         {
-            int glyph = 0, advance = 0, tsb = 0;
+            int32_t glyph = 0, advance = 0, tsb = 0;
             in >> glyph >> advance >> tsb;
             const auto m = t.verticalMetrics(static_cast<uint16_t>(glyph));
             EXPECT_EQ(m.advance, advance) << "glyph " << glyph;
@@ -113,14 +114,15 @@ TEST(FontTables, EveryLineAgreesWithFontTools)
         }
         else if (kind == "hmtx")
         {
-            int glyph = 0, advance = 0;
+            int32_t glyph = 0, advance = 0;
             in >> glyph >> advance;
             EXPECT_EQ(t.horizontalAdvance(static_cast<uint16_t>(glyph)), advance) << "glyph " << glyph;
         }
     }
     EXPECT_GT(cmapLines, 50);
-    EXPECT_EQ(vertLines, static_cast<int>(t.verticalSubstitutions().size())) << "no more and no fewer than fontTools";
-    EXPECT_EQ(loclLines, static_cast<int>(t.localizedSubstitutions().size()));
+    EXPECT_EQ(vertLines, static_cast<int32_t>(t.verticalSubstitutions().size()))
+        << "no more and no fewer than fontTools";
+    EXPECT_EQ(loclLines, static_cast<int32_t>(t.localizedSubstitutions().size()));
     EXPECT_GT(loclLines, 0);
     EXPECT_GT(vmtxLines, vertLines);
 }

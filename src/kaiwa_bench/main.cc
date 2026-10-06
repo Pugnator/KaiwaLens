@@ -32,6 +32,7 @@
 #include "nihongo/tokenizer_factory.hh"
 #include "nihongo/unicode_convert.hh"
 
+#include <cstdint>
 #include <opencv2/imgcodecs.hpp>
 
 #include <algorithm>
@@ -52,9 +53,9 @@ namespace
 namespace fs = std::filesystem;
 
 /// @p text as a count, at least 1; 1 when it is not a number.
-int atLeastOne(const std::string &text)
+int32_t atLeastOne(const std::string &text)
 {
-    int value = 0;
+    int32_t value = 0;
     const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
     return parsed.ec == std::errc{} ? std::max(1, value) : 1;
 }
@@ -85,11 +86,11 @@ Stage summarise(std::vector<double> samples)
     return out;
 }
 
-template <typename Fn> std::vector<double> timeIterations(int iterations, Fn &&body)
+template <typename Fn> std::vector<double> timeIterations(int32_t iterations, Fn &&body)
 {
     std::vector<double> samples;
     samples.reserve(static_cast<std::size_t>(iterations));
-    for (int i = 0; i < iterations; ++i)
+    for (int32_t i = 0; i < iterations; ++i)
     {
         const auto started = std::chrono::steady_clock::now();
         body();
@@ -242,15 +243,15 @@ void printUsage()
 }
 } // namespace
 
-int main(int argc, char **argv)
+int main(int32_t argc, char **argv)
 {
     std::string casesDir = KAIWA_BENCH_CASES_DIR;
     std::string only;
     std::string jsonPath;
-    int iterations = 10;
+    int32_t iterations = 10;
     // The app's default (ocr.paddleocr.cpu_threads). Overridable so the
     // question "is 4 right on this machine?" can be answered with numbers.
-    int threads = 4;
+    int32_t threads = 4;
     // Off by default: the table is the report, and dumping every region
     // would bury it. On when the question is what the engine read rather
     // than how fast it read it.
@@ -260,7 +261,7 @@ int main(int argc, char **argv)
     std::string detModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/det.onnx";
     std::string recModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/rec.onnx";
 
-    for (int i = 1; i < argc; ++i)
+    for (int32_t i = 1; i < argc; ++i)
     {
         const std::string arg = argv[i];
         const auto next = [&]() -> std::string { return (i + 1 < argc) ? argv[++i] : std::string{}; };
@@ -388,7 +389,7 @@ int main(int argc, char **argv)
         if (showText)
         {
             std::printf("[text] %s: %zu region(s), in reading order\n", name.c_str(), recognised.items.size());
-            int index = 0;
+            int32_t index = 0;
             for (const auto &region : regionsInReadingOrder(recognised))
             {
                 std::printf("  %2d | %s\n", index++, region.c_str());

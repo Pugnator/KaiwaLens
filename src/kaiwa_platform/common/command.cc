@@ -4,6 +4,7 @@
 
 #include "kaiwa/platform/instance.hh"
 
+#include <cstdint>
 #include <array>
 
 namespace Kaiwa::Platform
@@ -29,7 +30,7 @@ std::optional<ParsedCommand> parseCommandLine(std::string_view line)
     for (const char c : line)
     {
         // One line per connection, and no control characters in it.
-        if (static_cast<unsigned char>(c) < 0x20 || c == 0x7F)
+        if (static_cast<uint8_t>(c) < 0x20 || c == 0x7F)
         {
             return std::nullopt;
         }

@@ -9,6 +9,7 @@
  */
 #include "reading_strip.hh"
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 using KaiwaUI::Familiarity;
@@ -70,7 +71,7 @@ TEST(StripPlacement, NeverCoversTheRegionItReads)
 {
     // Sweep the region down the screen: at no height may the strip overlap it
     // (US1 scenario 1). This is the assertion the whole feature rests on.
-    for (int step = 0; step <= 24; ++step)
+    for (int32_t step = 0; step <= 24; ++step)
     {
         const float y = 40.0f * static_cast<float>(step); // 0, 40, ... 960
         const Rect region{300.0f, y, 1200.0f, 120.0f};

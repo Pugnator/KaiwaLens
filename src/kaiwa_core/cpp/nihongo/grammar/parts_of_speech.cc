@@ -11,6 +11,7 @@
 #include "luabind/lua_facade.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include <cstdint>
 
 namespace Grammar::PartsOfSpeech
 {
@@ -32,7 +33,7 @@ template <typename... Args> std::string callForString(const char *function, cons
     return fallback;
 }
 
-std::string fieldString(lua_State *L, int index, const char *field)
+std::string fieldString(lua_State *L, int32_t index, const char *field)
 {
     std::string result;
     lua_getfield(L, index, field);
@@ -69,7 +70,7 @@ Comparison compare(const std::vector<std::string> &jmdictTexts, const std::vecto
     {
         return result;
     }
-    const int top = lua_gettop(L);
+    const int32_t top = lua_gettop(L);
     // The facade passes only scalars; compare takes a list, so the call is
     // made here: require, then PartsOfSpeech.compare(texts, morphemes).
     lua_getglobal(L, "require");
@@ -81,13 +82,13 @@ Comparison compare(const std::vector<std::string> &jmdictTexts, const std::vecto
         return result;
     }
     lua_getfield(L, -1, "compare");
-    lua_createtable(L, static_cast<int>(jmdictTexts.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(jmdictTexts.size()), 0);
     for (std::size_t i = 0; i < jmdictTexts.size(); ++i)
     {
         lua_pushlstring(L, jmdictTexts[i].data(), jmdictTexts[i].size());
         lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
     }
-    lua_createtable(L, static_cast<int>(morphemes.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(morphemes.size()), 0);
     for (std::size_t i = 0; i < morphemes.size(); ++i)
     {
         const Morpheme &m = morphemes[i];
@@ -104,7 +105,7 @@ Comparison compare(const std::vector<std::string> &jmdictTexts, const std::vecto
     }
     if (lua_pcall(L, 2, 1, 0) == LUA_OK && lua_istable(L, -1))
     {
-        const int index = lua_gettop(L);
+        const int32_t index = lua_gettop(L);
         lua_getfield(L, index, "agree");
         result.agree = lua_toboolean(L, -1) != 0;
         lua_pop(L, 1);

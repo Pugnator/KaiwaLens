@@ -58,15 +58,15 @@ namespace Kaiwa::Metrics
 /// Histogram resolution: 8 exact buckets below 8 ns, then 4 per octave, which
 /// puts every reported percentile within 25% of the truth. 168 covers a single
 /// call of up to ~19 hours.
-inline constexpr int kBucketCount = 168;
+inline constexpr int32_t kBucketCount = 168;
 
 /// Bucket for a duration in nanoseconds. Small values are exact; above that,
 /// two significant bits of the magnitude.
-KAIWA_API int bucketIndex(std::uint64_t nanos) noexcept;
+KAIWA_API int32_t bucketIndex(std::uint64_t nanos) noexcept;
 
 /// The smallest duration that lands in @p bucket — the value a percentile
 /// read out of the histogram reports.
-KAIWA_API std::uint64_t bucketLowerBound(int bucket) noexcept;
+KAIWA_API std::uint64_t bucketLowerBound(int32_t bucket) noexcept;
 
 /**
  * @brief One instrumented call site.
@@ -78,7 +78,7 @@ KAIWA_API std::uint64_t bucketLowerBound(int bucket) noexcept;
  */
 struct Site
 {
-    constexpr Site(const char *fn, const char *fileName, int lineNo) noexcept
+    constexpr Site(const char *fn, const char *fileName, int32_t lineNo) noexcept
         : function(fn), file(fileName), line(lineNo)
     {
     }
@@ -90,7 +90,7 @@ struct Site
 
     const char *function;
     const char *file;
-    int line;
+    int32_t line;
 
     std::atomic<std::uint64_t> calls{0};
     std::atomic<std::uint64_t> inclusiveNanos{0};

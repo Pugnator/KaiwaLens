@@ -45,11 +45,11 @@ namespace
 /// A UniDic row, as the import writes the columns the tables read.
 struct UniDicRow
 {
-    int id;
+    int32_t id;
     const char *surface;
-    int left;
-    int right;
-    int cost;
+    int32_t left;
+    int32_t right;
+    int32_t cost;
     const char *lemma;
     const char *reading;
     const char *pos1;
@@ -93,7 +93,7 @@ const std::vector<FormRow> kReadings = {
     {"手", "4000", nullptr, nullptr}, // a reb that is also a keb: one surface, both lists
 };
 
-using PrefixRow = std::tuple<std::size_t, int, int, int>;
+using PrefixRow = std::tuple<std::size_t, int32_t, int32_t, int32_t>;
 
 /// What the analyser's index must answer at the start of @p text, by the SQL
 /// it replaced: each surface that is a codepoint prefix of the text, each of
@@ -106,7 +106,7 @@ std::vector<PrefixRow> prefixRowsBySql(SQLite::Database &db, const std::string &
     std::size_t bytes = 0;
     for (std::size_t length = 1; length <= 20 && bytes < text.size(); ++length)
     {
-        const auto lead = static_cast<unsigned char>(text[bytes]);
+        const auto lead = static_cast<uint8_t>(text[bytes]);
         bytes += lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
         q.reset();
         q.bind(1, text.substr(0, bytes));
@@ -193,7 +193,7 @@ class EngineTables : public ::testing::Test
                     " TEXT, " + pri + " TEXT);");
             SQLite::Statement insert(db, std::string("INSERT INTO ") + table + "(ID, entry_id, " + text + ", " + inf +
                                              ", " + pri + ") VALUES(?, ?, ?, ?, ?);");
-            int id = 0;
+            int32_t id = 0;
             for (const FormRow &r : rows)
             {
                 insert.reset();
@@ -266,7 +266,7 @@ TEST_F(EngineTables, RoundTripAndRefusal)
         std::string foreign = *Tables::read(db, Tables::kManifest);
         foreign.replace(foreign.find("format=1"), 8, "format=2");
         SQLite::Statement put(db, "UPDATE EngineTables SET bytes = ? WHERE name = 'manifest';");
-        put.bind(1, foreign.data(), static_cast<int>(foreign.size()));
+        put.bind(1, foreign.data(), static_cast<int32_t>(foreign.size()));
         put.exec();
     }
     EXPECT_EQ(Tables::whyUnusable(db), "the corpus's engine tables are of another format");
@@ -346,7 +346,7 @@ TEST_F(EngineTables, SurfaceCostsAgreeWithTheCorpus)
         {
             const std::string rest = line.substr(at);
             EXPECT_EQ(prefixRowsByIndex(*search->unidict, rest), prefixRowsBySql(db, rest)) << rest;
-            const auto lead = static_cast<unsigned char>(line[at]);
+            const auto lead = static_cast<uint8_t>(line[at]);
             at += lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
         }
     }
@@ -367,7 +367,7 @@ TEST_F(EngineTables, SurfaceCostsAgreeWithTheCorpus)
                 std::size_t bytes = 0;
                 for (std::size_t n = 0; n < row.codepoints; ++n)
                 {
-                    const auto lead = static_cast<unsigned char>(rest[bytes]);
+                    const auto lead = static_cast<uint8_t>(rest[bytes]);
                     bytes += lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
                 }
                 const std::string surface = rest.substr(0, bytes);

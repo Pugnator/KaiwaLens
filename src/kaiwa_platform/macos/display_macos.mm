@@ -11,6 +11,7 @@
 
 #import <AppKit/AppKit.h>
 
+#include <cstdint>
 #include <GLFW/glfw3.h>
 
 #include <cmath>
@@ -20,7 +21,7 @@ namespace Kaiwa::Platform
 
 namespace Display
 {
-std::optional<std::pair<int, int>> pointer()
+std::optional<std::pair<int32_t, int32_t>> pointer()
 {
     NSScreen *primary = NSScreen.screens.firstObject;
     if (primary == nil)
@@ -29,19 +30,19 @@ std::optional<std::pair<int, int>> pointer()
     }
     const NSPoint at = NSEvent.mouseLocation;
     const double top = NSMaxY(primary.frame);
-    return std::make_pair(static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(top - at.y)));
+    return std::make_pair(static_cast<int32_t>(std::floor(at.x)), static_cast<int32_t>(std::floor(top - at.y)));
 }
 
 GLFWmonitor *monitorAtPointer()
 {
     if (const auto at = pointer())
     {
-        int count = 0;
+        int32_t count = 0;
         GLFWmonitor **monitors = glfwGetMonitors(&count);
-        for (int i = 0; i < count; ++i)
+        for (int32_t i = 0; i < count; ++i)
         {
-            int mx = 0;
-            int my = 0;
+            int32_t mx = 0;
+            int32_t my = 0;
             glfwGetMonitorPos(monitors[i], &mx, &my);
             const GLFWvidmode *mode = glfwGetVideoMode(monitors[i]);
             if (mode != nullptr && at->first >= mx && at->first < mx + mode->width && at->second >= my &&
@@ -65,10 +66,10 @@ float scale(GLFWmonitor *)
     return 1.0f;
 }
 
-std::pair<int, int> clientToDesktop(GLFWwindow *window, int x, int y)
+std::pair<int32_t, int32_t> clientToDesktop(GLFWwindow *window, int32_t x, int32_t y)
 {
-    int wx = 0;
-    int wy = 0;
+    int32_t wx = 0;
+    int32_t wy = 0;
     if (window != nullptr)
     {
         // Points on both sides: a window's content position is the desktop's.
@@ -83,14 +84,14 @@ Rect windowRect(GLFWwindow *window)
     {
         return {};
     }
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
-    int left = 0;
-    int top = 0;
-    int right = 0;
-    int bottom = 0;
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t width = 0;
+    int32_t height = 0;
+    int32_t left = 0;
+    int32_t top = 0;
+    int32_t right = 0;
+    int32_t bottom = 0;
     glfwGetWindowPos(window, &x, &y);
     glfwGetWindowSize(window, &width, &height);
     glfwGetWindowFrameSize(window, &left, &top, &right, &bottom);

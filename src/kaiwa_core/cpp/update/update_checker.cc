@@ -9,6 +9,7 @@
 #include "update/model_updater.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include <cstdint>
 #include <curl/curl.h>
 #include "dicts/curl_tls.hh"
 #include "settings/manager.hh"
@@ -46,7 +47,7 @@ size_t writeCallback(const char *data, size_t size, size_t nmemb, void *userp)
 /// Skip whitespace, return position.
 size_t skipWs(const std::string &s, size_t pos)
 {
-    while (pos < s.size() && std::isspace(static_cast<unsigned char>(s[pos])))
+    while (pos < s.size() && std::isspace(static_cast<uint8_t>(s[pos])))
     {
         ++pos;
     }
@@ -163,11 +164,11 @@ std::vector<std::pair<std::string, std::string>> parseFlatJson(const std::string
                 ++pos;
             }
             std::string val = json.substr(start, pos - start);
-            while (!val.empty() && std::isspace(static_cast<unsigned char>(val.back())))
+            while (!val.empty() && std::isspace(static_cast<uint8_t>(val.back())))
             {
                 val.pop_back();
             }
-            if (!val.empty() && (std::isdigit(static_cast<unsigned char>(val[0])) || val[0] == '-'))
+            if (!val.empty() && (std::isdigit(static_cast<uint8_t>(val[0])) || val[0] == '-'))
             {
                 fields.emplace_back(std::move(key), std::move(val));
             }
@@ -190,9 +191,9 @@ std::string getField(const std::vector<std::pair<std::string, std::string>> &fie
 
 // ─── version parsing ──────────────────────────────────────────────
 
-std::vector<int> parseVersion(const std::string &ver)
+std::vector<int32_t> parseVersion(const std::string &ver)
 {
-    std::vector<int> parts;
+    std::vector<int32_t> parts;
     std::istringstream ss(ver);
     std::string token;
     while (std::getline(ss, token, '.'))
@@ -200,7 +201,7 @@ std::vector<int> parseVersion(const std::string &ver)
         // from_chars, not stoi: a part that is not a number, or too large
         // for one, counts as 0. stoi threw out_of_range for "99999999999",
         // which nothing caught, on the update check's thread.
-        int value = 0;
+        int32_t value = 0;
         const char *first = token.data();
         const char *last = token.data() + token.size();
         const auto [end, error] = std::from_chars(first, last, value);
@@ -298,7 +299,7 @@ bool isNewerVersion(const std::string &localVersion, const std::string &remoteVe
 namespace
 {
 /// The check's progress callback: nothing to report, only a way out.
-int abortWhenCancelled(void *clientp, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+int32_t abortWhenCancelled(void *clientp, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
 {
     const auto *cancel = static_cast<const std::atomic<bool> *>(clientp);
     return cancel != nullptr && cancel->load() ? 1 : 0;
@@ -427,12 +428,12 @@ size_t writeToFile(void *data, size_t size, size_t count, void *sink)
 /// resumed transfer began - curl counts only what this request moves.
 struct TransferSink
 {
-    const std::function<void(int)> *progress;
+    const std::function<void(int32_t)> *progress;
     const std::atomic<bool> *cancel;
     curl_off_t offset;
 };
 
-int reportPercent(void *cb, curl_off_t total, curl_off_t got, curl_off_t, curl_off_t)
+int32_t reportPercent(void *cb, curl_off_t total, curl_off_t got, curl_off_t, curl_off_t)
 {
     const auto *sink = static_cast<const TransferSink *>(cb);
     if (sink == nullptr)
@@ -446,7 +447,7 @@ int reportPercent(void *cb, curl_off_t total, curl_off_t got, curl_off_t, curl_o
     if (sink->progress != nullptr && *sink->progress)
     {
         const curl_off_t whole = total > 0 ? sink->offset + total : 0;
-        (*sink->progress)(whole > 0 ? static_cast<int>(((sink->offset + got) * 100) / whole) : -1);
+        (*sink->progress)(whole > 0 ? static_cast<int32_t>(((sink->offset + got) * 100) / whole) : -1);
     }
     return 0;
 }
@@ -463,7 +464,7 @@ struct Attempt
 /// One request into @p part: a fresh file when @p offset is 0, otherwise
 /// appended to from @p offset with a Range request.
 Attempt transfer(const std::string &url, const std::string &part, curl_off_t offset,
-                 const std::function<void(int)> &progress, const std::atomic<bool> *cancel)
+                 const std::function<void(int32_t)> &progress, const std::atomic<bool> *cancel)
 {
     Attempt a;
     std::FILE *out = nullptr;
@@ -528,13 +529,13 @@ std::uintmax_t sizeOf(const std::string &path)
 } // namespace
 
 std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
-                         const std::function<void(int)> &progress)
+                         const std::function<void(int32_t)> &progress)
 {
     return downloadFile(url, destPath, sha256, progress, nullptr);
 }
 
 std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
-                         const std::function<void(int)> &progress, const std::atomic<bool> *cancel)
+                         const std::function<void(int32_t)> &progress, const std::atomic<bool> *cancel)
 {
     std::error_code ec;
     const std::filesystem::path dest(destPath);
@@ -548,7 +549,7 @@ std::string downloadFile(const std::string &url, const std::string &destPath, co
     // the continued file fails the checksum - the bytes on disk were then
     // another build's (0.70.42 was published twice under one name).
     std::uintmax_t have = sizeOf(part);
-    for (int round = 0; round < 2; ++round)
+    for (int32_t round = 0; round < 2; ++round)
     {
         const auto offset = static_cast<curl_off_t>(have);
         if (offset > 0)

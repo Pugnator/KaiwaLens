@@ -5,6 +5,7 @@
 
 #include "kaiwa/platform/events.hh"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -37,14 +38,14 @@ namespace Instance
 /// that long for it before deciding. On Windows the lock is the named
 /// mutex "<appId>Running" the installers wait on, held until the process
 /// ends.
-bool acquire(const std::string &appId, int waitForPredecessorMs = 0);
+bool acquire(const std::string &appId, int32_t waitForPredecessorMs = 0);
 
 /// How long acquire() waited for a predecessor, for the log.
-int waitedMs();
+int32_t waitedMs();
 
 /// Send @p command to the running copy; its one-line reply, or "" when it
 /// did not answer within @p timeoutMs (or the system has no channel yet).
-std::string send(const std::string &appId, const std::string &command, int timeoutMs = 2000);
+std::string send(const std::string &appId, const std::string &command, int32_t timeoutMs = 2000);
 
 /// Accepted commands arrive as InstanceCommand events once this is on.
 void listen();

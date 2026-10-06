@@ -8,6 +8,7 @@
  * key renamed or dropped from a file fails here, not on a learner's desktop.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/session.hh"
@@ -30,7 +31,7 @@ std::map<std::string, Lang::Language> shippedLanguages()
 {
     std::map<std::string, Lang::Language> languages;
     const auto *files = Lang::kEmbeddedLanguageFiles;
-    for (int pass = 0; pass < 2; ++pass)
+    for (int32_t pass = 0; pass < 2; ++pass)
     {
         for (std::size_t i = 0; i < Lang::kEmbeddedLanguageFileCount; ++i)
         {

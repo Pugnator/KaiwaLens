@@ -9,6 +9,7 @@
 #include "ac_exporter.hh"
 #include "ac_session.hh"
 #include "settings/manager.hh"
+#include <cstdint>
 #include <chrono>
 #include <cstring>
 #include <format>
@@ -25,7 +26,7 @@ using enum AcStatus;
 struct ImportDueCommand : AcCommand
 {
     std::string query;
-    int limit = 0;
+    int32_t limit = 0;
     ImportDueCommand()
     {
         type = CommandType::ImportDue;
@@ -85,7 +86,7 @@ AcContext::~AcContext()
 
 // ──────── Configuration ────────
 
-void AcContext::configure(const std::string &host, int port, int timeoutMs)
+void AcContext::configure(const std::string &host, int32_t port, int32_t timeoutMs)
 {
     host_ = host.empty() ? "127.0.0.1" : host;
     port_ = port > 0 ? port : 8765;
@@ -181,7 +182,7 @@ AcStatus AcContext::checkConnection()
         return AC_STATUS_DISCONNECTED;
     }
 
-    int ver = parseVersionResponse(res.body);
+    int32_t ver = parseVersionResponse(res.body);
     if (ver < 0)
     {
         status_.store(AC_STATUS_DISCONNECTED);
@@ -200,7 +201,7 @@ AcStatus AcContext::checkConnection()
     return AC_STATUS_CONNECTED;
 }
 
-int AcContext::getDeckNames(char ***names) const
+int32_t AcContext::getDeckNames(char ***names) const
 {
     std::string req = buildDeckNamesRequest();
     auto res = httpPostJson(url(), req, timeoutMs_);
@@ -212,7 +213,7 @@ int AcContext::getDeckNames(char ***names) const
     return stringVecToCharArray(vec, names);
 }
 
-int AcContext::getCachedDeckNames(char ***names)
+int32_t AcContext::getCachedDeckNames(char ***names)
 {
     // The same answer as getDeckNames(), from the cards already imported,
     // without asking Anki. Every deck the local DB holds cards for is a deck
@@ -252,7 +253,7 @@ bool AcContext::createDeck(const std::string &deckName) const
     return parsed.has_value() && !parsed->hasError();
 }
 
-int AcContext::getModelNames(char ***names) const
+int32_t AcContext::getModelNames(char ***names) const
 {
     std::string req = buildModelNamesRequest();
     auto res = httpPostJson(url(), req, timeoutMs_);
@@ -264,7 +265,7 @@ int AcContext::getModelNames(char ***names) const
     return stringVecToCharArray(vec, names);
 }
 
-int AcContext::getModelFields(const std::string &model, char ***fields) const
+int32_t AcContext::getModelFields(const std::string &model, char ***fields) const
 {
     std::string req = buildModelFieldNamesRequest(model);
     auto res = httpPostJson(url(), req, timeoutMs_);
@@ -276,7 +277,7 @@ int AcContext::getModelFields(const std::string &model, char ***fields) const
     return stringVecToCharArray(vec, fields);
 }
 
-int AcContext::stringVecToCharArray(const std::vector<std::string> &vec, char ***out) const
+int32_t AcContext::stringVecToCharArray(const std::vector<std::string> &vec, char ***out) const
 {
     if (vec.empty())
     {
@@ -299,12 +300,12 @@ int AcContext::stringVecToCharArray(const std::vector<std::string> &vec, char **
         }
     }
 
-    return static_cast<int>(vec.size());
+    return static_cast<int32_t>(vec.size());
 }
 
 // ──────── Import (Async) ────────
 
-AcErrorCode AcContext::importDue(std::string_view query, int limit)
+AcErrorCode AcContext::importDue(std::string_view query, int32_t limit)
 {
     auto cmd = std::make_unique<ImportDueCommand>();
     cmd->query = query;
@@ -353,7 +354,7 @@ AcErrorCode AcContext::addNote(const AcNoteFields &note)
     return AC_OK;
 }
 
-AcErrorCode AcContext::addNotesBatch(const AcNoteFields *notes, int count)
+AcErrorCode AcContext::addNotesBatch(const AcNoteFields *notes, int32_t count)
 {
     if (!notes || count <= 0)
     {
@@ -371,7 +372,7 @@ AcErrorCode AcContext::addNotesBatch(const AcNoteFields *notes, int count)
     cmd->exEns.resize(static_cast<size_t>(count));
     cmd->tags.resize(static_cast<size_t>(count));
 
-    for (int i = 0; i < count; ++i)
+    for (int32_t i = 0; i < count; ++i)
     {
         auto idx = static_cast<size_t>(i);
         cmd->surfaces[idx] = notes[i].surface ? notes[i].surface : "";
@@ -421,12 +422,12 @@ std::string AcContext::getLastError() const
 
 // ──────── Query ────────
 
-AcStudyItem *AcContext::getSessionItems(const AcSessionConfig &config, int *outCount)
+AcStudyItem *AcContext::getSessionItems(const AcSessionConfig &config, int32_t *outCount)
 {
     return Anki::getSessionItems(*store_, config, outCount);
 }
 
-int AcContext::getItemCount(const std::string &deckFilter)
+int32_t AcContext::getItemCount(const std::string &deckFilter)
 {
     return store_->getStudyItemCount(deckFilter);
 }
@@ -502,7 +503,7 @@ AcResult AcContext::handleCommand(AcCommand &cmd, std::atomic<bool> &cancelFlag)
     {
         auto &batchCmd = static_cast<AddBatchCommand &>(cmd);
         AcExporter exporter(*this);
-        return exporter.addBatch(batchCmd.notes.data(), static_cast<int>(batchCmd.notes.size()), cancelFlag);
+        return exporter.addBatch(batchCmd.notes.data(), static_cast<int32_t>(batchCmd.notes.size()), cancelFlag);
     }
     default:
     {

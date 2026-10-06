@@ -6,6 +6,7 @@
 #include "ac_exporter.hh"
 #include "ac_context.hh"
 #include "ac_http.hh"
+#include <cstdint>
 #include <algorithm>
 #include <array>
 #include <format>
@@ -130,7 +131,7 @@ std::vector<std::string> AcExporter::buildTags(const AcNoteFields &note) const
             }
             std::string lower = tag;
             std::transform(lower.begin(), lower.end(), lower.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                           [](uint8_t c) { return static_cast<char>(std::tolower(c)); });
             if (!prefix.empty())
             {
                 tags.push_back(prefix + "::jlpt-" + lower);
@@ -163,7 +164,7 @@ AcResult AcExporter::addNote(const AcNoteFields &note, const std::atomic<bool> &
 
     // Check for whitespace-only
     if (bool allWhitespace =
-            std::all_of(surface.begin(), surface.end(), [](unsigned char c) { return std::isspace(c) != 0; });
+            std::all_of(surface.begin(), surface.end(), [](uint8_t c) { return std::isspace(c) != 0; });
         allWhitespace)
     {
         result.error_code = AC_ERR_INVALID_ARG;
@@ -249,7 +250,7 @@ AcResult AcExporter::addNote(const AcNoteFields &note, const std::atomic<bool> &
     std::string addReq = buildAddNoteRequest(deck, model, fieldMap, tagVec, false, "deck");
     worker.log(AC_LOG_DEBUG, "addNote request: " + addReq);
 
-    static constexpr std::array<int, 2> backoff = {1000, 3000};
+    static constexpr std::array<int32_t, 2> backoff = {1000, 3000};
     auto addRes = httpPostJsonWithRetry(ctx_.url(), addReq, ctx_.timeoutMs(), 2, backoff.data());
 
     if (!addRes.ok())
@@ -287,7 +288,7 @@ AcResult AcExporter::addNote(const AcNoteFields &note, const std::atomic<bool> &
     return result;
 }
 
-AcResult AcExporter::addBatch(const AcNoteFields *notes, int count, std::atomic<bool> &cancel)
+AcResult AcExporter::addBatch(const AcNoteFields *notes, int32_t count, std::atomic<bool> &cancel)
 {
     AcResult result{};
     result.error_code = AC_OK;
@@ -311,11 +312,11 @@ AcResult AcExporter::addBatch(const AcNoteFields *notes, int count, std::atomic<
 
     worker.log(AC_LOG_INFO, std::format("Pre-fetch found {} existing expressions", existingExpressions.size()));
 
-    int added = 0;
-    int skipped = 0;
-    int failed = 0;
+    int32_t added = 0;
+    int32_t skipped = 0;
+    int32_t failed = 0;
 
-    for (int i = 0; i < count; ++i)
+    for (int32_t i = 0; i < count; ++i)
     {
         if (cancel.load())
         {
@@ -325,7 +326,7 @@ AcResult AcExporter::addBatch(const AcNoteFields *notes, int count, std::atomic<
             return result;
         }
 
-        auto percent = static_cast<int>(100.0 * (i + 1) / count);
+        auto percent = static_cast<int32_t>(100.0 * (i + 1) / count);
         worker.reportProgress(percent, "add", std::format("Adding {}/{}", i + 1, count));
 
         const auto &note = notes[i];

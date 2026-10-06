@@ -3,6 +3,7 @@
 
 #include "geometry.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -17,8 +18,8 @@ namespace
 /// downward. The order is the algorithm, not a convenience: Suzuki-Abe
 /// searches this ring clockwise in one step and counter-clockwise in the
 /// next, and swapping them silently traces the wrong side of the border.
-constexpr int kDx[8] = {1, 1, 0, -1, -1, -1, 0, 1};
-constexpr int kDy[8] = {0, -1, -1, -1, 0, 1, 1, 1};
+constexpr int32_t kDx[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+constexpr int32_t kDy[8] = {0, -1, -1, -1, 0, 1, 1, 1};
 
 /// A labelled copy of the image. Suzuki-Abe needs to write border numbers
 /// into the pixels; cv::findContours writes them into the caller's image,
@@ -29,16 +30,16 @@ class Labelled
     explicit Labelled(const BinaryImage &src)
         : w_(src.width), h_(src.height), v_(static_cast<std::size_t>(w_) * static_cast<std::size_t>(h_), 0)
     {
-        for (int y = 0; y < h_; ++y)
+        for (int32_t y = 0; y < h_; ++y)
         {
-            for (int x = 0; x < w_; ++x)
+            for (int32_t x = 0; x < w_; ++x)
             {
                 v_[idx(x, y)] = src.at(x, y) != 0 ? 1 : 0;
             }
         }
     }
 
-    int at(int x, int y) const
+    int32_t at(int32_t x, int32_t y) const
     {
         if (x < 0 || y < 0 || x >= w_ || y >= h_)
         {
@@ -47,7 +48,7 @@ class Labelled
         return v_[idx(x, y)];
     }
 
-    void set(int x, int y, int value)
+    void set(int32_t x, int32_t y, int32_t value)
     {
         if (x < 0 || y < 0 || x >= w_ || y >= h_)
         {
@@ -56,24 +57,24 @@ class Labelled
         v_[idx(x, y)] = value;
     }
 
-    int width() const
+    int32_t width() const
     {
         return w_;
     }
-    int height() const
+    int32_t height() const
     {
         return h_;
     }
 
   private:
-    std::size_t idx(int x, int y) const
+    std::size_t idx(int32_t x, int32_t y) const
     {
         return static_cast<std::size_t>(y) * static_cast<std::size_t>(w_) + static_cast<std::size_t>(x);
     }
 
-    int w_ = 0;
-    int h_ = 0;
-    std::vector<int> v_;
+    int32_t w_ = 0;
+    int32_t h_ = 0;
+    std::vector<int32_t> v_;
 };
 
 /// Collapse straight runs to their endpoints (CHAIN_APPROX_SIMPLE).
@@ -104,9 +105,9 @@ std::vector<Point> compress(const std::vector<Point> &chain)
 }
 
 /// Which of the 8 directions points from @p from to @p to.
-int directionOf(int fromX, int fromY, int toX, int toY)
+int32_t directionOf(int32_t fromX, int32_t fromY, int32_t toX, int32_t toY)
 {
-    for (int i = 0; i < 8; ++i)
+    for (int32_t i = 0; i < 8; ++i)
     {
         if (kDx[i] == toX - fromX && kDy[i] == toY - fromY)
         {
@@ -131,16 +132,16 @@ int directionOf(int fromX, int fromY, int toX, int toY)
  *     has already traced, so approximating it by "the right neighbour is
  *     background" re-traces borders and multiplies the region count.
  */
-std::vector<Point> followBorder(Labelled &img, int sx, int sy, int fromX, int fromY, int nbd)
+std::vector<Point> followBorder(Labelled &img, int32_t sx, int32_t sy, int32_t fromX, int32_t fromY, int32_t nbd)
 {
     std::vector<Point> chain;
 
     // ── 3.1 clockwise from the entry direction, find the first neighbour
-    const int entry = directionOf(sx, sy, fromX, fromY);
-    int i1 = -1;
-    for (int k = 1; k <= 8; ++k)
+    const int32_t entry = directionOf(sx, sy, fromX, fromY);
+    int32_t i1 = -1;
+    for (int32_t k = 1; k <= 8; ++k)
     {
-        const int d = (entry - k + 16) % 8; // clockwise
+        const int32_t d = (entry - k + 16) % 8; // clockwise
         if (img.at(sx + kDx[d], sy + kDy[d]) != 0)
         {
             i1 = d;
@@ -157,24 +158,24 @@ std::vector<Point> followBorder(Labelled &img, int sx, int sy, int fromX, int fr
     }
 
     // ── 3.2
-    int i2x = sx + kDx[i1];
-    int i2y = sy + kDy[i1];
-    const int i1x = i2x;
-    const int i1y = i2y;
-    int i3x = sx;
-    int i3y = sy;
+    int32_t i2x = sx + kDx[i1];
+    int32_t i2y = sy + kDy[i1];
+    const int32_t i1x = i2x;
+    const int32_t i1y = i2y;
+    int32_t i3x = sx;
+    int32_t i3y = sy;
 
     const std::size_t guard = static_cast<std::size_t>(img.width()) * static_cast<std::size_t>(img.height()) * 4 + 16;
 
     while (true)
     {
         // ── 3.3 counter-clockwise from just past the arrival direction
-        const int arrive = directionOf(i3x, i3y, i2x, i2y);
-        int i4 = -1;
+        const int32_t arrive = directionOf(i3x, i3y, i2x, i2y);
+        int32_t i4 = -1;
         bool rightWasExamined = false;
-        for (int k = 1; k <= 8; ++k)
+        for (int32_t k = 1; k <= 8; ++k)
         {
-            const int d = (arrive + k) % 8; // counter-clockwise
+            const int32_t d = (arrive + k) % 8; // counter-clockwise
             if (d == 0 && img.at(i3x + 1, i3y) == 0)
             {
                 // Direction 0 is due east. Passing over it and finding
@@ -204,8 +205,8 @@ std::vector<Point> followBorder(Labelled &img, int sx, int sy, int fromX, int fr
         {
             break;
         }
-        const int i4x = i3x + kDx[i4];
-        const int i4y = i3y + kDy[i4];
+        const int32_t i4x = i3x + kDx[i4];
+        const int32_t i4y = i3y + kDy[i4];
 
         // ── 3.5 back at the start, about to retrace the first step
         if (i4x == sx && i4y == sy && i3x == i1x && i3y == i1y)
@@ -241,13 +242,13 @@ std::vector<std::vector<Point>> findContours(const BinaryImage &image, Retrieval
     }
 
     Labelled img(image);
-    int nbd = 1;
+    int32_t nbd = 1;
 
-    for (int y = 0; y < image.height; ++y)
+    for (int32_t y = 0; y < image.height; ++y)
     {
-        for (int x = 0; x < image.width; ++x)
+        for (int32_t x = 0; x < image.width; ++x)
         {
-            const int cur = img.at(x, y);
+            const int32_t cur = img.at(x, y);
             if (cur == 0)
             {
                 continue;
@@ -274,7 +275,7 @@ std::vector<std::vector<Point>> findContours(const BinaryImage &image, Retrieval
             // with background to its left. That is the whole of the 15
             // regions this found where OpenCV found 11.
             ++nbd;
-            const int px = outerStart ? x - 1 : x + 1;
+            const int32_t px = outerStart ? x - 1 : x + 1;
             std::vector<Point> chain = followBorder(img, x, y, px, y, nbd);
             if (chain.empty() || (mode == Retrieval::External && !outerStart))
             {
@@ -309,10 +310,10 @@ Rect boundingRect(const std::vector<Point> &polygon)
     {
         return Rect{};
     }
-    int minX = polygon[0].x;
-    int maxX = polygon[0].x;
-    int minY = polygon[0].y;
-    int maxY = polygon[0].y;
+    int32_t minX = polygon[0].x;
+    int32_t maxX = polygon[0].x;
+    int32_t minY = polygon[0].y;
+    int32_t maxY = polygon[0].y;
     for (const Point &p : polygon)
     {
         minX = std::min(minX, p.x);

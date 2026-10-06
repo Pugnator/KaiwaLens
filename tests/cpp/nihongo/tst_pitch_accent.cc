@@ -7,6 +7,7 @@
  * record of what the data actually says.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "nihongo/pitch_accent.hh"
@@ -25,7 +26,7 @@ using Nihongo::parseAccentTypes;
 using Nihongo::PitchCategory;
 
 /// "LHH" spelling of a contour, so expectations read like the notation.
-std::string contour(int accentType, std::size_t moraCount)
+std::string contour(int32_t accentType, std::size_t moraCount)
 {
     std::string out;
     for (auto p : getMoraPitches(accentType, moraCount))
@@ -80,15 +81,15 @@ TEST(KanaMorae, LeadingSmallKanaStandsAloneRatherThanVanishing)
 
 TEST(AccentType, ReadsASingleValue)
 {
-    EXPECT_EQ(parseAccentTypes("0"), std::vector<int>{0});
-    EXPECT_EQ(parseAccentTypes("3"), std::vector<int>{3});
+    EXPECT_EQ(parseAccentTypes("0"), std::vector<int32_t>{0});
+    EXPECT_EQ(parseAccentTypes("3"), std::vector<int32_t>{3});
 }
 
 TEST(AccentType, ReadsTheMultiValuedForm)
 {
     // ~18% of unidic-cwj-3.1.0 entries look like this (心/ココロ is "2,3").
     // Reading the field as an integer corrupts one entry in six.
-    EXPECT_EQ(parseAccentTypes("2,3"), (std::vector<int>{2, 3}));
+    EXPECT_EQ(parseAccentTypes("2,3"), (std::vector<int32_t>{2, 3}));
 }
 
 TEST(AccentType, AbsentDataIsEmptyNotZero)
@@ -103,7 +104,7 @@ TEST(AccentType, NonNumericFieldsAreIgnored)
     // aConType values like C1 live in the next column; one arriving here
     // must not be read as heiban.
     EXPECT_TRUE(parseAccentTypes("C1").empty());
-    EXPECT_EQ(parseAccentTypes("2,C3"), std::vector<int>{2});
+    EXPECT_EQ(parseAccentTypes("2,C3"), std::vector<int32_t>{2});
 }
 
 // ── Contours ─────────────────────────────────────────────────────────────

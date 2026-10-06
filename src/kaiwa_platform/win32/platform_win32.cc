@@ -17,6 +17,7 @@
 #include "kaiwa/platform/tray.hh"
 #include "win32_internal.hh"
 
+#include <cstdint>
 #include <wtsapi32.h>
 
 #include <atomic>
@@ -38,7 +39,7 @@ SessionProfile g_profile;
 /// systems that had it (sweep 2026-09-30, F11).
 std::atomic<bool> g_quitSignal{false};
 
-void onQuitSignal(int)
+void onQuitSignal(int32_t)
 {
     g_quitSignal.store(true);
 }

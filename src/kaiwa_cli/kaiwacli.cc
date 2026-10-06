@@ -9,6 +9,7 @@
 #include "kaiwa/platform/locations.hh"
 #include "kaiwa/platform/migration.hh"
 #include "nihongo/unicode_convert.hh"
+#include <cstdint>
 #include <iostream>
 #include <algorithm>
 #include <ranges>
@@ -80,11 +81,11 @@ struct DefaultSettings
 /// Answers @p verb: @p text, or each line of the standard input when there
 /// is none (contracts/cli.md). The exit code: 0 when every line was
 /// answered, 3 when the corpus could not be used, 1 otherwise.
-int runVerb(const KaiwaCli::Verb &verb, const std::optional<std::string> &text, const KaiwaCli::Json &options,
-            bool json, const std::string &userDataDir)
+int32_t runVerb(const KaiwaCli::Verb &verb, const std::optional<std::string> &text, const KaiwaCli::Json &options,
+                bool json, const std::string &userDataDir)
 {
     KaiwaCli::binaryStandardStreams();
-    int exitCode = 0;
+    int32_t exitCode = 0;
     const auto emit = [&](const KaiwaCli::Answered &answered)
     {
         if (json)
@@ -140,7 +141,7 @@ int runVerb(const KaiwaCli::Verb &verb, const std::optional<std::string> &text, 
 }
 } // namespace
 
-static int runCli(int argc, char *argv[])
+static int32_t runCli(int32_t argc, char *argv[])
 {
     // KaiwaLens's own folders (spec 027 T008a): the CLI ships beside the
     // application and works on the same settings and databases. A build
@@ -301,7 +302,7 @@ static int runCli(int argc, char *argv[])
 
     // anki import [--query Q] [--limit N]
     std::string ankiImportQuery;
-    int ankiImportLimit = 0;
+    int32_t ankiImportLimit = 0;
     auto *ankiImport = ankiCmd->add_subcommand("import", "Import due items from Anki");
     ankiImport->add_option("--query,-q", ankiImportQuery, "Anki search query (default: is:due)");
     ankiImport->add_option("--limit,-n", ankiImportLimit, "Max items to import (0 = all)");
@@ -481,7 +482,7 @@ static int runCli(int argc, char *argv[])
     if (serveCmd->parsed())
     {
         KaiwaCli::binaryStandardStreams();
-        const int code = KaiwaCli::serve(std::cin, std::cout, std::cerr, folders.userDataDir, serveTiming);
+        const int32_t code = KaiwaCli::serve(std::cin, std::cout, std::cerr, folders.userDataDir, serveTiming);
         // While logging still works (kaiwa_runtime.cc, afterMain).
         kaiwaCoreShutdown();
         return code;
@@ -507,7 +508,7 @@ static int runCli(int argc, char *argv[])
                 options[std::string(option.name)] = verbOptions[verb->name][option.name];
             }
         }
-        const int code = runVerb(*verb, text, options, jsonOut, folders.userDataDir);
+        const int32_t code = runVerb(*verb, text, options, jsonOut, folders.userDataDir);
         // While logging still works (kaiwa_runtime.cc, afterMain).
         kaiwaCoreShutdown();
         return code;
@@ -526,7 +527,7 @@ static int runCli(int argc, char *argv[])
         // Wire a simple log callback so operations print diagnostics
         ac_set_log_callback(
             anki,
-            [](int level, const char *msg, void *)
+            [](int32_t level, const char *msg, void *)
             {
                 const char *tag = "???";
                 switch (static_cast<AcLogLevel>(level))
@@ -548,13 +549,13 @@ static int runCli(int argc, char *argv[])
             },
             nullptr);
 
-        int exitCode = 0;
+        int32_t exitCode = 0;
 
         if (ankiCheck->parsed())
         {
             std::cout << "Checking AnkiConnect connection..." << std::endl;
             AcStatus status = ac_check_connection(anki);
-            int ver = ac_get_version(anki);
+            int32_t ver = ac_get_version(anki);
 
             switch (status)
             {
@@ -578,7 +579,7 @@ static int runCli(int argc, char *argv[])
         else if (ankiDecks->parsed())
         {
             char **names = nullptr;
-            int count = ac_get_deck_names(anki, &names);
+            int32_t count = ac_get_deck_names(anki, &names);
             bool fromCache = false;
             if (count < 0)
             {
@@ -600,7 +601,7 @@ static int runCli(int argc, char *argv[])
             {
                 std::cout << "Decks (" << count << ")"
                           << (fromCache ? ", from the local cache — Anki not reachable" : "") << ":" << std::endl;
-                for (int i = 0; i < count; ++i)
+                for (int32_t i = 0; i < count; ++i)
                 {
                     std::cout << "  " << (i + 1) << ". " << names[i] << std::endl;
                 }
@@ -610,7 +611,7 @@ static int runCli(int argc, char *argv[])
         else if (ankiModels->parsed())
         {
             char **names = nullptr;
-            int count = ac_get_model_names(anki, &names);
+            int32_t count = ac_get_model_names(anki, &names);
             if (count < 0)
             {
                 std::cerr << "Error: Could not fetch model names. Is Anki running?" << std::endl;
@@ -623,7 +624,7 @@ static int runCli(int argc, char *argv[])
             else
             {
                 std::cout << "Models (" << count << "):" << std::endl;
-                for (int i = 0; i < count; ++i)
+                for (int32_t i = 0; i < count; ++i)
                 {
                     std::cout << "  " << (i + 1) << ". " << names[i] << std::endl;
                 }
@@ -633,7 +634,7 @@ static int runCli(int argc, char *argv[])
         else if (ankiFields->parsed())
         {
             char **fields = nullptr;
-            int count = ac_get_model_fields(anki, ankiModelName.c_str(), &fields);
+            int32_t count = ac_get_model_fields(anki, ankiModelName.c_str(), &fields);
             if (count < 0)
             {
                 std::cerr << "Error: Could not fetch fields for \"" << ankiModelName << "\". Is Anki running?"
@@ -647,7 +648,7 @@ static int runCli(int argc, char *argv[])
             else
             {
                 std::cout << "Fields for \"" << ankiModelName << "\" (" << count << "):" << std::endl;
-                for (int i = 0; i < count; ++i)
+                for (int32_t i = 0; i < count; ++i)
                 {
                     std::cout << "  " << (i + 1) << ". " << fields[i] << std::endl;
                 }
@@ -658,7 +659,7 @@ static int runCli(int argc, char *argv[])
         {
             // Wire progress callback for import
             ac_set_progress_callback(
-                anki, [](int pct, const char * /*stage*/, const char *msg, void *)
+                anki, [](int32_t pct, const char * /*stage*/, const char *msg, void *)
                 { std::cout << "\r[" << pct << "%] " << msg << std::flush; }, nullptr);
 
             const char *q = ankiImportQuery.empty() ? nullptr : ankiImportQuery.c_str();
@@ -670,7 +671,7 @@ static int runCli(int argc, char *argv[])
             }
             else if (err != AC_OK)
             {
-                std::cerr << "Error: Failed to start import (code " << static_cast<int>(err) << ")." << std::endl;
+                std::cerr << "Error: Failed to start import (code " << static_cast<int32_t>(err) << ")." << std::endl;
                 exitCode = 1;
             }
             else
@@ -689,7 +690,7 @@ static int runCli(int argc, char *argv[])
                 }
                 else
                 {
-                    std::cerr << "Import failed (code " << static_cast<int>(result.error_code)
+                    std::cerr << "Import failed (code " << static_cast<int32_t>(result.error_code)
                               << "): " << ac_get_last_error(anki) << std::endl;
                     exitCode = 1;
                 }
@@ -698,7 +699,7 @@ static int runCli(int argc, char *argv[])
         else if (ankiAdd->parsed())
         {
             ac_set_progress_callback(
-                anki, [](int, const char *, const char *msg, void *) { std::cout << msg << std::endl; }, nullptr);
+                anki, [](int32_t, const char *, const char *msg, void *) { std::cout << msg << std::endl; }, nullptr);
 
             AcNoteFields note{};
             note.surface = ankiAddSurface.c_str();
@@ -718,7 +719,8 @@ static int runCli(int argc, char *argv[])
             }
             else if (err != AC_OK)
             {
-                std::cerr << "Error: Failed to enqueue add-note (code " << static_cast<int>(err) << ")." << std::endl;
+                std::cerr << "Error: Failed to enqueue add-note (code " << static_cast<int32_t>(err) << ")."
+                          << std::endl;
                 exitCode = 1;
             }
             else
@@ -739,7 +741,7 @@ static int runCli(int argc, char *argv[])
                 }
                 else
                 {
-                    std::cerr << "Add failed (code " << static_cast<int>(result.error_code)
+                    std::cerr << "Add failed (code " << static_cast<int32_t>(result.error_code)
                               << "): " << ac_get_last_error(anki) << std::endl;
                     exitCode = 1;
                 }
@@ -747,13 +749,13 @@ static int runCli(int argc, char *argv[])
         }
         else if (ankiStatus->parsed())
         {
-            int total = ac_get_item_count(anki, nullptr);
+            int32_t total = ac_get_item_count(anki, nullptr);
             std::cout << "Local DB: " << ankiDbPath << std::endl;
             std::cout << "Total study items: " << total << std::endl;
 
             // Try to check connection too
             AcStatus status = ac_check_connection(anki);
-            int ver = ac_get_version(anki);
+            int32_t ver = ac_get_version(anki);
             std::cout << "Connection: ";
             if (status == AC_STATUS_CONNECTED)
             {
@@ -819,7 +821,7 @@ static int runCli(int argc, char *argv[])
         }
         else if (ankiCreateDeck->parsed())
         {
-            int ok = ac_create_deck(anki, ankiNewDeckName.c_str());
+            int32_t ok = ac_create_deck(anki, ankiNewDeckName.c_str());
             if (ok)
             {
                 std::cout << "Deck \"" << ankiNewDeckName << "\" created (or already exists)." << std::endl;
@@ -917,7 +919,7 @@ static int runCli(int argc, char *argv[])
             SQLite::Statement q(db, sql);
             for (std::size_t i = 0; i < likes.size(); ++i)
             {
-                q.bind(static_cast<int>(i + 1), likes[i]);
+                q.bind(static_cast<int32_t>(i + 1), likes[i]);
             }
 
             std::size_t shown = 0;
@@ -1001,7 +1003,7 @@ static int runCli(int argc, char *argv[])
                                 "# Data: KanjiVG (CC BY-SA 3.0, Ulrich Apel) - this file inherits that licence.\n";
             std::map<std::string, std::ofstream> files; // file name -> stream
             std::map<std::string, std::size_t> counts;
-            const auto streamFor = [&](int level) -> std::ofstream *
+            const auto streamFor = [&](int32_t level) -> std::ofstream *
             {
                 std::string name = similarKanjiOut;
                 if (similarByLevel)
@@ -1061,7 +1063,7 @@ static int runCli(int argc, char *argv[])
             corpusManifestUrl.empty() ? "https://kaiwalens.org/corpus/kaiwa_corpus_manifest.json" : corpusManifestUrl;
         const auto result = DictManagement::fetchPublishedCorpus(
             manifest, fetchCorpusTo,
-            [](const std::string &stage, int percent)
+            [](const std::string &stage, int32_t percent)
             {
                 static std::string last;
                 if (stage != last || percent % 10 == 0)
@@ -1242,7 +1244,7 @@ static int runCli(int argc, char *argv[])
     return 0;
 }
 
-int main(int argc, char *argv[])
+int main(int32_t argc, char *argv[])
 {
     // An error nothing else handles is said on stderr, logged, and ends the
     // command with 1, never as a bare crash (Kaiwa::Platform::Fatal).

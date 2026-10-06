@@ -49,8 +49,8 @@ namespace Kaiwa::OCR::Geom
 
 struct Point
 {
-    int x = 0;
-    int y = 0;
+    int32_t x = 0;
+    int32_t y = 0;
 
     friend bool operator==(const Point &a, const Point &b)
     {
@@ -66,10 +66,10 @@ struct PointF
 
 struct Rect
 {
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t width = 0;
+    int32_t height = 0;
 };
 
 /// A rotated rectangle, as its four corners. Deliberately NOT centre +
@@ -86,11 +86,11 @@ struct Quad
 struct BinaryImage
 {
     const uint8_t *data = nullptr;
-    int width = 0;
-    int height = 0;
-    int stride = 0; ///< Bytes per row; equals width for a packed buffer.
+    int32_t width = 0;
+    int32_t height = 0;
+    int32_t stride = 0; ///< Bytes per row; equals width for a packed buffer.
 
-    uint8_t at(int x, int y) const
+    uint8_t at(int32_t x, int32_t y) const
     {
         return data[static_cast<std::size_t>(y) * static_cast<std::size_t>(stride) + static_cast<std::size_t>(x)];
     }

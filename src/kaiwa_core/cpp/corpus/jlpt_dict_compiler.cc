@@ -1,5 +1,6 @@
 #include "jlpt_dict_compiler.hh"
 #include "dict_mgmt.hh"
+#include <cstdint>
 #include <format>
 #include <memory>
 #include <chrono>
@@ -22,7 +23,7 @@ namespace
 {
 std::string trim(const std::string &str)
 {
-    auto is_not_space = [](unsigned char ch) { return !std::isspace(ch); };
+    auto is_not_space = [](uint8_t ch) { return !std::isspace(ch); };
 
     auto start = std::ranges::find_if(str, is_not_space);
     auto end = std::ranges::find_if(std::ranges::reverse_view(str), is_not_space).base();
@@ -98,7 +99,7 @@ void JlptDictCompiler::processJLPTlevel(uint32_t level) const
     RECORD_CALL();
     LOG_DEBUG("preparing JLPT{0} records\n", level);
 
-    const unsigned char *start = nullptr;
+    const uint8_t *start = nullptr;
     size_t size = 0;
 
     switch (level)

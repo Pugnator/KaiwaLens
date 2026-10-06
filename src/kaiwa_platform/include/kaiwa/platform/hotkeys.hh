@@ -62,7 +62,7 @@ enum class Key : std::uint16_t
 };
 
 /// F@p n, 1-24.
-constexpr Key functionKey(int n)
+constexpr Key functionKey(int32_t n)
 {
     return static_cast<Key>(static_cast<std::uint16_t>(Key::F1) + n - 1);
 }
@@ -82,21 +82,21 @@ struct Combo
 std::optional<Combo> parseCombo(std::string_view text);
 
 /// The Windows virtual-key code for @p key; 0 when it has none.
-unsigned toWindowsVirtualKey(Key key);
+uint32_t toWindowsVirtualKey(Key key);
 
 /// The X11 keysym for @p key (XK_* values); 0 when it has none.
-unsigned long toX11Keysym(Key key);
+uint32_t toX11Keysym(Key key);
 
 /// No key on a Mac keyboard: kVK_ANSI_A is 0, so 0 cannot say it.
-inline constexpr unsigned kNoMacKey = 0xFFFF;
+inline constexpr uint32_t kNoMacKey = 0xFFFF;
 
 /// The macOS virtual key code for @p key (kVK_*: its place on a US keyboard,
 /// whatever the layout); kNoMacKey when a Mac keyboard has none (spec 028).
-unsigned toMacKeyCode(Key key);
+uint32_t toMacKeyCode(Key key);
 
 /// Carbon's modifier mask for @p modifiers: Ctrl binds Control and Alt binds
 /// Option, the same physical keys as on Windows; Win binds Command (FR-014).
-unsigned toMacModifiers(std::uint8_t modifiers);
+uint32_t toMacModifiers(std::uint8_t modifiers);
 
 /// @p combo with the names on a Mac keyboard, in Apple's order
 /// ("Control+Option+X").
@@ -114,12 +114,12 @@ void start();
 
 /// Register @p combo as hotkey @p id; false when the system refused it
 /// (another application holds it) - the reason is in lastRefusal().
-bool bind(int id, const Combo &combo);
-void unbind(int id);
+bool bind(int32_t id, const Combo &combo);
+void unbind(int32_t id);
 
 /// The Escape key that dismisses the popups: held only while there is
 /// something to dismiss, so Escape keeps working everywhere else.
-void setDismissActive(bool active, int id);
+void setDismissActive(bool active, int32_t id);
 
 /// Why the last bind() failed, in the system's words.
 std::string lastRefusal();

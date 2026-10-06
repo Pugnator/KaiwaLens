@@ -5,6 +5,7 @@
 
 #include "lines.hh"
 
+#include <cstdint>
 #include <cstdio>
 #include <istream>
 #include <ostream>
@@ -35,7 +36,7 @@ LineReader::Status LineReader::next(std::string &line)
     bool tooLong = false;
     for (;;)
     {
-        const int c = in_.get();
+        const int32_t c = in_.get();
         if (c == std::char_traits<char>::eof())
         {
             if (lastLineWithoutNewline_ && (!line.empty() || tooLong))

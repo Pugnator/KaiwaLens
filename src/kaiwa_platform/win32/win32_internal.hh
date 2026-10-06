@@ -3,6 +3,7 @@
 /// src/kaiwa_platform/win32 may include (spec 026).
 #pragma once
 
+#include <cstdint>
 #include <windows.h>
 
 #include <filesystem>
@@ -35,6 +36,6 @@ constexpr UINT kTrayMessage = WM_USER + 1;
 
 /// The application icon's resource id in both executables
 /// (src/kaiwa_core/include/resources.h: AppIcon).
-constexpr int kAppIconResource = 101;
+constexpr int32_t kAppIconResource = 101;
 
 } // namespace Kaiwa::Platform::Win32

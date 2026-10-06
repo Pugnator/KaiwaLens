@@ -50,7 +50,7 @@ class InputRegion
     std::vector<ShortRect> toShortRects() const;
 
     /// Whether (@p x, @p y) - window pixels - takes the click.
-    bool contains(int x, int y) const;
+    bool contains(int32_t x, int32_t y) const;
 
   private:
     std::vector<Rect> rects_;

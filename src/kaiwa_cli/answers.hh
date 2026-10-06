@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <nlohmann/json.hpp>
 
 #include <optional>
@@ -19,7 +20,7 @@ namespace KaiwaCli
 using Json = nlohmann::ordered_json;
 
 /// The schema version every answer carries as `v`.
-inline constexpr int kSchemaVersion = 1;
+inline constexpr int32_t kSchemaVersion = 1;
 
 /// Why a request was not answered (contracts/answers.md).
 enum class ErrorCode

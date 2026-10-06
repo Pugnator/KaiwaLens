@@ -20,6 +20,7 @@
 // HTML entities: &amp; &lt; &gt; &nbsp; &quot; &#NNN; &#xHHH;
 
 #include "imgui.h"
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -231,18 +232,18 @@ inline ImVec4 parseColorAttr(std::string_view tag)
     if (!val.empty() && val[0] == '#')
     {
         std::string hex(val.substr(1));
-        unsigned r = 0, g = 0, b = 0;
+        uint32_t r = 0, g = 0, b = 0;
         if (hex.size() == 6)
         {
-            r = static_cast<unsigned>(std::strtoul(hex.substr(0, 2).c_str(), nullptr, 16));
-            g = static_cast<unsigned>(std::strtoul(hex.substr(2, 2).c_str(), nullptr, 16));
-            b = static_cast<unsigned>(std::strtoul(hex.substr(4, 2).c_str(), nullptr, 16));
+            r = static_cast<uint32_t>(std::strtoul(hex.substr(0, 2).c_str(), nullptr, 16));
+            g = static_cast<uint32_t>(std::strtoul(hex.substr(2, 2).c_str(), nullptr, 16));
+            b = static_cast<uint32_t>(std::strtoul(hex.substr(4, 2).c_str(), nullptr, 16));
         }
         else if (hex.size() == 3)
         {
-            r = static_cast<unsigned>(std::strtoul(hex.substr(0, 1).c_str(), nullptr, 16)) * 17;
-            g = static_cast<unsigned>(std::strtoul(hex.substr(1, 1).c_str(), nullptr, 16)) * 17;
-            b = static_cast<unsigned>(std::strtoul(hex.substr(2, 1).c_str(), nullptr, 16)) * 17;
+            r = static_cast<uint32_t>(std::strtoul(hex.substr(0, 1).c_str(), nullptr, 16)) * 17;
+            g = static_cast<uint32_t>(std::strtoul(hex.substr(1, 1).c_str(), nullptr, 16)) * 17;
+            b = static_cast<uint32_t>(std::strtoul(hex.substr(2, 1).c_str(), nullptr, 16)) * 17;
         }
         return ImVec4(static_cast<float>(r) / 255.0f, static_cast<float>(g) / 255.0f, static_cast<float>(b) / 255.0f,
                       1.0f);
@@ -308,7 +309,7 @@ inline ImVec4 parseColorAttr(std::string_view tag)
     if (lower.size() > 4 && lower.substr(0, 4) == "rgb(")
     {
         auto inner = lower.substr(4, lower.size() - 5); // strip rgb( and )
-        unsigned rv = 0, gv = 0, bv = 0;
+        uint32_t rv = 0, gv = 0, bv = 0;
         if (std::sscanf(inner.c_str(), "%u,%u,%u", &rv, &gv, &bv) == 3 ||
             std::sscanf(inner.c_str(), "%u, %u, %u", &rv, &gv, &bv) == 3)
         {

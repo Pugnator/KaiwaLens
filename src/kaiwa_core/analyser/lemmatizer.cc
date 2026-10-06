@@ -36,7 +36,7 @@ struct PathState
 /// states of every position and the rows of one were allocated anew at
 /// every position of every line. A search inside a search (a source that
 /// asks the analyser) takes buffers of its own.
-thread_local int t_pathDepth = 0;
+thread_local int32_t t_pathDepth = 0;
 thread_local std::vector<std::vector<PathState>> t_states;
 thread_local std::vector<LatticeRow> t_rows;
 
@@ -316,7 +316,7 @@ std::vector<Lemmatizer::PathStep> Lemmatizer::bestPath(std::string_view text, bo
                 {
                     offer(runEnd);
                 }
-                for (int length = 1; length <= info.length; ++length)
+                for (int32_t length = 1; length <= info.length; ++length)
                 {
                     const std::size_t j = i + static_cast<std::size_t>(length);
                     if (j > runEnd)

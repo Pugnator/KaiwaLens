@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 /// @file preprocess.hh
 /// @brief PaddleOCR pre-processing: image normalization and tensor preparation for
 ///        DB-based text detection and CRNN-based text recognition.
@@ -23,13 +24,13 @@ namespace Kaiwa::OCR
 struct DetPreResult
 {
     std::vector<float> tensor; ///< CHW float32 data
-    int height = 0;            ///< Padded/resized height
-    int width = 0;             ///< Padded/resized width
+    int32_t height = 0;        ///< Padded/resized height
+    int32_t width = 0;         ///< Padded/resized width
     float ratio_h = 1.f;       ///< Scale factor (original / resized)
     float ratio_w = 1.f;
 };
 
-DetPreResult detPreprocess(const cv::Mat &src, int max_side = 960);
+DetPreResult detPreprocess(const cv::Mat &src, int32_t max_side = 960);
 
 /// Pre-process a cropped text-line image for the PP-OCR recognition model (CRNN).
 /// 1. Resize to fixed height (48) keeping aspect ratio, clamp width to max_width.
@@ -43,12 +44,12 @@ DetPreResult detPreprocess(const cv::Mat &src, int max_side = 960);
 struct RecPreResult
 {
     std::vector<float> tensor;
-    int height = 0;
-    int width = 0; ///< Actual (pre-pad) width; tensor is padded to max_width
-    int padded_width = 0;
+    int32_t height = 0;
+    int32_t width = 0; ///< Actual (pre-pad) width; tensor is padded to max_width
+    int32_t padded_width = 0;
 };
 
-RecPreResult recPreprocess(const cv::Mat &src, int rec_height = 48, int max_width = 1280);
+RecPreResult recPreprocess(const cv::Mat &src, int32_t rec_height = 48, int32_t max_width = 1280);
 
 /// Crop a text region from a full image given its 4-point polygon
 /// and apply perspective transform to get an axis-aligned rectangle.

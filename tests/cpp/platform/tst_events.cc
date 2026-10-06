@@ -8,6 +8,7 @@
  * only after what came before it.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/events.hh"
@@ -58,31 +59,31 @@ TEST_F(Clean, NothingIsLostAcrossThreads)
 {
     // Four producers post while this thread drains, as the render loop
     // drains while the hotkey thread and the D-Bus dispatch post.
-    constexpr int kThreads = 4;
-    constexpr int kEach = 250;
-    std::atomic<int> finished{0};
+    constexpr int32_t kThreads = 4;
+    constexpr int32_t kEach = 250;
+    std::atomic<int32_t> finished{0};
     std::vector<std::thread> producers;
-    for (int t = 0; t < kThreads; ++t)
+    for (int32_t t = 0; t < kThreads; ++t)
     {
         producers.emplace_back(
             [t, &finished]
             {
-                for (int i = 0; i < kEach; ++i)
+                for (int32_t i = 0; i < kEach; ++i)
                 {
                     post(HotkeyPressed{t * kEach + i, HotkeySource::Grab});
                 }
                 ++finished;
             });
     }
-    std::set<int> seen;
-    std::vector<int> lastFromThread(kThreads, -1);
+    std::set<int32_t> seen;
+    std::vector<int32_t> lastFromThread(kThreads, -1);
     bool inOrder = true;
     Event e;
     while (finished.load() < kThreads || pendingEvents() > 0)
     {
         while (nextEvent(e))
         {
-            const int id = std::get<HotkeyPressed>(e).id;
+            const int32_t id = std::get<HotkeyPressed>(e).id;
             seen.insert(id);
             const auto thread = static_cast<std::size_t>(id / kEach);
             inOrder = inOrder && id > lastFromThread[thread];

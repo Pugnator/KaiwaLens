@@ -18,6 +18,7 @@
 #define ANKICONNECT_API_H
 
 #include "ac_types.h"
+#include <stdint.h>
 
 /* DLL export/import for Windows; visibility for GCC/Clang. dllexport only
  * while building the core itself — consumers must see dllimport, which this
@@ -72,7 +73,7 @@ extern "C"
      * @param port       Port number (default: 8765).
      * @param timeout_ms HTTP timeout in milliseconds (default: 5000).
      */
-    AC_API void ac_configure(AcHandle ctx, const char *host, int port, int timeout_ms);
+    AC_API void ac_configure(AcHandle ctx, const char *host, int32_t port, int32_t timeout_ms);
 
     /**
      * @brief Set default deck, model, and tag prefix for add-note operations.
@@ -130,7 +131,7 @@ extern "C"
      * @param ctx  Valid handle.
      * @return     Version number, or 0 if not yet checked.
      */
-    AC_API int ac_get_version(AcHandle ctx);
+    AC_API int32_t ac_get_version(AcHandle ctx);
 
     /**
      * @brief Get available deck names from Anki (synchronous).
@@ -140,7 +141,7 @@ extern "C"
      *               ac_free_strings().
      * @return       Number of decks, or -1 on error.
      */
-    AC_API int ac_get_deck_names(AcHandle ctx, char ***names);
+    AC_API int32_t ac_get_deck_names(AcHandle ctx, char ***names);
 
     /**
      * @brief Deck names from the LOCAL cache — never contacts Anki.
@@ -154,7 +155,7 @@ extern "C"
      *               ac_free_strings().
      * @return       Number of decks, or -1 on error.
      */
-    AC_API int ac_get_cached_deck_names(AcHandle ctx, char ***names);
+    AC_API int32_t ac_get_cached_deck_names(AcHandle ctx, char ***names);
 
     /**
      * @brief Seconds since the last completed import.
@@ -179,7 +180,7 @@ extern "C"
      *                         Zero or negative always syncs.
      * @return                 1 to sync, 0 to keep the cache.
      */
-    AC_API int ac_should_resync(AcHandle ctx, int64_t max_age_seconds);
+    AC_API int32_t ac_should_resync(AcHandle ctx, int64_t max_age_seconds);
 
     /**
      * @brief Get available model/note type names from Anki (synchronous).
@@ -189,7 +190,7 @@ extern "C"
      *               ac_free_strings().
      * @return       Number of models, or -1 on error.
      */
-    AC_API int ac_get_model_names(AcHandle ctx, char ***names);
+    AC_API int32_t ac_get_model_names(AcHandle ctx, char ***names);
 
     /**
      * @brief Create a new deck in Anki (synchronous).
@@ -201,7 +202,7 @@ extern "C"
      * @param deck_name  Name of the deck to create.
      * @return           1 on success, 0 on failure.
      */
-    AC_API int ac_create_deck(AcHandle ctx, const char *deck_name);
+    AC_API int32_t ac_create_deck(AcHandle ctx, const char *deck_name);
 
     /**
      * @brief Get field names for a specific model (synchronous).
@@ -212,7 +213,7 @@ extern "C"
      *                ac_free_strings().
      * @return        Number of fields, or -1 on error.
      */
-    AC_API int ac_get_model_fields(AcHandle ctx, const char *model, char ***fields);
+    AC_API int32_t ac_get_model_fields(AcHandle ctx, const char *model, char ***fields);
 
     /**
      * @brief Free a string array returned by ac_get_deck_names, etc.
@@ -220,7 +221,7 @@ extern "C"
      * @param names  Pointer to array returned by the library.
      * @param count  Number of elements.
      */
-    AC_API void ac_free_strings(char **names, int count);
+    AC_API void ac_free_strings(char **names, int32_t count);
 
     /* ═══════════════════════════ Import (Async) ══════════════════════════════ */
 
@@ -232,7 +233,7 @@ extern "C"
      * @param limit  Max notes to fetch (0 = no limit).
      * @return       AC_OK if enqueued, AC_ERR_BUSY if occupied.
      */
-    AC_API AcErrorCode ac_import_due(AcHandle ctx, const char *query, int limit);
+    AC_API AcErrorCode ac_import_due(AcHandle ctx, const char *query, int32_t limit);
 
     /* ═══════════════════════════ Add Note (Async) ════════════════════════════ */
 
@@ -257,7 +258,7 @@ extern "C"
      * @param count  Number of notes in the array.
      * @return       AC_OK if enqueued, AC_ERR_BUSY if occupied.
      */
-    AC_API AcErrorCode ac_add_notes_batch(AcHandle ctx, const AcNoteFields *notes, int count);
+    AC_API AcErrorCode ac_add_notes_batch(AcHandle ctx, const AcNoteFields *notes, int32_t count);
 
     /* ═══════════════════════════ Control ═════════════════════════════════════ */
 
@@ -277,7 +278,7 @@ extern "C"
      * @param ctx  Valid handle.
      * @return     1 if busy, 0 if idle.
      */
-    AC_API int ac_is_busy(AcHandle ctx);
+    AC_API int32_t ac_is_busy(AcHandle ctx);
 
     /**
      * @brief Get the result of the last completed async operation.
@@ -311,7 +312,7 @@ extern "C"
      * @return          Heap-allocated array of AcStudyItem. Caller must free
      *                  via ac_free_items(). Returns NULL if no items.
      */
-    AC_API AcStudyItem *ac_get_session_items(AcHandle ctx, const AcSessionConfig *config, int *out_count);
+    AC_API AcStudyItem *ac_get_session_items(AcHandle ctx, const AcSessionConfig *config, int32_t *out_count);
 
     /**
      * @brief Get total count of imported study items.
@@ -320,7 +321,7 @@ extern "C"
      * @param deck_filter Filter by deck name (NULL = all decks).
      * @return            Count of matching items.
      */
-    AC_API int ac_get_item_count(AcHandle ctx, const char *deck_filter);
+    AC_API int32_t ac_get_item_count(AcHandle ctx, const char *deck_filter);
 
     /**
      * @brief Whether a word is in the learner's flashcards, in any deck.
@@ -333,7 +334,7 @@ extern "C"
      * @param surface The word as written on the note (UTF-8).
      * @return        1 if present, 0 otherwise.
      */
-    AC_API int ac_has_note_for(AcHandle ctx, const char *surface);
+    AC_API int32_t ac_has_note_for(AcHandle ctx, const char *surface);
 
     /**
      * @brief Get a single study item by local DB ID.
@@ -353,7 +354,7 @@ extern "C"
      * @param items  Pointer to array (may be NULL).
      * @param count  Number of items in the array.
      */
-    AC_API void ac_free_items(AcStudyItem *items, int count);
+    AC_API void ac_free_items(AcStudyItem *items, int32_t count);
 
     /**
      * @brief Free a single study item returned by ac_get_item().

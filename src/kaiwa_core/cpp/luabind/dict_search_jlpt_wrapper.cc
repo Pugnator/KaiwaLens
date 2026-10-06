@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <lua.hpp>
 #include "dict_search.hh"
 #include <luabind/lua_bind.hh>
@@ -12,7 +13,7 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
     return Search::DictSearch::sharedInstance();
 }
 
-static int DictSearch_jlpt_get_words(lua_State *L)
+static int32_t DictSearch_jlpt_get_words(lua_State *L)
 {
     RECORD_CALL();
 
@@ -22,7 +23,7 @@ static int DictSearch_jlpt_get_words(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_jlpt_get_voiced_words(lua_State *L)
+static int32_t DictSearch_jlpt_get_voiced_words(lua_State *L)
 {
     RECORD_CALL();
 
@@ -32,7 +33,7 @@ static int DictSearch_jlpt_get_voiced_words(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_get_word_by_id(lua_State *L)
+static int32_t DictSearch_get_word_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -42,7 +43,7 @@ static int DictSearch_get_word_by_id(lua_State *L)
     return luaPushString(L, result);
 }
 
-static int DictSearch_get_id_by_word(lua_State *L)
+static int32_t DictSearch_get_id_by_word(lua_State *L)
 {
     RECORD_CALL();
 

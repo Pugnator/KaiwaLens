@@ -8,6 +8,7 @@
 
 #include "metrics/profiler.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cmath>
 
@@ -21,7 +22,7 @@ std::vector<uint32_t> codepoints(std::string_view utf8)
     std::size_t i = 0;
     while (i < utf8.size())
     {
-        const auto lead = static_cast<unsigned char>(utf8[i]);
+        const auto lead = static_cast<uint8_t>(utf8[i]);
         std::size_t length = 1;
         uint32_t cp = lead;
         if (lead >= 0xF0)
@@ -45,7 +46,7 @@ std::vector<uint32_t> codepoints(std::string_view utf8)
         }
         for (std::size_t k = 1; k < length; ++k)
         {
-            cp = (cp << 6) | (static_cast<unsigned char>(utf8[i + k]) & 0x3Fu);
+            cp = (cp << 6) | (static_cast<uint8_t>(utf8[i + k]) & 0x3Fu);
         }
         out.push_back(cp);
         i += length;
@@ -66,8 +67,8 @@ constexpr float kWrapSlack = 0.01f;
 struct Glyph
 {
     uint32_t codepoint = 0;
-    int byteBegin = 0;
-    int byteEnd = 0;
+    int32_t byteBegin = 0;
+    int32_t byteEnd = 0;
     float advance = 0.0f; ///< Along the writing direction, at the layout's size.
     VerticalGlyph column; ///< In a column: what is drawn, and how.
 };
@@ -84,15 +85,15 @@ std::vector<Glyph> glyphsOf(std::string_view text, const Measure &measure, float
     std::size_t i = 0;
     while (i < text.size())
     {
-        const auto lead = static_cast<unsigned char>(text[i]);
+        const auto lead = static_cast<uint8_t>(text[i]);
         std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
         if (i + length > text.size())
         {
             break;
         }
         Glyph g;
-        g.byteBegin = static_cast<int>(i);
-        g.byteEnd = static_cast<int>(i + length);
+        g.byteBegin = static_cast<int32_t>(i);
+        g.byteEnd = static_cast<int32_t>(i + length);
         g.codepoint = codepoints(text.substr(i, length)).front();
         g.advance = measure.width(text.substr(i, length), size);
         g.column.draw = g.codepoint;
@@ -213,10 +214,10 @@ Layout layoutHorizontal(const Request &r, const Measure &m, float size)
     const float rowStride = rubyBand + lineH + r.lineGap;
 
     float penX = 0.0f;
-    int row = 0;
+    int32_t row = 0;
     float widest = 0.0f;
 
-    const auto rowTop = [&](int line) { return static_cast<float>(line) * rowStride; };
+    const auto rowTop = [&](int32_t line) { return static_cast<float>(line) * rowStride; };
     const auto newRow = [&]
     {
         widest = (std::max)(widest, penX);
@@ -246,7 +247,7 @@ Layout layoutHorizontal(const Request &r, const Measure &m, float size)
             for (std::size_t g = 0; g < w.glyphs.size(); ++g)
             {
                 Cell cell;
-                cell.token = static_cast<int>(t);
+                cell.token = static_cast<int32_t>(t);
                 cell.codepoint = w.glyphs[g].codepoint;
                 cell.byteBegin = w.glyphs[g].byteBegin;
                 cell.byteEnd = w.glyphs[g].byteEnd;
@@ -258,7 +259,7 @@ Layout layoutHorizontal(const Request &r, const Measure &m, float size)
             if (!w.rubySegments.empty())
             {
                 RubyRun run;
-                run.token = static_cast<int>(t);
+                run.token = static_cast<int32_t>(t);
                 run.segments = w.rubySegments;
                 for (std::size_t s = 0; s < w.rubySegments.size(); ++s)
                 {
@@ -266,8 +267,10 @@ Layout layoutHorizontal(const Request &r, const Measure &m, float size)
                 }
                 out.ruby.push_back(std::move(run));
             }
-            out.words.push_back(
-                {static_cast<int>(t), {start, rowTop(row)}, {start + w.length, rowTop(row) + rubyBand + lineH}, row});
+            out.words.push_back({static_cast<int32_t>(t),
+                                 {start, rowTop(row)},
+                                 {start + w.length, rowTop(row) + rubyBand + lineH},
+                                 row});
             penX = start + w.length;
             continue;
         }
@@ -277,14 +280,14 @@ Layout layoutHorizontal(const Request &r, const Measure &m, float size)
         // word's index. Its ruby, if any, goes with the first part.
         float partStart = penX + gap;
         float pen = partStart;
-        int partRow = row;
+        int32_t partRow = row;
         bool first = true;
         for (std::size_t g = 0; g < w.glyphs.size(); ++g)
         {
             const float advance = w.glyphs[g].advance;
             if (pen > partStart && pen + advance > r.wrap + kWrapSlack)
             {
-                out.words.push_back({static_cast<int>(t),
+                out.words.push_back({static_cast<int32_t>(t),
                                      {partStart, rowTop(partRow)},
                                      {pen, rowTop(partRow) + rubyBand + lineH},
                                      partRow});
@@ -294,7 +297,7 @@ Layout layoutHorizontal(const Request &r, const Measure &m, float size)
                 pen = 0.0f;
             }
             Cell cell;
-            cell.token = static_cast<int>(t);
+            cell.token = static_cast<int32_t>(t);
             cell.codepoint = w.glyphs[g].codepoint;
             cell.byteBegin = w.glyphs[g].byteBegin;
             cell.byteEnd = w.glyphs[g].byteEnd;
@@ -305,7 +308,7 @@ Layout layoutHorizontal(const Request &r, const Measure &m, float size)
             if (first && !w.rubySegments.empty())
             {
                 RubyRun run;
-                run.token = static_cast<int>(t);
+                run.token = static_cast<int32_t>(t);
                 run.segments = w.rubySegments;
                 for (std::size_t s = 0; s < w.rubySegments.size(); ++s)
                 {
@@ -316,8 +319,10 @@ Layout layoutHorizontal(const Request &r, const Measure &m, float size)
             first = false;
             pen += advance;
         }
-        out.words.push_back(
-            {static_cast<int>(t), {partStart, rowTop(partRow)}, {pen, rowTop(partRow) + rubyBand + lineH}, partRow});
+        out.words.push_back({static_cast<int32_t>(t),
+                             {partStart, rowTop(partRow)},
+                             {pen, rowTop(partRow) + rubyBand + lineH},
+                             partRow});
         penX = pen;
     }
     widest = (std::max)(widest, penX);
@@ -339,7 +344,7 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
     const float colStride = colW + rubyBand + r.lineGap;
 
     float penY = 0.0f;
-    int col = 0;
+    int32_t col = 0;
     float tallest = 0.0f;
     const auto newCol = [&]
     {
@@ -349,7 +354,7 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
     };
 
     // Positions are recorded with x = column index; mirrored at the end.
-    const auto place = [&](int t, const Glyph &g, float y, int column)
+    const auto place = [&](int32_t t, const Glyph &g, float y, int32_t column)
     {
         Cell cell;
         cell.token = t;
@@ -387,12 +392,12 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
             const float start = penY + gap;
             for (std::size_t g = 0; g < w.glyphs.size(); ++g)
             {
-                place(static_cast<int>(t), w.glyphs[g], start + w.glyphAt[g], col);
+                place(static_cast<int32_t>(t), w.glyphs[g], start + w.glyphAt[g], col);
             }
             if (!w.rubySegments.empty())
             {
                 RubyRun run;
-                run.token = static_cast<int>(t);
+                run.token = static_cast<int32_t>(t);
                 run.segments = w.rubySegments;
                 for (std::size_t s = 0; s < w.rubySegments.size(); ++s)
                 {
@@ -400,7 +405,7 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
                 }
                 out.ruby.push_back(std::move(run));
             }
-            out.words.push_back({static_cast<int>(t),
+            out.words.push_back({static_cast<int32_t>(t),
                                  {static_cast<float>(col), start},
                                  {static_cast<float>(col), start + w.length},
                                  col});
@@ -409,14 +414,14 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
         }
         float partStart = penY + gap;
         float pen = partStart;
-        int partCol = col;
+        int32_t partCol = col;
         bool first = true;
         for (std::size_t g = 0; g < w.glyphs.size(); ++g)
         {
             const float advance = w.glyphs[g].advance;
             if (pen > partStart && pen + advance > r.wrap + kWrapSlack)
             {
-                out.words.push_back({static_cast<int>(t),
+                out.words.push_back({static_cast<int32_t>(t),
                                      {static_cast<float>(partCol), partStart},
                                      {static_cast<float>(partCol), pen},
                                      partCol});
@@ -425,11 +430,11 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
                 partStart = 0.0f;
                 pen = 0.0f;
             }
-            place(static_cast<int>(t), w.glyphs[g], pen, partCol);
+            place(static_cast<int32_t>(t), w.glyphs[g], pen, partCol);
             if (first && !w.rubySegments.empty())
             {
                 RubyRun run;
-                run.token = static_cast<int>(t);
+                run.token = static_cast<int32_t>(t);
                 run.segments = w.rubySegments;
                 for (std::size_t s = 0; s < w.rubySegments.size(); ++s)
                 {
@@ -440,7 +445,7 @@ Layout layoutVertical(const Request &r, const Measure &m, float size)
             first = false;
             pen += advance;
         }
-        out.words.push_back({static_cast<int>(t),
+        out.words.push_back({static_cast<int32_t>(t),
                              {static_cast<float>(partCol), partStart},
                              {static_cast<float>(partCol), pen},
                              partCol});

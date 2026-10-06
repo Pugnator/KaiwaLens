@@ -11,7 +11,7 @@
 #include "kana_proc.hh"
 #include "nihongo/grammar/stemmer.hh"
 
-using ProgressCallback = std::function<void(int, const char *)>;
+using ProgressCallback = std::function<void(int32_t, const char *)>;
 
 enum class SearchErrorCode
 {

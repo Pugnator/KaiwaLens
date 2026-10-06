@@ -3,6 +3,7 @@
 
 #include "dbus.hh"
 
+#include <cstdint>
 #include <mutex>
 
 namespace Kaiwa::Platform::DBus
@@ -90,7 +91,7 @@ Writer &Writer::bytes(const std::vector<std::uint8_t> &value)
                  {
                      const std::uint8_t *data = value.data();
                      dbus_message_iter_append_fixed_array(w.iter_, DBUS_TYPE_BYTE, static_cast<const void *>(&data),
-                                                          static_cast<int>(value.size()));
+                                                          static_cast<int32_t>(value.size()));
                  });
 }
 
@@ -106,7 +107,7 @@ Writer &Writer::strings(const std::vector<std::string> &value)
                  });
 }
 
-Writer &Writer::open(int kind, const char *signature, const std::function<void(Writer &)> &body)
+Writer &Writer::open(int32_t kind, const char *signature, const std::function<void(Writer &)> &body)
 {
     DBusMessageIter inner{};
     dbus_message_iter_open_container(iter_, kind, signature, &inner);
@@ -133,7 +134,7 @@ Reader::Reader(DBusMessage *message)
     valid_ = dbus_message_iter_init(message, &iter_) != FALSE;
 }
 
-int Reader::type() const
+int32_t Reader::type() const
 {
     return valid_ ? dbus_message_iter_get_arg_type(const_cast<DBusMessageIter *>(&iter_)) : DBUS_TYPE_INVALID;
 }
@@ -184,9 +185,9 @@ std::uint64_t Reader::u64()
     return v;
 }
 
-int Reader::unixFd()
+int32_t Reader::unixFd()
 {
-    int fd = -1;
+    int32_t fd = -1;
     if (type() == DBUS_TYPE_UNIX_FD)
     {
         // libdbus hands out a duplicate; it is ours from here.
@@ -303,7 +304,7 @@ bool Connection::requestName(const std::string &name)
 {
     DBusError error;
     dbus_error_init(&error);
-    const int result = dbus_bus_request_name(connection_, name.c_str(), DBUS_NAME_FLAG_DO_NOT_QUEUE, &error);
+    const int32_t result = dbus_bus_request_name(connection_, name.c_str(), DBUS_NAME_FLAG_DO_NOT_QUEUE, &error);
     if (dbus_error_is_set(&error))
     {
         error_ = error.message;
@@ -321,7 +322,7 @@ void Connection::releaseName(const std::string &name)
     dbus_error_free(&error);
 }
 
-bool Connection::nameHasOwner(const std::string &name, int timeoutMs)
+bool Connection::nameHasOwner(const std::string &name, int32_t timeoutMs)
 {
     Message request =
         Message::methodCall("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner");
@@ -330,7 +331,7 @@ bool Connection::nameHasOwner(const std::string &name, int timeoutMs)
     return reply && Reader(reply.get()).boolean();
 }
 
-Message Connection::call(const Message &request, int timeoutMs)
+Message Connection::call(const Message &request, int32_t timeoutMs)
 {
     DBusError error;
     dbus_error_init(&error);
@@ -415,8 +416,8 @@ void Connection::dispatch()
     }
 }
 
-long propertyInt(Connection &bus, const char *destination, const char *path, const char *interface,
-                 const char *property, int timeoutMs)
+int64_t propertyInt(Connection &bus, const char *destination, const char *path, const char *interface,
+                    const char *property, int32_t timeoutMs)
 {
     Message request = Message::methodCall(destination, path, "org.freedesktop.DBus.Properties", "Get");
     Writer(request.get()).str(interface).str(property);
@@ -429,7 +430,7 @@ long propertyInt(Connection &bus, const char *destination, const char *path, con
     Reader value = args.recurse(); // the variant
     if (value.type() == DBUS_TYPE_UINT32)
     {
-        return static_cast<long>(value.u32());
+        return static_cast<int64_t>(value.u32());
     }
     if (value.type() == DBUS_TYPE_INT32)
     {

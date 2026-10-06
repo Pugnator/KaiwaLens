@@ -4,6 +4,7 @@
  */
 #include "reading_strip.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <string>
 
@@ -95,7 +96,7 @@ Placement placeStrip(const Rect &region, const Rect &screen, const Rect &desired
     return out;
 }
 
-std::vector<Row> wrapTokens(const std::vector<float> &tokenWidths, float maxWidth, int maxRows)
+std::vector<Row> wrapTokens(const std::vector<float> &tokenWidths, float maxWidth, int32_t maxRows)
 {
     std::vector<Row> rows;
     if (tokenWidths.empty() || maxRows < 1)
@@ -114,7 +115,7 @@ std::vector<Row> wrapTokens(const std::vector<float> &tokenWidths, float maxWidt
         if (!empty && current.width + w > limit)
         {
             rows.push_back(current);
-            if (static_cast<int>(rows.size()) >= maxRows)
+            if (static_cast<int32_t>(rows.size()) >= maxRows)
             {
                 // Out of rows. The remaining tokens are left out rather than
                 // shrinking the text: an unreadable strip is worse than a

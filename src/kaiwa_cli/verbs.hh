@@ -12,6 +12,7 @@
 
 #include "answers.hh"
 
+#include <cstdint>
 #include <iosfwd>
 #include <optional>
 #include <stdexcept>
@@ -94,7 +95,7 @@ Answered answerOf(const Verb &verb, std::string_view text, const Json &options,
 void printReadable(const Verb &verb, const Json &answer, std::ostream &out, std::ostream &err);
 
 /// The exit code an error means (contracts/cli.md): 3 for the corpus, 1 otherwise.
-int exitCodeOf(ErrorCode code);
+int32_t exitCodeOf(ErrorCode code);
 
 /// Whether @p text is UTF-8: no stray bytes, no overlong or surrogate
 /// sequences, nothing above U+10FFFF.

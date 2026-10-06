@@ -3,6 +3,7 @@
 
 #include "raster.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cmath>
 
@@ -15,11 +16,11 @@ namespace
 /// Bresenham, clipped. Used to lay the polygon's own outline into the mask.
 void drawEdge(Mask &mask, Geom::Point a, Geom::Point b, uint8_t value)
 {
-    int dx = std::abs(b.x - a.x);
-    int dy = -std::abs(b.y - a.y);
-    const int sx = a.x < b.x ? 1 : -1;
-    const int sy = a.y < b.y ? 1 : -1;
-    int err = dx + dy;
+    int32_t dx = std::abs(b.x - a.x);
+    int32_t dy = -std::abs(b.y - a.y);
+    const int32_t sx = a.x < b.x ? 1 : -1;
+    const int32_t sy = a.y < b.y ? 1 : -1;
+    int32_t err = dx + dy;
     while (true)
     {
         if (a.x >= 0 && a.y >= 0 && a.x < mask.width && a.y < mask.height)
@@ -30,7 +31,7 @@ void drawEdge(Mask &mask, Geom::Point a, Geom::Point b, uint8_t value)
         {
             break;
         }
-        const int e2 = 2 * err;
+        const int32_t e2 = 2 * err;
         if (e2 >= dy)
         {
             err += dy;
@@ -53,11 +54,11 @@ Image toThreeChannel(const ImageView &src)
         return Image{};
     }
     Image out(src.width, src.height, 3);
-    for (int y = 0; y < src.height; ++y)
+    for (int32_t y = 0; y < src.height; ++y)
     {
         const uint8_t *in = src.row(y);
         uint8_t *dst = out.row(y);
-        for (int x = 0; x < src.width; ++x)
+        for (int32_t x = 0; x < src.width; ++x)
         {
             const uint8_t *p = in + static_cast<std::size_t>(x) * static_cast<std::size_t>(src.channels);
             if (src.channels == 1)
@@ -80,7 +81,7 @@ Image toThreeChannel(const ImageView &src)
     return out;
 }
 
-Image resizeBilinear(const ImageView &src, int width, int height)
+Image resizeBilinear(const ImageView &src, int32_t width, int32_t height)
 {
     if (src.empty() || width <= 0 || height <= 0)
     {
@@ -91,7 +92,7 @@ Image resizeBilinear(const ImageView &src, int width, int height)
     const double sy = static_cast<double>(src.height) / height;
     const auto ch = static_cast<std::size_t>(src.channels);
 
-    for (int y = 0; y < height; ++y)
+    for (int32_t y = 0; y < height; ++y)
     {
         // OpenCV's convention, not `y * sy`. Half a source pixel of shift
         // over the image, which the detector's ratio mapping would carry
@@ -101,31 +102,31 @@ Image resizeBilinear(const ImageView &src, int width, int height)
         {
             fy = 0.0;
         }
-        int y0 = static_cast<int>(fy);
+        int32_t y0 = static_cast<int32_t>(fy);
         if (y0 > src.height - 1)
         {
             y0 = src.height - 1;
         }
-        const int y1 = std::min(y0 + 1, src.height - 1);
+        const int32_t y1 = std::min(y0 + 1, src.height - 1);
         const double wy = fy - y0;
 
         const uint8_t *r0 = src.row(y0);
         const uint8_t *r1 = src.row(y1);
         uint8_t *dst = out.row(y);
 
-        for (int x = 0; x < width; ++x)
+        for (int32_t x = 0; x < width; ++x)
         {
             double fx = (x + 0.5) * sx - 0.5;
             if (fx < 0.0)
             {
                 fx = 0.0;
             }
-            int x0 = static_cast<int>(fx);
+            int32_t x0 = static_cast<int32_t>(fx);
             if (x0 > src.width - 1)
             {
                 x0 = src.width - 1;
             }
-            const int x1 = std::min(x0 + 1, src.width - 1);
+            const int32_t x1 = std::min(x0 + 1, src.width - 1);
             const double wx = fx - x0;
 
             for (std::size_t c = 0; c < ch; ++c)
@@ -151,7 +152,7 @@ bool solvePerspective(const Geom::PointF from[4], const Geom::PointF to[4], Pers
     //   a x + b y + c - g x u - h y u = u
     //   d x + e y + f - g x v - h y v = v
     double a[8][9] = {};
-    for (int i = 0; i < 4; ++i)
+    for (int32_t i = 0; i < 4; ++i)
     {
         const double x = static_cast<double>(from[i].x);
         const double y = static_cast<double>(from[i].y);
@@ -176,10 +177,10 @@ bool solvePerspective(const Geom::PointF from[4], const Geom::PointF to[4], Pers
     }
 
     // Gaussian elimination, partial pivoting.
-    for (int col = 0; col < 8; ++col)
+    for (int32_t col = 0; col < 8; ++col)
     {
-        int pivot = col;
-        for (int r = col + 1; r < 8; ++r)
+        int32_t pivot = col;
+        for (int32_t r = col + 1; r < 8; ++r)
         {
             if (std::abs(a[r][col]) > std::abs(a[pivot][col]))
             {
@@ -194,38 +195,38 @@ bool solvePerspective(const Geom::PointF from[4], const Geom::PointF to[4], Pers
         }
         if (pivot != col)
         {
-            for (int c = col; c < 9; ++c)
+            for (int32_t c = col; c < 9; ++c)
             {
                 std::swap(a[pivot][c], a[col][c]);
             }
         }
         const double inv = 1.0 / a[col][col];
-        for (int c = col; c < 9; ++c)
+        for (int32_t c = col; c < 9; ++c)
         {
             a[col][c] *= inv;
         }
-        for (int r = 0; r < 8; ++r)
+        for (int32_t r = 0; r < 8; ++r)
         {
             if (r == col || std::abs(a[r][col]) < 1e-18)
             {
                 continue;
             }
             const double factor = a[r][col];
-            for (int c = col; c < 9; ++c)
+            for (int32_t c = col; c < 9; ++c)
             {
                 a[r][c] -= factor * a[col][c];
             }
         }
     }
 
-    for (int i = 0; i < 8; ++i)
+    for (int32_t i = 0; i < 8; ++i)
     {
         out.m[i] = a[i][8];
     }
     return true;
 }
 
-Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int width, int height)
+Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int32_t width, int32_t height)
 {
     if (src.empty() || width <= 0 || height <= 0)
     {
@@ -235,10 +236,10 @@ Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int wid
     const auto ch = static_cast<std::size_t>(src.channels);
     const double *m = dstToSrc.m;
 
-    for (int y = 0; y < height; ++y)
+    for (int32_t y = 0; y < height; ++y)
     {
         uint8_t *dst = out.row(y);
-        for (int x = 0; x < width; ++x)
+        for (int32_t x = 0; x < width; ++x)
         {
             // Integer destination coordinates, which is warpPerspective's
             // convention. resizeBilinear's half-pixel offset does NOT
@@ -253,10 +254,10 @@ Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int wid
             double cx = std::min(std::max(fx, 0.0), static_cast<double>(src.width - 1));
             double cy = std::min(std::max(fy, 0.0), static_cast<double>(src.height - 1));
 
-            const int x0 = static_cast<int>(cx);
-            const int y0 = static_cast<int>(cy);
-            const int x1 = std::min(x0 + 1, src.width - 1);
-            const int y1 = std::min(y0 + 1, src.height - 1);
+            const int32_t x0 = static_cast<int32_t>(cx);
+            const int32_t y0 = static_cast<int32_t>(cy);
+            const int32_t x1 = std::min(x0 + 1, src.width - 1);
+            const int32_t y1 = std::min(y0 + 1, src.height - 1);
             const double wx = cx - x0;
             const double wy = cy - y0;
 
@@ -286,8 +287,8 @@ void fillPolygon(Mask &mask, const std::vector<Geom::Point> &polygon, uint8_t va
         return;
     }
 
-    int minY = polygon[0].y;
-    int maxY = polygon[0].y;
+    int32_t minY = polygon[0].y;
+    int32_t maxY = polygon[0].y;
     for (const Geom::Point &p : polygon)
     {
         minY = std::min(minY, p.y);
@@ -299,7 +300,7 @@ void fillPolygon(Mask &mask, const std::vector<Geom::Point> &polygon, uint8_t va
     std::vector<float> crossings;
     const std::size_t n = polygon.size();
 
-    for (int y = minY; y <= maxY; ++y)
+    for (int32_t y = minY; y <= maxY; ++y)
     {
         crossings.clear();
         // Sample at the pixel's centre. Sampling at its top-left edge puts
@@ -329,11 +330,11 @@ void fillPolygon(Mask &mask, const std::vector<Geom::Point> &polygon, uint8_t va
 
         for (std::size_t i = 0; i + 1 < crossings.size(); i += 2)
         {
-            int x0 = static_cast<int>(std::ceil(crossings[i] - 0.5f));
-            int x1 = static_cast<int>(std::floor(crossings[i + 1] - 0.5f));
+            int32_t x0 = static_cast<int32_t>(std::ceil(crossings[i] - 0.5f));
+            int32_t x1 = static_cast<int32_t>(std::floor(crossings[i + 1] - 0.5f));
             x0 = std::max(x0, 0);
             x1 = std::min(x1, mask.width - 1);
-            for (int x = x0; x <= x1; ++x)
+            for (int32_t x = x0; x <= x1; ++x)
             {
                 mask.at(x, y) = value;
             }
@@ -354,7 +355,7 @@ void fillPolygon(Mask &mask, const std::vector<Geom::Point> &polygon, uint8_t va
     }
 }
 
-std::vector<uint8_t> ellipseKernel(int size)
+std::vector<uint8_t> ellipseKernel(int32_t size)
 {
     if (size < 1)
     {
@@ -366,15 +367,15 @@ std::vector<uint8_t> ellipseKernel(int size)
     // not a definition of an ellipse, it is OpenCV's rasterisation of one,
     // and the detector's unclip ratio was tuned against that footprint -
     // so this reproduces it cell for cell rather than improving on it.
-    const int r = size / 2;
-    const int c = size / 2;
+    const int32_t r = size / 2;
+    const int32_t c = size / 2;
     const double invR2 = r != 0 ? 1.0 / (static_cast<double>(r) * r) : 0.0;
 
-    for (int i = 0; i < size; ++i)
+    for (int32_t i = 0; i < size; ++i)
     {
-        int j1 = 0;
-        int j2 = 0;
-        const int dy = i - r;
+        int32_t j1 = 0;
+        int32_t j2 = 0;
+        const int32_t dy = i - r;
         if (std::abs(dy) <= r)
         {
             // std::lround, not a cast. OpenCV writes saturate_cast<int>
@@ -383,12 +384,12 @@ std::vector<uint8_t> ellipseKernel(int size)
             // other row, which at size 5 is four missing cells and at the
             // sizes the unclip step actually uses is a visibly thinner
             // ellipse.
-            const int dx = static_cast<int>(
+            const int32_t dx = static_cast<int32_t>(
                 std::lround(c * std::sqrt((static_cast<double>(r) * r - static_cast<double>(dy) * dy) * invR2)));
             j1 = std::max(c - dx, 0);
             j2 = std::min(c + dx + 1, size);
         }
-        for (int j = j1; j < j2; ++j)
+        for (int32_t j = j1; j < j2; ++j)
         {
             kernel[static_cast<std::size_t>(i) * static_cast<std::size_t>(size) + static_cast<std::size_t>(j)] = 1;
         }
@@ -396,7 +397,7 @@ std::vector<uint8_t> ellipseKernel(int size)
     return kernel;
 }
 
-void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int size)
+void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int32_t size)
 {
     if (size < 1 || mask.width <= 0 || mask.height <= 0 ||
         kernel.size() < static_cast<std::size_t>(size) * static_cast<std::size_t>(size))
@@ -404,29 +405,29 @@ void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int size)
         return;
     }
 
-    const int anchor = size / 2;
+    const int32_t anchor = size / 2;
     Mask out(mask.width, mask.height);
 
-    for (int y = 0; y < mask.height; ++y)
+    for (int32_t y = 0; y < mask.height; ++y)
     {
-        for (int x = 0; x < mask.width; ++x)
+        for (int32_t x = 0; x < mask.width; ++x)
         {
             uint8_t best = 0;
-            for (int ky = 0; ky < size && best != 255; ++ky)
+            for (int32_t ky = 0; ky < size && best != 255; ++ky)
             {
-                const int sy = y + ky - anchor;
+                const int32_t sy = y + ky - anchor;
                 if (sy < 0 || sy >= mask.height)
                 {
                     continue; // outside is 0 for an unsigned dilation
                 }
-                for (int kx = 0; kx < size; ++kx)
+                for (int32_t kx = 0; kx < size; ++kx)
                 {
                     if (kernel[static_cast<std::size_t>(ky) * static_cast<std::size_t>(size) +
                                static_cast<std::size_t>(kx)] == 0)
                     {
                         continue;
                     }
-                    const int sx = x + kx - anchor;
+                    const int32_t sx = x + kx - anchor;
                     if (sx < 0 || sx >= mask.width)
                     {
                         continue;
@@ -444,7 +445,7 @@ void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int size)
     mask.px.swap(out.px);
 }
 
-float maskedMean(const float *values, int width, int height, int stride, const Mask &mask)
+float maskedMean(const float *values, int32_t width, int32_t height, int32_t stride, const Mask &mask)
 {
     if (values == nullptr || width <= 0 || height <= 0)
     {
@@ -452,11 +453,11 @@ float maskedMean(const float *values, int width, int height, int stride, const M
     }
     double sum = 0.0;
     std::size_t count = 0;
-    const int w = std::min(width, mask.width);
-    const int h = std::min(height, mask.height);
-    for (int y = 0; y < h; ++y)
+    const int32_t w = std::min(width, mask.width);
+    const int32_t h = std::min(height, mask.height);
+    for (int32_t y = 0; y < h; ++y)
     {
-        for (int x = 0; x < w; ++x)
+        for (int32_t x = 0; x < w; ++x)
         {
             if (mask.at(x, y) != 0)
             {

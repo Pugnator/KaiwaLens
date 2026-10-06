@@ -2,6 +2,7 @@
 /// @brief Starting programs, and this one again (spec 026).
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,6 @@ std::string lastError();
 
 /// End the process now, without running static destructors (the watchdogs
 /// that must not wait on a stuck thread).
-[[noreturn]] void exitNow(int code);
+[[noreturn]] void exitNow(int32_t code);
 
 } // namespace Kaiwa::Platform::Process

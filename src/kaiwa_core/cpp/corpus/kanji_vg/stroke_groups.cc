@@ -5,6 +5,7 @@
 
 #include "dicts/kanji_vg_stroke_groups.hh"
 
+#include <cstdint>
 #include <libxml/parser.h>
 #include <libxml/tree.h>
 
@@ -21,7 +22,7 @@ namespace
 /// "kvg:05b66" → 0, "kvg:05b66-g4" → 4, anything else → nothing.
 /// The StrokePaths/StrokeNumbers wrappers carry an underscore id and are
 /// transparent; a group without a kvg id contributes no number either.
-std::optional<int> groupNumberOf(std::string_view id)
+std::optional<int32_t> groupNumberOf(std::string_view id)
 {
     if (!id.starts_with("kvg:") || id.find('_') != std::string_view::npos)
     {
@@ -32,7 +33,7 @@ std::optional<int> groupNumberOf(std::string_view id)
     {
         return 0; // the kanji's own group
     }
-    int num = 0;
+    int32_t num = 0;
     for (const char c : id.substr(g + 2))
     {
         if (c < '0' || c > '9')
@@ -96,14 +97,14 @@ void walk(xmlNodePtr node, std::string &chain, std::vector<KanjiVgStrokeGroup> &
 }
 
 /// The stroke number in "kvg:05b66-s6": 6. Zero when there is none.
-int strokeNumberOf(std::string_view id)
+int32_t strokeNumberOf(std::string_view id)
 {
     const auto s = id.rfind("-s");
     if (s == std::string_view::npos)
     {
         return 0;
     }
-    int num = 0;
+    int32_t num = 0;
     for (const char c : id.substr(s + 2))
     {
         if (c < '0' || c > '9')
@@ -115,7 +116,7 @@ int strokeNumberOf(std::string_view id)
     return num;
 }
 
-void collectPaths(xmlNodePtr node, std::vector<std::pair<int, KanjiVgStrokePath>> &out)
+void collectPaths(xmlNodePtr node, std::vector<std::pair<int32_t, KanjiVgStrokePath>> &out)
 {
     for (xmlNodePtr cur = node; cur != nullptr; cur = cur->next)
     {
@@ -126,7 +127,7 @@ void collectPaths(xmlNodePtr node, std::vector<std::pair<int, KanjiVgStrokePath>
         if (std::string_view(reinterpret_cast<const char *>(cur->name)) == "path")
         {
             const std::string id = attribute(cur, "id");
-            const int number = id.starts_with("kvg:") ? strokeNumberOf(id) : 0;
+            const int32_t number = id.starts_with("kvg:") ? strokeNumberOf(id) : 0;
             if (number > 0)
             {
                 // kvg:type: libxml's xmlGetProp matches the local name,
@@ -149,7 +150,7 @@ void collectPaths(xmlNodePtr node, std::vector<std::pair<int, KanjiVgStrokePath>
 std::vector<KanjiVgStrokeGroup> strokeGroupsFromKanjiVgSvg(const std::string &svgXml)
 {
     std::vector<KanjiVgStrokeGroup> rows;
-    xmlDocPtr doc = xmlReadMemory(svgXml.data(), static_cast<int>(svgXml.size()), "kanjivg.svg", nullptr,
+    xmlDocPtr doc = xmlReadMemory(svgXml.data(), static_cast<int32_t>(svgXml.size()), "kanjivg.svg", nullptr,
                                   XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING);
     if (doc == nullptr)
     {
@@ -164,13 +165,13 @@ std::vector<KanjiVgStrokeGroup> strokeGroupsFromKanjiVgSvg(const std::string &sv
 std::vector<KanjiVgStrokePath> strokePathsFromKanjiVgSvg(const std::string &svgXml)
 {
     std::vector<KanjiVgStrokePath> paths;
-    xmlDocPtr doc = xmlReadMemory(svgXml.data(), static_cast<int>(svgXml.size()), "kanjivg.svg", nullptr,
+    xmlDocPtr doc = xmlReadMemory(svgXml.data(), static_cast<int32_t>(svgXml.size()), "kanjivg.svg", nullptr,
                                   XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING);
     if (doc == nullptr)
     {
         return paths;
     }
-    std::vector<std::pair<int, KanjiVgStrokePath>> numbered;
+    std::vector<std::pair<int32_t, KanjiVgStrokePath>> numbered;
     collectPaths(xmlDocGetRootElement(doc), numbered);
     xmlFreeDoc(doc);
     // Stroke ORDER is the payload: by the number in the id, not by where

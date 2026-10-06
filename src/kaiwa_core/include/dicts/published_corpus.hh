@@ -195,7 +195,7 @@ KAIWA_API PendingCorpusInstall settleCorpusFiles(const std::string &destPath,
  * Blocking — network and disk. Call from a worker thread.
  */
 KAIWA_API CorpusFetch fetchPublishedCorpus(const std::string &manifestUrl, const std::string &destPath,
-                                           const std::function<void(const std::string &, int)> &progress = {},
+                                           const std::function<void(const std::string &, int32_t)> &progress = {},
                                            const std::function<bool()> &cancelled = {},
                                            CorpusInstall install = CorpusInstall::Now);
 

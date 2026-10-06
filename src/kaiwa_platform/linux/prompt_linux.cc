@@ -11,6 +11,7 @@
 #include "kaiwa/platform/prompt.hh"
 #include "linux_internal.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cstdio>
 #include <spawn.h>
@@ -56,7 +57,7 @@ bool haveDisplay()
 }
 
 /// Run @p argv, wait for it; its exit status, or -1 when it did not start.
-int run(const std::vector<std::string> &argv)
+int32_t run(const std::vector<std::string> &argv)
 {
     std::vector<char *> args;
     for (const auto &a : argv)
@@ -69,7 +70,7 @@ int run(const std::vector<std::string> &argv)
     {
         return -1;
     }
-    int status = 0;
+    int32_t status = 0;
     if (::waitpid(pid, &status, 0) != pid || !WIFEXITED(status))
     {
         return -1;
@@ -78,7 +79,7 @@ int run(const std::vector<std::string> &argv)
 }
 
 /// Show the dialog; its exit status (0 = OK/Yes), or -1 with none shown.
-int dialog(const std::string &title, const std::string &text, Prompt::Kind kind, bool question)
+int32_t dialog(const std::string &title, const std::string &text, Prompt::Kind kind, bool question)
 {
     if (!haveDisplay())
     {
@@ -118,7 +119,7 @@ void tell(const std::string &title, const std::string &text, Kind kind, GLFWwind
 bool askYesNo(const std::string &title, const std::string &text, Kind kind, GLFWwindow *)
 {
     (void)std::fprintf(stderr, "%s: %s\n", title.c_str(), text.c_str());
-    const int status = dialog(title, text, kind, true);
+    const int32_t status = dialog(title, text, kind, true);
     if (status < 0)
     {
         LOG_INFO("Prompt: no dialog could be shown for a question; taken as \"no\"\n");

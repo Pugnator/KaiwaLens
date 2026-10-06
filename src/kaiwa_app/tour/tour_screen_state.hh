@@ -14,6 +14,7 @@
 #include "tour/tour_mock.hh"
 #include "tour_model.hh"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -65,10 +66,10 @@ struct PretendScreen
     /// The reading line follows the pretend video's subtitles.
     bool stripFollowing = false;
     /// Which subtitle the pretend video shows.
-    int subtitle = 0;
+    int32_t subtitle = 0;
     /// How many subtitles the reading line has followed since it started:
     /// the follow step's detail (spec 031 T030).
-    int followed = 0;
+    int32_t followed = 0;
 
     bool trayMenuOpen = false;
     bool searchOpen = false;

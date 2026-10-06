@@ -9,6 +9,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <shellapi.h>
 
 #include <filesystem>
@@ -105,7 +106,7 @@ std::string lastError()
     return g_lastError;
 }
 
-void exitNow(int code)
+void exitNow(int32_t code)
 {
     ExitProcess(static_cast<UINT>(code));
 }

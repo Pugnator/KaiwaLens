@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <format>
 #include <chrono>
 #include <cctype>
@@ -28,13 +29,13 @@ bool isNumericKanjiField(std::string_view field)
 std::string trimWhitespace(std::string_view value)
 {
     auto begin = value.begin();
-    while (begin != value.end() && std::isspace(static_cast<unsigned char>(*begin)))
+    while (begin != value.end() && std::isspace(static_cast<uint8_t>(*begin)))
     {
         ++begin;
     }
 
     auto end = value.end();
-    while (end != begin && std::isspace(static_cast<unsigned char>(*(end - 1))))
+    while (end != begin && std::isspace(static_cast<uint8_t>(*(end - 1))))
     {
         --end;
     }
@@ -47,7 +48,7 @@ std::string trimWhitespace(std::string_view value)
     return std::string(begin, end);
 }
 
-std::optional<long> parseNumericField(const std::string &raw)
+std::optional<int64_t> parseNumericField(const std::string &raw)
 {
     std::string trimmed = trimWhitespace(raw);
     if (trimmed.empty())
@@ -56,7 +57,7 @@ std::optional<long> parseNumericField(const std::string &raw)
     }
 
     char *parseEnd = nullptr;
-    const long parsed = std::strtol(trimmed.c_str(), &parseEnd, 10);
+    const int64_t parsed = std::strtoll(trimmed.c_str(), &parseEnd, 10);
     if (parseEnd == trimmed.c_str() || (parseEnd != nullptr && *parseEnd != '\0'))
     {
         return std::nullopt;

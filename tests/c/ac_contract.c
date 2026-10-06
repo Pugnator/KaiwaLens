@@ -7,8 +7,9 @@
  */
 
 #include "nihongo/anki/ankiconnect_api.h"
+#include <stdint.h>
 
-int ac_contract_types_compile_as_c(void)
+int32_t ac_contract_types_compile_as_c(void)
 {
     AcErrorCode error = AC_OK;
     AcStatus status = AC_STATUS_UNKNOWN;
@@ -32,5 +33,5 @@ int ac_contract_types_compile_as_c(void)
     (void)session;
     (void)progress;
     (void)log;
-    return (int)result.error_code;
+    return (int32_t)result.error_code;
 }

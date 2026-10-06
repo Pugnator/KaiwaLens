@@ -15,6 +15,7 @@
 #include "dbus.hh"
 #include "portal.hh"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -27,7 +28,7 @@ struct Session
     std::string handle;
     std::vector<Portal::Stream> streams;
     std::string restoreToken;
-    int pipewireFd = -1; ///< the caller's, to hand to PipeWire::Streams::open
+    int32_t pipewireFd = -1; ///< the caller's, to hand to PipeWire::Streams::open
 };
 
 /// CreateSession, SelectSources, Start and OpenPipeWireRemote on @p bus.
@@ -36,7 +37,7 @@ struct Session
 /// learner's answer to the dialog. False with @p state Refused (the learner
 /// or the desktop said no) or Unavailable (no answer, no descriptor) and
 /// @p error in words.
-bool startSession(DBus::Connection &bus, int portalVersion, const std::string &restoreToken, int startTimeoutMs,
+bool startSession(DBus::Connection &bus, int32_t portalVersion, const std::string &restoreToken, int32_t startTimeoutMs,
                   Session &out, ServiceState &state, std::string &error);
 
 /// Session.Close on @p handle: the desktop stops sharing.
@@ -44,7 +45,7 @@ void closeSession(DBus::Connection &bus, const std::string &handle);
 
 /// The index of the stream whose screen shows most of @p area; -1 when
 /// none does. A stream without a size counts as the whole desktop.
-int streamFor(const std::vector<Portal::Stream> &streams, const Rect &area);
+int32_t streamFor(const std::vector<Portal::Stream> &streams, const Rect &area);
 
 /// ScreenCapture::grab for a Wayland session.
 /// Whether the screen-sharing dialog may be shown again (spec 032 T021,

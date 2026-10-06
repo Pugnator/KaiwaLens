@@ -8,6 +8,7 @@
 #include "metrics/profiler.hh"
 #include "vertical_orientation.hh"
 
+#include <cstdint>
 #include <algorithm>
 
 namespace JText
@@ -110,7 +111,7 @@ std::string VerticalFont::japaneseForms(std::string_view utf8) const
     std::size_t i = 0;
     while (i < utf8.size())
     {
-        const auto lead = static_cast<unsigned char>(utf8[i]);
+        const auto lead = static_cast<uint8_t>(utf8[i]);
         const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
         const std::string_view piece = utf8.substr(i, length);
         i += length;

@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <chrono>
 #include <map>
 #include <optional>
@@ -124,7 +125,7 @@ struct ChapterState
 {
     ChapterStatus status = ChapterStatus::NotStarted;
     /// Meaningful for InProgress: the step to resume at.
-    int step = 0;
+    int32_t step = 0;
 
     bool operator==(const ChapterState &) const = default;
 };
@@ -168,7 +169,7 @@ struct StepRecord
     std::string reason;
     DemoSeen demo = DemoSeen::None;
     /// How many times Show again was pressed on the step.
-    int replays = 0;
+    int32_t replays = 0;
 };
 
 /**
@@ -215,8 +216,8 @@ class Model
     {
         return active_;
     }
-    int stepIndex() const;
-    int stepCount() const;
+    int32_t stepIndex() const;
+    int32_t stepCount() const;
     const Chapter *chapter(ChapterId id) const;
 
     const ChapterStates &states() const
@@ -238,7 +239,7 @@ class Model
     std::vector<StepRecord> pending_;
     /// The current step's demonstration and replays, reset as a step is shown.
     DemoSeen demo_ = DemoSeen::None;
-    int replays_ = 0;
+    int32_t replays_ = 0;
 };
 
 // ── Persistence ─────────────────────────────────────────────────────────

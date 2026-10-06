@@ -6,6 +6,7 @@
 #include "flashcard_save.hh"
 #include "ui_text.hh"
 
+#include <cstdint>
 #include <nihongo/anki/ankiconnect_api.h>
 #include <settings/manager.hh>
 
@@ -22,7 +23,7 @@ namespace ui = KaiwaUI::Text;
 namespace KaiwaUI::Flashcards
 {
 
-SaveOutcome outcomeFromAnki(int acErrorCode)
+SaveOutcome outcomeFromAnki(int32_t acErrorCode)
 {
     switch (acErrorCode)
     {
@@ -77,7 +78,7 @@ NoteFieldPlan planNoteFields(const std::vector<std::string> &modelFields)
         {
             std::string lower = field;
             std::transform(lower.begin(), lower.end(), lower.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                           [](uint8_t c) { return static_cast<char>(std::tolower(c)); });
             if (lower == wanted)
             {
                 return field;
@@ -138,9 +139,9 @@ AcHandle handle()
 std::vector<std::string> modelFieldsOf(AcHandle ctx, const std::string &model)
 {
     char **names = nullptr;
-    const int count = ac_get_model_fields(ctx, model.c_str(), &names);
+    const int32_t count = ac_get_model_fields(ctx, model.c_str(), &names);
     std::vector<std::string> fields;
-    for (int i = 0; i < count; ++i)
+    for (int32_t i = 0; i < count; ++i)
     {
         fields.emplace_back(names[i] ? names[i] : "");
     }

@@ -5,6 +5,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <mutex>
 
 namespace Kaiwa::Platform::X11
@@ -13,10 +14,10 @@ namespace Kaiwa::Platform::X11
 namespace
 {
 std::once_flag g_handlerOnce;
-thread_local int t_trapDepth = 0;
-thread_local int t_lastError = 0;
+thread_local int32_t t_trapDepth = 0;
+thread_local int32_t t_lastError = 0;
 
-int onXError(::Display *display, XErrorEvent *event)
+int32_t onXError(::Display *display, XErrorEvent *event)
 {
     if (t_trapDepth > 0)
     {
@@ -27,8 +28,8 @@ int onXError(::Display *display, XErrorEvent *event)
     // a window that closed a moment ago. Logged instead.
     char text[160] = {};
     XGetErrorText(display, event->error_code, text, sizeof text);
-    LOG_INFO("X11: error {} ({}) on request {}.{}\n", static_cast<int>(event->error_code), text,
-             static_cast<int>(event->request_code), static_cast<int>(event->minor_code));
+    LOG_INFO("X11: error {} ({}) on request {}.{}\n", static_cast<int32_t>(event->error_code), text,
+             static_cast<int32_t>(event->request_code), static_cast<int32_t>(event->minor_code));
     return 0;
 }
 } // namespace
@@ -64,7 +65,7 @@ ErrorTrap::~ErrorTrap()
     --t_trapDepth;
 }
 
-bool ErrorTrap::failed(::Display *display, int *code)
+bool ErrorTrap::failed(::Display *display, int32_t *code)
 {
     XSync(display, False);
     if (code != nullptr)
@@ -74,7 +75,7 @@ bool ErrorTrap::failed(::Display *display, int *code)
     return t_lastError != 0;
 }
 
-std::string ErrorTrap::describe(::Display *display, int code)
+std::string ErrorTrap::describe(::Display *display, int32_t code)
 {
     char text[160] = {};
     XGetErrorText(display, code, text, sizeof text);

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <luabind/lua_script_executor.hh>
 #include "logger/log.hpp"
 #include <luabind/lua_context.hh>
@@ -14,7 +15,7 @@ ScriptExecutor::ScriptExecutor()
 bool ScriptExecutor::loadScriptFromString(const char *script)
 {
     RECORD_CALL();
-    int result = luaL_loadstring(luactx, script);
+    int32_t result = luaL_loadstring(luactx, script);
     if (result != LUA_OK)
     {
         const char *errorMessage = lua_tostring(luactx, -1);
@@ -27,7 +28,7 @@ bool ScriptExecutor::loadScriptFromString(const char *script)
 bool ScriptExecutor::loadScriptFromTextFile(const char *fileName)
 {
     RECORD_CALL();
-    int result = luaL_loadfile(luactx, fileName);
+    int32_t result = luaL_loadfile(luactx, fileName);
     if (result != LUA_OK)
     {
         const char *errorMessage = lua_tostring(luactx, -1);
@@ -43,7 +44,7 @@ bool ScriptExecutor::loadScriptFromBinaryFile(const char * /*fileName*/)
     return false;
 }
 
-void ScriptExecutor::loadScriptFromResource(const unsigned char *start, const unsigned char *end)
+void ScriptExecutor::loadScriptFromResource(const uint8_t *start, const uint8_t *end)
 {
     RECORD_CALL();
     LuaLock luaLock(LuaContextManager::getInstance().stateMutex());
@@ -53,7 +54,7 @@ void ScriptExecutor::loadScriptFromResource(const unsigned char *start, const un
 
     if (luaL_loadbuffer(L, reinterpret_cast<const char *>(start), bytecodeSize, "embedded_lua") == 0)
     {
-        int result = lua_pcall(L, 0, 0, 0);
+        int32_t result = lua_pcall(L, 0, 0, 0);
         if (result != 0)
         {
             const char *errorMsg = lua_tostring(L, -1);
@@ -82,7 +83,7 @@ bool ScriptExecutor::isFuncExists(const char *funcName)
 
 bool ScriptExecutor::execute()
 {
-    int result = lua_pcall(luactx, 0, 0, 0);
+    int32_t result = lua_pcall(luactx, 0, 0, 0);
     if (result != LUA_OK)
     {
         const char *errorMessage = lua_tostring(luactx, -1);

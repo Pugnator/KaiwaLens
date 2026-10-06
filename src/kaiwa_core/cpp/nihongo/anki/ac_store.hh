@@ -82,10 +82,10 @@ class AcStore
 
     /** Query study items with optional filters. Ordered by anki_note_id ASC. */
     std::vector<StudyItemData> queryStudyItems(const std::string &deckFilter = "", const std::string &tagFilter = "",
-                                               int limit = 0);
+                                               int32_t limit = 0);
 
     /** Get total count of study items (with optional deck filter). */
-    int getStudyItemCount(const std::string &deckFilter = "");
+    int32_t getStudyItemCount(const std::string &deckFilter = "");
 
     /** Get distinct deck names stored in the local DB. */
     std::vector<std::string> getDistinctDeckNames();
@@ -119,7 +119,7 @@ class AcStore
     void writeSyncMeta(const std::string &key, const std::string &value);
 
     /** Get the current schema version. */
-    int getSchemaVersion();
+    int32_t getSchemaVersion();
 
   private:
     void createSchema();

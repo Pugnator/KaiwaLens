@@ -14,6 +14,7 @@
 #include "kaiwa/platform/session.hh"
 #include "dbus.hh"
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,15 +23,15 @@ namespace Kaiwa::Platform::PortalShortcuts
 {
 
 /// The portal's id for hotkey @p id: "kaiwa-<id>".
-std::string shortcutId(int id);
+std::string shortcutId(int32_t id);
 
 /// CreateSession on @p bus; false with @p error.
 bool createSession(DBus::Connection &bus, std::string &handle, std::string &error);
 
 /// BindShortcuts for @p bindings on @p handle. The Response is expected at
 /// @p requestPath; the caller takes it with Portal::tryTakeResponse.
-bool requestBind(DBus::Connection &bus, const std::string &handle, const std::vector<std::pair<int, Combo>> &bindings,
-                 std::string &requestPath, std::string &error);
+bool requestBind(DBus::Connection &bus, const std::string &handle,
+                 const std::vector<std::pair<int32_t, Combo>> &bindings, std::string &requestPath, std::string &error);
 
 /// Watch Activated on @p bus: a press of @p handle's shortcut "kaiwa-<id>"
 /// posts HotkeyPressed{id, HotkeySource::Portal}.
@@ -38,8 +39,8 @@ void watchActivated(DBus::Connection &bus, const std::string &handle);
 
 /// The Hotkeys service on a Wayland session with the portal.
 void start();
-bool bind(int id, const Combo &combo);
-void unbind(int id);
+bool bind(int32_t id, const Combo &combo);
+void unbind(int32_t id);
 std::string lastRefusal();
 ServiceState state();
 void stop();

@@ -7,6 +7,8 @@
  * without them.
  */
 
+#include <cinttypes>
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "../dict_requirements.hh"
@@ -77,14 +79,14 @@ TEST(LookAlikes, EveryJlptKanjiAnswersWithinATenthOfASecond)
     KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::Kanji, KaiwaTest::Dict::KanjiVg);
     ASSERT_TRUE(pool().loaded());
     std::size_t asked = 0;
-    long long slowest = 0;
+    int64_t slowest = 0;
     for (const auto &kanji : pool().pool())
     {
         if (pool().jlptLevel(kanji.codepoint) == 0)
         {
             continue;
         }
-        const auto timed = [&kanji]() -> long long
+        const auto timed = [&kanji]() -> int64_t
         {
             const auto started = std::chrono::steady_clock::now();
             (void)pool().find(kanji.codepoint);
@@ -95,8 +97,8 @@ TEST(LookAlikes, EveryJlptKanjiAnswersWithinATenthOfASecond)
         // run: one that is slow every time is slow, one that was slow once
         // was descheduled. A single 200 ms stall among 2165 lookups failed a
         // release check (0.70.52) and passed on every rerun.
-        long long ms = timed();
-        for (int retry = 0; retry < 3 && ms >= 100; ++retry)
+        int64_t ms = timed();
+        for (int32_t retry = 0; retry < 3 && ms >= 100; ++retry)
         {
             ms = (std::min)(ms, timed());
         }
@@ -105,5 +107,5 @@ TEST(LookAlikes, EveryJlptKanjiAnswersWithinATenthOfASecond)
     }
     EXPECT_GT(asked, 1500u) << "the JLPT kanji are about two thousand";
     EXPECT_LT(slowest, 100) << "SC-007: the list appears with the page";
-    std::printf("LookAlikes: %zu JLPT kanji, slowest %lld ms\n", asked, slowest);
+    std::printf("LookAlikes: %zu JLPT kanji, slowest %" PRId64 " ms\n", asked, slowest);
 }

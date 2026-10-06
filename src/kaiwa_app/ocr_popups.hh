@@ -22,6 +22,7 @@
 #include "popup_host_window.hh"
 #include "popup_interaction.hh"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -50,7 +51,7 @@ void frame();
 void drawInCurrentWindow();
 
 /// Space and Shift+Space: the next or previous word, its card, its pin.
-bool step(int step);
+bool step(int32_t step);
 
 /// What a hover or click would look up, for the card pool's prefetch
 /// (constructions, then every word), in reading order, deduplicated,

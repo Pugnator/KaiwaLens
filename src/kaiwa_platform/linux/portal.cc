@@ -5,6 +5,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <atomic>
 #include <chrono>
 #include <cstring>
@@ -39,8 +40,8 @@ void readStreams(DBus::Reader streams, Response &response)
             if (key == "position" || key == "size")
             {
                 DBus::Reader pair = value.recurse();
-                const int a = pair.i32();
-                const int b = pair.i32();
+                const int32_t a = pair.i32();
+                const int32_t b = pair.i32();
                 if (key == "position")
                 {
                     stream.x = a;
@@ -92,12 +93,12 @@ void readResults(DBus::Reader results, Response &response)
 
 std::string newToken()
 {
-    static std::atomic<unsigned> counter{0};
-    unsigned salt = 0;
+    static std::atomic<uint32_t> counter{0};
+    uint32_t salt = 0;
     {
         static std::mt19937 rng{std::random_device{}()};
         std::lock_guard lock(g_mutex);
-        salt = static_cast<unsigned>(rng());
+        salt = static_cast<uint32_t>(rng());
     }
     return "kaiwa" + std::to_string(counter.fetch_add(1)) + "_" + std::to_string(salt);
 }
@@ -182,7 +183,7 @@ void forgetResponse(const std::string &path)
     g_responses.erase(path);
 }
 
-Response waitResponse(DBus::Connection &bus, const std::string &path, int timeoutMs)
+Response waitResponse(DBus::Connection &bus, const std::string &path, int32_t timeoutMs)
 {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
     for (;;)

@@ -106,7 +106,7 @@ struct AcResponse
 std::optional<AcResponse> parseResponse(const std::string &json);
 
 /** Parse version response → int. Returns -1 on error. */
-int parseVersionResponse(const std::string &json);
+int32_t parseVersionResponse(const std::string &json);
 
 /** Parse deckNames/modelNames response → vector of strings. */
 std::vector<std::string> parseStringArrayResponse(const std::string &json);

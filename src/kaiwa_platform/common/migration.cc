@@ -5,6 +5,7 @@
 
 #include "kaiwa/platform/migration.hh"
 
+#include <cstdint>
 #include <nlohmann/json.hpp>
 #include <picosha2/picosha2.h>
 
@@ -24,14 +25,14 @@ namespace fs = std::filesystem;
 using nlohmann::json;
 
 /// "ppocrv5-mobile-r3" -> ("ppocrv5-mobile", 3).
-std::optional<std::pair<std::string, unsigned>> splitStamp(const std::string &stamp)
+std::optional<std::pair<std::string, uint32_t>> splitStamp(const std::string &stamp)
 {
     const auto at = stamp.rfind("-r");
     if (at == std::string::npos || at + 2 >= stamp.size())
     {
         return std::nullopt;
     }
-    unsigned revision = 0;
+    uint32_t revision = 0;
     const char *first = stamp.data() + at + 2;
     const char *last = stamp.data() + stamp.size();
     const auto [end, error] = std::from_chars(first, last, revision);
@@ -79,7 +80,7 @@ const char *roleName(LocationRole role)
 std::string sha256(const fs::path &file)
 {
     std::ifstream in(file, std::ios::binary);
-    std::vector<unsigned char> hash(picosha2::k_digest_size);
+    std::vector<uint8_t> hash(picosha2::k_digest_size);
     picosha2::hash256(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>(), hash.begin(), hash.end());
     return picosha2::bytes_to_hex_string(hash.begin(), hash.end());
 }
@@ -150,7 +151,7 @@ fs::path besideFreeName(const fs::path &target)
     std::error_code ec;
     fs::path candidate = target;
     candidate += ".from-old-install";
-    for (int n = 2; fs::exists(candidate, ec); ++n)
+    for (int32_t n = 2; fs::exists(candidate, ec); ++n)
     {
         candidate = target;
         candidate += ".from-old-install-" + std::to_string(n);

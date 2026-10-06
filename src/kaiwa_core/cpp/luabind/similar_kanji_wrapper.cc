@@ -5,6 +5,7 @@
 /// Not a language rule: a similarity measure over the dictionary's own
 /// decompositions, which is ranking by data (AGENTS.md).
 
+#include <cstdint>
 #include <lua.hpp>
 #include <luabind/lua_bind.hh>
 
@@ -21,7 +22,7 @@ namespace
 {
 void pushStrings(lua_State *L, const std::vector<std::string> &values)
 {
-    lua_createtable(L, static_cast<int>(values.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(values.size()), 0);
     for (std::size_t i = 0; i < values.size(); ++i)
     {
         lua_pushstring(L, values[i].c_str());
@@ -30,7 +31,7 @@ void pushStrings(lua_State *L, const std::vector<std::string> &values)
 }
 
 /// SimilarKanji.find(kanji, limit = 8) -> { {kanji, score, onlyHere, onlyThere}, ... }
-int SimilarKanji_find(lua_State *L)
+int32_t SimilarKanji_find(lua_State *L)
 {
     RECORD_CALL();
     const std::string kanji = luaL_checkstring(L, 1);

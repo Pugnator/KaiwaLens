@@ -8,6 +8,7 @@
 #include "imgui.h"
 #include "ui_text.hh"
 
+#include <cstdint>
 #include <algorithm>
 
 namespace ui = KaiwaUI::Text;
@@ -137,9 +138,9 @@ void drawPitchDiagram(const std::vector<std::string> &morae, const std::vector<N
  *  separates 平板 from 尾高.
  */
 void drawPitchTooltip(const std::vector<std::string> &morae, const std::vector<Nihongo::MoraPitch> &pitches,
-                      const std::vector<int> &accents)
+                      const std::vector<int32_t> &accents)
 {
-    const int accent = accents.front();
+    const int32_t accent = accents.front();
     const std::size_t moraCount = morae.size();
 
     ImGui::BeginTooltip();
@@ -201,7 +202,7 @@ void drawPitchTooltip(const std::vector<std::string> &morae, const std::vector<N
  *  drawing a wrong contour teaches something false (pitch_accent.hh's own
  *  rule).
  */
-bool drawPitchReading(const std::string &kana, const std::vector<int> &accents, bool explain)
+bool drawPitchReading(const std::string &kana, const std::vector<int32_t> &accents, bool explain)
 {
     const auto morae = Nihongo::getKanaMorae(kana);
     const auto pitches = Nihongo::getMoraPitches(accents.front(), morae.size());

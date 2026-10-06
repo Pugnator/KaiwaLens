@@ -8,6 +8,7 @@
 #include "kaiwa/platform/platform.hh"
 #include "kaiwa/platform/speech.hh"
 
+#include <cstdint>
 #include <GLFW/glfw3.h>
 
 #include <cstdio>
@@ -18,9 +19,9 @@ namespace Kaiwa::Platform
 std::vector<std::string> report()
 {
     SessionProfile profile = session();
-    int count = 0;
+    int32_t count = 0;
     GLFWmonitor **monitors = glfwGetMonitors(&count);
-    for (int i = 0; i < count; ++i)
+    for (int32_t i = 0; i < count; ++i)
     {
         MonitorInfo m;
         const char *name = glfwGetMonitorName(monitors[i]);

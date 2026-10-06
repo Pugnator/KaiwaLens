@@ -18,6 +18,7 @@
 #include "portal_globalshortcuts.hh"
 #include "portal_screencast.hh"
 
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #include <X11/Xlib.h>
 
@@ -40,7 +41,7 @@ SessionProfile g_profile;
 std::string g_appId;
 std::atomic<bool> g_quitSignal{false};
 
-void onQuitSignal(int)
+void onQuitSignal(int32_t)
 {
     g_quitSignal.store(true);
 }
@@ -77,19 +78,20 @@ void askTheBus(SessionProfile &profile, const std::string &appId)
     // The first call may start xdg-desktop-portal: a second is its budget [H].
     for (const char *name : {"ScreenCast", "GlobalShortcuts"})
     {
-        const long version =
+        const int64_t version =
             DBus::propertyInt(*bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
                               (std::string("org.freedesktop.portal.") + name).c_str(), "version", 1000);
         if (version > 0)
         {
-            profile.portals[name] = static_cast<int>(version);
+            profile.portals[name] = static_cast<int32_t>(version);
         }
     }
-    const long registry = DBus::propertyInt(*bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
-                                            "org.freedesktop.host.portal.Registry", "version", 1000);
+    const int64_t registry =
+        DBus::propertyInt(*bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                          "org.freedesktop.host.portal.Registry", "version", 1000);
     if (registry > 0)
     {
-        profile.portals["Registry"] = static_cast<int>(registry);
+        profile.portals["Registry"] = static_cast<int32_t>(registry);
     }
 }
 } // namespace
@@ -101,13 +103,13 @@ std::string Linux::xServerRelease()
     {
         return {};
     }
-    const int release = XVendorRelease(display);
+    const int32_t release = XVendorRelease(display);
     const std::string vendor = ServerVendor(display) != nullptr ? ServerVendor(display) : "";
     XCloseDisplay(display);
     // X.Org's scheme: major * 10^7 + minor * 10^5 + patch * 10^3 + snapshot.
-    const int major = release / 10000000;
-    const int minor = (release / 100000) % 100;
-    const int patch = (release / 1000) % 100;
+    const int32_t major = release / 10000000;
+    const int32_t minor = (release / 100000) % 100;
+    const int32_t patch = (release / 1000) % 100;
     if (vendor.find("X.Org") == std::string::npos)
     {
         return std::format("{} {}", vendor, release);

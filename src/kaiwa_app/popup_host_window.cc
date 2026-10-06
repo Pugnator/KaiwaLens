@@ -7,6 +7,7 @@
 
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
+#include <cstdint>
 #include <GLFW/glfw3.h>
 
 #include "kaiwa/platform/display.hh"
@@ -61,7 +62,7 @@ bool g_pointerInside = false;
 double g_pointerX = 0.0;
 double g_pointerY = 0.0;
 
-void onMouseButton(GLFWwindow *, int button, int action, int)
+void onMouseButton(GLFWwindow *, int32_t button, int32_t action, int32_t)
 {
     if (button == GLFW_MOUSE_BUTTON_LEFT)
     {
@@ -76,7 +77,7 @@ void onCursorPos(GLFWwindow *, double x, double y)
     g_pointerY = y;
 }
 
-void onCursorEnter(GLFWwindow *, int entered)
+void onCursorEnter(GLFWwindow *, int32_t entered)
 {
     g_pointerInside = entered == GLFW_TRUE;
 }
@@ -228,13 +229,13 @@ void frame(const std::function<void()> &draw)
     ImGui::SetCurrentContext(g_context);
 
     ImGuiIO &io = ImGui::GetIO();
-    int w = 0;
-    int h = 0;
+    int32_t w = 0;
+    int32_t h = 0;
     glfwGetFramebufferSize(g_window, &w, &h);
     // Window units, where the pointer is measured; the framebuffer may hold
     // more pixels (a Retina Mac: twice). Elsewhere the two are equal.
-    int winW = 0;
-    int winH = 0;
+    int32_t winW = 0;
+    int32_t winH = 0;
     glfwGetWindowSize(g_window, &winW, &winH);
     io.DisplaySize = ImVec2(static_cast<float>(winW), static_cast<float>(winH));
     io.DisplayFramebufferScale = ImVec2(winW > 0 ? static_cast<float>(w) / static_cast<float>(winW) : 1.0f,

@@ -12,6 +12,7 @@
 
 #import <AppKit/AppKit.h>
 
+#include <cstdint>
 #include <GLFW/glfw3.h>
 
 #include <atomic>
@@ -28,7 +29,7 @@ SessionProfile g_profile;
 std::string g_appId;
 std::atomic<bool> g_quitSignal{false};
 
-void onQuitSignal(int)
+void onQuitSignal(int32_t)
 {
     g_quitSignal.store(true);
 }

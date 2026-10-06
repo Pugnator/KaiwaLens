@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <algorithm>
 #include <charconv>
 #include <format>
@@ -203,7 +204,7 @@ std::vector<Search::KanjiPlacedComponent> GraphicsSearch::placed_components_by_c
     // listed part that is itself decomposed accounts for its internals, so
     // one instance of every element inside a listed part is removed. What
     // survives is the top-level assembly.
-    std::map<std::string, int> internals;
+    std::map<std::string, int32_t> internals;
     for (const auto &row : rows)
     {
         const auto u32 = UnicodeConvert::detail::utf8ToUtf32(row.element);
@@ -311,7 +312,7 @@ std::vector<Search::KanjiRadicalAnswer> GraphicsSearch::radical_stroke_answers_b
         {
             continue;
         }
-        int ordinal = 0;
+        int32_t ordinal = 0;
         const char *digits = row.strokeID.data() + s + 2;
         const auto parsed = std::from_chars(digits, row.strokeID.data() + row.strokeID.size(), ordinal);
         if (parsed.ec != std::errc{} || ordinal <= 0)

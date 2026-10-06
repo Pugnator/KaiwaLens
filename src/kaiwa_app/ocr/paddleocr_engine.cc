@@ -1,3 +1,4 @@
+#include <cstdint>
 /// @file paddleocr_engine.cc
 /// @brief PaddleOCR ONNX Runtime engine implementation.
 
@@ -124,7 +125,7 @@ bool PaddleOCREngine::loadModels()
         {
             LOG_WARN("Recognition model expects input height {} (configured {}); using the model's value\n",
                      recInputShape[2], config_.rec_height);
-            config_.rec_height = static_cast<int>(recInputShape[2]);
+            config_.rec_height = static_cast<int32_t>(recInputShape[2]);
         }
 
         const auto recOutputShape =
@@ -171,7 +172,7 @@ bool PaddleOCREngine::loadModels()
     return ready_;
 }
 
-std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const cv::Mat &image, int max_side, float det_thresh)
+std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const cv::Mat &image, int32_t max_side, float det_thresh)
 {
     auto det_pre = detPreprocess(image, max_side);
     if (det_pre.tensor.empty())
@@ -200,13 +201,13 @@ std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const cv::Mat &image, in
     const float *det_data = det_outputs[0].GetTensorData<float>();
     auto det_info = det_outputs[0].GetTensorTypeAndShapeInfo();
     auto det_dims = det_info.GetShape();
-    int out_h = static_cast<int>(det_dims.size() > 2 ? det_dims[2] : det_pre.height);
-    int out_w = static_cast<int>(det_dims.size() > 3 ? det_dims[3] : det_pre.width);
+    int32_t out_h = static_cast<int32_t>(det_dims.size() > 2 ? det_dims[2] : det_pre.height);
+    int32_t out_w = static_cast<int32_t>(det_dims.size() > 3 ? det_dims[3] : det_pre.width);
 
     return detPostprocess(det_data, out_h, out_w, det_pre.ratio_h, det_pre.ratio_w, det_thresh);
 }
 
-std::vector<DetectedBox> PaddleOCREngine::detectText(const cv::Mat &image, int max_side, float det_thresh)
+std::vector<DetectedBox> PaddleOCREngine::detectText(const cv::Mat &image, int32_t max_side, float det_thresh)
 {
     // Many fragments is the signature of glyphs too large for the detector:
     // one headline shatters into dozens of stroke specks. A handful of them
@@ -214,8 +215,8 @@ std::vector<DetectedBox> PaddleOCREngine::detectText(const cv::Mat &image, int m
     constexpr std::size_t kShatteredFragments = 8;
     // Halving twice covers glyphs up to roughly four times the size the
     // detector handles; below this the image is too coarse to read at all.
-    constexpr int kMinDetectSide = 320;
-    constexpr int kMaxRescales = 2;
+    constexpr int32_t kMinDetectSide = 320;
+    constexpr int32_t kMaxRescales = 2;
 
     auto boxes = detectAtScale(image, max_side, det_thresh);
     if (countFragments(boxes) < kShatteredFragments)
@@ -223,8 +224,8 @@ std::vector<DetectedBox> PaddleOCREngine::detectText(const cv::Mat &image, int m
         return boxes;
     }
 
-    int side = max_side;
-    for (int pass = 0;
+    int32_t side = max_side;
+    for (int32_t pass = 0;
          pass < kMaxRescales && countFragments(boxes) >= kShatteredFragments && side / 2 >= kMinDetectSide; ++pass)
     {
         side /= 2;
@@ -258,7 +259,7 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
     // consistent set even if the settings window moves a slider halfway
     // through it. Reading the atomics at each use site would be race-free but
     // could still detect at one threshold and recognise at another.
-    const int max_side = maxSide();
+    const int32_t max_side = maxSide();
     const float det_thresh = detThreshold();
     const float rec_thresh = recThreshold();
 
@@ -354,8 +355,8 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
             const float *rec_data = rec_outputs[0].GetTensorData<float>();
             auto rec_info = rec_outputs[0].GetTensorTypeAndShapeInfo();
             auto rec_dims = rec_info.GetShape();
-            int seq_len = static_cast<int>(rec_dims.size() > 1 ? rec_dims[1] : 1);
-            int num_chars = static_cast<int>(rec_dims.size() > 2 ? rec_dims[2] : 1);
+            int32_t seq_len = static_cast<int32_t>(rec_dims.size() > 1 ? rec_dims[1] : 1);
+            int32_t num_chars = static_cast<int32_t>(rec_dims.size() > 2 ? rec_dims[2] : 1);
 
             auto rec_result = recPostprocess(rec_data, seq_len, num_chars, dictionary_);
 
@@ -407,7 +408,7 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
     return result;
 }
 
-OCREngineResult PaddleOCREngine::recognizeRaw(const uint8_t *bgrData, int width, int height, int stride)
+OCREngineResult PaddleOCREngine::recognizeRaw(const uint8_t *bgrData, int32_t width, int32_t height, int32_t stride)
 {
     if (!bgrData || width <= 0 || height <= 0 || stride < 0)
     {

@@ -21,6 +21,7 @@
 #include "nihongo/grammar/lemmatizer.hh"
 #include "nihongo/grammar/unidic_lemmatizer_source.hh"
 #include "nihongo/grammar/stemmer.hh"
+#include <cstdint>
 #include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
@@ -48,7 +49,7 @@ static Grammar::UniDicLemmatizerSource &getUniDicSource()
 // ゃ, at the start of a cut line) the two called each other until the C
 // stack ended, in 0.80.2. Inside a call from Lua the fallback stays out: the
 // stemmer is already the one asking.
-static thread_local int g_fromLua = 0;
+static thread_local int32_t g_fromLua = 0;
 
 struct FromLua
 {
@@ -111,7 +112,7 @@ Grammar::Lemmatizer &sharedLemmatizer()
     return getLemmatizer();
 }
 
-static int Morph_lemma(lua_State *L)
+static int32_t Morph_lemma(lua_State *L)
 {
     RECORD_CALL();
     const FromLua guard;
@@ -121,38 +122,38 @@ static int Morph_lemma(lua_State *L)
     return 1;
 }
 
-static int Morph_analyze(lua_State *L)
+static int32_t Morph_analyze(lua_State *L)
 {
     RECORD_CALL();
     const FromLua guard;
     const char *text = luaL_checkstring(L, 1);
     const std::vector<Grammar::LemmaResult> results = getLemmatizer().analyze(text);
 
-    lua_createtable(L, static_cast<int>(results.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(results.size()), 0);
     for (std::size_t i = 0; i < results.size(); ++i)
     {
         pushLemmaResult(L, results[i]);
-        lua_rawseti(L, -2, static_cast<int>(i + 1));
+        lua_rawseti(L, -2, static_cast<int32_t>(i + 1));
     }
     return 1;
 }
 
-static int Morph_analyzeByWordCosts(lua_State *L)
+static int32_t Morph_analyzeByWordCosts(lua_State *L)
 {
     RECORD_CALL();
     const FromLua guard;
     const char *text = luaL_checkstring(L, 1);
     const std::vector<Grammar::LemmaResult> results = getLemmatizer().analyzeByWordCosts(text);
-    lua_createtable(L, static_cast<int>(results.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(results.size()), 0);
     for (std::size_t i = 0; i < results.size(); ++i)
     {
         pushLemmaResult(L, results[i]);
-        lua_rawseti(L, -2, static_cast<int>(i + 1));
+        lua_rawseti(L, -2, static_cast<int32_t>(i + 1));
     }
     return 1;
 }
 
-static int Morph_readings(lua_State *L)
+static int32_t Morph_readings(lua_State *L)
 {
     RECORD_CALL();
     const FromLua guard;
@@ -160,25 +161,25 @@ static int Morph_readings(lua_State *L)
     const lua_Integer margin = luaL_checkinteger(L, 2);
     const std::vector<Grammar::Lemmatizer::Reading> readings =
         getLemmatizer().readings(text, static_cast<std::int64_t>(margin));
-    lua_createtable(L, static_cast<int>(readings.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(readings.size()), 0);
     for (std::size_t i = 0; i < readings.size(); ++i)
     {
         lua_createtable(L, 0, 2);
         lua_pushinteger(L, static_cast<lua_Integer>(readings[i].cost));
         lua_setfield(L, -2, "cost");
-        lua_createtable(L, static_cast<int>(readings[i].morphemes.size()), 0);
+        lua_createtable(L, static_cast<int32_t>(readings[i].morphemes.size()), 0);
         for (std::size_t m = 0; m < readings[i].morphemes.size(); ++m)
         {
             pushLemmaResult(L, readings[i].morphemes[m]);
-            lua_rawseti(L, -2, static_cast<int>(m + 1));
+            lua_rawseti(L, -2, static_cast<int32_t>(m + 1));
         }
         lua_setfield(L, -2, "morphemes");
-        lua_rawseti(L, -2, static_cast<int>(i + 1));
+        lua_rawseti(L, -2, static_cast<int32_t>(i + 1));
     }
     return 1;
 }
 
-static int Morph_hasJoins(lua_State *L)
+static int32_t Morph_hasJoins(lua_State *L)
 {
     RECORD_CALL();
     lua_pushboolean(L, getUniDicSource().hasJoins() ? 1 : 0);

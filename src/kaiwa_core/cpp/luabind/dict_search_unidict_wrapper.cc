@@ -1,5 +1,6 @@
 #include "dict_search.hh"
 #include "nihongo/unidic_search.hh"
+#include <cstdint>
 #include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
@@ -24,7 +25,7 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
  * @param L Lua state with string argument on stack
  * @return Number of return values pushed to Lua stack (1 = array of IDs)
  */
-static int DictSearch_UNIDICT_lookup(lua_State *L)
+static int32_t DictSearch_UNIDICT_lookup(lua_State *L)
 {
     RECORD_CALL();
 
@@ -49,7 +50,7 @@ static int DictSearch_UNIDICT_lookup(lua_State *L)
  * @param L Lua state with string argument on stack
  * @return Number of return values pushed to Lua stack (1 = array of IDs)
  */
-static int DictSearch_UNIDICT_id_by_surface(lua_State *L)
+static int32_t DictSearch_UNIDICT_id_by_surface(lua_State *L)
 {
     RECORD_CALL();
 
@@ -68,7 +69,7 @@ static int DictSearch_UNIDICT_id_by_surface(lua_State *L)
  * @param L Lua state with string argument on stack
  * @return Number of return values pushed to Lua stack (1 = array of IDs)
  */
-static int DictSearch_UNIDICT_id_by_lemma(lua_State *L)
+static int32_t DictSearch_UNIDICT_id_by_lemma(lua_State *L)
 {
     RECORD_CALL();
 
@@ -91,7 +92,7 @@ static int DictSearch_UNIDICT_id_by_lemma(lua_State *L)
  * @param L Lua state with integer ID on stack
  * @return Number of return values pushed to Lua stack (1 = string)
  */
-static int DictSearch_UNIDICT_surface_by_id(lua_State *L)
+static int32_t DictSearch_UNIDICT_surface_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -115,7 +116,7 @@ static int DictSearch_UNIDICT_surface_by_id(lua_State *L)
  * @param L Lua state with the surface string on the stack
  * @return 1 (integer cost, or nil)
  */
-static int DictSearch_UNIDICT_surface_cost(lua_State *L)
+static int32_t DictSearch_UNIDICT_surface_cost(lua_State *L)
 {
     RECORD_CALL();
 
@@ -142,7 +143,7 @@ static int DictSearch_UNIDICT_surface_cost(lua_State *L)
  * @param L Lua state with the surface string on the stack
  * @return 1 (array of {lemma, reading, cost}, or nil)
  */
-static int DictSearch_UNIDICT_lemma_costs(lua_State *L)
+static int32_t DictSearch_UNIDICT_lemma_costs(lua_State *L)
 {
     RECORD_CALL();
 
@@ -154,7 +155,7 @@ static int DictSearch_UNIDICT_lemma_costs(lua_State *L)
         return 1;
     }
     const auto lemmas = unidict->lemma_costs(surface);
-    lua_createtable(L, static_cast<int>(lemmas.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(lemmas.size()), 0);
     lua_Integer index = 1;
     for (const auto &lemma : lemmas)
     {
@@ -178,7 +179,7 @@ static int DictSearch_UNIDICT_lemma_costs(lua_State *L)
  * @param L Lua state with integer ID on stack
  * @return Number of return values pushed to Lua stack (1 = string)
  */
-static int DictSearch_UNIDICT_lemma_by_id(lua_State *L)
+static int32_t DictSearch_UNIDICT_lemma_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -198,7 +199,7 @@ static int DictSearch_UNIDICT_lemma_by_id(lua_State *L)
  * @param L Lua state with integer ID on stack
  * @return Number of return values pushed to Lua stack (1 = string)
  */
-static int DictSearch_UNIDICT_lemma_reading_by_id(lua_State *L)
+static int32_t DictSearch_UNIDICT_lemma_reading_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -218,7 +219,7 @@ static int DictSearch_UNIDICT_lemma_reading_by_id(lua_State *L)
  * @param L Lua state with integer ID on stack
  * @return Number of return values pushed to Lua stack (1 = string)
  */
-static int DictSearch_UNIDICT_pos1_by_id(lua_State *L)
+static int32_t DictSearch_UNIDICT_pos1_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -238,7 +239,7 @@ static int DictSearch_UNIDICT_pos1_by_id(lua_State *L)
  * @param L Lua state with integer ID on stack
  * @return Number of return values pushed to Lua stack (1 = string)
  */
-static int DictSearch_UNIDICT_pos2_by_id(lua_State *L)
+static int32_t DictSearch_UNIDICT_pos2_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -258,7 +259,7 @@ static int DictSearch_UNIDICT_pos2_by_id(lua_State *L)
  * @param L Lua state with integer ID on stack
  * @return Number of return values pushed to Lua stack (1 = string)
  */
-static int DictSearch_UNIDICT_conjugation_type_by_id(lua_State *L)
+static int32_t DictSearch_UNIDICT_conjugation_type_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -278,7 +279,7 @@ static int DictSearch_UNIDICT_conjugation_type_by_id(lua_State *L)
  * @param L Lua state with integer ID on stack
  * @return Number of return values pushed to Lua stack (1 = string)
  */
-static int DictSearch_UNIDICT_conjugation_form_by_id(lua_State *L)
+static int32_t DictSearch_UNIDICT_conjugation_form_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -309,7 +310,7 @@ static int DictSearch_UNIDICT_conjugation_form_by_id(lua_State *L)
  * @param L Lua state with integer ID on stack
  * @return Number of return values pushed to Lua stack (1 = table)
  */
-static int DictSearch_UNIDICT_get_entry(lua_State *L)
+static int32_t DictSearch_UNIDICT_get_entry(lua_State *L)
 {
     RECORD_CALL();
 
@@ -389,7 +390,7 @@ static int DictSearch_UNIDICT_get_entry(lua_State *L)
  * @param L Lua state with string word on stack
  * @return Number of return values pushed to Lua stack (1 = table)
  */
-static int DictSearch_UNIDICT_lookup_first(lua_State *L)
+static int32_t DictSearch_UNIDICT_lookup_first(lua_State *L)
 {
     RECORD_CALL();
 

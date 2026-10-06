@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <optional>
@@ -14,7 +15,7 @@
 
 namespace LuaScripting
 {
-using TableReference = int;
+using TableReference = int32_t;
 class LuaTableFacade
 {
   public:
@@ -42,7 +43,7 @@ class LuaTableFacade
         return callInternal<Ret>(CallMode::Function, functionName, std::forward<Args>(args)...);
     }
 
-    KAIWA_API void newSelfInstance(int newReference);
+    KAIWA_API void newSelfInstance(int32_t newReference);
 
   private:
     enum class CallMode
@@ -52,7 +53,7 @@ class LuaTableFacade
     };
 
     lua_State *L_ = nullptr;
-    int tableRef_ = LUA_NOREF;
+    int32_t tableRef_ = LUA_NOREF;
 
     template <typename Ret, typename... Args> Ret callInternal(CallMode mode, const std::string &name, Args &&...args)
     {
@@ -76,7 +77,7 @@ class LuaTableFacade
             StackRestore &operator=(StackRestore &&) = delete;
 
             lua_State *L;
-            int top;
+            int32_t top;
         };
         StackRestore restore(L_);
 
@@ -99,11 +100,11 @@ class LuaTableFacade
 
         (luaPushArgs(std::forward<Args>(args)), ...);
 
-        const int argCount = static_cast<int>(sizeof...(Args)) + (mode == CallMode::Method ? 1 : 0);
-        if (const int results = std::is_void_v<Ret> ? 0 : 1; lua_pcall(L_, argCount, results, 0) != LUA_OK)
+        const int32_t argCount = static_cast<int32_t>(sizeof...(Args)) + (mode == CallMode::Method ? 1 : 0);
+        if (const int32_t results = std::is_void_v<Ret> ? 0 : 1; lua_pcall(L_, argCount, results, 0) != LUA_OK)
         {
             std::string message;
-            switch (const int errorType = lua_type(L_, -1); errorType)
+            switch (const int32_t errorType = lua_type(L_, -1); errorType)
             {
             case LUA_TSTRING:
                 message = lua_tostring(L_, -1);
@@ -186,7 +187,7 @@ class LuaTableFacade
     /// among them) and usually aborting the process. A Lua module whose
     /// return type drifted took the app down instead of raising something
     /// the caller could handle (#266).
-    void requireTable(int index)
+    void requireTable(int32_t index)
     {
         if (!lua_istable(L_, index))
         {
@@ -194,7 +195,7 @@ class LuaTableFacade
         }
     }
 
-    template <typename T> T getReturnValue(int index)
+    template <typename T> T getReturnValue(int32_t index)
     {
         if (lua_isnil(L_, index))
         {
@@ -240,11 +241,11 @@ class LuaTableFacade
 
             return result;
         }
-        else if constexpr (std::is_same_v<T, std::vector<unsigned>>)
+        else if constexpr (std::is_same_v<T, std::vector<uint32_t>>)
         {
             requireTable(index);
 
-            std::vector<unsigned> result;
+            std::vector<uint32_t> result;
             lua_pushnil(L_);
             while (lua_next(L_, index - 1) != 0)
             {
@@ -255,9 +256,9 @@ class LuaTableFacade
                 if (lua_isnumber(L_, -1))
                 {
                     const lua_Number value = lua_tonumber(L_, -1);
-                    if (value >= 0 && value <= static_cast<lua_Number>(std::numeric_limits<unsigned>::max()))
+                    if (value >= 0 && value <= static_cast<lua_Number>(std::numeric_limits<uint32_t>::max()))
                     {
-                        result.emplace_back(static_cast<unsigned>(value));
+                        result.emplace_back(static_cast<uint32_t>(value));
                     }
                 }
                 lua_pop(L_, 1);
@@ -268,7 +269,7 @@ class LuaTableFacade
         else if constexpr (std::is_same_v<T, TableReference>)
         {
             lua_pushvalue(L_, index);
-            int ref = luaL_ref(L_, LUA_REGISTRYINDEX);
+            int32_t ref = luaL_ref(L_, LUA_REGISTRYINDEX);
             return static_cast<T>(ref);
         }
         else if constexpr (std::is_integral_v<T>)
@@ -298,6 +299,6 @@ class LuaTableFacade
         }
     }
 
-    bool checkLuaTable(lua_State *L, int tableRef);
+    bool checkLuaTable(lua_State *L, int32_t tableRef);
 };
 } // namespace LuaScripting

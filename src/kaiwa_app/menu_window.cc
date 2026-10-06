@@ -10,6 +10,7 @@
 #include "ui_text.hh"
 
 #include "imgui.h"
+#include <cstdint>
 #include <GLFW/glfw3.h>
 
 #include "metrics/profiler.hh"
@@ -24,7 +25,7 @@ namespace ui = KaiwaUI::Text;
 
 bool g_explain = false;   ///< show the no-tray explanation this time
 bool g_explained = false; ///< it has been shown this run
-constexpr int kWidth = 420;
+constexpr int32_t kWidth = 420;
 } // namespace
 
 void open(bool becauseNoTray)
@@ -56,7 +57,7 @@ void draw()
     const Kaiwa::Platform::TrayMenu menu = KaiwaTray::buildMenu();
     // Sized to what it holds, so a short menu is a short window.
     const float line = ImGui::GetFrameHeightWithSpacing();
-    int height = static_cast<int>(line * static_cast<float>(menu.items.size() + 2) + 40.0f);
+    int32_t height = static_cast<int32_t>(line * static_cast<float>(menu.items.size() + 2) + 40.0f);
     if (g_explain)
     {
         height += 110;
@@ -68,8 +69,8 @@ void draw()
         centerWindowOnCursorMonitor(overlayWindow, kWidth, height);
     }
     glfwSetWindowOpacity(overlayWindow, 1.0f);
-    int fbW = 0;
-    int fbH = 0;
+    int32_t fbW = 0;
+    int32_t fbH = 0;
     glfwGetFramebufferSize(overlayWindow, &fbW, &fbH);
     if (fbW <= 0 || fbH <= 0)
     {
@@ -90,7 +91,7 @@ void draw()
         ImGui::Separator();
     }
     const float width = ImGui::GetContentRegionAvail().x;
-    int chosen = 0;
+    int32_t chosen = 0;
     for (const auto &item : menu.items)
     {
         if (item.separator)

@@ -1,5 +1,6 @@
 #include "nihongo/grammar/stemmer_base.hh"
 
+#include <cstdint>
 #include <utility>
 
 #include "luabind/lua_context.hh"
@@ -14,14 +15,14 @@ namespace
 {
 constexpr const char *kDefaultStemmerModule = "Stemmer";
 
-std::vector<std::string> readStringField(lua_State *L, int tableIndex, const char *field)
+std::vector<std::string> readStringField(lua_State *L, int32_t tableIndex, const char *field)
 {
     std::vector<std::string> result;
-    const int absIndex = lua_absindex(L, tableIndex);
+    const int32_t absIndex = lua_absindex(L, tableIndex);
     lua_getfield(L, absIndex, field);
     if (lua_istable(L, -1))
     {
-        const int arrayIndex = lua_absindex(L, -1);
+        const int32_t arrayIndex = lua_absindex(L, -1);
         lua_pushnil(L);
         while (lua_next(L, arrayIndex) != 0)
         {
@@ -38,7 +39,7 @@ std::vector<std::string> readStringField(lua_State *L, int tableIndex, const cha
     return result;
 }
 
-std::string readStringValue(lua_State *L, int tableIndex, const char *field)
+std::string readStringValue(lua_State *L, int32_t tableIndex, const char *field)
 {
     std::string result;
     lua_getfield(L, tableIndex, field);
@@ -52,7 +53,7 @@ std::string readStringValue(lua_State *L, int tableIndex, const char *field)
     return result;
 }
 
-StemMatch readSingleStemMatch(lua_State *L, int tableIndex)
+StemMatch readSingleStemMatch(lua_State *L, int32_t tableIndex)
 {
     StemMatch detail;
 
@@ -66,7 +67,7 @@ StemMatch readSingleStemMatch(lua_State *L, int tableIndex)
     lua_getfield(L, tableIndex, "matches");
     if (lua_istable(L, -1))
     {
-        const int matchesIndex = lua_absindex(L, -1);
+        const int32_t matchesIndex = lua_absindex(L, -1);
         lua_pushnil(L);
         while (lua_next(L, matchesIndex) != 0)
         {
@@ -85,7 +86,7 @@ StemMatch readSingleStemMatch(lua_State *L, int tableIndex)
 }
 
 /// The strings of the array @p field, in index order (lua_next keeps none).
-std::vector<std::string> readStringArray(lua_State *L, int tableIndex, const char *field)
+std::vector<std::string> readStringArray(lua_State *L, int32_t tableIndex, const char *field)
 {
     std::vector<std::string> result;
     lua_getfield(L, tableIndex, field);
@@ -108,7 +109,7 @@ std::vector<std::string> readStringArray(lua_State *L, int tableIndex, const cha
     return result;
 }
 
-void readMatchDetails(lua_State *L, int detailsIndex, const char *field, std::vector<StemMatch> &out)
+void readMatchDetails(lua_State *L, int32_t detailsIndex, const char *field, std::vector<StemMatch> &out)
 {
     lua_getfield(L, detailsIndex, field);
     if (!lua_istable(L, -1))
@@ -117,7 +118,7 @@ void readMatchDetails(lua_State *L, int detailsIndex, const char *field, std::ve
         return;
     }
 
-    const int listIndex = lua_absindex(L, -1);
+    const int32_t listIndex = lua_absindex(L, -1);
     lua_pushnil(L);
     while (lua_next(L, listIndex) != 0)
     {
@@ -323,7 +324,7 @@ class BaseStemmer::Impl
             return out;
         }
         lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
-        const int tableIndex = lua_gettop(L);
+        const int32_t tableIndex = lua_gettop(L);
         out.best = readStringValue(L, tableIndex, "best");
         lua_getfield(L, tableIndex, "deinflector");
         out.deinflector = lua_toboolean(L, -1) != 0;
@@ -337,7 +338,7 @@ class BaseStemmer::Impl
                 lua_rawgeti(L, -1, i);
                 if (lua_istable(L, -1))
                 {
-                    const int chainIndex = lua_absindex(L, -1);
+                    const int32_t chainIndex = lua_absindex(L, -1);
                     ExplainedChain chain;
                     chain.base = readStringValue(L, chainIndex, "base");
                     chain.ids = readStringArray(L, chainIndex, "ids");
@@ -409,13 +410,13 @@ class BaseStemmer::Impl
             return forms;
         }
         lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
-        const int tableIndex = lua_gettop(L);
+        const int32_t tableIndex = lua_gettop(L);
         lua_pushnil(L);
         while (lua_next(L, tableIndex) != 0)
         {
             if (lua_isstring(L, -2) && lua_istable(L, -1))
             {
-                const int entryIndex = lua_absindex(L, -1);
+                const int32_t entryIndex = lua_absindex(L, -1);
                 BaseStemmer::InflectionForm form;
                 size_t len = 0;
                 const char *method = lua_tolstring(L, -2, &len);
@@ -445,7 +446,7 @@ class BaseStemmer::Impl
 
         auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
         lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
-        const int resultsIndex = lua_gettop(L);
+        const int32_t resultsIndex = lua_gettop(L);
 
         ichidan_ = readStringField(L, resultsIndex, "ichidan");
         godan_ = readStringField(L, resultsIndex, "godan");
@@ -455,7 +456,7 @@ class BaseStemmer::Impl
         lua_getfield(L, resultsIndex, "details");
         if (lua_istable(L, -1))
         {
-            const int detailsIndex = lua_absindex(L, -1);
+            const int32_t detailsIndex = lua_absindex(L, -1);
             readMatchDetails(L, detailsIndex, "ichidan", ichidanDetails_);
             readMatchDetails(L, detailsIndex, "godan", godanDetails_);
             readMatchDetails(L, detailsIndex, "irregular", irregularDetails_);
@@ -679,14 +680,14 @@ std::vector<ScanWord> scanSegments(const std::string &utf8)
         lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
         if (lua_istable(L, -1))
         {
-            const int listIndex = lua_gettop(L);
+            const int32_t listIndex = lua_gettop(L);
             const auto count = static_cast<lua_Integer>(lua_rawlen(L, listIndex));
             for (lua_Integer i = 1; i <= count; ++i)
             {
                 lua_rawgeti(L, listIndex, i);
                 if (lua_istable(L, -1))
                 {
-                    const int entryIndex = lua_absindex(L, -1);
+                    const int32_t entryIndex = lua_absindex(L, -1);
                     ScanWord word;
                     word.text = readStringValue(L, entryIndex, "text");
                     lua_getfield(L, entryIndex, "known");

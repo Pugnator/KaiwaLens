@@ -3,6 +3,7 @@
 #include "nihongo/unicode_convert.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include <cstdint>
 #include <algorithm>
 #include <cctype>
 #include <string>
@@ -18,7 +19,7 @@ bool startsWithVowelSound(std::u32string_view romaji)
     }
 
     const auto leadChar = static_cast<char>(romaji.front());
-    const auto lead = static_cast<char>(std::tolower(static_cast<unsigned char>(leadChar)));
+    const auto lead = static_cast<char>(std::tolower(static_cast<uint8_t>(leadChar)));
     switch (lead)
     {
     case 'a':
@@ -41,7 +42,7 @@ std::u32string nasalizedVowelReplacement(std::u32string_view romaji)
     }
 
     const auto vowelChar = static_cast<char>(romaji.back());
-    const auto vowel = static_cast<char>(std::tolower(static_cast<unsigned char>(vowelChar)));
+    const auto vowel = static_cast<char>(std::tolower(static_cast<uint8_t>(vowelChar)));
     switch (vowel)
     {
     case 'a':

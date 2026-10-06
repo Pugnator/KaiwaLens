@@ -24,6 +24,7 @@
 
 #include "kaiwa_api.hh"
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -71,7 +72,7 @@ inline constexpr float kKanjiVgViewBox = 109.0f;
  *         command outside the alphabet — a wrong-looking stroke teaches a
  *         learner something false, so refusal beats approximation.
  */
-KAIWA_API std::vector<StrokePoint> flattenSvgPath(std::string_view d, int segmentsPerCurve = 16);
+KAIWA_API std::vector<StrokePoint> flattenSvgPath(std::string_view d, int32_t segmentsPerCurve = 16);
 
 /**
  * @brief All strokes of one kanji, in writing order, ready to draw.
@@ -85,7 +86,7 @@ KAIWA_API std::vector<StrokePoint> flattenSvgPath(std::string_view d, int segmen
  */
 KAIWA_API std::vector<KanjiStroke> buildKanjiStrokes(const std::vector<std::string> &strokePaths,
                                                      const std::vector<std::string> &strokeTypes = {},
-                                                     int segmentsPerCurve = 16);
+                                                     int32_t segmentsPerCurve = 16);
 
 /**
  * @brief Where each stroke's order number goes: the centre of its label, in

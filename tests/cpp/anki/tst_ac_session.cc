@@ -6,6 +6,7 @@
  * limit < total returns stable subset, and edge cases.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 #include "nihongo/anki/ac_store.hh"
 #include "nihongo/anki/ac_session.hh"
@@ -41,9 +42,9 @@ class AcSessionTest : public ::testing::Test
         std::filesystem::remove(dbPath_);
     }
 
-    void populateItems(int count)
+    void populateItems(int32_t count)
     {
-        for (int i = 0; i < count; ++i)
+        for (int32_t i = 0; i < count; ++i)
         {
             StudyItemData item;
             item.ankiNoteId = 1000 + i;
@@ -58,13 +59,13 @@ class AcSessionTest : public ::testing::Test
         }
     }
 
-    void freeItems(AcStudyItem *items, int count)
+    void freeItems(AcStudyItem *items, int32_t count)
     {
         if (!items)
         {
             return;
         }
-        for (int i = 0; i < count; ++i)
+        for (int32_t i = 0; i < count; ++i)
         {
             delete[] const_cast<char *>(items[i].surface);
             delete[] const_cast<char *>(items[i].reading);
@@ -80,10 +81,10 @@ class AcSessionTest : public ::testing::Test
         delete[] items;
     }
 
-    std::vector<std::string> getSurfaces(AcStudyItem *items, int count)
+    std::vector<std::string> getSurfaces(AcStudyItem *items, int32_t count)
     {
         std::vector<std::string> result;
-        for (int i = 0; i < count; ++i)
+        for (int32_t i = 0; i < count; ++i)
         {
             result.push_back(items[i].surface ? items[i].surface : "");
         }
@@ -101,7 +102,7 @@ TEST_F(AcSessionTest, SameSeedSameOrder)
     config.deck_filter = nullptr;
     config.tag_filter = nullptr;
 
-    int count1 = 0, count2 = 0;
+    int32_t count1 = 0, count2 = 0;
     auto *items1 = getSessionItems(*store_, config, &count1);
     auto *items2 = getSessionItems(*store_, config, &count2);
 
@@ -126,7 +127,7 @@ TEST_F(AcSessionTest, DifferentSeedDifferentOrder)
     config2.seed = 99;
     config2.limit = 0;
 
-    int count1 = 0, count2 = 0;
+    int32_t count1 = 0, count2 = 0;
     auto *items1 = getSessionItems(*store_, config1, &count1);
     auto *items2 = getSessionItems(*store_, config2, &count2);
 
@@ -150,12 +151,12 @@ TEST_F(AcSessionTest, LimitLessThanTotal)
     config.seed = 42;
     config.limit = 5;
 
-    int count = 0;
+    int32_t count = 0;
     auto *items = getSessionItems(*store_, config, &count);
     EXPECT_EQ(count, 5);
 
     // Run again — should get same 5 items in same order
-    int count2 = 0;
+    int32_t count2 = 0;
     auto *items2 = getSessionItems(*store_, config, &count2);
     EXPECT_EQ(count2, 5);
 
@@ -173,7 +174,7 @@ TEST_F(AcSessionTest, LimitExceedsTotal)
     config.seed = 42;
     config.limit = 100; // more than the 15 items
 
-    int count = 0;
+    int32_t count = 0;
     auto *items = getSessionItems(*store_, config, &count);
     EXPECT_EQ(count, 15); // should return all 15
 
@@ -190,7 +191,7 @@ TEST_F(AcSessionTest, EmptyDatabase)
     config.seed = 42;
     config.limit = 0;
 
-    int count = 0;
+    int32_t count = 0;
     auto *items = getSessionItems(*emptyStore, config, &count);
     EXPECT_EQ(count, 0);
     EXPECT_EQ(items, nullptr);
@@ -205,7 +206,7 @@ TEST_F(AcSessionTest, SeedZeroUsesTimeBased)
     config.seed = 0; // time-based
     config.limit = 0;
 
-    int count = 0;
+    int32_t count = 0;
     auto *items = getSessionItems(*store_, config, &count);
     EXPECT_EQ(count, 15);
 
@@ -222,7 +223,7 @@ TEST_F(AcSessionTest, ItemFieldsPopulated)
     config.seed = 42;
     config.limit = 1;
 
-    int count = 0;
+    int32_t count = 0;
     auto *items = getSessionItems(*store_, config, &count);
     ASSERT_EQ(count, 1);
     ASSERT_NE(items, nullptr);
@@ -242,7 +243,7 @@ TEST_F(AcSessionTest, ItemFieldsPopulated)
 TEST_F(AcSessionTest, DeckFilterApplied)
 {
     // Add items to a second deck
-    for (int i = 0; i < 5; ++i)
+    for (int32_t i = 0; i < 5; ++i)
     {
         StudyItemData item;
         item.ankiNoteId = 2000 + i;
@@ -261,11 +262,11 @@ TEST_F(AcSessionTest, DeckFilterApplied)
     std::string deckFilter = "Mining";
     config.deck_filter = deckFilter.c_str();
 
-    int count = 0;
+    int32_t count = 0;
     auto *items = getSessionItems(*store_, config, &count);
     EXPECT_EQ(count, 5);
 
-    for (int i = 0; i < count; ++i)
+    for (int32_t i = 0; i < count; ++i)
     {
         EXPECT_STREQ(items[i].deck, "Mining");
     }

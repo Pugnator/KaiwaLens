@@ -8,6 +8,7 @@
  * screen locks: a LockedHint change, or the session's Lock and Unlock.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/events.hh"
@@ -90,7 +91,7 @@ void drain()
 }
 
 /// Dispatch the watching connection until an event of type T, or @p ms.
-template <typename T> bool arrives(DBus::Connection &bus, int ms)
+template <typename T> bool arrives(DBus::Connection &bus, int32_t ms)
 {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
     while (std::chrono::steady_clock::now() < deadline)

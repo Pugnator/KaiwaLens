@@ -3,6 +3,7 @@
 /// and windows, atoms, and the one Xlib error handler a process can have.
 #pragma once
 
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_X11
 #include <GLFW/glfw3native.h>
@@ -39,9 +40,9 @@ class ErrorTrap
 
     /// XSync @p display and report whether an error arrived since the trap
     /// was set; its code in @p code.
-    bool failed(::Display *display, int *code = nullptr);
+    bool failed(::Display *display, int32_t *code = nullptr);
     /// The error's text, for the log.
-    static std::string describe(::Display *display, int code);
+    static std::string describe(::Display *display, int32_t code);
 };
 
 } // namespace Kaiwa::Platform::X11

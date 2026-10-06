@@ -9,6 +9,7 @@
 #include "kaiwa_theme.hh"
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <algorithm>
 
 namespace KaiwaUI::Popups
@@ -23,7 +24,7 @@ std::vector<JText::Token> tokensOf(const Model &model)
 {
     std::vector<JText::Token> tokens;
     tokens.reserve(model.words.size());
-    int hue = 0;
+    int32_t hue = 0;
     for (const auto &word : model.words)
     {
         JText::Token token;
@@ -33,7 +34,7 @@ std::vector<JText::Token> tokensOf(const Model &model)
         // Five hues cycled over the words that are words, so neighbours
         // differ - the palette role the card's examples use, measured on
         // the popup's ground like every other text role.
-        token.role = word.word ? static_cast<JText::ColourRole>(static_cast<int>(JText::ColourRole::PopupWord0) +
+        token.role = word.word ? static_cast<JText::ColourRole>(static_cast<int32_t>(JText::ColourRole::PopupWord0) +
                                                                 (hue++ % KaiwaPalette::kExampleWords))
                                : JText::ColourRole::Ink;
         tokens.push_back(std::move(token));
@@ -41,8 +42,8 @@ std::vector<JText::Token> tokensOf(const Model &model)
     return tokens;
 }
 
-Seen drawOne(const std::string &id, int index, const Model &model, const std::vector<JText::Token> &tokens, ImVec2 pos,
-             ImVec2 size, float opacity, Host host, bool front, LayoutCache &cache)
+Seen drawOne(const std::string &id, int32_t index, const Model &model, const std::vector<JText::Token> &tokens,
+             ImVec2 pos, ImVec2 size, float opacity, Host host, bool front, LayoutCache &cache)
 {
     const KaiwaPalette &palette = kaiwaTheme();
     Seen seen;
@@ -133,10 +134,10 @@ void drawSet(const std::vector<Model> &models, ImVec2 origin, float opacity, con
         const ImVec2 pos(origin.x + static_cast<float>(box.left), origin.y + static_cast<float>(box.top));
         const ImVec2 size(static_cast<float>(box.right - box.left), static_cast<float>(box.bottom - box.top));
         const auto tokens = tokensOf(model);
-        const Seen seen =
-            drawOne("##set" + std::to_string(p), static_cast<int>(p), model, tokens, pos, size, opacity, Host::Child,
-                    /*front=*/false, state.layouts[p]);
-        const auto wordAt = [&model](int index) -> const PopupInteraction::Word *
+        const Seen seen = drawOne("##set" + std::to_string(p), static_cast<int32_t>(p), model, tokens, pos, size,
+                                  opacity, Host::Child,
+                                  /*front=*/false, state.layouts[p]);
+        const auto wordAt = [&model](int32_t index) -> const PopupInteraction::Word *
         {
             return index >= 0 && static_cast<std::size_t>(index) < model.words.size()
                        ? &model.words[static_cast<std::size_t>(index)]

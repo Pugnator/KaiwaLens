@@ -22,6 +22,7 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
+#include <cstdint>
 #include <chrono>
 #include <cmath>
 #include <format>
@@ -77,8 +78,8 @@ SCShareableContent *shareableContent(std::string &error)
 /// A CGImage's pixels as BGRA rows, the format every capture gives.
 bool toBgra(CGImageRef picture, Image &image)
 {
-    image.width = static_cast<int>(CGImageGetWidth(picture));
-    image.height = static_cast<int>(CGImageGetHeight(picture));
+    image.width = static_cast<int32_t>(CGImageGetWidth(picture));
+    image.height = static_cast<int32_t>(CGImageGetHeight(picture));
     image.stride = image.width * 4;
     image.pixels.assign(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(image.height), 0);
     CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
@@ -189,8 +190,8 @@ Image grab(const Rect &area)
     {
         return fail("the picture could not be read");
     }
-    image.originX = static_cast<int>(std::lround(display.frame.origin.x + onDisplay.origin.x));
-    image.originY = static_cast<int>(std::lround(display.frame.origin.y + onDisplay.origin.y));
+    image.originX = static_cast<int32_t>(std::lround(display.frame.origin.x + onDisplay.origin.x));
+    image.originY = static_cast<int32_t>(std::lround(display.frame.origin.y + onDisplay.origin.y));
     image.scale = 1.0f;
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     LOG_INFO("ScreenCapture: {}x{} at {},{} on display {} in {:.1f} ms (screencapturekit)\n", image.width,

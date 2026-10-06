@@ -19,6 +19,7 @@
 
 #include "kaiwa_api.hh"
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -75,7 +76,7 @@ KAIWA_API std::vector<Group> defaultHidden();
 /// Built once and passed down, since it is consulted per gloss row.
 struct KAIWA_API Mask
 {
-    unsigned bits = 0;
+    uint32_t bits = 0;
 
     void add(Group group);
     [[nodiscard]] bool has(Group group) const;

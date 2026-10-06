@@ -2,6 +2,7 @@
 
 #include "dicts/dict_mgmt.hh"
 
+#include <cstdint>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -109,7 +110,7 @@ std::string normalizeStrokeId(std::string_view rawId)
     return std::string(rawId.substr(4));
 }
 
-void bindOptional(SQLite::Statement &stmt, int index, const std::string &value)
+void bindOptional(SQLite::Statement &stmt, int32_t index, const std::string &value)
 {
     if (value.empty())
     {
@@ -131,7 +132,7 @@ uint32_t countKanjiEntries(const std::string &unpackedFilename)
     }
 
     uint32_t total = 0;
-    int ret = xmlTextReaderRead(reader);
+    int32_t ret = xmlTextReaderRead(reader);
     while (ret == 1)
     {
         if (xmlTextReaderNodeType(reader) == XML_READER_TYPE_ELEMENT)
@@ -228,7 +229,7 @@ void processGroupElement(
 
     insertGroupStmt.clearBindings();
     bindOptional(insertGroupStmt, 1, groupId);
-    insertGroupStmt.bind(2, static_cast<int>(groupNumber));
+    insertGroupStmt.bind(2, static_cast<int32_t>(groupNumber));
     insertGroupStmt.exec();
     insertGroupStmt.reset();
 
@@ -242,7 +243,7 @@ void processGroupElement(
         stmt.clearBindings();
         bindOptional(stmt, 1, attrValue);
         bindOptional(stmt, 2, groupId);
-        stmt.bind(3, static_cast<int>(groupNumber));
+        stmt.bind(3, static_cast<int32_t>(groupNumber));
         stmt.exec();
         stmt.reset();
     }
@@ -503,10 +504,10 @@ bool KanjiVgDictCompilerV2::parseDictionary(
             }
         };
 
-        int ret = 0;
+        int32_t ret = 0;
         for (ret = xmlTextReaderRead(reader); ret == 1; ret = xmlTextReaderRead(reader))
         {
-            const int nodeType = xmlTextReaderNodeType(reader);
+            const int32_t nodeType = xmlTextReaderNodeType(reader);
             if (nodeType == XML_READER_TYPE_END_ELEMENT)
             {
                 handleEnd(getLocalName(reader));

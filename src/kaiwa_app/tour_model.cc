@@ -6,6 +6,7 @@
 #include "kaiwa/platform/locale.hh"
 #include "tour_model.hh"
 
+#include <cstdint>
 #include <charconv>
 #include <ctime>
 #include <format>
@@ -89,7 +90,7 @@ void Model::start(ChapterId id, Clock::time_point now)
         return;
     }
     ChapterState &state = states_[id];
-    const int count = static_cast<int>(script->steps.size());
+    const int32_t count = static_cast<int32_t>(script->steps.size());
     // Resume only a chapter that was left part-way and still has that
     // step. Anything else - never started, finished, skipped, or a saved
     // step the script no longer has - begins at the first step.
@@ -132,15 +133,15 @@ const Step *Model::current() const
     {
         return nullptr;
     }
-    const int index = it->second.step;
-    if (index < 0 || index >= static_cast<int>(script->steps.size()))
+    const int32_t index = it->second.step;
+    if (index < 0 || index >= static_cast<int32_t>(script->steps.size()))
     {
         return nullptr;
     }
     return &script->steps[static_cast<std::size_t>(index)];
 }
 
-int Model::stepIndex() const
+int32_t Model::stepIndex() const
 {
     if (!active_)
     {
@@ -150,14 +151,14 @@ int Model::stepIndex() const
     return it == states_.end() ? -1 : it->second.step;
 }
 
-int Model::stepCount() const
+int32_t Model::stepCount() const
 {
     if (!active_)
     {
         return 0;
     }
     const Chapter *script = chapter(*active_);
-    return script == nullptr ? 0 : static_cast<int>(script->steps.size());
+    return script == nullptr ? 0 : static_cast<int32_t>(script->steps.size());
 }
 
 void Model::record(Outcome outcome, std::string reason, Clock::time_point now)
@@ -330,7 +331,7 @@ ChapterState stateFromString(std::string_view text)
     else if (text.starts_with("in_progress:"))
     {
         const std::string_view number = text.substr(12);
-        int step = 0;
+        int32_t step = 0;
         const auto [ptr, err] = std::from_chars(number.data(), number.data() + number.size(), step);
         if (err == std::errc() && ptr == number.data() + number.size() && step >= 0)
         {
@@ -399,7 +400,7 @@ template <typename Number> bool readNumber(std::string_view text, Number &out)
 bool readSeconds(std::string_view text, double &out)
 {
     const std::size_t dot = text.find('.');
-    long long whole = 0;
+    int64_t whole = 0;
     if (!readNumber(text.substr(0, dot), whole) || whole < 0)
     {
         return false;
@@ -408,7 +409,7 @@ bool readSeconds(std::string_view text, double &out)
     if (dot != std::string_view::npos)
     {
         const std::string_view digits = text.substr(dot + 1);
-        long long tenths = 0;
+        int64_t tenths = 0;
         if (digits.empty() || !readNumber(digits, tenths) || tenths < 0)
         {
             return false;
@@ -426,7 +427,7 @@ bool readSeconds(std::string_view text, double &out)
 /// 2026-09-30T12:01:05Z, as formatRecord writes it.
 std::optional<Clock::time_point> readUtc(std::string_view text)
 {
-    int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
+    int32_t year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
     if (text.size() != 20 || text[4] != '-' || text[7] != '-' || text[10] != 'T' || text[13] != ':' ||
         text[16] != ':' || text[19] != 'Z' || !readNumber(text.substr(0, 4), year) ||
         !readNumber(text.substr(5, 2), month) || !readNumber(text.substr(8, 2), day) ||
@@ -435,8 +436,8 @@ std::optional<Clock::time_point> readUtc(std::string_view text)
     {
         return std::nullopt;
     }
-    const std::chrono::year_month_day date{std::chrono::year{year}, std::chrono::month{static_cast<unsigned>(month)},
-                                           std::chrono::day{static_cast<unsigned>(day)}};
+    const std::chrono::year_month_day date{std::chrono::year{year}, std::chrono::month{static_cast<uint32_t>(month)},
+                                           std::chrono::day{static_cast<uint32_t>(day)}};
     if (!date.ok())
     {
         return std::nullopt;

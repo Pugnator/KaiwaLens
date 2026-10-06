@@ -17,6 +17,7 @@
 
 #import <Carbon/Carbon.h>
 
+#include <cstdint>
 #include <format>
 #include <map>
 
@@ -29,7 +30,7 @@ namespace
 {
 constexpr OSType kSignature = 'KWLN';
 
-std::map<int, EventHotKeyRef> g_bindings;
+std::map<int32_t, EventHotKeyRef> g_bindings;
 std::string g_lastRefusal;
 EventHandlerRef g_handler = nullptr;
 
@@ -42,11 +43,11 @@ OSStatus onHotKey(EventHandlerCallRef, EventRef event, void *)
     {
         return eventNotHandledErr;
     }
-    post(HotkeyPressed{static_cast<int>(pressed.id), HotkeySource::Carbon});
+    post(HotkeyPressed{static_cast<int32_t>(pressed.id), HotkeySource::Carbon});
     return noErr;
 }
 
-void release(int id)
+void release(int32_t id)
 {
     if (auto found = g_bindings.find(id); found != g_bindings.end())
     {
@@ -76,14 +77,14 @@ void start()
     LOG_INFO("Hotkeys: Carbon hot keys\n");
 }
 
-bool bind(int id, const Combo &combo)
+bool bind(int32_t id, const Combo &combo)
 {
     if (g_handler == nullptr)
     {
         return false;
     }
     release(id);
-    const unsigned key = toMacKeyCode(combo.key);
+    const uint32_t key = toMacKeyCode(combo.key);
     if (key == kNoMacKey)
     {
         g_lastRefusal = "a Mac keyboard has no key for '" + combo.text + "'";
@@ -108,12 +109,12 @@ bool bind(int id, const Combo &combo)
     return true;
 }
 
-void unbind(int id)
+void unbind(int32_t id)
 {
     release(id);
 }
 
-void setDismissActive(bool active, int id)
+void setDismissActive(bool active, int32_t id)
 {
     if (active)
     {

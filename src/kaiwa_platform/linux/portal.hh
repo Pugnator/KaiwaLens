@@ -28,10 +28,10 @@ constexpr const char *kObjectPath = "/org/freedesktop/portal/desktop";
 struct Stream
 {
     std::uint32_t nodeId = 0;
-    int x = 0; ///< position (ii), the desktop's logical coordinates
-    int y = 0;
-    int width = 0; ///< size (ii), likewise
-    int height = 0;
+    int32_t x = 0; ///< position (ii), the desktop's logical coordinates
+    int32_t y = 0;
+    int32_t width = 0; ///< size (ii), likewise
+    int32_t height = 0;
     std::uint32_t sourceType = 0;
 };
 
@@ -58,7 +58,7 @@ void expectResponse(DBus::Connection &bus, const std::string &path);
 
 /// Pump the bus until the Response for @p path arrives or @p timeoutMs
 /// passes; an un-arrived Response has code 2 and arrived == false.
-Response waitResponse(DBus::Connection &bus, const std::string &path, int timeoutMs);
+Response waitResponse(DBus::Connection &bus, const std::string &path, int32_t timeoutMs);
 
 /// The Response for @p path if it has arrived (taken), without waiting:
 /// for a caller that pumps the bus itself, from Platform::pump().

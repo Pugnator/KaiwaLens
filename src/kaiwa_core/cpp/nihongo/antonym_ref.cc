@@ -8,6 +8,7 @@
  */
 #include "nihongo/antonym_ref.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cctype>
 
@@ -36,7 +37,7 @@ std::string trim(const std::string &s)
 
 bool allDigits(const std::string &s)
 {
-    return !s.empty() && std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isdigit(c) != 0; });
+    return !s.empty() && std::all_of(s.begin(), s.end(), [](uint8_t c) { return std::isdigit(c) != 0; });
 }
 } // namespace
 

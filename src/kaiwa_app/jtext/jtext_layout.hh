@@ -81,7 +81,7 @@ struct Token
     /// lines) - used instead of `ruby` when not empty. The alignment is
     /// decided in core either way; the layout only places it.
     std::vector<Nihongo::FuriganaSegment> rubySegments;
-    int span = -1;           ///< Underline span the word belongs to; contiguous words sharing it share one line.
+    int32_t span = -1;       ///< Underline span the word belongs to; contiguous words sharing it share one line.
     bool actionable = false; ///< A dictionary word the learner can hover, click, pin and step to.
     bool pinned = false;     ///< Drawn with the pinned mark; the caller keeps the state.
     WordMark mark = WordMark::None;
@@ -145,15 +145,15 @@ struct Request
 /// applied, where, how big, and whether it is turned a quarter turn.
 struct Cell
 {
-    int token = 0;
+    int32_t token = 0;
     uint32_t codepoint = 0;
-    int byteBegin = 0; ///< The glyph's bytes within its token's text.
-    int byteEnd = 0;
+    int32_t byteBegin = 0; ///< The glyph's bytes within its token's text.
+    int32_t byteEnd = 0;
     Vec2 pos{};
     Vec2 size{};
     bool rotate = false;
     VerticalForm form = VerticalForm::None;
-    int line = 0; ///< Row (horizontal) or column (vertical) index, in reading order.
+    int32_t line = 0; ///< Row (horizontal) or column (vertical) index, in reading order.
     /// Upright in a column: the glyph's top this far below the cell's top,
     /// in pixels (the font's vmtx top bearing); < 0 when the font has none.
     float inkTop = -1.0f;
@@ -162,17 +162,17 @@ struct Cell
 /// A word's rectangle on one line; a word broken across lines has two.
 struct WordRect
 {
-    int token = 0;
+    int32_t token = 0;
     Vec2 min{};
     Vec2 max{};
-    int line = 0;
+    int32_t line = 0;
 };
 
 /// A word's ruby, placed: one position per segment, above (horizontal) or
 /// to the right (vertical) of its base run.
 struct RubyRun
 {
-    int token = 0;
+    int32_t token = 0;
     std::vector<Nihongo::FuriganaSegment> segments;
     std::vector<Vec2> positions;
 };
@@ -186,7 +186,7 @@ struct Layout
     std::vector<WordRect> words;
     std::vector<RubyRun> ruby;
     Vec2 size{};
-    int lines = 0;
+    int32_t lines = 0;
 };
 
 /// The layout for @p request under @p measure. Deterministic; cells in

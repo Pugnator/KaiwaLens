@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <lua.hpp>
 #include "dict_search.hh"
 #include <luabind/lua_bind.hh>
@@ -13,7 +14,7 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
 }
 
 // Binding for id_by_dialect method
-static int DictSearch_all_ids(lua_State *L)
+static int32_t DictSearch_all_ids(lua_State *L)
 {
     RECORD_CALL();
 
@@ -22,7 +23,7 @@ static int DictSearch_all_ids(lua_State *L)
 }
 
 // Binding for id_by_dialect method
-static int DictSearch_ids_by_grade(lua_State *L)
+static int32_t DictSearch_ids_by_grade(lua_State *L)
 {
     RECORD_CALL();
     auto grade = luaCheckInteger<uint32_t>(L, -1);
@@ -31,7 +32,7 @@ static int DictSearch_ids_by_grade(lua_State *L)
 }
 
 // Binding for id_by_dialect method
-static int DictSearch_ids_by_freq(lua_State *L)
+static int32_t DictSearch_ids_by_freq(lua_State *L)
 {
     RECORD_CALL();
     auto freq = luaCheckInteger<uint32_t>(L, -2);
@@ -40,7 +41,7 @@ static int DictSearch_ids_by_freq(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_ids_in_string(lua_State *L)
+static int32_t DictSearch_ids_in_string(lua_State *L)
 {
     RECORD_CALL();
     const char *string = luaL_checkstring(L, -1);
@@ -48,7 +49,7 @@ static int DictSearch_ids_in_string(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_ids_by_jlpt(lua_State *L)
+static int32_t DictSearch_ids_by_jlpt(lua_State *L)
 {
     RECORD_CALL();
     auto jlpt = luaCheckInteger<uint32_t>(L, -1);
@@ -56,7 +57,7 @@ static int DictSearch_ids_by_jlpt(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_ids_by_stroke_number(lua_State *L)
+static int32_t DictSearch_ids_by_stroke_number(lua_State *L)
 {
     RECORD_CALL();
     auto strokesNum = luaCheckInteger<uint32_t>(L, -1);
@@ -64,7 +65,7 @@ static int DictSearch_ids_by_stroke_number(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_id_by_literal(lua_State *L)
+static int32_t DictSearch_id_by_literal(lua_State *L)
 {
     RECORD_CALL();
     auto literal = luaCheckInteger<uint32_t>(L, -1);
@@ -73,7 +74,7 @@ static int DictSearch_id_by_literal(lua_State *L)
     return 1;
 }
 
-static int DictSearch_id_by_literalStr(lua_State *L)
+static int32_t DictSearch_id_by_literalStr(lua_State *L)
 {
     RECORD_CALL();
     const char *literal = luaL_checkstring(L, -1);
@@ -82,7 +83,7 @@ static int DictSearch_id_by_literalStr(lua_State *L)
     return 1;
 }
 
-static int DictSearch_id_by_code_point(lua_State *L)
+static int32_t DictSearch_id_by_code_point(lua_State *L)
 {
     RECORD_CALL();
     auto codepoint = luaCheckInteger<uint32_t>(L, -1);
@@ -91,7 +92,7 @@ static int DictSearch_id_by_code_point(lua_State *L)
     return 1;
 }
 
-static int DictSearch_stroke_number_by_id(lua_State *L)
+static int32_t DictSearch_stroke_number_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -100,7 +101,7 @@ static int DictSearch_stroke_number_by_id(lua_State *L)
     return 1;
 }
 
-static int DictSearch_jlpt_by_id(lua_State *L)
+static int32_t DictSearch_jlpt_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -109,7 +110,7 @@ static int DictSearch_jlpt_by_id(lua_State *L)
     return 1;
 }
 
-static int DictSearch_grade_by_id(lua_State *L)
+static int32_t DictSearch_grade_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -118,7 +119,7 @@ static int DictSearch_grade_by_id(lua_State *L)
     return 1;
 }
 
-static int DictSearch_freq_by_id(lua_State *L)
+static int32_t DictSearch_freq_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -127,7 +128,7 @@ static int DictSearch_freq_by_id(lua_State *L)
     return 1;
 }
 
-static int DictSearch_literal_by_id(lua_State *L)
+static int32_t DictSearch_literal_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -135,7 +136,7 @@ static int DictSearch_literal_by_id(lua_State *L)
     return luaPushString(L, result);
 }
 
-static int DictSearch_kun_by_id(lua_State *L)
+static int32_t DictSearch_kun_by_id(lua_State *L)
 {
     RECORD_CALL();
 
@@ -144,7 +145,7 @@ static int DictSearch_kun_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_on_by_id(lua_State *L)
+static int32_t DictSearch_on_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -152,7 +153,7 @@ static int DictSearch_on_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_meaning_by_id(lua_State *L)
+static int32_t DictSearch_meaning_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -160,7 +161,7 @@ static int DictSearch_meaning_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_nanori_by_id(lua_State *L)
+static int32_t DictSearch_nanori_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);

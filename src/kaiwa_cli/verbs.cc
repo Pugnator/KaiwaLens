@@ -118,7 +118,7 @@ bool g_withDictionaries = false;
 std::size_t codepoints(std::string_view text)
 {
     return static_cast<std::size_t>(
-        std::count_if(text.begin(), text.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+        std::count_if(text.begin(), text.end(), [](char c) { return (static_cast<uint8_t>(c) & 0xC0) != 0x80; }));
 }
 
 /// UniDic writes `*` where a field has no value.
@@ -609,7 +609,7 @@ void printResult(const Verb &verb, const Json &result, std::ostream &out)
             {
                 out << "  " << joined(entry["pos"], ", ") << '\n';
             }
-            int number = 0;
+            int32_t number = 0;
             for (const auto &sense : entry["senses"])
             {
                 out << "  " << ++number << ". " << joined(sense["glosses"], "; ");
@@ -745,7 +745,7 @@ void printReadable(const Verb &verb, const Json &answer, std::ostream &out, std:
     out.flush();
 }
 
-int exitCodeOf(ErrorCode code)
+int32_t exitCodeOf(ErrorCode code)
 {
     return code == ErrorCode::NoCorpus || code == ErrorCode::CorpusTooOld ? 3 : 1;
 }
@@ -755,7 +755,7 @@ bool isUtf8(std::string_view text)
     std::size_t i = 0;
     while (i < text.size())
     {
-        const auto lead = static_cast<unsigned char>(text[i]);
+        const auto lead = static_cast<uint8_t>(text[i]);
         std::size_t length = 0;
         char32_t cp = 0;
         if (lead < 0x80)
@@ -788,7 +788,7 @@ bool isUtf8(std::string_view text)
         }
         for (std::size_t k = 1; k < length; ++k)
         {
-            const auto next = static_cast<unsigned char>(text[i + k]);
+            const auto next = static_cast<uint8_t>(text[i + k]);
             if ((next & 0xC0) != 0x80)
             {
                 return false;

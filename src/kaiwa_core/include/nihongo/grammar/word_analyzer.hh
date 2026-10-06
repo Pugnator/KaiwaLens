@@ -161,8 +161,8 @@ struct WordAnalysisResult
  * surface; of several, the one @p chainMethod names, else the first.
  * @return the row's index, or -1 when no row is the surface.
  */
-KAIWA_API int conjugationHighlight(const std::vector<ConjugationForm> &rows, const std::string &surface,
-                                   const std::string &chainMethod);
+KAIWA_API int32_t conjugationHighlight(const std::vector<ConjugationForm> &rows, const std::string &surface,
+                                       const std::string &chainMethod);
 
 class KAIWA_API WordAnalyzer
 {

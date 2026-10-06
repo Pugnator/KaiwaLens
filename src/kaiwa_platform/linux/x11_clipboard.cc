@@ -14,6 +14,7 @@
 #include "kaiwa/platform/clipboard.hh"
 #include "linux_internal.hh"
 
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #include <X11/Xlib.h>
 #include <X11/extensions/Xfixes.h>
@@ -31,7 +32,7 @@ namespace
 std::mutex g_mutex;
 Display *g_display = nullptr;
 ::Window g_window = 0;
-int g_fixesEventBase = 0;
+int32_t g_fixesEventBase = 0;
 bool g_watching = false;
 std::string g_reason = "not watching";
 
@@ -44,7 +45,7 @@ bool startWatching()
         g_reason = "no X display to watch the clipboard on";
         return false;
     }
-    int errorBase = 0;
+    int32_t errorBase = 0;
     if (XFixesQueryExtension(g_display, &g_fixesEventBase, &errorBase) == False)
     {
         g_reason = "the X server has no XFixes extension";

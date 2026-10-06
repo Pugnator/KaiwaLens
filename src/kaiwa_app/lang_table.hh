@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <cstddef>
 #include <initializer_list>
 #include <map>
@@ -47,12 +48,12 @@ const char *categoryName(PluralCategory category);
 std::vector<PluralCategory> categoriesOf(PluralRule rule);
 
 /// CLDR's integer rule. A negative n is treated as |n|.
-PluralCategory category(PluralRule rule, long long n);
+PluralCategory category(PluralRule rule, int64_t n);
 
 struct Diagnostic
 {
     std::string file; ///< "ru/settings"
-    int line = 0;     ///< 1-based; 0 for the file as a whole
+    int32_t line = 0; ///< 1-based; 0 for the file as a whole
     std::string message;
 };
 
@@ -63,7 +64,7 @@ struct Phrase
     std::string source;                          ///< the "# en: " line before it; translations only
     bool hasSource = false;                      ///< whether that line was there at all
     std::string area;                            ///< the file it came from
-    int line = 0;
+    int32_t line = 0;
 
     bool isPlural() const
     {

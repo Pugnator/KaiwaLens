@@ -12,6 +12,7 @@
 
 #include "kaiwa/platform/events.hh"
 
+#include <cstdint>
 #include <cerrno>
 #include <chrono>
 #include <cstring>
@@ -84,7 +85,7 @@ bool fillAddress(const fs::path &path, sockaddr_un &address)
 }
 
 /// Read until a newline, the size limit, EOF or @p timeoutMs.
-std::string readLine(int fd, int timeoutMs)
+std::string readLine(int32_t fd, int32_t timeoutMs)
 {
     std::string line;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
@@ -98,7 +99,7 @@ std::string readLine(int fd, int timeoutMs)
             break;
         }
         pollfd p{fd, POLLIN, 0};
-        if (::poll(&p, 1, static_cast<int>(left)) <= 0)
+        if (::poll(&p, 1, static_cast<int32_t>(left)) <= 0)
         {
             break;
         }
@@ -115,23 +116,23 @@ std::string readLine(int fd, int timeoutMs)
 /// Linux's SOCK_CLOEXEC, pipe2 and accept4 set the flag in the same call;
 /// Darwin has none of them, so the flag follows the call there. Nothing is
 /// started between the two on these threads.
-bool closeOnExec(int fd)
+bool closeOnExec(int32_t fd)
 {
     return fd >= 0 && ::fcntl(fd, F_SETFD, FD_CLOEXEC) == 0;
 }
 
-int streamSocket()
+int32_t streamSocket()
 {
 #if defined(SOCK_CLOEXEC)
     return ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
 #else
-    const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    const int32_t fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
     if (fd >= 0)
     {
         closeOnExec(fd);
         // A peer that hung up must not kill the program with SIGPIPE:
         // Darwin has no MSG_NOSIGNAL, and says so per socket instead.
-        const int on = 1;
+        const int32_t on = 1;
         ::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
     }
     return fd;
@@ -139,12 +140,12 @@ int streamSocket()
 }
 
 #if defined(MSG_NOSIGNAL)
-constexpr int kSendFlags = MSG_NOSIGNAL;
+constexpr int32_t kSendFlags = MSG_NOSIGNAL;
 #else
-constexpr int kSendFlags = 0; // SO_NOSIGPIPE on the socket instead (streamSocket, answer)
+constexpr int32_t kSendFlags = 0; // SO_NOSIGPIPE on the socket instead (streamSocket, answer)
 #endif
 
-void writeAll(int fd, const std::string &text)
+void writeAll(int32_t fd, const std::string &text)
 {
     std::size_t sent = 0;
     while (sent < text.size())
@@ -160,7 +161,7 @@ void writeAll(int fd, const std::string &text)
 } // namespace
 
 std::filesystem::path instanceDir(const std::string &appId, const std::function<const char *(const char *)> &getenv,
-                                  unsigned uid)
+                                  uint32_t uid)
 {
     const auto value = [&getenv](const char *name) -> std::string
     {
@@ -206,7 +207,7 @@ bool InstanceLock::tryAcquire(const std::filesystem::path &lockFile)
     {
         return false;
     }
-    const int fd = ::open(lockFile.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    const int32_t fd = ::open(lockFile.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
     if (fd < 0)
     {
         error_ = errorText(lockFile.c_str());
@@ -239,7 +240,7 @@ CommandServer::~CommandServer()
     stop();
 }
 
-bool CommandServer::start(const std::filesystem::path &socketPath, unsigned expectedUid, Handler handler)
+bool CommandServer::start(const std::filesystem::path &socketPath, uint32_t expectedUid, Handler handler)
 {
     stop();
     sockaddr_un address{};
@@ -285,7 +286,7 @@ void CommandServer::stop()
         [[maybe_unused]] const ssize_t n = ::write(wakeFd_[1], &wake, 1);
         thread_.join();
     }
-    for (int *fd : {&listenFd_, &wakeFd_[0], &wakeFd_[1]})
+    for (int32_t *fd : {&listenFd_, &wakeFd_[0], &wakeFd_[1]})
     {
         if (*fd >= 0)
         {
@@ -320,11 +321,11 @@ void CommandServer::serve()
         if ((fds[0].revents & POLLIN) != 0)
         {
 #if defined(SOCK_CLOEXEC)
-            const int client = ::accept4(listenFd_, nullptr, nullptr, SOCK_CLOEXEC);
+            const int32_t client = ::accept4(listenFd_, nullptr, nullptr, SOCK_CLOEXEC);
 #else
-            const int client = ::accept(listenFd_, nullptr, nullptr);
+            const int32_t client = ::accept(listenFd_, nullptr, nullptr);
             closeOnExec(client);
-            const int on = 1;
+            const int32_t on = 1;
             ::setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
 #endif
             if (client >= 0)
@@ -336,7 +337,7 @@ void CommandServer::serve()
     }
 }
 
-void CommandServer::answer(int client)
+void CommandServer::answer(int32_t client)
 {
 #if defined(SO_PEERCRED)
     ucred peer{};
@@ -371,14 +372,14 @@ void CommandServer::answer(int client)
     writeAll(client, reply + "\n");
 }
 
-std::string sendCommand(const std::filesystem::path &socketPath, std::string line, int timeoutMs)
+std::string sendCommand(const std::filesystem::path &socketPath, std::string line, int32_t timeoutMs)
 {
     sockaddr_un address{};
     if (!fillAddress(socketPath, address))
     {
         return {};
     }
-    const int fd = streamSocket();
+    const int32_t fd = streamSocket();
     if (fd < 0)
     {
         return {};
@@ -417,7 +418,7 @@ namespace
 Posix::InstanceLock g_lock;
 Posix::CommandServer g_server;
 std::filesystem::path g_dir;
-int g_waitedMs = 0;
+int32_t g_waitedMs = 0;
 
 std::filesystem::path dirFor(const std::string &appId)
 {
@@ -425,7 +426,7 @@ std::filesystem::path dirFor(const std::string &appId)
 }
 } // namespace
 
-bool acquire(const std::string &appId, int waitForPredecessorMs)
+bool acquire(const std::string &appId, int32_t waitForPredecessorMs)
 {
     g_dir = dirFor(appId);
     g_waitedMs = 0;
@@ -442,12 +443,12 @@ bool acquire(const std::string &appId, int waitForPredecessorMs)
     return true;
 }
 
-int waitedMs()
+int32_t waitedMs()
 {
     return g_waitedMs;
 }
 
-std::string send(const std::string &appId, const std::string &command, int timeoutMs)
+std::string send(const std::string &appId, const std::string &command, int32_t timeoutMs)
 {
     return Posix::sendCommand(dirFor(appId) / "cmd", command, timeoutMs);
 }

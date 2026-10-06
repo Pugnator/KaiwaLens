@@ -8,6 +8,7 @@
 /// message loop and the WM_KAIWA_* thread messages used to deliver.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <variant>
 #include <vector>
@@ -38,13 +39,13 @@ enum class ServiceState
 
 struct HotkeyPressed
 {
-    int id = 0;
+    int32_t id = 0;
     HotkeySource source = HotkeySource::Win32;
 };
 
 struct TrayCommand
 {
-    int item = 0; ///< the TrayMenu item id
+    int32_t item = 0; ///< the TrayMenu item id
 };
 
 struct ClipboardChanged

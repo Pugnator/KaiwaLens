@@ -17,6 +17,8 @@
 
 #include "translation_worker.hh"
 
+#include <cinttypes>
+#include <cstdint>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
@@ -126,7 +128,8 @@ TEST(TranslationWorker, AnUnreachableTranslatorIsNamedAndNothingIsSubstituted)
     EXPECT_TRUE(line.text.empty());
     EXPECT_NE(line.failure.find("Nobody"), std::string::npos) << line.failure;
     EXPECT_EQ(KaiwaUI::translationRowText(line), line.failure);
-    std::printf("T041 unreachable translator: '%s' after %lld ms\n", line.failure.c_str(), static_cast<long long>(ms));
+    std::printf("T041 unreachable translator: '%s' after %" PRId64 " ms\n", line.failure.c_str(),
+                static_cast<int64_t>(ms));
 }
 
 // Sweep 2026-09-30, F12: the worker was detached and never stopped, so at
@@ -174,7 +177,7 @@ TEST(TranslationWorker, ShutdownJoinsTheWorkerAndALaterRequestStartsAnother)
 // instead of waiting out a translator's eight seconds.
 TEST(TranslationWorker, ACancelledRequestEndsWithoutWaitingOutItsTimeout)
 {
-    const int listener = ::socket(AF_INET, SOCK_STREAM, 0);
+    const int32_t listener = ::socket(AF_INET, SOCK_STREAM, 0);
     ASSERT_GE(listener, 0);
     sockaddr_in address{};
     address.sin_family = AF_INET;
@@ -200,7 +203,7 @@ TEST(TranslationWorker, ACancelledRequestEndsWithoutWaitingOutItsTimeout)
     EXPECT_FALSE(reply.reached);
     EXPECT_TRUE(reply.text.empty());
     EXPECT_LT(ms, 5000) << "the request ran on after it was cancelled";
-    std::printf("cancelled translator request ended after %lld ms\n", static_cast<long long>(ms));
+    std::printf("cancelled translator request ended after %" PRId64 " ms\n", static_cast<int64_t>(ms));
 }
 #endif
 

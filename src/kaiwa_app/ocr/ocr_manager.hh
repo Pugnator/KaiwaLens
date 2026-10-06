@@ -3,6 +3,7 @@
 /// @brief Singleton OCR manager — owns the engine instance and a dedicated worker thread.
 
 #include "ocr_engine.hh"
+#include <cstdint>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -111,11 +112,11 @@ class OCRManager
     void requestEngineReload();
 
     /// Maximum time to wait for a single OCR inference before giving up.
-    void setTimeoutMs(int ms)
+    void setTimeoutMs(int32_t ms)
     {
         timeout_ms_.store(ms, std::memory_order_relaxed);
     }
-    int timeoutMs() const
+    int32_t timeoutMs() const
     {
         return timeout_ms_.load(std::memory_order_relaxed);
     }
@@ -123,10 +124,10 @@ class OCRManager
     /// Runtime OCR tuning (PaddleOCR only; no-ops for other engines).
     void setDetThreshold(float t);
     void setRecThreshold(float t);
-    void setMaxSide(int s);
+    void setMaxSide(int32_t s);
     float detThreshold() const;
     float recThreshold() const;
-    int maxSide() const;
+    int32_t maxSide() const;
 
     /// Callback invoked on the worker thread when OCR completes.
     /// The UI can use this to set KaiwaMode::OCR_result (via atomic).
@@ -176,7 +177,7 @@ class OCRManager
     std::atomic<bool> processing_{false};
     std::atomic<bool> cancelled_{false};
     std::atomic<bool> reload_requested_{false};
-    std::atomic<int> timeout_ms_{5000}; // default 5 s
+    std::atomic<int32_t> timeout_ms_{5000}; // default 5 s
 
     // Pending capture (single-slot queue: latest capture wins)
 #ifdef KAIWA_HAS_PADDLEOCR
@@ -215,13 +216,13 @@ class OCRManager
     /// Inferences started but not yet finished. Used to refuse a new one
     /// while too many are still running, so a persistently slow engine
     /// degrades to "no result" rather than to an ever-growing thread count.
-    std::atomic<int> inflight_{0};
+    std::atomic<int32_t> inflight_{0};
 
     /// How many abandoned inferences may be outstanding before the worker
     /// stops starting new ones. Small: each holds an ONNX Runtime session's
     /// worth of working memory, and if this many have timed out in a row the
     /// engine is not going to answer the next one either.
-    static constexpr int kMaxInflightInferences = 3;
+    static constexpr int32_t kMaxInflightInferences = 3;
 
     /// Join finished abandoned threads. Cheap, called from the worker.
     void reapAbandoned();

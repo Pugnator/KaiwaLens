@@ -10,6 +10,7 @@
  * layout twice.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "jtext/jtext_layout.hh"
@@ -109,7 +110,7 @@ TEST(JTextLayout, AWordLongerThanTheLineBreaksAtAGlyphAndKeepsItsIndex)
     EXPECT_FLOAT_EQ(l.words[1].max.x, 40.0f);
     EXPECT_FLOAT_EQ(l.words[2].min.x, 0.0f);
     EXPECT_FLOAT_EQ(l.words[2].max.x, 40.0f);
-    int glyphsOfWord = 0;
+    int32_t glyphsOfWord = 0;
     for (const auto &cell : l.cells)
     {
         glyphsOfWord += cell.token == 1 ? 1 : 0;
@@ -223,7 +224,7 @@ TEST(JTextLayout, VerticalWordLongerThanTheColumnBreaksAtAGlyphAndKeepsItsIndex)
     EXPECT_FLOAT_EQ(l.words[2].min.y, 0.0f);
     EXPECT_FLOAT_EQ(l.words[2].max.y, 40.0f);
     EXPECT_FLOAT_EQ(l.words[2].min.x, 0.0f);
-    int glyphsOfWord = 0;
+    int32_t glyphsOfWord = 0;
     for (const auto &cell : l.cells)
     {
         glyphsOfWord += cell.token == 1 ? 1 : 0;

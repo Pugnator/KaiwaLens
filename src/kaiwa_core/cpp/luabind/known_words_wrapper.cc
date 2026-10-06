@@ -2,6 +2,7 @@
 /// @brief KnownWords for scripts (spec 032 T059): the set SentenceSearch
 /// asks whether a word is known.
 
+#include <cstdint>
 #include <lua.hpp>
 #include <luabind/lua_bind.hh>
 
@@ -15,11 +16,11 @@ namespace LuaScripting
 namespace
 {
 /// KnownWords.set() -> {word = true, ...}
-int KnownWords_set(lua_State *L)
+int32_t KnownWords_set(lua_State *L)
 {
     RECORD_CALL();
     const auto words = Notes::KnownWords::shared().words();
-    lua_createtable(L, 0, static_cast<int>(words.size()));
+    lua_createtable(L, 0, static_cast<int32_t>(words.size()));
     for (const auto &word : words)
     {
         lua_pushboolean(L, 1);
@@ -29,7 +30,7 @@ int KnownWords_set(lua_State *L)
 }
 
 /// KnownWords.contains(word) -> bool
-int KnownWords_contains(lua_State *L)
+int32_t KnownWords_contains(lua_State *L)
 {
     RECORD_CALL();
     lua_pushboolean(L, Notes::KnownWords::shared().contains(luaL_checkstring(L, 1)) ? 1 : 0);
@@ -37,7 +38,7 @@ int KnownWords_contains(lua_State *L)
 }
 
 /// KnownWords.refresh(): read Anki's items and the word list again.
-int KnownWords_refresh(lua_State *L)
+int32_t KnownWords_refresh(lua_State *L)
 {
     RECORD_CALL();
     (void)L;
@@ -46,7 +47,7 @@ int KnownWords_refresh(lua_State *L)
 }
 
 /// KnownWords.size() -> integer
-int KnownWords_size(lua_State *L)
+int32_t KnownWords_size(lua_State *L)
 {
     RECORD_CALL();
     lua_pushinteger(L, static_cast<lua_Integer>(Notes::KnownWords::shared().size()));

@@ -3,6 +3,7 @@
 
 #include "release_notes.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <cctype>
 #include <sstream>
@@ -25,12 +26,12 @@ std::string trim(const std::string &s)
 {
     std::size_t b = 0;
     std::size_t e = s.size();
-    const auto space = [](unsigned char c) { return std::isspace(c) != 0; };
-    while (b < e && space(static_cast<unsigned char>(s[b])))
+    const auto space = [](uint8_t c) { return std::isspace(c) != 0; };
+    while (b < e && space(static_cast<uint8_t>(s[b])))
     {
         ++b;
     }
-    while (e > b && space(static_cast<unsigned char>(s[e - 1])))
+    while (e > b && space(static_cast<uint8_t>(s[e - 1])))
     {
         --e;
     }
@@ -56,7 +57,7 @@ std::string stripLeadingDash(const std::string &s)
 
 /// One dotted component as a number. Anything that is not a number is 0,
 /// which is what keeps a hand-edited version out of the exception path.
-int componentAt(const std::string &version, std::size_t index)
+int32_t componentAt(const std::string &version, std::size_t index)
 {
     std::size_t start = 0;
     for (std::size_t i = 0; i < index; ++i)
@@ -68,11 +69,11 @@ int componentAt(const std::string &version, std::size_t index)
         }
         start = dot + 1;
     }
-    int value = 0;
+    int32_t value = 0;
     bool any = false;
     for (std::size_t i = start; i < version.size() && version[i] != '.'; ++i)
     {
-        if (std::isdigit(static_cast<unsigned char>(version[i])) == 0)
+        if (std::isdigit(static_cast<uint8_t>(version[i])) == 0)
         {
             break;
         }
@@ -93,13 +94,13 @@ std::size_t componentCount(const std::string &version)
 
 } // namespace
 
-int compareVersions(const std::string &a, const std::string &b)
+int32_t compareVersions(const std::string &a, const std::string &b)
 {
     const std::size_t n = std::max(componentCount(a), componentCount(b));
     for (std::size_t i = 0; i < n; ++i)
     {
-        const int x = componentAt(a, i);
-        const int y = componentAt(b, i);
+        const int32_t x = componentAt(a, i);
+        const int32_t y = componentAt(b, i);
         if (x != y)
         {
             return x < y ? -1 : 1;

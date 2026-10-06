@@ -9,6 +9,7 @@
  * both strings sit centred so the ruby is over the characters it belongs to.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "furigana_layout.hh"
@@ -36,7 +37,7 @@ float measure(const std::string &text, float scale)
     std::size_t codepoints = 0;
     for (const char raw : text)
     {
-        const auto c = static_cast<unsigned char>(raw);
+        const auto c = static_cast<uint8_t>(raw);
         if ((c & 0xC0) != 0x80)
         {
             ++codepoints;

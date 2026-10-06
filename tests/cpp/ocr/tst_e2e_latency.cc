@@ -18,6 +18,7 @@
  * Skips when models / test image / dictionaries are unavailable.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include <opencv2/imgcodecs.hpp>
@@ -72,11 +73,11 @@ StageStats stats(std::vector<double> samples)
     return out;
 }
 
-template <typename Fn> std::vector<double> timeIterations(int iterations, Fn &&fn)
+template <typename Fn> std::vector<double> timeIterations(int32_t iterations, Fn &&fn)
 {
     std::vector<double> samples;
     samples.reserve(static_cast<size_t>(iterations));
-    for (int i = 0; i < iterations; ++i)
+    for (int32_t i = 0; i < iterations; ++i)
     {
         const auto t0 = std::chrono::steady_clock::now();
         fn();

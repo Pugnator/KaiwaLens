@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <gtest/gtest.h>
 #include "kaiwa_runtime.hh"
 #include "logger/log.hpp"
@@ -30,8 +31,8 @@ class ExpectListener : public ::testing::EmptyTestEventListener
     /// Skips grouped by the reason the test gave. A suite that passes by
     /// skipping everything looks exactly like a suite that passes; this is
     /// how the difference gets printed (repo review 2026-09-14, R08).
-    std::map<std::string, int> skipReasons;
-    int nFailures;
+    std::map<std::string, int32_t> skipReasons;
+    int32_t nFailures;
     std::chrono::high_resolution_clock::time_point start_time;
 
     /// The reason up to its first colon or semicolon, so "Test image not
@@ -39,7 +40,7 @@ class ExpectListener : public ::testing::EmptyTestEventListener
     /// many messages.
     static std::string skipReasonOf(const ::testing::TestResult &result)
     {
-        for (int i = 0; i < result.total_part_count(); ++i)
+        for (int32_t i = 0; i < result.total_part_count(); ++i)
         {
             const auto &part = result.GetTestPartResult(i);
             if (!part.skipped())
@@ -127,8 +128,8 @@ class ExpectListener : public ::testing::EmptyTestEventListener
         dumpProfile();
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time);
-        const auto minutes = static_cast<int>(duration.count() / 60);
-        const auto seconds = static_cast<int>(duration.count() % 60);
+        const auto minutes = static_cast<int32_t>(duration.count() / 60);
+        const auto seconds = static_cast<int32_t>(duration.count() % 60);
 
         if (!failed_tests.empty())
         {
@@ -171,14 +172,14 @@ class ExpectListener : public ::testing::EmptyTestEventListener
     }
 };
 
-int main(int argc, char *argv[])
+int main(int32_t argc, char *argv[])
 {
     kaiwaCoreInit(); // the file-logging DllMain used to set up on load (#366)
     ::testing::InitGoogleTest(&argc, argv);
     // --corpus <file>: the dictionary database to test against, instead of
     // the one beside the binary - how CI hands over the published corpus
     // (spec 026 T048, research R19), and the UI host's option of the same name.
-    for (int i = 1; i + 1 < argc; ++i)
+    for (int32_t i = 1; i + 1 < argc; ++i)
     {
         if (std::string(argv[i]) == "--corpus")
         {

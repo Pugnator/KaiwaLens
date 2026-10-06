@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <array>
 #include <chrono>
 #include <filesystem>
@@ -349,9 +350,9 @@ bool UniDictCompiler::deriveWordJoins(const std::string &matrixPath, Nihongo::Co
                                    "GROUP BY 1, 2, 3, 4, 5, 6, 7, 8;");
         while (keys.executeStep())
         {
-            const int left = keys.getColumn(0).getInt(), right = keys.getColumn(1).getInt();
+            const int32_t left = keys.getColumn(0).getInt(), right = keys.getColumn(1).getInt();
             std::string key;
-            for (int column = 2; column <= 7; ++column)
+            for (int32_t column = 2; column <= 7; ++column)
             {
                 key += keys.getColumn(column).getString();
                 key += '\x1f';
@@ -435,10 +436,10 @@ bool UniDictCompiler::deriveWordJoins(const std::string &matrixPath, Nihongo::Co
 
     // Which contexts text uses: the corpus's own Japanese example sentences,
     // read with the full table. Without them, the contexts with most rows.
-    constexpr int kSentences = 20000;
+    constexpr int32_t kSentences = 20000;
     constexpr std::size_t kKept = 1000; // research R2; 2000 measured 2026-10-02, +0.01
     std::vector<std::uint64_t> leftUse(matrix.leftContexts, 0), rightUse(matrix.rightContexts, 0);
-    int read = 0;
+    int32_t read = 0;
     try
     {
         Search::UniDicSearch search(&corpus);

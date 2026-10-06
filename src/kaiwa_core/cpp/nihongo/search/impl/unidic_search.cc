@@ -4,6 +4,7 @@
 #include "corpus/blob_io.hh"
 #include "nihongo/unicode_convert.hh"
 #include "kana_proc.hh"
+#include <cstdint>
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
@@ -615,7 +616,7 @@ std::vector<UniDicMorpheme> UniDicSearch::common_prefix_morphemes(const std::str
         SQLite::Statement stmt(*base_->getDatabase(), sql);
         for (std::size_t i = 0; i < prefixes.size(); ++i)
         {
-            stmt.bind(static_cast<int>(i + 1), prefixes[i]);
+            stmt.bind(static_cast<int32_t>(i + 1), prefixes[i]);
         }
 
         while (stmt.executeStep())
@@ -1052,7 +1053,7 @@ std::size_t utf8PrefixBytes(std::string_view text, std::size_t codepoints)
         {
             return 0;
         }
-        const auto lead = static_cast<unsigned char>(text[at]);
+        const auto lead = static_cast<uint8_t>(text[at]);
         at += lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
     }
     return at <= text.size() ? at : 0;

@@ -6,6 +6,7 @@
  * inputs to ensure no crashes and reasonable error returns.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 #include "nihongo/anki/ac_json.hh"
 #include <string>
@@ -116,12 +117,12 @@ TEST(AcJsonFuzz, DeeplyNestedArray50)
 {
     // 50 levels of nested arrays
     std::string json;
-    for (int i = 0; i < 50; ++i)
+    for (int32_t i = 0; i < 50; ++i)
     {
         json += "[";
     }
     json += "1";
-    for (int i = 0; i < 50; ++i)
+    for (int32_t i = 0; i < 50; ++i)
     {
         json += "]";
     }
@@ -139,12 +140,12 @@ TEST(AcJsonFuzz, DeeplyNestedObject20)
 {
     // 20 levels of nested objects
     std::string json;
-    for (int i = 0; i < 20; ++i)
+    for (int32_t i = 0; i < 20; ++i)
     {
         json += "{\"L" + std::to_string(i) + "\":";
     }
     json += "42";
-    for (int i = 0; i < 20; ++i)
+    for (int32_t i = 0; i < 20; ++i)
     {
         json += "}";
     }
@@ -170,7 +171,7 @@ TEST(AcJsonFuzz, LargeString10KB)
 TEST(AcJsonFuzz, LargeArray1000Elements)
 {
     std::string json = "[";
-    for (int i = 0; i < 1000; ++i)
+    for (int32_t i = 0; i < 1000; ++i)
     {
         if (i > 0)
         {

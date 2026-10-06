@@ -15,6 +15,7 @@
 #include "kaiwa/platform/overlay.hh"
 #include "win32_internal.hh"
 
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
@@ -42,7 +43,7 @@ HWND handle(GLFWwindow *window)
     return window != nullptr ? glfwGetWin32Window(window) : nullptr;
 }
 
-bool inside(const Region &region, int x, int y)
+bool inside(const Region &region, int32_t x, int32_t y)
 {
     return std::any_of(region.rects.begin(), region.rects.end(),
                        [&](const Rect &r) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; });

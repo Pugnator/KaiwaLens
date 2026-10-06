@@ -23,6 +23,7 @@
  * its nearest partner.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "ocr/geometry.hh"
@@ -47,20 +48,20 @@ namespace
 /// A canvas the tests draw on, and hand to both implementations.
 struct Canvas
 {
-    int w = 0;
-    int h = 0;
+    int32_t w = 0;
+    int32_t h = 0;
     std::vector<uint8_t> px;
 
-    Canvas(int width, int height)
+    Canvas(int32_t width, int32_t height)
         : w(width), h(height), px(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0)
     {
     }
 
-    void fill(int x0, int y0, int rw, int rh, uint8_t v = 255)
+    void fill(int32_t x0, int32_t y0, int32_t rw, int32_t rh, uint8_t v = 255)
     {
-        for (int y = y0; y < y0 + rh; ++y)
+        for (int32_t y = y0; y < y0 + rh; ++y)
         {
-            for (int x = x0; x < x0 + rw; ++x)
+            for (int32_t x = x0; x < x0 + rw; ++x)
             {
                 if (x >= 0 && y >= 0 && x < w && y < h)
                 {
@@ -95,17 +96,17 @@ uint32_t nextRand(uint32_t &s)
 
 /// Blobs of the kind a thresholded probability map actually contains: many
 /// components, most of them small, some touching, a few with holes.
-Canvas textLikeCanvas(uint32_t seed, int w = 160, int h = 96)
+Canvas textLikeCanvas(uint32_t seed, int32_t w = 160, int32_t h = 96)
 {
     Canvas c(w, h);
     uint32_t s = seed ? seed : 1;
-    const int blobs = 8 + static_cast<int>(nextRand(s) % 10);
-    for (int i = 0; i < blobs; ++i)
+    const int32_t blobs = 8 + static_cast<int32_t>(nextRand(s) % 10);
+    for (int32_t i = 0; i < blobs; ++i)
     {
-        const int bw = 3 + static_cast<int>(nextRand(s) % 22);
-        const int bh = 3 + static_cast<int>(nextRand(s) % 14);
-        const int x = static_cast<int>(nextRand(s) % static_cast<uint32_t>(w - bw - 1));
-        const int y = static_cast<int>(nextRand(s) % static_cast<uint32_t>(h - bh - 1));
+        const int32_t bw = 3 + static_cast<int32_t>(nextRand(s) % 22);
+        const int32_t bh = 3 + static_cast<int32_t>(nextRand(s) % 14);
+        const int32_t x = static_cast<int32_t>(nextRand(s) % static_cast<uint32_t>(w - bw - 1));
+        const int32_t y = static_cast<int32_t>(nextRand(s) % static_cast<uint32_t>(h - bh - 1));
         c.fill(x, y, bw, bh);
         // One in four gets a hole, which is what separates RETR_EXTERNAL
         // from RETR_LIST and is the easiest thing to get wrong.
@@ -128,10 +129,10 @@ double areaOf(const std::vector<cv::Point> &c)
 /// produce a false failure here.
 bool cornersAgree(const Quad &mine, const cv::Point2f theirs[4], float tol)
 {
-    for (int i = 0; i < 4; ++i)
+    for (int32_t i = 0; i < 4; ++i)
     {
         float best = std::numeric_limits<float>::max();
-        for (int j = 0; j < 4; ++j)
+        for (int32_t j = 0; j < 4; ++j)
         {
             const float dx = mine.corner[i].x - theirs[j].x;
             const float dy = mine.corner[i].y - theirs[j].y;
@@ -235,9 +236,9 @@ TEST(GeomMinAreaRect, FindsTheTightRectangleNotTheUprightOne)
     const Quad q = minAreaRect(diamond);
 
     double side = 0.0;
-    for (int i = 0; i < 4; ++i)
+    for (int32_t i = 0; i < 4; ++i)
     {
-        const int j = (i + 1) % 4;
+        const int32_t j = (i + 1) % 4;
         side = std::max(side,
                         static_cast<double>(std::hypot(q.corner[i].x - q.corner[j].x, q.corner[i].y - q.corner[j].y)));
     }
@@ -273,7 +274,7 @@ TEST(GeomVsOpenCV, ContourCountMatchesOnTextLikeImages)
 
 TEST(GeomVsOpenCV, AreaAndBoundingBoxAgreeWithinTolerance)
 {
-    int compared = 0;
+    int32_t compared = 0;
     for (uint32_t seed = 1; seed <= 30; ++seed)
     {
         Canvas c = textLikeCanvas(seed);
@@ -320,7 +321,7 @@ TEST(GeomVsOpenCV, AreaAndBoundingBoxAgreeWithinTolerance)
 
 TEST(GeomVsOpenCV, MinAreaRectAgreesWithinTolerance)
 {
-    int compared = 0;
+    int32_t compared = 0;
     for (uint32_t seed = 1; seed <= 30; ++seed)
     {
         Canvas c = textLikeCanvas(seed);

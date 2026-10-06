@@ -7,6 +7,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <atomic>
 #include <charconv>
 #include <format>
@@ -35,25 +36,25 @@ thread_local const fs::path *t_current = nullptr;
 
 /// Unique suffixes for job folders and files. Process-wide, so two threads
 /// asking at once cannot collide inside the same process folder.
-std::atomic<unsigned long long> g_counter{0};
+std::atomic<uint64_t> g_counter{0};
 
 /// Whether mine() was ever created, so exit does not create it only to
 /// delete it.
 std::atomic<bool> g_mineCreated{false};
 
-unsigned long currentPid()
+uint32_t currentPid()
 {
 #ifdef _WIN32
-    return GetCurrentProcessId(); // a DWORD, which is unsigned long
+    return static_cast<uint32_t>(GetCurrentProcessId()); // a DWORD
 #else
-    return static_cast<unsigned long>(getpid());
+    return static_cast<uint32_t>(getpid());
 #endif
 }
 
 /// Whether @p pid names a running process. When unsure, say yes: the cost
 /// of a wrong "alive" is a folder cleaned one start later, the cost of a
 /// wrong "dead" is deleting a download out from under a running program.
-bool processAlive(unsigned long pid)
+bool processAlive(uint32_t pid)
 {
 #ifdef _WIN32
     HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
@@ -189,11 +190,11 @@ SweepReport sweep(const fs::path &under)
         return report;
     }
 
-    const unsigned long self = currentPid();
+    const uint32_t self = currentPid();
     for (fs::directory_iterator it(under, ec), end; !ec && it != end; it.increment(ec))
     {
         const std::string name = it->path().filename().string();
-        unsigned long pid = 0;
+        uint32_t pid = 0;
         const auto [ptr, err] = std::from_chars(name.data(), name.data() + name.size(), pid);
         const bool processFolder = err == std::errc() && ptr == name.data() + name.size();
 

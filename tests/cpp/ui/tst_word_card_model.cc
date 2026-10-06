@@ -6,6 +6,7 @@
  * dictionary, "negative" bracketed under the tail.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -195,7 +196,7 @@ TEST(CardAction, AHiddenActionSaysWhy)
                 for (const auto &action : cardActions({entryId, constructions, voice}))
                 {
                     EXPECT_EQ(action.available, action.unavailableReason.empty())
-                        << "kind " << static_cast<int>(action.kind) << ", entry " << entryId;
+                        << "kind " << static_cast<int32_t>(action.kind) << ", entry " << entryId;
                     EXPECT_TRUE(action.result.empty()) << "nothing has run yet";
                 }
             }

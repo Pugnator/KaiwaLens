@@ -9,6 +9,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <mutex>
 
 namespace Kaiwa::Platform::ScreenCapture
@@ -64,8 +65,8 @@ Image grab(const Rect &area)
         image.pixels.resize(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(area.height));
         image.originX = area.x;
         image.originY = area.y;
-        const int lines = GetDIBits(screen, bitmap, 0, static_cast<UINT>(area.height), image.pixels.data(),
-                                    reinterpret_cast<BITMAPINFO *>(&header), DIB_RGB_COLORS);
+        const int32_t lines = GetDIBits(screen, bitmap, 0, static_cast<UINT>(area.height), image.pixels.data(),
+                                        reinterpret_cast<BITMAPINFO *>(&header), DIB_RGB_COLORS);
         if (lines == 0)
         {
             image = Image{};

@@ -12,6 +12,7 @@
 
 #include "kaiwa/platform/speech.hh"
 
+#include <cstdint>
 #include <atomic>
 
 namespace KaiwaUI::Speech
@@ -20,7 +21,7 @@ namespace
 {
 /// 0 unknown, 1 present, 2 absent. Written once by the priming thread, read
 /// every frame by the card.
-std::atomic<int> g_availability{0};
+std::atomic<int32_t> g_availability{0};
 } // namespace
 
 VoiceAvailability japaneseVoiceAvailability()

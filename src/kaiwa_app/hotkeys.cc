@@ -6,6 +6,7 @@
 #include "kaiwa/platform/hotkeys.hh"
 #include "kaiwa/platform/platform.hh"
 
+#include <cstdint>
 #include <atomic>
 #include <mutex>
 #include <string>
@@ -40,7 +41,7 @@ std::atomic<bool> g_dismissWanted{false};
 
 struct HotkeyDef
 {
-    int id;
+    int32_t id;
     const char *settingsKey;
     const char *defaultCombo;
     /// A phrase key: what the shortcut does, as the learner reads it. The
@@ -139,7 +140,7 @@ void startHotkeys()
     Platform::Hotkeys::start();
 
     const auto &settings = Settings::SettingsManager::get();
-    int registered = 0;
+    int32_t registered = 0;
     for (const auto &hotkey : kHotkeys)
     {
         const std::string combo = settings.getString(hotkey.settingsKey, hotkey.defaultCombo);
@@ -172,7 +173,7 @@ void startHotkeys()
     }
 }
 
-void onHotkeyPressed(int id)
+void onHotkeyPressed(int32_t id)
 {
     RECORD_CALL();
     // While the tour is open the learner's capture and Watch shortcuts act

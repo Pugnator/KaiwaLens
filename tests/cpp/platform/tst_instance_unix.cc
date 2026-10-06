@@ -8,6 +8,7 @@
  * checked across two processes, since that is what a second start is.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "posix/instance_unix.hh"
@@ -104,7 +105,7 @@ TEST_F(InstanceUnix, ASecondProcessCannotTakeTheLock)
             InstanceLock second;
             ::_exit(second.tryAcquire(dirFor("1") / "lock") ? 0 : 1);
         }
-        int status = 0;
+        int32_t status = 0;
         ::waitpid(pid, &status, 0);
         return WIFEXITED(status) && WEXITSTATUS(status) == 0;
     };
@@ -160,7 +161,7 @@ TEST_F(InstanceUnix, AnotherUserIsNotAnswered)
 {
     // SO_PEERCRED can only report our own uid here, so the server expects
     // someone else's: the connection must close unanswered and nothing run.
-    std::atomic<int> handled{0};
+    std::atomic<int32_t> handled{0};
     CommandServer server;
     ASSERT_TRUE(server.start(dirFor("1") / "cmd", ::getuid() + 1,
                              [&](const ParsedCommand &)

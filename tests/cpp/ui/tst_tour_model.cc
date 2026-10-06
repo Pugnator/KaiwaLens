@@ -9,6 +9,7 @@
  * record of what the learner actually did there (FR-023).
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "tour_model.hh"
@@ -20,7 +21,7 @@ using namespace Tour;
 
 namespace
 {
-Clock::time_point at(int seconds)
+Clock::time_point at(int32_t seconds)
 {
     // 2026-09-23T10:00:00Z plus @p seconds: a fixed instant, so records
     // format the same on every machine and every run.

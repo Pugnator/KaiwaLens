@@ -13,6 +13,7 @@
  * ratio was tuned against that footprint. So it is compared cell for cell.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "ocr/raster.hh"
@@ -36,9 +37,9 @@ namespace
 cv::Mat toMat(const Mask &m)
 {
     cv::Mat out(m.height, m.width, CV_8UC1);
-    for (int y = 0; y < m.height; ++y)
+    for (int32_t y = 0; y < m.height; ++y)
     {
-        for (int x = 0; x < m.width; ++x)
+        for (int32_t x = 0; x < m.width; ++x)
         {
             out.at<uint8_t>(y, x) = m.at(x, y);
         }
@@ -46,9 +47,9 @@ cv::Mat toMat(const Mask &m)
     return out;
 }
 
-int countSet(const Mask &m)
+int32_t countSet(const Mask &m)
 {
-    int n = 0;
+    int32_t n = 0;
     for (uint8_t v : m.px)
     {
         n += v != 0 ? 1 : 0;
@@ -57,12 +58,12 @@ int countSet(const Mask &m)
 }
 
 /// How many pixels the two disagree on.
-int disagreement(const Mask &mine, const cv::Mat &theirs)
+int32_t disagreement(const Mask &mine, const cv::Mat &theirs)
 {
-    int n = 0;
-    for (int y = 0; y < mine.height; ++y)
+    int32_t n = 0;
+    for (int32_t y = 0; y < mine.height; ++y)
     {
-        for (int x = 0; x < mine.width; ++x)
+        for (int32_t x = 0; x < mine.width; ++x)
         {
             const bool a = mine.at(x, y) != 0;
             const bool b = theirs.at<uint8_t>(y, x) != 0;
@@ -106,14 +107,14 @@ TEST(RasterFill, DegenerateInputFillsNothingAndDoesNotCrash)
 
 TEST(RasterKernel, MatchesOpenCVCellForCell)
 {
-    for (int size : {1, 3, 5, 7, 9, 11, 15, 21, 31})
+    for (int32_t size : {1, 3, 5, 7, 9, 11, 15, 21, 31})
     {
         const auto mine = Raster::ellipseKernel(size);
         const cv::Mat theirs = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(size, size));
-        ASSERT_EQ(static_cast<int>(mine.size()), theirs.rows * theirs.cols) << "size " << size;
-        for (int y = 0; y < theirs.rows; ++y)
+        ASSERT_EQ(static_cast<int32_t>(mine.size()), theirs.rows * theirs.cols) << "size " << size;
+        for (int32_t y = 0; y < theirs.rows; ++y)
         {
-            for (int x = 0; x < theirs.cols; ++x)
+            for (int32_t x = 0; x < theirs.cols; ++x)
             {
                 EXPECT_EQ(
                     mine[static_cast<std::size_t>(y) * static_cast<std::size_t>(size) + static_cast<std::size_t>(x)] !=
@@ -161,18 +162,18 @@ TEST(RasterDilate, GrowsAndLeavesEmptyAlone)
 
 TEST(RasterVsOpenCV, DilationMatchesOnRealShapes)
 {
-    for (int size : {3, 5, 7, 9, 15})
+    for (int32_t size : {3, 5, 7, 9, 15})
     {
         Mask mine(40, 30);
         // A blob and a stroke, which is what an unclip mask holds.
-        for (int y = 8; y < 18; ++y)
+        for (int32_t y = 8; y < 18; ++y)
         {
-            for (int x = 5; x < 20; ++x)
+            for (int32_t x = 5; x < 20; ++x)
             {
                 mine.at(x, y) = 255;
             }
         }
-        for (int i = 0; i < 10; ++i)
+        for (int32_t i = 0; i < 10; ++i)
         {
             mine.at(25 + i, 5 + i) = 255;
         }
@@ -216,8 +217,8 @@ TEST(RasterVsOpenCV, PolygonFillAgreesWithinAPixelOfEdge)
         // conventions differ at the edge. What matters is that the mask
         // covers the same region - it is used to AVERAGE a score over it,
         // so a rim of pixels either way moves the mean by a fraction.
-        const int differ = disagreement(mine, theirs);
-        const int area = cv::countNonZero(theirs);
+        const int32_t differ = disagreement(mine, theirs);
+        const int32_t area = cv::countNonZero(theirs);
         EXPECT_LE(differ, std::max(4, area / 10))
             << "shape " << i << ": " << differ << " pixels differ out of " << area;
     }
@@ -282,9 +283,9 @@ TEST(RasterVsOpenCV, ResizeAgreesCloselyEnoughForADetector)
 
         cv::Mat src(from.height, from.width, CV_8UC3);
         uint32_t s = static_cast<uint32_t>(i) + 1;
-        for (int y = 0; y < from.height; ++y)
+        for (int32_t y = 0; y < from.height; ++y)
         {
-            for (int x = 0; x < from.width; ++x)
+            for (int32_t x = 0; x < from.width; ++x)
             {
                 // Structure rather than noise: an image of pure noise
                 // resizes to mush and would hide a real disagreement.
@@ -298,7 +299,8 @@ TEST(RasterVsOpenCV, ResizeAgreesCloselyEnoughForADetector)
         cv::resize(src, theirs, to, 0, 0, cv::INTER_LINEAR);
 
         const Raster::Image mine = Raster::resizeBilinear(
-            Raster::ImageView{src.data, from.width, from.height, 3, static_cast<int>(src.step)}, to.width, to.height);
+            Raster::ImageView{src.data, from.width, from.height, 3, static_cast<int32_t>(src.step)}, to.width,
+            to.height);
         ASSERT_EQ(mine.width, to.width);
         ASSERT_EQ(mine.height, to.height);
 
@@ -307,19 +309,19 @@ TEST(RasterVsOpenCV, ResizeAgreesCloselyEnoughForADetector)
         // differently in the last bit. What matters is that no pixel is
         // meaningfully different - the result feeds a network whose input
         // is then divided by 255 and normalised.
-        int worst = 0;
+        int32_t worst = 0;
         double total = 0.0;
-        for (int y = 0; y < to.height; ++y)
+        for (int32_t y = 0; y < to.height; ++y)
         {
-            for (int x = 0; x < to.width; ++x)
+            for (int32_t x = 0; x < to.width; ++x)
             {
-                for (int c = 0; c < 3; ++c)
+                for (int32_t c = 0; c < 3; ++c)
                 {
-                    const int a = mine.px[(static_cast<std::size_t>(y) * static_cast<std::size_t>(to.width) +
-                                           static_cast<std::size_t>(x)) *
-                                              3 +
-                                          static_cast<std::size_t>(c)];
-                    const int b = theirs.at<cv::Vec3b>(y, x)[c];
+                    const int32_t a = mine.px[(static_cast<std::size_t>(y) * static_cast<std::size_t>(to.width) +
+                                               static_cast<std::size_t>(x)) *
+                                                  3 +
+                                              static_cast<std::size_t>(c)];
+                    const int32_t b = theirs.at<cv::Vec3b>(y, x)[c];
                     worst = std::max(worst, std::abs(a - b));
                     total += std::abs(a - b);
                 }
@@ -339,9 +341,9 @@ TEST(RasterWarp, AnUprightCropIsTheRegionItself)
     // warp must then be a plain copy of that rectangle, and any sampling
     // offset shows up here as a one-pixel shift.
     Raster::Image src(20, 12, 1);
-    for (int y = 0; y < 12; ++y)
+    for (int32_t y = 0; y < 12; ++y)
     {
-        for (int x = 0; x < 20; ++x)
+        for (int32_t x = 0; x < 20; ++x)
         {
             src.row(y)[x] = static_cast<uint8_t>(x * 10 + y);
         }
@@ -356,9 +358,9 @@ TEST(RasterWarp, AnUprightCropIsTheRegionItself)
     const Raster::Image out = Raster::warpPerspective(src.view(), toSrc, 10, 7);
     ASSERT_EQ(out.width, 10);
     ASSERT_EQ(out.height, 7);
-    for (int y = 0; y < 7; ++y)
+    for (int32_t y = 0; y < 7; ++y)
     {
-        for (int x = 0; x < 10; ++x)
+        for (int32_t x = 0; x < 10; ++x)
         {
             EXPECT_EQ(out.row(y)[x], src.row(y + 2)[x + 4]) << "at " << x << "," << y;
         }
@@ -392,9 +394,9 @@ TEST(RasterVsOpenCV, WarpAgreesOnRotatedTextBoxes)
     };
 
     cv::Mat src(60, 100, CV_8UC3);
-    for (int y = 0; y < src.rows; ++y)
+    for (int32_t y = 0; y < src.rows; ++y)
     {
-        for (int x = 0; x < src.cols; ++x)
+        for (int32_t x = 0; x < src.cols; ++x)
         {
             const uint8_t v = static_cast<uint8_t>((x * 7 + y * 11) % 256);
             src.at<cv::Vec3b>(y, x) = cv::Vec3b(v, static_cast<uint8_t>(255 - v), static_cast<uint8_t>((x + y) % 256));
@@ -404,8 +406,8 @@ TEST(RasterVsOpenCV, WarpAgreesOnRotatedTextBoxes)
     for (std::size_t i = 0; i < quads.size(); ++i)
     {
         const auto &q = quads[i];
-        const int w = 48;
-        const int h = 20;
+        const int32_t w = 48;
+        const int32_t h = 20;
         const std::vector<cv::Point2f> from(q.begin(), q.end());
         const std::vector<cv::Point2f> to = {{0.f, 0.f},
                                              {static_cast<float>(w - 1), 0.f},
@@ -429,18 +431,18 @@ TEST(RasterVsOpenCV, WarpAgreesOnRotatedTextBoxes)
         ASSERT_TRUE(Raster::solvePerspective(gCrop, gQuad, toSrc)) << "quad " << i;
 
         const Raster::Image mine = Raster::warpPerspective(
-            Raster::ImageView{src.data, src.cols, src.rows, 3, static_cast<int>(src.step)}, toSrc, w, h);
+            Raster::ImageView{src.data, src.cols, src.rows, 3, static_cast<int32_t>(src.step)}, toSrc, w, h);
 
-        int worst = 0;
+        int32_t worst = 0;
         double total = 0.0;
-        for (int y = 0; y < h; ++y)
+        for (int32_t y = 0; y < h; ++y)
         {
-            for (int x = 0; x < w; ++x)
+            for (int32_t x = 0; x < w; ++x)
             {
-                for (int c = 0; c < 3; ++c)
+                for (int32_t c = 0; c < 3; ++c)
                 {
-                    const int a = mine.row(y)[static_cast<std::size_t>(x) * 3 + static_cast<std::size_t>(c)];
-                    const int b = theirs.at<cv::Vec3b>(y, x)[c];
+                    const int32_t a = mine.row(y)[static_cast<std::size_t>(x) * 3 + static_cast<std::size_t>(c)];
+                    const int32_t b = theirs.at<cv::Vec3b>(y, x)[c];
                     worst = std::max(worst, std::abs(a - b));
                     total += std::abs(a - b);
                 }

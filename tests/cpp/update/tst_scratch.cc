@@ -17,6 +17,7 @@
 #include "update/scratch.hh"
 #include "update/update_checker.hh"
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -32,12 +33,12 @@ namespace fs = std::filesystem;
 
 namespace
 {
-unsigned long selfPid()
+uint32_t selfPid()
 {
 #ifdef _WIN32
-    return GetCurrentProcessId(); // a DWORD, which is unsigned long
+    return static_cast<uint32_t>(GetCurrentProcessId()); // a DWORD
 #else
-    return static_cast<unsigned long>(getpid());
+    return static_cast<uint32_t>(getpid());
 #endif
 }
 

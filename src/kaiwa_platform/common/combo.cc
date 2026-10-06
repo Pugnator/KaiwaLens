@@ -9,6 +9,7 @@
 
 #include "kaiwa/platform/hotkeys.hh"
 
+#include <cstdint>
 #include <cctype>
 #include <charconv>
 
@@ -25,9 +26,9 @@ std::optional<Combo> parseCombo(std::string_view text)
         std::string lowered;
         for (char c : raw)
         {
-            if (!std::isspace(static_cast<unsigned char>(c)))
+            if (!std::isspace(static_cast<uint8_t>(c)))
             {
-                lowered.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+                lowered.push_back(static_cast<char>(std::tolower(static_cast<uint8_t>(c))));
             }
         }
         if (lowered.empty())
@@ -50,13 +51,13 @@ std::optional<Combo> parseCombo(std::string_view text)
         {
             combo.modifiers |= ModSuper;
         }
-        else if (lowered.size() == 1 && std::isalnum(static_cast<unsigned char>(lowered[0])))
+        else if (lowered.size() == 1 && std::isalnum(static_cast<uint8_t>(lowered[0])))
         {
-            combo.key = static_cast<Key>(std::toupper(static_cast<unsigned char>(lowered[0])));
+            combo.key = static_cast<Key>(std::toupper(static_cast<uint8_t>(lowered[0])));
         }
         else if (lowered.size() >= 2 && lowered[0] == 'f')
         {
-            int number = 0;
+            int32_t number = 0;
             const auto parsed = std::from_chars(lowered.data() + 1, lowered.data() + lowered.size(), number);
             if (parsed.ec == std::errc{} && number >= 1 && number <= 24)
             {
@@ -101,21 +102,21 @@ bool isFunction(Key key)
     return v >= static_cast<std::uint16_t>(Key::F1) && v <= static_cast<std::uint16_t>(Key::F24);
 }
 
-int functionNumber(Key key)
+int32_t functionNumber(Key key)
 {
     return static_cast<std::uint16_t>(key) - static_cast<std::uint16_t>(Key::F1) + 1;
 }
 } // namespace
 
-unsigned toWindowsVirtualKey(Key key)
+uint32_t toWindowsVirtualKey(Key key)
 {
     if (isLetter(key) || isDigit(key))
     {
-        return static_cast<unsigned>(key); // VK_A..VK_Z and VK_0..VK_9 are their ASCII codes
+        return static_cast<uint32_t>(key); // VK_A..VK_Z and VK_0..VK_9 are their ASCII codes
     }
     if (isFunction(key))
     {
-        return 0x70u + static_cast<unsigned>(functionNumber(key) - 1); // VK_F1..VK_F24
+        return 0x70u + static_cast<uint32_t>(functionNumber(key) - 1); // VK_F1..VK_F24
     }
     switch (key)
     {
@@ -180,20 +181,20 @@ unsigned toWindowsVirtualKey(Key key)
     }
 }
 
-unsigned long toX11Keysym(Key key)
+uint32_t toX11Keysym(Key key)
 {
     if (isLetter(key))
     {
         // X grabs by keycode, found through the UNSHIFTED keysym: XK_x.
-        return static_cast<unsigned long>(std::tolower(static_cast<int>(key)));
+        return static_cast<uint32_t>(std::tolower(static_cast<int32_t>(key)));
     }
     if (isDigit(key))
     {
-        return static_cast<unsigned long>(key); // XK_0..XK_9 are ASCII
+        return static_cast<uint32_t>(key); // XK_0..XK_9 are ASCII
     }
     if (isFunction(key))
     {
-        return 0xFFBEul + static_cast<unsigned long>(functionNumber(key) - 1); // XK_F1..XK_F24
+        return 0xFFBEu + static_cast<uint32_t>(functionNumber(key) - 1); // XK_F1..XK_F24
     }
     switch (key)
     {
@@ -258,28 +259,28 @@ unsigned long toX11Keysym(Key key)
     }
 }
 
-unsigned toMacKeyCode(Key key)
+uint32_t toMacKeyCode(Key key)
 {
     // kVK_ANSI_*: a key's place on a US keyboard, in HIToolbox's Events.h.
     // Letters and digits sit where the keyboard puts them, not in order.
-    static constexpr unsigned kLetters[26] = {0x00, 0x0B, 0x08, 0x02, 0x0E, 0x03, 0x05, 0x04, 0x22,
+    static constexpr uint32_t kLetters[26] = {0x00, 0x0B, 0x08, 0x02, 0x0E, 0x03, 0x05, 0x04, 0x22,
                                               0x26, 0x28, 0x25, 0x2E, 0x2D, 0x1F, 0x23, 0x0C, 0x0F,
                                               0x01, 0x11, 0x20, 0x09, 0x0D, 0x07, 0x10, 0x06};
-    static constexpr unsigned kDigits[10] = {0x1D, 0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19};
+    static constexpr uint32_t kDigits[10] = {0x1D, 0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19};
     // kVK_F1..kVK_F20; a Mac keyboard stops there.
-    static constexpr unsigned kFunctions[20] = {0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D,
+    static constexpr uint32_t kFunctions[20] = {0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D,
                                                 0x67, 0x6F, 0x69, 0x6B, 0x71, 0x6A, 0x40, 0x4F, 0x50, 0x5A};
     if (isLetter(key))
     {
-        return kLetters[static_cast<int>(key) - 'A'];
+        return kLetters[static_cast<int32_t>(key) - 'A'];
     }
     if (isDigit(key))
     {
-        return kDigits[static_cast<int>(key) - '0'];
+        return kDigits[static_cast<int32_t>(key) - '0'];
     }
     if (isFunction(key))
     {
-        const int n = functionNumber(key);
+        const int32_t n = functionNumber(key);
         return n <= 20 ? kFunctions[n - 1] : kNoMacKey;
     }
     switch (key)
@@ -341,10 +342,10 @@ unsigned toMacKeyCode(Key key)
     }
 }
 
-unsigned toMacModifiers(std::uint8_t modifiers)
+uint32_t toMacModifiers(std::uint8_t modifiers)
 {
     // Carbon's Events.h: cmdKey, shiftKey, optionKey, controlKey.
-    unsigned mask = 0;
+    uint32_t mask = 0;
     mask |= (modifiers & ModSuper) ? 0x0100u : 0u;
     mask |= (modifiers & ModShift) ? 0x0200u : 0u;
     mask |= (modifiers & ModAlt) ? 0x0800u : 0u;
@@ -468,7 +469,7 @@ std::string toPortalTrigger(const Combo &combo)
     std::string key;
     if (isLetter(combo.key))
     {
-        key = std::string(1, static_cast<char>(std::tolower(static_cast<int>(combo.key))));
+        key = std::string(1, static_cast<char>(std::tolower(static_cast<int32_t>(combo.key))));
     }
     else if (isDigit(combo.key))
     {

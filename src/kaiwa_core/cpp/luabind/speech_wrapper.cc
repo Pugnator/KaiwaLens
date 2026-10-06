@@ -19,6 +19,7 @@
  * merely LISTING capabilities, which is why this cannot pre-check what it is
  * about to install - so both go through a UAC prompt the user can refuse.
  */
+#include <cstdint>
 #include <lua.hpp>
 #include <luabind/lua_bind.hh>
 #include "logger/log.hpp"
@@ -50,10 +51,11 @@ std::string narrow(const std::wstring &wide)
     {
         return {};
     }
-    const int need =
-        WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
+    const int32_t need =
+        WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), static_cast<int32_t>(wide.size()), nullptr, 0, nullptr, nullptr);
     std::string out(static_cast<std::size_t>(need), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), static_cast<int>(wide.size()), out.data(), need, nullptr, nullptr);
+    WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), static_cast<int32_t>(wide.size()), out.data(), need, nullptr,
+                        nullptr);
     return out;
 }
 
@@ -85,10 +87,10 @@ std::string languageOf(const std::wstring &lcidHexList)
         return {};
     }
     const std::wstring first = lcidHexList.substr(0, lcidHexList.find(L';'));
-    unsigned long lcid = 0;
+    uint32_t lcid = 0;
     try
     {
-        lcid = std::stoul(first, nullptr, 16);
+        lcid = static_cast<uint32_t>(std::stoul(first, nullptr, 16));
     }
     catch (...)
     {
@@ -173,8 +175,8 @@ bool runElevated(const std::wstring &powershell)
 
 void pushVoices(lua_State *L, const std::vector<VoiceRow> &rows)
 {
-    lua_createtable(L, static_cast<int>(rows.size()), 0);
-    int index = 1;
+    lua_createtable(L, static_cast<int32_t>(rows.size()), 0);
+    int32_t index = 1;
     for (const auto &row : rows)
     {
         lua_createtable(L, 0, 2);
@@ -186,7 +188,7 @@ void pushVoices(lua_State *L, const std::vector<VoiceRow> &rows)
     }
 }
 
-int Speech_sapiVoices(lua_State *L)
+int32_t Speech_sapiVoices(lua_State *L)
 {
     RECORD_CALL();
 #ifdef _WIN32
@@ -197,7 +199,7 @@ int Speech_sapiVoices(lua_State *L)
     return 1;
 }
 
-int Speech_oneCoreVoices(lua_State *L)
+int32_t Speech_oneCoreVoices(lua_State *L)
 {
     RECORD_CALL();
 #ifdef _WIN32
@@ -208,7 +210,7 @@ int Speech_oneCoreVoices(lua_State *L)
     return 1;
 }
 
-int Speech_installJapaneseVoice(lua_State *L)
+int32_t Speech_installJapaneseVoice(lua_State *L)
 {
     RECORD_CALL();
 #ifdef _WIN32
@@ -240,7 +242,7 @@ int Speech_installJapaneseVoice(lua_State *L)
     return 1;
 }
 
-int Speech_exposeOneCoreVoices(lua_State *L)
+int32_t Speech_exposeOneCoreVoices(lua_State *L)
 {
     RECORD_CALL();
 #ifdef _WIN32
@@ -260,7 +262,7 @@ int Speech_exposeOneCoreVoices(lua_State *L)
     return 1;
 }
 
-int Speech_openLanguageSettings(lua_State *L)
+int32_t Speech_openLanguageSettings(lua_State *L)
 {
     RECORD_CALL();
 #ifdef _WIN32

@@ -22,6 +22,7 @@
 #include "linux_internal.hh"
 #include "x11_internal.hh"
 
+#include <cstdint>
 #include <X11/Xutil.h>
 #include <X11/extensions/shape.h>
 
@@ -46,15 +47,15 @@ bool hasNetWmState(::Display *display, ::Window window, const char *state)
     const Atom value = X11::atom(display, state);
     Atom *states = nullptr;
     Atom type = None;
-    int format = 0;
+    int32_t format = 0;
     unsigned long count = 0;
     unsigned long after = 0;
     bool found = false;
     if (XGetWindowProperty(display, window, X11::atom(display, "_NET_WM_STATE"), 0, 64, False, XA_ATOM, &type, &format,
-                           &count, &after, reinterpret_cast<unsigned char **>(&states)) == Success &&
+                           &count, &after, reinterpret_cast<uint8_t **>(&states)) == Success &&
         states != nullptr)
     {
-        for (unsigned long i = 0; i < count && !found; ++i)
+        for (std::size_t i = 0; i < count && !found; ++i)
         {
             found = states[i] == value;
         }
@@ -85,15 +86,15 @@ void netWmState(::Display *display, ::Window window, bool add, const char *state
     // Unmapped: the window manager reads the property when it maps it.
     Atom *states = nullptr;
     Atom type = None;
-    int format = 0;
+    int32_t format = 0;
     unsigned long count = 0;
     unsigned long after = 0;
     std::vector<Atom> kept;
     if (XGetWindowProperty(display, window, netWmState, 0, 64, False, XA_ATOM, &type, &format, &count, &after,
-                           reinterpret_cast<unsigned char **>(&states)) == Success &&
+                           reinterpret_cast<uint8_t **>(&states)) == Success &&
         states != nullptr)
     {
-        for (unsigned long i = 0; i < count; ++i)
+        for (std::size_t i = 0; i < count; ++i)
         {
             if (states[i] != value)
             {
@@ -107,7 +108,7 @@ void netWmState(::Display *display, ::Window window, bool add, const char *state
         kept.push_back(value);
     }
     XChangeProperty(display, window, netWmState, XA_ATOM, 32, PropModeReplace,
-                    reinterpret_cast<const unsigned char *>(kept.data()), static_cast<int>(kept.size()));
+                    reinterpret_cast<const uint8_t *>(kept.data()), static_cast<int32_t>(kept.size()));
 }
 
 void setInputHint(::Display *display, ::Window window, bool takesFocus)
@@ -132,7 +133,7 @@ void setInputHint(::Display *display, ::Window window, bool takesFocus)
         // 0: "do not focus this window when it is mapped" (EWMH).
         const long zero = 0;
         XChangeProperty(display, window, userTime, XA_CARDINAL, 32, PropModeReplace,
-                        reinterpret_cast<const unsigned char *>(&zero), 1);
+                        reinterpret_cast<const uint8_t *>(&zero), 1);
     }
 }
 } // namespace
@@ -161,7 +162,7 @@ void configure(GLFWwindow *window, const Style &style)
         netWmState(display, xwindow, true, "_NET_WM_STATE_SKIP_PAGER");
         const Atom utility = X11::atom(display, "_NET_WM_WINDOW_TYPE_UTILITY");
         XChangeProperty(display, xwindow, X11::atom(display, "_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace,
-                        reinterpret_cast<const unsigned char *>(&utility), 1);
+                        reinterpret_cast<const uint8_t *>(&utility), 1);
     }
     setInputHint(display, xwindow, !style.noActivate);
     XFlush(display);
@@ -207,8 +208,8 @@ void setInputRegion(GLFWwindow *window, const std::vector<Rect> &rects)
     }
     X11::ErrorTrap trap;
     // An empty list is an empty region: every click passes through.
-    XShapeCombineRectangles(display, xwindow, ShapeInput, 0, 0, shape.data(), static_cast<int>(shape.size()), ShapeSet,
-                            Unsorted);
+    XShapeCombineRectangles(display, xwindow, ShapeInput, 0, 0, shape.data(), static_cast<int32_t>(shape.size()),
+                            ShapeSet, Unsorted);
     XFlush(display);
 }
 
@@ -266,14 +267,14 @@ bool isForeground(GLFWwindow *window)
     // What the window manager says is active, which is what the learner sees.
     ::Window *active = nullptr;
     Atom type = None;
-    int format = 0;
+    int32_t format = 0;
     unsigned long count = 0;
     unsigned long after = 0;
     X11::ErrorTrap trap;
     bool ours = false;
     if (XGetWindowProperty(display, DefaultRootWindow(display), X11::atom(display, "_NET_ACTIVE_WINDOW"), 0, 1, False,
                            XA_WINDOW, &type, &format, &count, &after,
-                           reinterpret_cast<unsigned char **>(&active)) == Success &&
+                           reinterpret_cast<uint8_t **>(&active)) == Success &&
         active != nullptr)
     {
         ours = count == 1 && *active == xwindow;
@@ -302,11 +303,11 @@ bool framed(GLFWwindow *window)
     bool decorated = true;
     unsigned long *motif = nullptr;
     Atom type = None;
-    int format = 0;
+    int32_t format = 0;
     unsigned long count = 0;
     unsigned long after = 0;
     if (XGetWindowProperty(display, xwindow, X11::atom(display, "_MOTIF_WM_HINTS"), 0, 5, False, AnyPropertyType, &type,
-                           &format, &count, &after, reinterpret_cast<unsigned char **>(&motif)) == Success &&
+                           &format, &count, &after, reinterpret_cast<uint8_t **>(&motif)) == Success &&
         motif != nullptr)
     {
         decorated = !(count >= 3 && (motif[0] & 2UL) != 0 && motif[2] == 0);

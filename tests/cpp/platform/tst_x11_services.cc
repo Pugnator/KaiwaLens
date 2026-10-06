@@ -10,6 +10,7 @@
  * learner's or developer's desktop they skip.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/capture.hh"
@@ -81,13 +82,13 @@ class X11Services : public ::testing::Test
 
     /// A window of the test's own, override-redirect so nothing moves it,
     /// mapped at (@p x, @p y).
-    static ::Window ownWindow(int x, int y, int width, int height)
+    static ::Window ownWindow(int32_t x, int32_t y, int32_t width, int32_t height)
     {
         XSetWindowAttributes attributes{};
         attributes.override_redirect = True;
         attributes.background_pixel = BlackPixel(display_, DefaultScreen(display_));
         const ::Window window = XCreateWindow(
-            display_, DefaultRootWindow(display_), x, y, static_cast<unsigned>(width), static_cast<unsigned>(height), 0,
+            display_, DefaultRootWindow(display_), x, y, static_cast<uint32_t>(width), static_cast<uint32_t>(height), 0,
             CopyFromParent, InputOutput, nullptr /* CopyFromParent */, CWOverrideRedirect | CWBackPixel, &attributes);
         XMapRaised(display_, window);
         XSync(display_, False);
@@ -100,7 +101,7 @@ class X11Services : public ::testing::Test
 Display *X11Services::display_ = nullptr;
 
 /// Wait up to @p ms for an event of type T.
-template <typename T> std::optional<T> waitFor(int ms)
+template <typename T> std::optional<T> waitFor(int32_t ms)
 {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
     while (std::chrono::steady_clock::now() < deadline)
@@ -140,7 +141,7 @@ TEST_F(X11Services, CaptureReadsWhatIsOnTheScreen)
     EXPECT_EQ(image.height, 32);
     EXPECT_EQ(image.originX, 100);
     EXPECT_EQ(image.originY, 120);
-    const auto at = [&](int x, int y)
+    const auto at = [&](int32_t x, int32_t y)
     {
         return image.pixels.data() + static_cast<std::ptrdiff_t>(y) * image.stride + static_cast<std::ptrdiff_t>(x) * 4;
     };
@@ -165,7 +166,7 @@ TEST_F(X11Services, AGrabbedComboArrivesAsAHotkey)
     XSetInputFocus(display_, window, RevertToParent, CurrentTime);
     XSync(display_, False);
     ::Window focused = 0;
-    int revert = 0;
+    int32_t revert = 0;
     XGetInputFocus(display_, &focused, &revert);
     ASSERT_EQ(focused, window) << "the test's window does not have the focus: no synthetic key is sent";
 
@@ -222,8 +223,8 @@ TEST_F(X11Services, TheInputRegionIsTheShapeTheServerKeeps)
     Overlay::setInputRegion(window, {{0, 0, 40, 20}, {100, 50, 30, 30}});
 
     Display *glfw = glfwGetX11Display();
-    int count = 0;
-    int ordering = 0;
+    int32_t count = 0;
+    int32_t ordering = 0;
     XRectangle *rects = XShapeGetRectangles(glfw, glfwGetX11Window(window), ShapeInput, &count, &ordering);
     ASSERT_EQ(count, 2);
     EXPECT_EQ(rects[0].x, 0);
@@ -252,17 +253,16 @@ TEST_F(X11Services, ATopmostWindowAsksToBeAbove)
 
     Display *glfw = glfwGetX11Display();
     Atom type = None;
-    int format = 0;
+    int32_t format = 0;
     unsigned long count = 0;
     unsigned long after = 0;
     Atom *states = nullptr;
     ASSERT_EQ(XGetWindowProperty(glfw, glfwGetX11Window(window), XInternAtom(glfw, "_NET_WM_STATE", False), 0, 32,
-                                 False, XA_ATOM, &type, &format, &count, &after,
-                                 reinterpret_cast<unsigned char **>(&states)),
+                                 False, XA_ATOM, &type, &format, &count, &after, reinterpret_cast<uint8_t **>(&states)),
               Success);
     bool above = false;
     bool skipTaskbar = false;
-    for (unsigned long i = 0; i < count; ++i)
+    for (std::size_t i = 0; i < count; ++i)
     {
         above = above || states[i] == XInternAtom(glfw, "_NET_WM_STATE_ABOVE", False);
         skipTaskbar = skipTaskbar || states[i] == XInternAtom(glfw, "_NET_WM_STATE_SKIP_TASKBAR", False);

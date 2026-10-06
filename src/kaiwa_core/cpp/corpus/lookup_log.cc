@@ -7,6 +7,7 @@
 #include "logger/log.hpp"
 #include "settings/manager.hh"
 
+#include <cstdint>
 #include <SQLiteCpp/SQLiteCpp.h>
 
 #include <memory>
@@ -121,7 +122,7 @@ LookupStats LookupLog::stats(const std::string &word) const
     return out;
 }
 
-std::vector<FrequentLookup> LookupLog::mostLookedUp(int limit) const
+std::vector<FrequentLookup> LookupLog::mostLookedUp(int32_t limit) const
 {
     std::vector<FrequentLookup> out;
     if (impl_->db == nullptr || limit <= 0)
@@ -146,7 +147,7 @@ std::vector<FrequentLookup> LookupLog::mostLookedUp(int limit) const
     return out;
 }
 
-std::vector<FrequentLookup> LookupLog::recent(int limit) const
+std::vector<FrequentLookup> LookupLog::recent(int32_t limit) const
 {
     std::vector<FrequentLookup> out;
     if (impl_->db == nullptr || limit <= 0)

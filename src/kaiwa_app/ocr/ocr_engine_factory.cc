@@ -4,6 +4,7 @@
 #include "ocr_engine_factory.hh"
 #include "settings/manager.hh"
 #include "ocr/ocr_log.hh"
+#include <cstdint>
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "paddleocr_engine.hh"
@@ -49,8 +50,8 @@ std::unique_ptr<IOCREngine> createEngine(const std::string &engineName, const Se
         // hardware_concurrency() reports logical processors, so halving it is
         // the usual estimate for physical cores. An explicit setting still
         // wins: this only changes what happens when nobody chose.
-        const unsigned logical = std::max(1u, std::thread::hardware_concurrency());
-        const int physicalGuess = static_cast<int>(std::max(1u, logical / 2u));
+        const uint32_t logical = std::max(1u, std::thread::hardware_concurrency());
+        const int32_t physicalGuess = static_cast<int32_t>(std::max(1u, logical / 2u));
         cfg.cpu_threads = settings.getInt("ocr.paddleocr.cpu_threads", physicalGuess);
         cfg.precision = settings.getString("ocr.paddleocr.precision", "fp32");
         cfg.det_thresh = settings.getFloat("ocr.det_threshold", 0.3f);

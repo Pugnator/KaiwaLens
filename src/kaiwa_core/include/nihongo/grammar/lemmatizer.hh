@@ -86,7 +86,7 @@ struct CharClasses
         std::string name;
         bool invoke = false; ///< try an unknown word even where a dictionary word starts
         bool group = false;  ///< offer the whole run of the class as one word
-        int length = 0;      ///< also offer words of 1..length characters
+        int32_t length = 0;  ///< also offer words of 1..length characters
         bool whole = false;  ///< a run of the class is one word: nothing starts or ends inside it (spec 037)
     };
     std::vector<Class> classes;
@@ -164,7 +164,7 @@ class IUniDicSource
             std::size_t codepoints = 0;
             for (const char ch : c.surface)
             {
-                codepoints += (static_cast<unsigned char>(ch) & 0xC0) != 0x80 ? 1 : 0;
+                codepoints += (static_cast<uint8_t>(ch) & 0xC0) != 0x80 ? 1 : 0;
             }
             out.emplace_back(codepoints, c.cost);
         }

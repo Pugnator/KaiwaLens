@@ -6,6 +6,7 @@
 /// "23 сентября" wherever it runs.
 #pragma once
 
+#include <cstdint>
 #include <ctime>
 #include <string>
 #include <string_view>
@@ -20,7 +21,7 @@ std::vector<std::string> uiLanguages();
 
 /// @p digits ("-1234567.5", as printf "%.*f" writes it) grouped and
 /// separated for @p language ("en", "ru", ...).
-std::string formatNumber(std::string_view language, std::string_view digits, int decimals);
+std::string formatNumber(std::string_view language, std::string_view digits, int32_t decimals);
 
 /// Month and day, as the language writes them.
 std::string shortDate(std::string_view language, std::time_t when);

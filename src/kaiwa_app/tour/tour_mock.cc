@@ -11,6 +11,7 @@
 #include "nihongo/kanji_strokes.hh"
 #include "nihongo/unicode_convert.hh"
 
+#include <cstdint>
 #include <yaml-cpp/yaml.h>
 
 #include <algorithm>
@@ -149,7 +150,7 @@ MockWord wordOf(const std::string &id, const YAML::Node &node)
     {
         for (const auto &value : accent)
         {
-            word.accent.push_back(value.as<int>());
+            word.accent.push_back(value.as<int32_t>());
         }
     }
     word.kanaOnly = node["kana_only"] && node["kana_only"].as<bool>();
@@ -169,7 +170,7 @@ MockKanji kanjiOf(const std::string &character, const YAML::Node &node)
 {
     MockKanji kanji;
     kanji.character = character;
-    kanji.strokeCount = node["stroke_count"] ? node["stroke_count"].as<int>() : 0;
+    kanji.strokeCount = node["stroke_count"] ? node["stroke_count"].as<int32_t>() : 0;
     kanji.kun = textList(node, "kun");
     kanji.on = textList(node, "on");
     kanji.meanings = perLanguage(node["meanings"]);
@@ -188,7 +189,7 @@ bool strokeParses(const std::string &d)
 {
     for (const char c : d)
     {
-        if (std::isalpha(static_cast<unsigned char>(c)) != 0 && std::string_view("MmCcSs").find(c) == std::string::npos)
+        if (std::isalpha(static_cast<uint8_t>(c)) != 0 && std::string_view("MmCcSs").find(c) == std::string::npos)
         {
             return false;
         }
@@ -266,7 +267,7 @@ Loaded parseMockSet(std::string_view yaml)
     {
         const YAML::Node root = YAML::Load(std::string(yaml));
         MockSet set;
-        set.version = root["version"] ? root["version"].as<int>() : 0;
+        set.version = root["version"] ? root["version"].as<int32_t>() : 0;
         if (set.version != kMockVersion)
         {
             loaded.error = std::format("version {} is not {}", set.version, kMockVersion);
@@ -347,7 +348,7 @@ std::vector<std::string> validate(const MockSet &set, const std::vector<std::str
     }
     for (const auto &[character, kanji] : set.kanji)
     {
-        if (static_cast<int>(kanji.strokes.size()) != kanji.strokeCount)
+        if (static_cast<int32_t>(kanji.strokes.size()) != kanji.strokeCount)
         {
             faults.push_back(std::format("kanji {}: {} strokes drawn, stroke_count {}", character, kanji.strokes.size(),
                                          kanji.strokeCount));

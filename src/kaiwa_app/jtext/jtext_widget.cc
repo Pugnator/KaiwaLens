@@ -13,6 +13,7 @@
 
 #include "imgui_internal.h"
 
+#include <cstdint>
 #include <algorithm>
 #include <cfloat>
 #include <optional>
@@ -50,13 +51,15 @@ ImU32 colourOf(ColourRole role)
     case ColourRole::ExampleWord2:
     case ColourRole::ExampleWord3:
     case ColourRole::ExampleWord4:
-        return ImGui::GetColorU32(p.exampleWord[static_cast<int>(role) - static_cast<int>(ColourRole::ExampleWord0)]);
+        return ImGui::GetColorU32(
+            p.exampleWord[static_cast<int32_t>(role) - static_cast<int32_t>(ColourRole::ExampleWord0)]);
     case ColourRole::PopupWord0:
     case ColourRole::PopupWord1:
     case ColourRole::PopupWord2:
     case ColourRole::PopupWord3:
     case ColourRole::PopupWord4:
-        return ImGui::GetColorU32(p.popupWord[static_cast<int>(role) - static_cast<int>(ColourRole::PopupWord0)]);
+        return ImGui::GetColorU32(
+            p.popupWord[static_cast<int32_t>(role) - static_cast<int32_t>(ColourRole::PopupWord0)]);
     case ColourRole::Accent:
         return ImGui::GetColorU32(p.accentText);
     case ColourRole::Ink:
@@ -199,10 +202,10 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
     const bool vertical = layout.direction == Direction::Vertical;
 
     // ── 1. Items: one per word rectangle, stable by index ───────────────
-    int lastToken = -1;
+    int32_t lastToken = -1;
     for (const WordRect &rect : layout.words)
     {
-        const bool actionable = rect.token >= 0 && rect.token < static_cast<int>(tokens.size()) &&
+        const bool actionable = rect.token >= 0 && rect.token < static_cast<int32_t>(tokens.size()) &&
                                 tokens[static_cast<std::size_t>(rect.token)].actionable;
         std::string label = "###w" + std::to_string(rect.token);
         if (rect.token == lastToken)
@@ -237,7 +240,7 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
     const ImU32 hoverBack = ImGui::GetColorU32(ImVec4(palette.accent.x, palette.accent.y, palette.accent.z, 0.18f));
     for (const WordRect &rect : layout.words)
     {
-        if (rect.token < 0 || rect.token >= static_cast<int>(tokens.size()))
+        if (rect.token < 0 || rect.token >= static_cast<int32_t>(tokens.size()))
         {
             continue;
         }
@@ -257,12 +260,12 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
     for (std::size_t i = 0; i < layout.words.size();)
     {
         const WordRect &first = layout.words[i];
-        const int span = first.token >= 0 && first.token < static_cast<int>(tokens.size())
-                             ? tokens[static_cast<std::size_t>(first.token)].span
-                             : -1;
+        const int32_t span = first.token >= 0 && first.token < static_cast<int32_t>(tokens.size())
+                                 ? tokens[static_cast<std::size_t>(first.token)].span
+                                 : -1;
         std::size_t j = i + 1;
         while (span >= 0 && j < layout.words.size() && layout.words[j].line == first.line &&
-               layout.words[j].token < static_cast<int>(tokens.size()) &&
+               layout.words[j].token < static_cast<int32_t>(tokens.size()) &&
                tokens[static_cast<std::size_t>(layout.words[j].token)].span == span)
         {
             ++j;
@@ -289,7 +292,7 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
     const ImU32 markColour = colourOf(ColourRole::InkSoft);
     for (const WordRect &rect : layout.words)
     {
-        if (rect.token < 0 || rect.token >= static_cast<int>(tokens.size()))
+        if (rect.token < 0 || rect.token >= static_cast<int32_t>(tokens.size()))
         {
             continue;
         }
@@ -323,7 +326,7 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
     for (std::size_t i = 0; i < layout.cells.size();)
     {
         const Cell &first = layout.cells[i];
-        const Token *token = first.token >= 0 && first.token < static_cast<int>(tokens.size())
+        const Token *token = first.token >= 0 && first.token < static_cast<int32_t>(tokens.size())
                                  ? &tokens[static_cast<std::size_t>(first.token)]
                                  : nullptr;
         const ImU32 colour = colourOf(token ? token->role : ColourRole::Ink);
@@ -376,7 +379,7 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
             ImVec2 pen = add(at, run.positions[s]);
             for (std::size_t b = 0; b < reading.size();)
             {
-                const auto lead = static_cast<unsigned char>(reading[b]);
+                const auto lead = static_cast<uint8_t>(reading[b]);
                 const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
                 const char *begin = reading.data() + b;
                 const char *end = begin + (std::min)(length, reading.size() - b);

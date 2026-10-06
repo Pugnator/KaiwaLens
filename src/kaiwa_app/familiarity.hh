@@ -19,6 +19,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace KaiwaUI
@@ -37,8 +38,8 @@ enum class Familiarity
 /// are persisted under `strip.familiarity.learning_days` / `.known_days`.
 struct FamiliarityRule
 {
-    int learningDays = 2; ///< [H]
-    int knownDays = 5;    ///< [H]
+    int32_t learningDays = 2; ///< [H]
+    int32_t knownDays = 5;    ///< [H]
 };
 
 /**
@@ -53,7 +54,7 @@ struct FamiliarityRule
  * `knownDays` is Known. A rule with `knownDays < learningDays` is not a
  * crash - the stricter reading wins and the legend states what is in force.
  */
-Familiarity familiarityOf(int distinctDays, bool savedToFlashcards, const FamiliarityRule &rule);
+Familiarity familiarityOf(int32_t distinctDays, bool savedToFlashcards, const FamiliarityRule &rule);
 
 /// The legend's own words, built from the rule so the screen cannot describe
 /// a rule the code is not applying (constitution IV).

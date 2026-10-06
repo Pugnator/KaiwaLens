@@ -10,6 +10,7 @@
  *
  * Pure: no corpus, no database, no settings file.
  */
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "nihongo/sense_tags.hh"
@@ -30,7 +31,7 @@ TEST(SenseTags, EveryGroupHasAUniqueSettingsName)
     // The names are the public interface - they appear in basic_settings.yml -
     // so a duplicate or an empty one would make a group unreachable.
     std::set<std::string> names;
-    for (int i = 0; i < static_cast<int>(Group::Count); ++i)
+    for (int32_t i = 0; i < static_cast<int32_t>(Group::Count); ++i)
     {
         const auto name = nameOf(static_cast<Group>(i));
         EXPECT_FALSE(name.empty()) << "group " << i << " has no name";
@@ -41,7 +42,7 @@ TEST(SenseTags, EveryGroupHasAUniqueSettingsName)
 
 TEST(SenseTags, NamesRoundTrip)
 {
-    for (int i = 0; i < static_cast<int>(Group::Count); ++i)
+    for (int32_t i = 0; i < static_cast<int32_t>(Group::Count); ++i)
     {
         const auto group = static_cast<Group>(i);
         EXPECT_EQ(groupFromName(nameOf(group)), group);

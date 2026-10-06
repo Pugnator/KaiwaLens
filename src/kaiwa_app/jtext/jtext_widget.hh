@@ -24,7 +24,7 @@ namespace JText
 
 struct ScreenRect
 {
-    int token = 0;
+    int32_t token = 0;
     ImVec2 min{};
     ImVec2 max{};
 };
@@ -32,8 +32,8 @@ struct ScreenRect
 /// What one draw() reported.
 struct Interaction
 {
-    int hovered = -1;                    ///< Token under the pointer, -1 for none.
-    int clicked = -1;                    ///< Token clicked this frame, -1 for none.
+    int32_t hovered = -1;                ///< Token under the pointer, -1 for none.
+    int32_t clicked = -1;                ///< Token clicked this frame, -1 for none.
     std::vector<ScreenRect> screenRects; ///< Every word's rectangles in screen pixels.
 };
 

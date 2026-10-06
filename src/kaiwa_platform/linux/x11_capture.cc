@@ -47,7 +47,7 @@ Image fail(const std::string &why)
 }
 
 /// The shift that brings @p mask's lowest bit to bit 0, and its width.
-void maskShape(unsigned long mask, int &shift, int &bits)
+void maskShape(uint64_t mask, int32_t &shift, int32_t &bits)
 {
     shift = 0;
     bits = 0;
@@ -67,14 +67,14 @@ void maskShape(unsigned long mask, int &shift, int &bits)
     }
 }
 
-std::uint8_t channel(unsigned long pixel, int shift, int bits)
+std::uint8_t channel(uint64_t pixel, int32_t shift, int32_t bits)
 {
     if (bits == 0)
     {
         return 0;
     }
-    const unsigned long value = (pixel >> shift) & ((1ul << bits) - 1);
-    return static_cast<std::uint8_t>(bits >= 8 ? value >> (bits - 8) : value * 255 / ((1ul << bits) - 1));
+    const uint64_t value = (pixel >> shift) & ((uint64_t{1} << bits) - 1);
+    return static_cast<std::uint8_t>(bits >= 8 ? value >> (bits - 8) : value * 255 / ((uint64_t{1} << bits) - 1));
 }
 
 /// @p ximage as BGRA with an opaque alpha. The common layout - 32 bits,
@@ -88,7 +88,7 @@ void toBgra(XImage *ximage, Image &image)
     image.pixels.resize(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(image.height));
     const bool fast = ximage->bits_per_pixel == 32 && ximage->byte_order == LSBFirst && ximage->red_mask == 0xff0000 &&
                       ximage->green_mask == 0x00ff00 && ximage->blue_mask == 0x0000ff;
-    for (int y = 0; y < image.height; ++y)
+    for (int32_t y = 0; y < image.height; ++y)
     {
         std::uint8_t *out = image.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride);
         if (fast)
@@ -96,19 +96,19 @@ void toBgra(XImage *ximage, Image &image)
             std::memcpy(out,
                         ximage->data + static_cast<std::size_t>(y) * static_cast<std::size_t>(ximage->bytes_per_line),
                         static_cast<std::size_t>(image.stride));
-            for (int x = 0; x < image.width; ++x)
+            for (int32_t x = 0; x < image.width; ++x)
             {
                 out[x * 4 + 3] = 255;
             }
             continue;
         }
-        int rs = 0, rb = 0, gs = 0, gb = 0, bs = 0, bb = 0;
+        int32_t rs = 0, rb = 0, gs = 0, gb = 0, bs = 0, bb = 0;
         maskShape(ximage->red_mask, rs, rb);
         maskShape(ximage->green_mask, gs, gb);
         maskShape(ximage->blue_mask, bs, bb);
-        for (int x = 0; x < image.width; ++x)
+        for (int32_t x = 0; x < image.width; ++x)
         {
-            const unsigned long pixel = XGetPixel(ximage, x, y);
+            const uint64_t pixel = XGetPixel(ximage, x, y);
             out[x * 4 + 0] = channel(pixel, bs, bb);
             out[x * 4 + 1] = channel(pixel, gs, gb);
             out[x * 4 + 2] = channel(pixel, rs, rb);
@@ -121,11 +121,11 @@ void toBgra(XImage *ximage, Image &image)
 /// read) when the server refused it.
 bool grabShm(const Rect &area, Image &image)
 {
-    const int screen = DefaultScreen(g_display);
+    const int32_t screen = DefaultScreen(g_display);
     XShmSegmentInfo segment{};
     XImage *ximage = XShmCreateImage(g_display, DefaultVisual(g_display, screen),
-                                     static_cast<unsigned>(DefaultDepth(g_display, screen)), ZPixmap, nullptr, &segment,
-                                     static_cast<unsigned>(area.width), static_cast<unsigned>(area.height));
+                                     static_cast<uint32_t>(DefaultDepth(g_display, screen)), ZPixmap, nullptr, &segment,
+                                     static_cast<uint32_t>(area.width), static_cast<uint32_t>(area.height));
     if (ximage == nullptr)
     {
         return false;
@@ -191,8 +191,8 @@ Image grab(const Rect &area)
         {
             return fail("cannot connect to the X server");
         }
-        int major = 0;
-        int minor = 0;
+        int32_t major = 0;
+        int32_t minor = 0;
         Bool pixmaps = False;
         g_shm = XShmQueryVersion(g_display, &major, &minor, &pixmaps) != False;
     }
@@ -200,10 +200,10 @@ Image grab(const Rect &area)
     // Only what is on the screen: the root window's extent.
     XWindowAttributes root{};
     XGetWindowAttributes(g_display, DefaultRootWindow(g_display), &root);
-    const int x0 = std::max(area.x, 0);
-    const int y0 = std::max(area.y, 0);
-    const int x1 = std::min(area.x + area.width, root.width);
-    const int y1 = std::min(area.y + area.height, root.height);
+    const int32_t x0 = std::max(area.x, 0);
+    const int32_t y0 = std::max(area.y, 0);
+    const int32_t x1 = std::min(area.x + area.width, root.width);
+    const int32_t y1 = std::min(area.y + area.height, root.height);
     if (x1 <= x0 || y1 <= y0)
     {
         return fail("the area is off the screen");
@@ -217,7 +217,7 @@ Image grab(const Rect &area)
         how = "getimage";
         X11::ErrorTrap trap;
         XImage *ximage = XGetImage(g_display, DefaultRootWindow(g_display), onScreen.x, onScreen.y,
-                                   static_cast<unsigned>(onScreen.width), static_cast<unsigned>(onScreen.height),
+                                   static_cast<uint32_t>(onScreen.width), static_cast<uint32_t>(onScreen.height),
                                    AllPlanes, ZPixmap);
         if (ximage == nullptr || trap.failed(g_display))
         {

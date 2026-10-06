@@ -31,11 +31,11 @@ class Streams
 
     /// Connect to the remote on @p fd (taken over) and open one input
     /// stream per node. False with @p error when nothing could be opened.
-    bool open(int fd, const std::vector<std::uint32_t> &nodes, std::string &error);
+    bool open(int32_t fd, const std::vector<std::uint32_t> &nodes, std::string &error);
 
     /// The latest frame of @p node, waiting up to @p waitMs for a first
     /// one; false when none came (the reason in @p error).
-    bool latestFrame(std::uint32_t node, Image &out, int waitMs, std::string &error);
+    bool latestFrame(std::uint32_t node, Image &out, int32_t waitMs, std::string &error);
 
     bool isOpen() const;
 

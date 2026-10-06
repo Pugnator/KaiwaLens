@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <lua.hpp>
 #include "dict_search.hh"
 #include <luabind/lua_bind.hh>
@@ -12,7 +13,7 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
     return Search::DictSearch::sharedInstance();
 }
 
-static int DictSearch_vector_graphics_for_code_point(lua_State *L)
+static int32_t DictSearch_vector_graphics_for_code_point(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -20,7 +21,7 @@ static int DictSearch_vector_graphics_for_code_point(lua_State *L)
     return luaPushString(L, result);
 }
 
-static int DictSearch_radical_list_for_code_point(lua_State *L)
+static int32_t DictSearch_radical_list_for_code_point(lua_State *L)
 {
     RECORD_CALL();
     auto cp = luaCheckInteger<uint32_t>(L, -1);

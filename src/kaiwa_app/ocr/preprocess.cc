@@ -1,3 +1,4 @@
+#include <cstdint>
 /// @file preprocess.cc
 /// @brief Implementation of PaddleOCR pre-processing routines.
 
@@ -32,16 +33,16 @@ static constexpr float kRecStd[3] = {0.5f, 0.5f, 0.5f};
 static std::vector<float> normalizeAndTranspose(const Raster::Image &img, const float mean[3], const float std[3])
 {
     const std::size_t c = 3;
-    const int h = img.height;
-    const int w = img.width;
+    const int32_t h = img.height;
+    const int32_t w = img.width;
     const std::size_t plane = static_cast<std::size_t>(h) * static_cast<std::size_t>(w);
     std::vector<float> out(c * plane);
 
-    for (int y = 0; y < h; ++y)
+    for (int32_t y = 0; y < h; ++y)
     {
         const uint8_t *row = img.row(y);
         const std::size_t rowStart = static_cast<std::size_t>(y) * static_cast<std::size_t>(w);
-        for (int x = 0; x < w; ++x)
+        for (int32_t x = 0; x < w; ++x)
         {
             // OpenCV stores BGR
             float b = static_cast<float>(row[x * 3 + 0]) / 255.f;
@@ -62,10 +63,10 @@ static std::vector<float> normalizeAndTranspose(const Raster::Image &img, const 
 /// OpenCV algorithm runs on it here any more.
 static Raster::ImageView viewOf(const cv::Mat &m)
 {
-    return Raster::ImageView{m.data, m.cols, m.rows, m.channels(), static_cast<int>(m.step)};
+    return Raster::ImageView{m.data, m.cols, m.rows, m.channels(), static_cast<int32_t>(m.step)};
 }
 
-DetPreResult detPreprocess(const cv::Mat &src, int max_side)
+DetPreResult detPreprocess(const cv::Mat &src, int32_t max_side)
 {
     DetPreResult res;
     if (src.empty())
@@ -79,8 +80,8 @@ DetPreResult detPreprocess(const cv::Mat &src, int max_side)
         return res;
     }
 
-    int h = img.height;
-    int w = img.width;
+    int32_t h = img.height;
+    int32_t w = img.width;
 
     // Scale so the longest side <= max_side
     float ratio = 1.f;
@@ -89,8 +90,8 @@ DetPreResult detPreprocess(const cv::Mat &src, int max_side)
         ratio = static_cast<float>(max_side) / static_cast<float>((std::max)(h, w));
     }
 
-    int new_h = static_cast<int>(std::round(static_cast<float>(h) * ratio));
-    int new_w = static_cast<int>(std::round(static_cast<float>(w) * ratio));
+    int32_t new_h = static_cast<int32_t>(std::round(static_cast<float>(h) * ratio));
+    int32_t new_w = static_cast<int32_t>(std::round(static_cast<float>(w) * ratio));
 
     // Round to multiple of 32
     new_h = (std::max)(32, ((new_h + 31) / 32) * 32);
@@ -106,7 +107,7 @@ DetPreResult detPreprocess(const cv::Mat &src, int max_side)
     return res;
 }
 
-RecPreResult recPreprocess(const cv::Mat &src, int rec_height, int max_width)
+RecPreResult recPreprocess(const cv::Mat &src, int32_t rec_height, int32_t max_width)
 {
     RecPreResult res;
     if (src.empty())
@@ -124,7 +125,7 @@ RecPreResult recPreprocess(const cv::Mat &src, int rec_height, int max_width)
     // PP-OCR rec model accepts dynamic width via DynamicDimension axes,
     // so we allow widths up to max_width without squashing the text.
     float aspect = static_cast<float>(img.width) / static_cast<float>(img.height);
-    int new_w = static_cast<int>(std::ceil(static_cast<float>(rec_height) * aspect));
+    int32_t new_w = static_cast<int32_t>(std::ceil(static_cast<float>(rec_height) * aspect));
     new_w = (std::max)(1, (std::min)(new_w, max_width));
 
     const Raster::Image resized = Raster::resizeBilinear(img.view(), new_w, rec_height);
@@ -158,8 +159,8 @@ cv::Mat cropTextRegion(const cv::Mat &src, const std::vector<cv::Point2f> &polyg
     float left_h = static_cast<float>(std::sqrt(std::pow(bl.x - tl.x, 2) + std::pow(bl.y - tl.y, 2)));
     float right_h = static_cast<float>(std::sqrt(std::pow(br.x - tr.x, 2) + std::pow(br.y - tr.y, 2)));
 
-    int dst_w = static_cast<int>((std::max)(top_w, bottom_w));
-    int dst_h = static_cast<int>((std::max)(left_h, right_h));
+    int32_t dst_w = static_cast<int32_t>((std::max)(top_w, bottom_w));
+    int32_t dst_h = static_cast<int32_t>((std::max)(left_h, right_h));
     if (dst_w <= 0 || dst_h <= 0)
     {
         return {};
@@ -193,7 +194,7 @@ cv::Mat cropTextRegion(const cv::Mat &src, const std::vector<cv::Point2f> &polyg
     // Back into a Mat, because the Mat is still the type this function
     // returns. That is the last thing to go and it goes all at once.
     cv::Mat out(dst_h, dst_w, CV_MAKETYPE(CV_8U, cropped.channels));
-    for (int y = 0; y < dst_h; ++y)
+    for (int32_t y = 0; y < dst_h; ++y)
     {
         std::memcpy(out.ptr<uint8_t>(y), cropped.row(y),
                     static_cast<std::size_t>(dst_w) * static_cast<std::size_t>(cropped.channels));

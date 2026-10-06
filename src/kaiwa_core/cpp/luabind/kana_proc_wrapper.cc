@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <lua.hpp>
 #include <utility>
 #include "kana_proc.hh"
@@ -8,7 +9,7 @@
 
 namespace LuaScripting
 {
-static int l_isJCommonKanji(lua_State *L)
+static int32_t l_isJCommonKanji(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -17,7 +18,7 @@ static int l_isJCommonKanji(lua_State *L)
     return 1;
 }
 
-static int l_isJRareKanji(lua_State *L)
+static int32_t l_isJRareKanji(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -26,7 +27,7 @@ static int l_isJRareKanji(lua_State *L)
     return 1;
 }
 
-static int l_isJKanji(lua_State *L)
+static int32_t l_isJKanji(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -35,7 +36,7 @@ static int l_isJKanji(lua_State *L)
     return 1;
 }
 
-static int l_isJKatakana(lua_State *L)
+static int32_t l_isJKatakana(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -44,7 +45,7 @@ static int l_isJKatakana(lua_State *L)
     return 1;
 }
 
-static int l_isJHiragana(lua_State *L)
+static int32_t l_isJHiragana(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -53,7 +54,7 @@ static int l_isJHiragana(lua_State *L)
     return 1;
 }
 
-static int l_isJPunctuation(lua_State *L)
+static int32_t l_isJPunctuation(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -62,7 +63,7 @@ static int l_isJPunctuation(lua_State *L)
     return 1;
 }
 
-static int l_isLPunctuation(lua_State *L)
+static int32_t l_isLPunctuation(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -71,7 +72,7 @@ static int l_isLPunctuation(lua_State *L)
     return 1;
 }
 
-static int l_isCyrillic(lua_State *L)
+static int32_t l_isCyrillic(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -80,7 +81,7 @@ static int l_isCyrillic(lua_State *L)
     return 1;
 }
 
-static int l_isLatin(lua_State *L)
+static int32_t l_isLatin(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -89,7 +90,7 @@ static int l_isLatin(lua_State *L)
     return 1;
 }
 
-static int l_isEndsWithA(lua_State *L)
+static int32_t l_isEndsWithA(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -98,7 +99,7 @@ static int l_isEndsWithA(lua_State *L)
     return 1;
 }
 
-static int l_isEndsWithI(lua_State *L)
+static int32_t l_isEndsWithI(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -107,7 +108,7 @@ static int l_isEndsWithI(lua_State *L)
     return 1;
 }
 
-static int l_isEndsWithU(lua_State *L)
+static int32_t l_isEndsWithU(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -116,7 +117,7 @@ static int l_isEndsWithU(lua_State *L)
     return 1;
 }
 
-static int l_isEndsWithE(lua_State *L)
+static int32_t l_isEndsWithE(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -125,7 +126,7 @@ static int l_isEndsWithE(lua_State *L)
     return 1;
 }
 
-static int l_isEndsWithO(lua_State *L)
+static int32_t l_isEndsWithO(lua_State *L)
 {
     RECORD_CALL();
     auto character = static_cast<char32_t>(luaL_checkinteger(L, 1));
@@ -134,11 +135,11 @@ static int l_isEndsWithO(lua_State *L)
     return 1;
 }
 
-static int l_toRomaji_string(lua_State *L)
+static int32_t l_toRomaji_string(lua_State *L)
 {
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
-    const auto mode = static_cast<int>(luaL_checkinteger(L, 2));
+    const auto mode = static_cast<int32_t>(luaL_checkinteger(L, 2));
     luaL_argcheck(L, mode == std::to_underlying(KanaProc::RomanizationType::Hepburn), 2,
                   "Only Hepburn romanization is supported");
     std::string result = KanaProc::toRomaji(input, static_cast<KanaProc::RomanizationType>(mode));
@@ -146,7 +147,7 @@ static int l_toRomaji_string(lua_State *L)
     return 1;
 }
 
-static int l_toKiriji_string(lua_State *L)
+static int32_t l_toKiriji_string(lua_State *L)
 {
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
@@ -155,7 +156,7 @@ static int l_toKiriji_string(lua_State *L)
     return 1;
 }
 
-static int l_fromRomaji_string(lua_State *L)
+static int32_t l_fromRomaji_string(lua_State *L)
 {
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
@@ -170,7 +171,7 @@ static int l_fromRomaji_string(lua_State *L)
     return 1;
 }
 
-static int l_fromKiriji_string(lua_State *L)
+static int32_t l_fromKiriji_string(lua_State *L)
 {
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
@@ -185,7 +186,7 @@ static int l_fromKiriji_string(lua_State *L)
     return 1;
 }
 
-static int l_katakanaToHiragana_string(lua_State *L)
+static int32_t l_katakanaToHiragana_string(lua_State *L)
 {
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
@@ -194,7 +195,7 @@ static int l_katakanaToHiragana_string(lua_State *L)
     return 1;
 }
 
-static int l_hiraganaToKatakana_string(lua_State *L)
+static int32_t l_hiraganaToKatakana_string(lua_State *L)
 {
     RECORD_CALL();
     std::string input = luaL_checkstring(L, 1);
@@ -203,10 +204,10 @@ static int l_hiraganaToKatakana_string(lua_State *L)
     return 1;
 }
 
-static int l_generateKanaString_string(lua_State *L)
+static int32_t l_generateKanaString_string(lua_State *L)
 {
     RECORD_CALL();
-    auto len = luaCheckInteger<unsigned>(L, 1);
+    auto len = luaCheckInteger<uint32_t>(L, 1);
     float hiraganaPercentage = 0.5f;
     if (lua_gettop(L) >= 2 && lua_isnumber(L, 2))
     {
@@ -217,25 +218,25 @@ static int l_generateKanaString_string(lua_State *L)
     return 1;
 }
 
-static int l_generateRomajiString_string(lua_State *L)
+static int32_t l_generateRomajiString_string(lua_State *L)
 {
     RECORD_CALL();
-    auto len = luaCheckInteger<unsigned>(L, 1);
+    auto len = luaCheckInteger<uint32_t>(L, 1);
     std::string result = KanaProc::generateRomajiString(len);
     luaPushString(L, result);
     return 1;
 }
 
-static int l_generateKirijiString_string(lua_State *L)
+static int32_t l_generateKirijiString_string(lua_State *L)
 {
     RECORD_CALL();
-    auto len = luaCheckInteger<unsigned>(L, 1);
+    auto len = luaCheckInteger<uint32_t>(L, 1);
     std::string result = KanaProc::generateKirijiString(len);
     luaPushString(L, result);
     return 1;
 }
 
-static int exposeRomanizationTypes(lua_State *L)
+static int32_t exposeRomanizationTypes(lua_State *L)
 {
     RECORD_CALL();
     using enum KanaProc::RomanizationType;

@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <iosfwd>
 #include <string>
 
@@ -17,5 +18,5 @@ namespace KaiwaCli
 /// there: its message on @p err, and the exit code of its error. @p timing
 /// adds `ms`, how long each answer took, to every answer. @p userDataDir is
 /// kept as the user database's folder (prepare()).
-int serve(std::istream &in, std::ostream &out, std::ostream &err, const std::string &userDataDir, bool timing);
+int32_t serve(std::istream &in, std::ostream &out, std::ostream &err, const std::string &userDataDir, bool timing);
 } // namespace KaiwaCli

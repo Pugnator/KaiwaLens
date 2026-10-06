@@ -7,6 +7,7 @@
 #include "nihongo/grammar/adjective.hh"
 #include "nihongo/grammar/adverb.hh"
 #include "nihongo/grammar/copula.hh"
+#include <cstdint>
 
 namespace Grammar
 {
@@ -26,7 +27,7 @@ class BaseInflector::Impl
     {
         this->plainForm_ = plainForm;
         this->inflectedForm_ = plainForm;
-        int tableObj = facade_->callMethod<LuaScripting::TableReference>("new", plainForm);
+        int32_t tableObj = facade_->callMethod<LuaScripting::TableReference>("new", plainForm);
         try
         {
             facade_->newSelfInstance(tableObj);

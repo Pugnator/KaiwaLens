@@ -32,6 +32,7 @@
 
 #include "kaiwa_api.hh"
 
+#include <cstdint>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -80,7 +81,7 @@ KAIWA_API std::vector<std::string> getKanaMorae(std::string_view kana);
  *
  * @return Every accent given, in order, or empty when there is no data.
  */
-KAIWA_API std::vector<int> parseAccentTypes(std::string_view aType);
+KAIWA_API std::vector<int32_t> parseAccentTypes(std::string_view aType);
 
 /**
  * @brief Pitch of each mora for @p accentType over @p moraCount morae.
@@ -91,7 +92,7 @@ KAIWA_API std::vector<int> parseAccentTypes(std::string_view aType);
  *         @p accentType cannot describe a word of that length — a wrong
  *         contour teaches something false, so it declines instead.
  */
-KAIWA_API std::vector<MoraPitch> getMoraPitches(int accentType, std::size_t moraCount);
+KAIWA_API std::vector<MoraPitch> getMoraPitches(int32_t accentType, std::size_t moraCount);
 
 /**
  * @brief Whether the particle following the word is high.
@@ -100,10 +101,10 @@ KAIWA_API std::vector<MoraPitch> getMoraPitches(int accentType, std::size_t mora
  * word, and they differ only in what happens next. 花が is high on the が,
  * 端が drops. Without this the two are indistinguishable on the word alone.
  */
-KAIWA_API bool isFollowingParticleHigh(int accentType, std::size_t moraCount);
+KAIWA_API bool isFollowingParticleHigh(int32_t accentType, std::size_t moraCount);
 
 /// Which of the four named shapes @p accentType is, over @p moraCount morae.
-KAIWA_API std::optional<PitchCategory> getPitchCategory(int accentType, std::size_t moraCount);
+KAIWA_API std::optional<PitchCategory> getPitchCategory(int32_t accentType, std::size_t moraCount);
 
 /// Dictionary-style name: "heiban", "atamadaka", "nakadaka", "odaka".
 KAIWA_API const char *pitchCategoryName(PitchCategory category);

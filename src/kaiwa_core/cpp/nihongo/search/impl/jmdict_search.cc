@@ -1,5 +1,6 @@
 #include "dicts/engine_tables.hh"
 #include "jmdict_surfaces.hh"
+#include <cstdint>
 #include <chrono>
 #include <map>
 #include <mutex>
@@ -274,7 +275,7 @@ std::vector<AntonymRef> JmdictSearch::antonyms_by_id(uint32_t id) const
         q.bind(1, id);
         while (q.executeStep())
         {
-            const int sourceSense = q.getColumn("sense_no").getInt();
+            const int32_t sourceSense = q.getColumn("sense_no").getInt();
             for (const auto &ref : Nihongo::Antonym::parseReferenceCell(q.getColumn("ant").getString()))
             {
                 result.push_back(AntonymRef{ref.word, ref.sense, sourceSense});
@@ -323,7 +324,7 @@ uint32_t priorityCellScore(const std::string &cell)
         }
         else if (tag.size() > 2 && tag.compare(0, 2, "nf") == 0)
         {
-            int bucket = 0;
+            int32_t bucket = 0;
             const auto parsed = std::from_chars(tag.data() + 2, tag.data() + tag.size(), bucket);
             if (parsed.ec == std::errc{} && bucket >= 1 && bucket <= 48)
             {
@@ -421,9 +422,9 @@ bool JmdictSearch::corpusHasSenseNumbers()
     return senseColumnsPresent_;
 }
 
-std::unordered_set<int> JmdictSearch::hiddenSenses(uint32_t id)
+std::unordered_set<int32_t> JmdictSearch::hiddenSenses(uint32_t id)
 {
-    std::unordered_set<int> hidden;
+    std::unordered_set<int32_t> hidden;
     if (!corpusHasSenseNumbers())
     {
         return hidden;
@@ -443,7 +444,7 @@ std::unordered_set<int> JmdictSearch::hiddenSenses(uint32_t id)
         miscStmt.bind(1, id);
         while (miscStmt.executeStep())
         {
-            const int senseNo = miscStmt.getColumn("sense_no").getInt();
+            const int32_t senseNo = miscStmt.getColumn("sense_no").getInt();
             if (senseNo != 0 && mask.hidesMiscTag(miscStmt.getColumn("misc").getString()))
             {
                 hidden.insert(senseNo);
@@ -459,7 +460,7 @@ std::unordered_set<int> JmdictSearch::hiddenSenses(uint32_t id)
             dialStmt.bind(1, id);
             while (dialStmt.executeStep())
             {
-                const int senseNo = dialStmt.getColumn("sense_no").getInt();
+                const int32_t senseNo = dialStmt.getColumn("sense_no").getInt();
                 if (senseNo != 0)
                 {
                     hidden.insert(senseNo);
@@ -522,7 +523,7 @@ bool JmdictSearch::allSensesHidden(uint32_t id)
     }
 }
 
-std::vector<std::string> JmdictSearch::gloss_by_sense(uint32_t id, int senseNo)
+std::vector<std::string> JmdictSearch::gloss_by_sense(uint32_t id, int32_t senseNo)
 {
     // The glosses of ONE sense, in their own order. A sense can carry
     // several - 猫 sense 1 is "cat (esp. the domestic cat, Felis catus)"
@@ -587,7 +588,7 @@ std::vector<std::string> JmdictSearch::gloss_by_id(uint32_t id)
         // the corpus predates sense_no, in which case nothing can be
         // identified and nothing is hidden - the old behaviour exactly.
         const bool hasSenses = corpusHasSenseNumbers();
-        const std::unordered_set<int> hidden = hasSenses ? hiddenSenses(id) : std::unordered_set<int>{};
+        const std::unordered_set<int32_t> hidden = hasSenses ? hiddenSenses(id) : std::unordered_set<int32_t>{};
 
         // Two statements, chosen by what the corpus actually has. Naming a
         // missing column is an error, not a null - the query fails whole,
@@ -605,7 +606,7 @@ std::vector<std::string> JmdictSearch::gloss_by_id(uint32_t id)
         while (stmt.executeStep())
         {
             std::string gloss = stmt.getColumn("gloss").getString();
-            const int senseNo = stmt.getColumn("sense_no").getInt();
+            const int32_t senseNo = stmt.getColumn("sense_no").getInt();
             if (!seen.insert(gloss).second)
             {
                 continue;
@@ -811,11 +812,11 @@ std::vector<JmdictSense> JmdictSearch::senses_by_id(uint32_t id)
                                         "WHERE entry_id=? AND g_lang='eng' ORDER BY ID;"
                                       : "SELECT 0, gloss FROM GLOSS WHERE entry_id=? AND g_lang='eng' ORDER BY ID;");
         glosses.bind(1, id);
-        std::map<int, std::size_t> at;
-        std::set<std::pair<int, std::string>> seen;
+        std::map<int32_t, std::size_t> at;
+        std::set<std::pair<int32_t, std::string>> seen;
         while (glosses.executeStep())
         {
-            const int number = glosses.getColumn(0).getInt();
+            const int32_t number = glosses.getColumn(0).getInt();
             std::string gloss = glosses.getColumn(1).getString();
             if (!seen.emplace(number, gloss).second)
             {

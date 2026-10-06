@@ -123,7 +123,7 @@ extern "C"
     typedef struct
     {
         uint32_t seed;           /**< RNG seed for shuffle (0 = use current time) */
-        int limit;               /**< Max items to return (0 = no limit) */
+        int32_t limit;           /**< Max items to return (0 = no limit) */
         const char *deck_filter; /**< Filter by deck name (NULL = all) */
         const char *tag_filter;  /**< Filter by tag prefix (NULL = all) */
     } AcSessionConfig;
@@ -137,7 +137,7 @@ extern "C"
     typedef struct
     {
         AcErrorCode error_code;    /**< Result error code */
-        int count;                 /**< Items affected */
+        int32_t count;             /**< Items affected */
         int64_t note_id;           /**< Anki note ID (for addNote result) */
         const char *error_message; /**< Detailed error (valid until next call) */
     } AcResult;
@@ -154,7 +154,7 @@ extern "C"
      *
      * @note Called on the worker thread. The host must handle thread safety.
      */
-    typedef void (*AcProgressCallback)(int percent, const char *stage, const char *message, void *user_data);
+    typedef void (*AcProgressCallback)(int32_t percent, const char *stage, const char *message, void *user_data);
 
     /**
      * @brief Log callback invoked on the worker thread.
@@ -166,7 +166,7 @@ extern "C"
      * @note Called on the worker thread. The host must handle thread safety.
      *       If no callback is set, the library produces no output.
      */
-    typedef void (*AcLogCallback)(int level, const char *message, void *user_data);
+    typedef void (*AcLogCallback)(int32_t level, const char *message, void *user_data);
 
 #ifdef __cplusplus
 }

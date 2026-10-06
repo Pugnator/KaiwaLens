@@ -8,6 +8,7 @@
 #include "ac_http.hh"
 #include "settings/manager.hh"
 #include "known_words.hh"
+#include <cstdint>
 #include <algorithm>
 #include <array>
 #include <format>
@@ -61,8 +62,8 @@ std::string augmentQueryFromSettings(const std::string &baseQuery)
 }
 
 // Try wildcard variant of deck query when original returns 0 results.
-std::vector<int64_t> retryFindNotesWithWildcard(AcContext &ctx, const std::string &baseQuery, const int *backoff,
-                                                int retries)
+std::vector<int64_t> retryFindNotesWithWildcard(AcContext &ctx, const std::string &baseQuery, const int32_t *backoff,
+                                                int32_t retries)
 {
     std::string wildcardQuery = baseQuery;
     auto dqPos = wildcardQuery.find("deck:");
@@ -96,8 +97,8 @@ std::vector<int64_t> retryFindNotesWithWildcard(AcContext &ctx, const std::strin
 }
 
 // Fetch real deck names via cardsInfo for a chunk of notes.
-void fetchDeckMappings(AcContext &ctx, const std::vector<AnkiNoteInfo> &notes, size_t chunkIndex, const int *backoff,
-                       int retries, std::unordered_map<int64_t, std::string> &noteIdToDeck)
+void fetchDeckMappings(AcContext &ctx, const std::vector<AnkiNoteInfo> &notes, size_t chunkIndex,
+                       const int32_t *backoff, int32_t retries, std::unordered_map<int64_t, std::string> &noteIdToDeck)
 {
     std::vector<int64_t> allCardIds;
     for (const auto &note : notes)
@@ -127,7 +128,7 @@ void fetchDeckMappings(AcContext &ctx, const std::vector<AnkiNoteInfo> &notes, s
 
     auto deckMap = parseCardsInfoDeckMap(cardsRes.body);
     ctx.worker().log(AC_LOG_INFO, std::format("cardsInfo returned {} note\u2192deck mappings", deckMap.size()));
-    int logged = 0;
+    int32_t logged = 0;
     for (const auto &[nid, dk] : deckMap)
     {
         if (logged++ >= 3)
@@ -159,12 +160,12 @@ std::string findFieldValue(const std::map<std::string, std::string, std::less<>>
 
         std::string fbLower = fb;
         std::transform(fbLower.begin(), fbLower.end(), fbLower.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                       [](uint8_t c) { return static_cast<char>(std::tolower(c)); });
         for (const auto &[key, val] : fields)
         {
             std::string keyLower = key;
             std::transform(keyLower.begin(), keyLower.end(), keyLower.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                           [](uint8_t c) { return static_cast<char>(std::tolower(c)); });
             if (keyLower == fbLower && !val.empty())
             {
                 return val;
@@ -181,8 +182,8 @@ std::string detectJlptLevel(const std::vector<std::string> &tags)
     {
         std::string tagLower = tag;
         std::transform(tagLower.begin(), tagLower.end(), tagLower.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        for (int n = 1; n <= 5; ++n)
+                       [](uint8_t c) { return static_cast<char>(std::tolower(c)); });
+        for (int32_t n = 1; n <= 5; ++n)
         {
             if (tagLower.contains(std::format("n{}", n)))
             {
@@ -222,7 +223,7 @@ void logEmptySurfaceWarning(AcWorker &worker, const AnkiNoteInfo &note)
 
 } // anonymous namespace
 
-AcResult AcImporter::importDue(const std::string &query, int limit, const std::atomic<bool> &cancel)
+AcResult AcImporter::importDue(const std::string &query, int32_t limit, const std::atomic<bool> &cancel)
 {
     AcResult result{};
     result.error_code = AC_OK;
@@ -250,7 +251,7 @@ AcResult AcImporter::importDue(const std::string &query, int limit, const std::a
     worker.reportProgress(5, "fetch", "Finding notes...");
     std::string findReq = buildFindNotesRequest(baseQuery);
     worker.log(AC_LOG_DEBUG, "findNotes request body: " + findReq);
-    static constexpr std::array<int, 2> backoff = {1000, 3000};
+    static constexpr std::array<int32_t, 2> backoff = {1000, 3000};
     auto httpRes = httpPostJsonWithRetry(ctx_.url(), findReq, ctx_.timeoutMs(), 2, backoff.data());
 
     if (!httpRes.ok())
@@ -282,7 +283,7 @@ AcResult AcImporter::importDue(const std::string &query, int limit, const std::a
     }
 
     // Step 2: Apply limit
-    if (limit > 0 && static_cast<int>(noteIds.size()) > limit)
+    if (limit > 0 && static_cast<int32_t>(noteIds.size()) > limit)
     {
         noteIds.resize(static_cast<size_t>(limit));
     }
@@ -296,7 +297,7 @@ AcResult AcImporter::importDue(const std::string &query, int limit, const std::a
     // Step 3: Batch notesInfo in chunks of 100
     constexpr size_t CHUNK_SIZE = 100;
     size_t totalChunks = (noteIds.size() + CHUNK_SIZE - 1) / CHUNK_SIZE;
-    int importedCount = 0;
+    int32_t importedCount = 0;
 
     for (size_t chunk = 0; chunk < totalChunks; ++chunk)
     {
@@ -312,7 +313,8 @@ AcResult AcImporter::importDue(const std::string &query, int limit, const std::a
         std::vector<int64_t> chunkIds(noteIds.begin() + static_cast<ptrdiff_t>(start),
                                       noteIds.begin() + static_cast<ptrdiff_t>(end));
 
-        int progress = 10 + static_cast<int>(80.0 * static_cast<double>(chunk + 1) / static_cast<double>(totalChunks));
+        int32_t progress =
+            10 + static_cast<int32_t>(80.0 * static_cast<double>(chunk + 1) / static_cast<double>(totalChunks));
         worker.reportProgress(progress, "fetch", std::format("Fetching details chunk {}/{}", chunk + 1, totalChunks));
 
         std::string infoReq = buildNotesInfoRequest(chunkIds);

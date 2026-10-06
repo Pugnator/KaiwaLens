@@ -3,6 +3,7 @@
  * @brief Unit tests for ac_protocol.hh/cc — request builders & response parsers.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 #include "nihongo/anki/ac_protocol.hh"
 #include "nihongo/anki/ac_json.hh"
@@ -149,7 +150,7 @@ TEST_F(AcProtocolResponseTest, ParseVersionOk)
         json = R"({"result": 6, "error": null})";
     }
 
-    int ver = parseVersionResponse(json);
+    int32_t ver = parseVersionResponse(json);
     EXPECT_EQ(ver, 6);
 }
 
@@ -161,7 +162,7 @@ TEST_F(AcProtocolResponseTest, ParseVersionOld)
         json = R"({"result": 4, "error": null})";
     }
 
-    int ver = parseVersionResponse(json);
+    int32_t ver = parseVersionResponse(json);
     EXPECT_EQ(ver, 4);
 }
 
@@ -357,7 +358,7 @@ TEST_F(AcProtocolResponseTest, ParseEmptyResponse)
 
 TEST_F(AcProtocolResponseTest, ParseVersionMalformed)
 {
-    int ver = parseVersionResponse("not json");
+    int32_t ver = parseVersionResponse("not json");
     EXPECT_EQ(ver, -1);
 }
 

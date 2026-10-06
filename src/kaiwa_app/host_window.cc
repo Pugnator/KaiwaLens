@@ -7,6 +7,7 @@
 
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
+#include <cstdint>
 #include <GLFW/glfw3.h>
 
 #include "kaiwa/platform/display.hh"
@@ -28,7 +29,7 @@ HostWindow::HostWindow(Options options) : m_options(options)
 {
 }
 
-void HostWindow::onMouseButton(GLFWwindow *window, int button, int action, int)
+void HostWindow::onMouseButton(GLFWwindow *window, int32_t button, int32_t action, int32_t)
 {
     auto *self = static_cast<HostWindow *>(glfwGetWindowUserPointer(window));
     if (self != nullptr && button == GLFW_MOUSE_BUTTON_LEFT)
@@ -47,7 +48,7 @@ void HostWindow::onCursorPos(GLFWwindow *window, double x, double y)
     }
 }
 
-void HostWindow::onCursorEnter(GLFWwindow *window, int entered)
+void HostWindow::onCursorEnter(GLFWwindow *window, int32_t entered)
 {
     if (auto *self = static_cast<HostWindow *>(glfwGetWindowUserPointer(window)); self != nullptr)
     {
@@ -140,7 +141,7 @@ bool HostWindow::create()
     return true;
 }
 
-void HostWindow::place(int x, int y, int width, int height)
+void HostWindow::place(int32_t x, int32_t y, int32_t width, int32_t height)
 {
     RECORD_CALL();
     if (m_window == nullptr)
@@ -264,10 +265,10 @@ float HostWindow::scale() const
     // Retina Mac: content scale 2, framebuffer twice the window), layout
     // needs none of it; elsewhere the two sizes are equal and this is the
     // content scale as before.
-    int fbW = 0;
-    int fbH = 0;
-    int winW = 0;
-    int winH = 0;
+    int32_t fbW = 0;
+    int32_t fbH = 0;
+    int32_t winW = 0;
+    int32_t winH = 0;
     glfwGetFramebufferSize(m_window, &fbW, &fbH);
     glfwGetWindowSize(m_window, &winW, &winH);
     if (fbW > 0 && winW > 0)
@@ -324,14 +325,14 @@ void HostWindow::frame(const std::function<void()> &draw, const ImVec4 &clear)
     }
 
     ImGuiIO &io = ImGui::GetIO();
-    int w = 0;
-    int h = 0;
+    int32_t w = 0;
+    int32_t h = 0;
     glfwGetFramebufferSize(m_window, &w, &h);
     // ImGui works in window units, the desktop's, where the pointer is
     // measured; the framebuffer may hold more pixels (a Retina Mac: twice).
     // Elsewhere the two are equal and this is what it always was.
-    int winW = 0;
-    int winH = 0;
+    int32_t winW = 0;
+    int32_t winH = 0;
     glfwGetWindowSize(m_window, &winW, &winH);
     io.DisplaySize = ImVec2(static_cast<float>(winW), static_cast<float>(winH));
     io.DisplayFramebufferScale = ImVec2(winW > 0 ? static_cast<float>(w) / static_cast<float>(winW) : 1.0f,
@@ -340,8 +341,8 @@ void HostWindow::frame(const std::function<void()> &draw, const ImVec4 &clear)
     io.DeltaTime = static_cast<float>((std::max)(now - m_lastFrame, 1.0 / 240.0));
     m_lastFrame = now;
 
-    int wx = 0;
-    int wy = 0;
+    int32_t wx = 0;
+    int32_t wy = 0;
     glfwGetWindowPos(m_window, &wx, &wy);
     if (const auto cursor = Kaiwa::Platform::Display::pointer())
     {

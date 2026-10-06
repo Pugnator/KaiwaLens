@@ -12,6 +12,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <X11/Xlib.h>
 
 #include <algorithm>
@@ -32,7 +33,7 @@ constexpr const char *kInterface = "org.freedesktop.portal.ScreenCast";
 /// captures reuses them; a quiet learner does not keep the screen shared.
 constexpr auto kKeepAlive = std::chrono::seconds(15);
 /// The learner may take a while over the dialog.
-constexpr int kDialogTimeoutMs = 120000;
+constexpr int32_t kDialogTimeoutMs = 120000;
 
 std::mutex g_mutex;
 Session g_session;
@@ -47,7 +48,7 @@ bool g_hadFrame = false; ///< the open session has delivered a frame
 /// and so the selection's. A connection of the capture's own, under
 /// g_mutex (GLFW's belongs to the main thread, and a watch grabs from its
 /// worker). False when there is no X server.
-bool xRootSize(int &width, int &height)
+bool xRootSize(int32_t &width, int32_t &height)
 {
     static ::Display *display = XOpenDisplay(nullptr);
     if (display == nullptr)
@@ -75,7 +76,7 @@ Image fail(const std::string &why)
 /// awaited @p timeoutMs. False with @p error when the call or the wait
 /// failed; the Response's code is the caller's to read.
 bool request(DBus::Connection &bus, const char *method,
-             const std::function<void(DBus::Writer &, const std::string &)> &body, int timeoutMs,
+             const std::function<void(DBus::Writer &, const std::string &)> &body, int32_t timeoutMs,
              Portal::Response &response, std::string &error)
 {
     const std::string token = Portal::newToken();
@@ -142,7 +143,7 @@ void release(DBus::Connection *bus)
 }
 } // namespace
 
-bool startSession(DBus::Connection &bus, int portalVersion, const std::string &restoreToken, int startTimeoutMs,
+bool startSession(DBus::Connection &bus, int32_t portalVersion, const std::string &restoreToken, int32_t startTimeoutMs,
                   Session &out, ServiceState &state, std::string &error)
 {
     out = Session{};
@@ -296,10 +297,10 @@ void closeSession(DBus::Connection &bus, const std::string &handle)
     bus.send(DBus::Message::methodCall(Portal::kBusName, handle.c_str(), "org.freedesktop.portal.Session", "Close"));
 }
 
-int streamFor(const std::vector<Portal::Stream> &streams, const Rect &area)
+int32_t streamFor(const std::vector<Portal::Stream> &streams, const Rect &area)
 {
-    int best = -1;
-    long long bestOverlap = 0;
+    int32_t best = -1;
+    int64_t bestOverlap = 0;
     for (std::size_t i = 0; i < streams.size(); ++i)
     {
         const Portal::Stream &stream = streams[i];
@@ -308,23 +309,23 @@ int streamFor(const std::vector<Portal::Stream> &streams, const Rect &area)
             // No geometry: the whole desktop as far as anyone can tell.
             if (best < 0)
             {
-                best = static_cast<int>(i);
+                best = static_cast<int32_t>(i);
             }
             continue;
         }
-        const int left = std::max(area.x, stream.x);
-        const int top = std::max(area.y, stream.y);
-        const int right = std::min(area.x + area.width, stream.x + stream.width);
-        const int bottom = std::min(area.y + area.height, stream.y + stream.height);
+        const int32_t left = std::max(area.x, stream.x);
+        const int32_t top = std::max(area.y, stream.y);
+        const int32_t right = std::min(area.x + area.width, stream.x + stream.width);
+        const int32_t bottom = std::min(area.y + area.height, stream.y + stream.height);
         if (right <= left || bottom <= top)
         {
             continue;
         }
-        const long long overlap = static_cast<long long>(right - left) * (bottom - top);
+        const int64_t overlap = static_cast<int64_t>(right - left) * (bottom - top);
         if (overlap > bestOverlap)
         {
             bestOverlap = overlap;
-            best = static_cast<int>(i);
+            best = static_cast<int32_t>(i);
         }
     }
     return best;
@@ -404,7 +405,7 @@ Image grab(const Rect &area)
     }
     const Rect layout = boundingBox(rects);
     float factor = 1.0f;
-    if (int rootWidth = 0, rootHeight = 0; !layout.empty() && xRootSize(rootWidth, rootHeight))
+    if (int32_t rootWidth = 0, rootHeight = 0; !layout.empty() && xRootSize(rootWidth, rootHeight))
     {
         factor = static_cast<float>(rootWidth) / static_cast<float>(layout.width);
     }
@@ -415,7 +416,7 @@ Image grab(const Rect &area)
                   area.x, area.y, area.width, area.height, logical.x, logical.y, logical.width, logical.height, factor);
     }
 
-    const int index = streamFor(g_session.streams, logical);
+    const int32_t index = streamFor(g_session.streams, logical);
     if (index < 0)
     {
         return fail("the selection lies on no shared screen");
@@ -452,7 +453,7 @@ Image grab(const Rect &area)
     cut.height = pixels.height;
     cut.stride = pixels.width * 4;
     cut.pixels.resize(static_cast<std::size_t>(cut.stride) * static_cast<std::size_t>(cut.height));
-    for (int y = 0; y < pixels.height; ++y)
+    for (int32_t y = 0; y < pixels.height; ++y)
     {
         const std::uint8_t *in = frame.pixels.data() +
                                  static_cast<std::size_t>(pixels.y + y) * static_cast<std::size_t>(frame.stride) +

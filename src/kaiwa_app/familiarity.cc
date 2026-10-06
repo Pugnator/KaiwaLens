@@ -6,6 +6,7 @@
 
 #include "ui_text.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <string>
 
@@ -27,7 +28,7 @@ FamiliarityRule effective(const FamiliarityRule &rule)
 }
 } // namespace
 
-Familiarity familiarityOf(int distinctDays, bool savedToFlashcards, const FamiliarityRule &rule)
+Familiarity familiarityOf(int32_t distinctDays, bool savedToFlashcards, const FamiliarityRule &rule)
 {
     const FamiliarityRule r = effective(rule);
     if (distinctDays >= r.knownDays && r.knownDays > 0)

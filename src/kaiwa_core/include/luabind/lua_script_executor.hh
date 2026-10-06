@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <lua.hpp>
 
 #include "kaiwa_api.hh"
@@ -13,7 +14,7 @@ class ScriptExecutor
     bool loadScriptFromString(const char *script);
     bool loadScriptFromTextFile(const char *fileName);
     bool loadScriptFromBinaryFile(const char *fileName);
-    void loadScriptFromResource(const unsigned char *start, const unsigned char *end);
+    void loadScriptFromResource(const uint8_t *start, const uint8_t *end);
     /// Runs what was loaded; false, with the error logged, when it fails.
     bool execute();
 

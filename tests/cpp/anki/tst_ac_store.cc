@@ -6,6 +6,7 @@
  * sync_meta, upsert idempotency, and query filters.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 #include "nihongo/anki/ac_store.hh"
 #include <algorithm>
@@ -110,7 +111,7 @@ TEST_F(AcStoreTest, QueryOrderedByAnkiNoteIdAsc)
 
 TEST_F(AcStoreTest, QueryWithLimit)
 {
-    for (int i = 0; i < 10; ++i)
+    for (int32_t i = 0; i < 10; ++i)
     {
         store_->insertOrReplaceStudyItem(makeStudyItem(100 + i, "item_" + std::to_string(i)));
     }
@@ -148,7 +149,7 @@ TEST_F(AcStoreTest, QueryWithTagFilter)
 
 TEST_F(AcStoreTest, GetStudyItemCount)
 {
-    for (int i = 0; i < 5; ++i)
+    for (int32_t i = 0; i < 5; ++i)
     {
         store_->insertOrReplaceStudyItem(makeStudyItem(100 + i, "item_" + std::to_string(i)));
     }
@@ -188,7 +189,7 @@ TEST_F(AcStoreTest, GetStudyItemByIdNotFound)
 
 TEST_F(AcStoreTest, InsertManyStudyItems)
 {
-    for (int i = 0; i < 100; ++i)
+    for (int32_t i = 0; i < 100; ++i)
     {
         store_->insertOrReplaceStudyItem(makeStudyItem(1000 + i, "item_" + std::to_string(i)));
     }

@@ -37,7 +37,7 @@ std::string lowerAscii(std::string_view s)
     std::string out(s);
     for (char &c : out)
     {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        c = static_cast<char>(std::tolower(static_cast<uint8_t>(c)));
     }
     return out;
 }
@@ -96,7 +96,7 @@ bool validUtf8(std::string_view s, std::size_t &badAt)
     std::size_t i = 0;
     while (i < s.size())
     {
-        const auto c = static_cast<unsigned char>(s[i]);
+        const auto c = static_cast<uint8_t>(s[i]);
         std::size_t len = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 0;
         if (len == 0 || i + len > s.size())
         {
@@ -105,7 +105,7 @@ bool validUtf8(std::string_view s, std::size_t &badAt)
         }
         for (std::size_t k = 1; k < len; ++k)
         {
-            if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80)
+            if ((static_cast<uint8_t>(s[i + k]) & 0xC0) != 0x80)
             {
                 badAt = i;
                 return false;
@@ -183,7 +183,7 @@ bool parseCategory(std::string_view name, PluralCategory &out)
     return false;
 }
 
-void diagnose(Language &lang, std::string_view area, int line, std::string message)
+void diagnose(Language &lang, std::string_view area, int32_t line, std::string message)
 {
     lang.diagnostics.push_back({lang.code + "/" + std::string(area), line, std::move(message)});
 }
@@ -264,9 +264,9 @@ std::vector<PluralCategory> categoriesOf(PluralRule rule)
     return {PluralCategory::One, PluralCategory::Other};
 }
 
-PluralCategory category(PluralRule rule, long long n)
+PluralCategory category(PluralRule rule, int64_t n)
 {
-    const unsigned long long v = n < 0 ? 0ULL - static_cast<unsigned long long>(n) : static_cast<unsigned long long>(n);
+    const uint64_t v = n < 0 ? 0ULL - static_cast<uint64_t>(n) : static_cast<uint64_t>(n);
     switch (rule)
     {
     case PluralRule::Ru:
@@ -319,7 +319,7 @@ void parseInto(Language &lang, std::string_view area, std::string_view text)
     std::string source;
     std::string lastPluralKey; // the plural key whose forms are being read
 
-    int lineNo = 0;
+    int32_t lineNo = 0;
     std::size_t pos = 0;
     while (pos <= text.size())
     {
@@ -643,7 +643,7 @@ std::string pseudo(std::string_view english)
         {
             out += c;
         }
-        if ((static_cast<unsigned char>(c) & 0xC0) != 0x80)
+        if ((static_cast<uint8_t>(c) & 0xC0) != 0x80)
         {
             ++chars;
         }

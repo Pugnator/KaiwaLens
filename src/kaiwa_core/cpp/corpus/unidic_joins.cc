@@ -5,6 +5,7 @@
  */
 #include "dicts/unidic_joins.hh"
 
+#include <cstdint>
 #include <SQLiteCpp/SQLiteCpp.h>
 
 #include <algorithm>
@@ -19,12 +20,12 @@ namespace DictManagement::WordJoins
 {
 namespace
 {
-void writeBlob(SQLite::Statement &stmt, int index, const void *data, std::size_t bytes)
+void writeBlob(SQLite::Statement &stmt, int32_t index, const void *data, std::size_t bytes)
 {
     // An empty vector's data() may be null, which SQLite stores as NULL; an
     // empty table is a zero-length BLOB.
     static const char kNothing = 0;
-    stmt.bind(index, bytes == 0 ? static_cast<const void *>(&kNothing) : data, static_cast<int>(bytes));
+    stmt.bind(index, bytes == 0 ? static_cast<const void *>(&kNothing) : data, static_cast<int32_t>(bytes));
 }
 
 template <typename T> std::vector<T> readBlob(const SQLite::Column &column)
@@ -53,13 +54,13 @@ bool write(SQLite::Database &db, const Tables &t)
                 "costs BLOB NOT NULL);");
         db.exec("CREATE TABLE UniDicExactCost(right_ids BLOB NOT NULL, left_ids BLOB NOT NULL, costs BLOB NOT NULL);");
         SQLite::Statement group(db, "INSERT INTO UniDicContextGroup(side, context_id, group_id) VALUES (?, ?, ?);");
-        for (int side = 0; side < 2; ++side)
+        for (int32_t side = 0; side < 2; ++side)
         {
             const std::vector<std::int32_t> &groups = side == 0 ? t.leftGroup : t.rightGroup;
             for (std::size_t id = 0; id < groups.size(); ++id)
             {
                 group.bind(1, side);
-                group.bind(2, static_cast<int>(id));
+                group.bind(2, static_cast<int32_t>(id));
                 group.bind(3, groups[id]);
                 group.exec();
                 group.reset();
@@ -101,7 +102,7 @@ bool read(SQLite::Database &db, Tables &t, std::string &why)
         while (groups.executeStep())
         {
             std::vector<std::int32_t> &side = groups.getColumn(0).getInt() == 0 ? t.leftGroup : t.rightGroup;
-            const int id = groups.getColumn(1).getInt();
+            const int32_t id = groups.getColumn(1).getInt();
             if (id < 0)
             {
                 continue;

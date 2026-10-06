@@ -59,7 +59,7 @@ std::uint32_t priorityScore(std::string_view tags)
         if (pos + 3 < tags.size() && tags[pos + 2] >= '0' && tags[pos + 2] <= '9' && tags[pos + 3] >= '0' &&
             tags[pos + 3] <= '9')
         {
-            const int nn = (tags[pos + 2] - '0') * 10 + (tags[pos + 3] - '0');
+            const int32_t nn = (tags[pos + 2] - '0') * 10 + (tags[pos + 3] - '0');
             if (nn >= 1 && nn <= 48)
             {
                 score += static_cast<std::uint32_t>(49 - nn);

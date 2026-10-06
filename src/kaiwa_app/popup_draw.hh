@@ -16,6 +16,7 @@
 #include "popup_host_window.hh"
 #include "popup_interaction.hh"
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -49,8 +50,8 @@ struct LayoutCache
 /// What the pointer did to one popup this frame.
 struct Seen
 {
-    int hovered = -1; ///< token index
-    int clicked = -1; ///< token index
+    int32_t hovered = -1; ///< token index
+    int32_t clicked = -1; ///< token index
     /// A click on the popup's own ground, outside every word.
     bool background = false;
 };
@@ -66,8 +67,8 @@ enum class Host
 /// One popup's face: ground, frame and words at @p opacity, laid out to fit
 /// @p size. @p index names it in the log (`Popup[i]: ...`, spec 025). @p front keeps a window above the card (the test
 /// host, where both are windows of one context).
-Seen drawOne(const std::string &id, int index, const Model &model, const std::vector<JText::Token> &tokens, ImVec2 pos,
-             ImVec2 size, float opacity, Host host, bool front, LayoutCache &cache);
+Seen drawOne(const std::string &id, int32_t index, const Model &model, const std::vector<JText::Token> &tokens,
+             ImVec2 pos, ImVec2 size, float opacity, Host host, bool front, LayoutCache &cache);
 
 /// What a set of popups tells its owner.
 struct Sink

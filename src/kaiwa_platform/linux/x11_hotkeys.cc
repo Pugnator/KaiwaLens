@@ -22,6 +22,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <xcb/xcb.h>
 
 #include <atomic>
@@ -38,7 +39,7 @@ namespace Kaiwa::Platform
 
 namespace
 {
-constexpr unsigned long kNumLockKeysym = 0xFF7F; // XK_Num_Lock
+constexpr uint32_t kNumLockKeysym = 0xFF7F; // XK_Num_Lock
 
 struct Binding
 {
@@ -51,10 +52,10 @@ std::mutex g_mutex;
 xcb_connection_t *g_connection = nullptr;
 xcb_window_t g_root = 0;
 std::uint16_t g_numLock = 0;
-std::map<int, Binding> g_bindings;
+std::map<int32_t, Binding> g_bindings;
 std::string g_lastRefusal;
 std::atomic<bool> g_ready{false};
-int g_wake[2] = {-1, -1};
+int32_t g_wake[2] = {-1, -1};
 /// Set while the listener runs. It is detached, as on Windows: a joinable
 /// thread left for static destruction is std::terminate, and stop() may
 /// never be reached on the way out.
@@ -89,11 +90,11 @@ std::vector<std::uint16_t> lockVariants()
 }
 
 /// Every keycode whose map holds @p keysym, first found wins.
-xcb_keycode_t keycodeOf(unsigned long keysym)
+xcb_keycode_t keycodeOf(uint32_t keysym)
 {
     const xcb_setup_t *setup = xcb_get_setup(g_connection);
-    const int first = setup->min_keycode;
-    const int count = setup->max_keycode - setup->min_keycode + 1;
+    const int32_t first = setup->min_keycode;
+    const int32_t count = setup->max_keycode - setup->min_keycode + 1;
     xcb_get_keyboard_mapping_reply_t *mapping = xcb_get_keyboard_mapping_reply(
         g_connection,
         xcb_get_keyboard_mapping(g_connection, static_cast<xcb_keycode_t>(first), static_cast<std::uint8_t>(count)),
@@ -103,11 +104,11 @@ xcb_keycode_t keycodeOf(unsigned long keysym)
         return 0;
     }
     const xcb_keysym_t *syms = xcb_get_keyboard_mapping_keysyms(mapping);
-    const int perCode = mapping->keysyms_per_keycode;
+    const int32_t perCode = mapping->keysyms_per_keycode;
     xcb_keycode_t found = 0;
-    for (int code = 0; code < count && found == 0; ++code)
+    for (int32_t code = 0; code < count && found == 0; ++code)
     {
-        for (int column = 0; column < perCode; ++column)
+        for (int32_t column = 0; column < perCode; ++column)
         {
             if (syms[code * perCode + column] == keysym)
             {
@@ -136,9 +137,9 @@ std::uint16_t numLockMask()
     }
     const xcb_keycode_t *codes = xcb_get_modifier_mapping_keycodes(mapping);
     std::uint16_t mask = 0;
-    for (int modifier = 0; modifier < 8 && mask == 0; ++modifier)
+    for (int32_t modifier = 0; modifier < 8 && mask == 0; ++modifier)
     {
-        for (int i = 0; i < mapping->keycodes_per_modifier; ++i)
+        for (int32_t i = 0; i < mapping->keycodes_per_modifier; ++i)
         {
             if (codes[modifier * mapping->keycodes_per_modifier + i] == numLock)
             {
@@ -162,7 +163,7 @@ void ungrab(const Binding &binding)
 
 void listen()
 {
-    const int fd = xcb_get_file_descriptor(g_connection);
+    const int32_t fd = xcb_get_file_descriptor(g_connection);
     for (;;)
     {
         pollfd fds[2] = {{fd, POLLIN, 0}, {g_wake[0], POLLIN, 0}};
@@ -234,7 +235,7 @@ void start()
     {
         return;
     }
-    int screenNumber = 0;
+    int32_t screenNumber = 0;
     g_connection = xcb_connect(nullptr, &screenNumber);
     if (xcb_connection_has_error(g_connection) != 0)
     {
@@ -245,7 +246,7 @@ void start()
         return;
     }
     xcb_screen_iterator_t screens = xcb_setup_roots_iterator(xcb_get_setup(g_connection));
-    for (int i = 0; i < screenNumber; ++i)
+    for (int32_t i = 0; i < screenNumber; ++i)
     {
         xcb_screen_next(&screens);
     }
@@ -264,7 +265,7 @@ void start()
                                                : "");
 }
 
-bool bind(int id, const Combo &combo)
+bool bind(int32_t id, const Combo &combo)
 {
     if (usePortal())
     {
@@ -280,7 +281,7 @@ bool bind(int id, const Combo &combo)
         ungrab(previous->second);
         g_bindings.erase(previous);
     }
-    const unsigned long keysym = toX11Keysym(combo.key);
+    const uint32_t keysym = toX11Keysym(combo.key);
     const xcb_keycode_t keycode = keysym != 0 ? keycodeOf(keysym) : 0;
     if (keycode == 0)
     {
@@ -314,7 +315,7 @@ bool bind(int id, const Combo &combo)
     return true;
 }
 
-void unbind(int id)
+void unbind(int32_t id)
 {
     if (usePortal())
     {
@@ -332,7 +333,7 @@ void unbind(int id)
     }
 }
 
-void setDismissActive(bool active, int id)
+void setDismissActive(bool active, int32_t id)
 {
     // A global Escape is not the portal's to give (and would ask the
     // learner); after a capture the invisible overlay takes the keyboard
@@ -395,7 +396,7 @@ void stop()
         [[maybe_unused]] const ssize_t n = ::write(g_wake[1], &wake, 1);
     }
     // The listener only waits on the two descriptors; a second is plenty [H].
-    for (int i = 0; i < 100 && g_listening.load(); ++i)
+    for (int32_t i = 0; i < 100 && g_listening.load(); ++i)
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }

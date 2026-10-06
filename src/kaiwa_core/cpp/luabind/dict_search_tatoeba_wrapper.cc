@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <lua.hpp>
 #include "dict_search.hh"
 #include <luabind/lua_bind.hh>
@@ -12,7 +13,7 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
     return Search::DictSearch::sharedInstance();
 }
 
-static int DictSearch_by_inflected_form(lua_State *L)
+static int32_t DictSearch_by_inflected_form(lua_State *L)
 {
     RECORD_CALL();
     auto text = luaL_checkstring(L, -1);
@@ -20,7 +21,7 @@ static int DictSearch_by_inflected_form(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_by_inflected_form_with_audio(lua_State *L)
+static int32_t DictSearch_by_inflected_form_with_audio(lua_State *L)
 {
     RECORD_CALL();
     auto text = luaL_checkstring(L, -1);
@@ -28,7 +29,7 @@ static int DictSearch_by_inflected_form_with_audio(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_by_plain_form(lua_State *L)
+static int32_t DictSearch_by_plain_form(lua_State *L)
 {
     RECORD_CALL();
     auto text = luaL_checkstring(L, -1);
@@ -36,7 +37,7 @@ static int DictSearch_by_plain_form(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_by_reading(lua_State *L)
+static int32_t DictSearch_by_reading(lua_State *L)
 {
     RECORD_CALL();
     auto text = luaL_checkstring(L, -1);
@@ -44,7 +45,7 @@ static int DictSearch_by_reading(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_by_tatoeba_id(lua_State *L)
+static int32_t DictSearch_by_tatoeba_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -52,7 +53,7 @@ static int DictSearch_by_tatoeba_id(lua_State *L)
     return luaPushString(L, result);
 }
 
-static int DictSearch_eng_translation_by_id(lua_State *L)
+static int32_t DictSearch_eng_translation_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -60,7 +61,7 @@ static int DictSearch_eng_translation_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_rus_translation_by_id(lua_State *L)
+static int32_t DictSearch_rus_translation_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -68,7 +69,7 @@ static int DictSearch_rus_translation_by_id(lua_State *L)
     return luaPushVectorString(L, result);
 }
 
-static int DictSearch_by_plain_form_with_audio(lua_State *L)
+static int32_t DictSearch_by_plain_form_with_audio(lua_State *L)
 {
     RECORD_CALL();
     auto text = luaL_checkstring(L, -1);
@@ -76,7 +77,7 @@ static int DictSearch_by_plain_form_with_audio(lua_State *L)
     return luaPushVectorInt(L, result);
 }
 
-static int DictSearch_audio_by_tatoeba_id(lua_State *L)
+static int32_t DictSearch_audio_by_tatoeba_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -85,7 +86,7 @@ static int DictSearch_audio_by_tatoeba_id(lua_State *L)
     return 1;
 }
 
-static int DictSearch_audio_link_by_id(lua_State *L)
+static int32_t DictSearch_audio_link_by_id(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
@@ -93,7 +94,7 @@ static int DictSearch_audio_link_by_id(lua_State *L)
     return luaPushString(L, result);
 }
 
-static int DictSearch_by_english_text(lua_State *L)
+static int32_t DictSearch_by_english_text(lua_State *L)
 {
     RECORD_CALL();
 
@@ -112,12 +113,12 @@ static int DictSearch_by_english_text(lua_State *L)
 }
 
 /// TatoebaSearch.wordsOfSentence(id) -> { {plain_form, reading}, ... } (spec 032 T058).
-static int DictSearch_words_of_sentence(lua_State *L)
+static int32_t DictSearch_words_of_sentence(lua_State *L)
 {
     RECORD_CALL();
     auto id = luaCheckInteger<uint32_t>(L, -1);
     const auto words = getDictSearchInstance()->example->words_of_sentence(id);
-    lua_createtable(L, static_cast<int>(words.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(words.size()), 0);
     for (std::size_t i = 0; i < words.size(); ++i)
     {
         lua_createtable(L, 0, 2);
@@ -132,7 +133,7 @@ static int DictSearch_words_of_sentence(lua_State *L)
 
 /// TatoebaSearch.examplesContaining(text, limit = 20) -> translated sentence
 /// ids whose text contains @p text: the kanji filter (spec 012 E003).
-static int DictSearch_examples_containing(lua_State *L)
+static int32_t DictSearch_examples_containing(lua_State *L)
 {
     RECORD_CALL();
     const std::string text = luaL_checkstring(L, 1);
@@ -141,7 +142,7 @@ static int DictSearch_examples_containing(lua_State *L)
 }
 
 /// TatoebaSearch.sentenceIds() -> every sentence with words, in id order.
-static int DictSearch_sentence_ids(lua_State *L)
+static int32_t DictSearch_sentence_ids(lua_State *L)
 {
     RECORD_CALL();
     return luaPushVectorInt(L, getDictSearchInstance()->example->sentence_ids());

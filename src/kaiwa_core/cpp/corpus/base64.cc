@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <array>
 #include <string>
 
@@ -33,7 +34,7 @@ static const std::string base64_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
                                         "0123456789+/";
 
 // NOSONAR — base64 bit manipulation is clearer with unsigned char
-static inline bool is_base64(unsigned char c)
+static inline bool is_base64(uint8_t c)
 {
     return (isalnum(c) || (c == '+') || (c == '/'));
 }
@@ -43,22 +44,22 @@ std::string base64_encode(char const *bytes_to_encode, size_t in_len)
 {
     std::string ret;
     std::size_t i = 0;
-    std::array<unsigned char, 3> char_array_3{}; // NOSONAR
-    std::array<unsigned char, 4> char_array_4{}; // NOSONAR
+    std::array<uint8_t, 3> char_array_3{}; // NOSONAR
+    std::array<uint8_t, 4> char_array_4{}; // NOSONAR
 
     while (in_len--)
     {
-        char_array_3[i] = static_cast<unsigned char>(*bytes_to_encode);
+        char_array_3[i] = static_cast<uint8_t>(*bytes_to_encode);
         ++i;
         ++bytes_to_encode;
         if (i == 3)
         {
             char_array_4[0] = (char_array_3[0] & 0xfc) >> 2; // NOSONAR
-            char_array_4[1] = static_cast<unsigned char>(((char_array_3[0] & 0x03) << 4) +
-                                                         ((char_array_3[1] & 0xf0) >> 4)); // NOSONAR
-            char_array_4[2] = static_cast<unsigned char>(((char_array_3[1] & 0x0f) << 2) +
-                                                         ((char_array_3[2] & 0xc0) >> 6)); // NOSONAR
-            char_array_4[3] = char_array_3[2] & 0x3f;                                      // NOSONAR
+            char_array_4[1] =
+                static_cast<uint8_t>(((char_array_3[0] & 0x03) << 4) + ((char_array_3[1] & 0xf0) >> 4)); // NOSONAR
+            char_array_4[2] =
+                static_cast<uint8_t>(((char_array_3[1] & 0x0f) << 2) + ((char_array_3[2] & 0xc0) >> 6)); // NOSONAR
+            char_array_4[3] = char_array_3[2] & 0x3f;                                                    // NOSONAR
 
             for (i = 0; (i < 4); i++)
             {
@@ -77,10 +78,10 @@ std::string base64_encode(char const *bytes_to_encode, size_t in_len)
 
         char_array_4[0] = (char_array_3[0] & 0xfc) >> 2; // NOSONAR
         char_array_4[1] =
-            static_cast<unsigned char>(((char_array_3[0] & 0x03) << 4) + ((char_array_3[1] & 0xf0) >> 4)); // NOSONAR
+            static_cast<uint8_t>(((char_array_3[0] & 0x03) << 4) + ((char_array_3[1] & 0xf0) >> 4)); // NOSONAR
         char_array_4[2] =
-            static_cast<unsigned char>(((char_array_3[1] & 0x0f) << 2) + ((char_array_3[2] & 0xc0) >> 6)); // NOSONAR
-        char_array_4[3] = char_array_3[2] & 0x3f;                                                          // NOSONAR
+            static_cast<uint8_t>(((char_array_3[1] & 0x0f) << 2) + ((char_array_3[2] & 0xc0) >> 6)); // NOSONAR
+        char_array_4[3] = char_array_3[2] & 0x3f;                                                    // NOSONAR
 
         for (std::size_t j = 0; (j < i + 1); j++)
         {
@@ -102,27 +103,26 @@ std::string base64_decode(std::string const &encoded_string)
     std::size_t in_len = encoded_string.size();
     std::size_t i = 0;
     std::size_t in_ = 0;
-    std::array<unsigned char, 4> char_array_4{}; // NOSONAR
-    std::array<unsigned char, 3> char_array_3{}; // NOSONAR
+    std::array<uint8_t, 4> char_array_4{}; // NOSONAR
+    std::array<uint8_t, 3> char_array_3{}; // NOSONAR
     std::string ret;
 
-    while (in_len-- && (encoded_string[in_] != '=') && is_base64(static_cast<unsigned char>(encoded_string[in_])))
+    while (in_len-- && (encoded_string[in_] != '=') && is_base64(static_cast<uint8_t>(encoded_string[in_])))
     {
-        char_array_4[i] = static_cast<unsigned char>(encoded_string[in_]);
+        char_array_4[i] = static_cast<uint8_t>(encoded_string[in_]);
         ++i;
         ++in_;
         if (i == 4)
         {
             for (i = 0; i < 4; i++)
             {
-                char_array_4[i] = static_cast<unsigned char>(base64_chars.find(static_cast<char>(char_array_4[i])));
+                char_array_4[i] = static_cast<uint8_t>(base64_chars.find(static_cast<char>(char_array_4[i])));
             }
 
-            char_array_3[0] =
-                static_cast<unsigned char>((char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4)); // NOSONAR
+            char_array_3[0] = static_cast<uint8_t>((char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4)); // NOSONAR
             char_array_3[1] =
-                static_cast<unsigned char>(((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2)); // NOSONAR
-            char_array_3[2] = static_cast<unsigned char>(((char_array_4[2] & 0x3) << 6) + char_array_4[3]);   // NOSONAR
+                static_cast<uint8_t>(((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2)); // NOSONAR
+            char_array_3[2] = static_cast<uint8_t>(((char_array_4[2] & 0x3) << 6) + char_array_4[3]);   // NOSONAR
 
             for (i = 0; (i < 3); i++)
             {
@@ -141,14 +141,13 @@ std::string base64_decode(std::string const &encoded_string)
 
         for (std::size_t j = 0; j < 4; j++)
         {
-            char_array_4[j] = static_cast<unsigned char>(base64_chars.find(static_cast<char>(char_array_4[j])));
+            char_array_4[j] = static_cast<uint8_t>(base64_chars.find(static_cast<char>(char_array_4[j])));
         }
 
-        char_array_3[0] =
-            static_cast<unsigned char>((char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4)); // NOSONAR
+        char_array_3[0] = static_cast<uint8_t>((char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4)); // NOSONAR
         char_array_3[1] =
-            static_cast<unsigned char>(((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2)); // NOSONAR
-        char_array_3[2] = static_cast<unsigned char>(((char_array_4[2] & 0x3) << 6) + char_array_4[3]);   // NOSONAR
+            static_cast<uint8_t>(((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2)); // NOSONAR
+        char_array_3[2] = static_cast<uint8_t>(((char_array_4[2] & 0x3) << 6) + char_array_4[3]);   // NOSONAR
 
         for (std::size_t j = 0; (j < i - 1); j++)
         {

@@ -5,6 +5,7 @@
 
 #include "kaiwa/platform/events.hh"
 
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -14,7 +15,7 @@ namespace Kaiwa::Platform
 
 struct TrayItem
 {
-    int id = 0;        ///< what TrayCommand carries back
+    int32_t id = 0;    ///< what TrayCommand carries back
     std::string label; ///< already in the interface language
     bool enabled = true;
     bool checkable = false;
@@ -29,7 +30,7 @@ struct TrayMenu
 };
 
 /// Every item id in @p menu, depth first (tests; the dbusmenu layout).
-std::vector<int> itemIds(const TrayMenu &menu);
+std::vector<int32_t> itemIds(const TrayMenu &menu);
 
 namespace Tray
 {

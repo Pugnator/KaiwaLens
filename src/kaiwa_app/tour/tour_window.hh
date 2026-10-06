@@ -14,6 +14,7 @@
 
 #include "tour_model.hh"
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -46,7 +47,7 @@ void leave(const std::string &reason = {});
 
 /// A KaiwaLens shortcut arrived from the system while the tour is open
 /// (FR-011): it acts on the tour, never on the real feature.
-void onShortcut(int hotkeyId);
+void onShortcut(int32_t hotkeyId);
 
 /// The window again, in front (a second start of KaiwaLens, FR-024), on
 /// its next frame: from any thread, since only the window's own may move it.
@@ -60,8 +61,8 @@ struct Snapshot
 {
     bool open = false;
     std::string step;
-    int stepIndex = -1;
-    int stepCount = 0;
+    int32_t stepIndex = -1;
+    int32_t stepCount = 0;
     /// The current step's demonstration is still playing.
     bool demoPlaying = false;
     /// The canvas is drawn (not the "make the window larger" line).
@@ -80,7 +81,7 @@ struct Snapshot
     /// their centres in screen pixels.
     std::map<std::string, std::pair<float, float>> parts;
     /// The pretend card's page: 0 word, 1 kanji, 2 examples.
-    int cardPage = 0;
+    int32_t cardPage = 0;
     /// The chapter was resumed part-way and offers to start over.
     bool resumed = false;
 };

@@ -3,6 +3,7 @@
  * @brief C API bridge — extern "C" functions forwarding to AcContext.
  */
 
+#include <cstdint>
 #include <nihongo/anki/ankiconnect_api.h>
 #include "ac_context.hh"
 #include <cstdlib>
@@ -54,7 +55,7 @@ extern "C"
 
     // ═══════════════════════════ Configuration ═══════════════════════════════
 
-    void ac_configure(AcHandle ctx, const char *host, int port, int timeout_ms)
+    void ac_configure(AcHandle ctx, const char *host, int32_t port, int32_t timeout_ms)
     {
         if (!ctx)
         {
@@ -110,7 +111,7 @@ extern "C"
         return impl(ctx)->checkConnection();
     }
 
-    int ac_get_version(AcHandle ctx)
+    int32_t ac_get_version(AcHandle ctx)
     {
         if (!ctx)
         {
@@ -119,7 +120,7 @@ extern "C"
         return impl(ctx)->getVersion();
     }
 
-    int ac_get_deck_names(AcHandle ctx, char ***names)
+    int32_t ac_get_deck_names(AcHandle ctx, char ***names)
     {
         if (!ctx || !names)
         {
@@ -128,7 +129,7 @@ extern "C"
         return impl(ctx)->getDeckNames(names);
     }
 
-    int ac_get_cached_deck_names(AcHandle ctx, char ***names)
+    int32_t ac_get_cached_deck_names(AcHandle ctx, char ***names)
     {
         if (!ctx || !names)
         {
@@ -146,7 +147,7 @@ extern "C"
         return impl(ctx)->secondsSinceLastImport();
     }
 
-    int ac_should_resync(AcHandle ctx, int64_t max_age_seconds)
+    int32_t ac_should_resync(AcHandle ctx, int64_t max_age_seconds)
     {
         if (!ctx)
         {
@@ -155,7 +156,7 @@ extern "C"
         return Anki::shouldResync(impl(ctx)->secondsSinceLastImport(), max_age_seconds) ? 1 : 0;
     }
 
-    int ac_get_model_names(AcHandle ctx, char ***names)
+    int32_t ac_get_model_names(AcHandle ctx, char ***names)
     {
         if (!ctx || !names)
         {
@@ -164,7 +165,7 @@ extern "C"
         return impl(ctx)->getModelNames(names);
     }
 
-    int ac_create_deck(AcHandle ctx, const char *deck_name)
+    int32_t ac_create_deck(AcHandle ctx, const char *deck_name)
     {
         if (!ctx || !deck_name)
         {
@@ -173,7 +174,7 @@ extern "C"
         return impl(ctx)->createDeck(deck_name) ? 1 : 0;
     }
 
-    int ac_get_model_fields(AcHandle ctx, const char *model, char ***fields)
+    int32_t ac_get_model_fields(AcHandle ctx, const char *model, char ***fields)
     {
         if (!ctx || !model || !fields)
         {
@@ -182,13 +183,13 @@ extern "C"
         return impl(ctx)->getModelFields(model, fields);
     }
 
-    void ac_free_strings(char **names, int count)
+    void ac_free_strings(char **names, int32_t count)
     {
         if (!names)
         {
             return;
         }
-        for (int i = 0; i < count; ++i)
+        for (int32_t i = 0; i < count; ++i)
         {
             delete[] names[i];
         }
@@ -197,7 +198,7 @@ extern "C"
 
     // ═══════════════════════════ Import (Async) ══════════════════════════════
 
-    AcErrorCode ac_import_due(AcHandle ctx, const char *query, int limit)
+    AcErrorCode ac_import_due(AcHandle ctx, const char *query, int32_t limit)
     {
         if (!ctx)
         {
@@ -217,7 +218,7 @@ extern "C"
         return impl(ctx)->addNote(*note);
     }
 
-    AcErrorCode ac_add_notes_batch(AcHandle ctx, const AcNoteFields *notes, int count)
+    AcErrorCode ac_add_notes_batch(AcHandle ctx, const AcNoteFields *notes, int32_t count)
     {
         if (!ctx || !notes)
         {
@@ -237,7 +238,7 @@ extern "C"
         impl(ctx)->cancel();
     }
 
-    int ac_is_busy(AcHandle ctx)
+    int32_t ac_is_busy(AcHandle ctx)
     {
         if (!ctx)
         {
@@ -270,7 +271,7 @@ extern "C"
 
     // ═══════════════════════════ Local DB Queries ════════════════════════════
 
-    AcStudyItem *ac_get_session_items(AcHandle ctx, const AcSessionConfig *config, int *out_count)
+    AcStudyItem *ac_get_session_items(AcHandle ctx, const AcSessionConfig *config, int32_t *out_count)
     {
         if (!ctx || !config || !out_count)
         {
@@ -279,7 +280,7 @@ extern "C"
         return impl(ctx)->getSessionItems(*config, out_count);
     }
 
-    int ac_get_item_count(AcHandle ctx, const char *deck_filter)
+    int32_t ac_get_item_count(AcHandle ctx, const char *deck_filter)
     {
         if (!ctx)
         {
@@ -288,7 +289,7 @@ extern "C"
         return impl(ctx)->getItemCount(deck_filter ? deck_filter : "");
     }
 
-    int ac_has_note_for(AcHandle ctx, const char *surface)
+    int32_t ac_has_note_for(AcHandle ctx, const char *surface)
     {
         if (!ctx || !surface || !surface[0])
         {
@@ -308,13 +309,13 @@ extern "C"
 
     // ═══════════════════════════ Memory ═════════════════════════════════════
 
-    void ac_free_items(AcStudyItem *items, int count)
+    void ac_free_items(AcStudyItem *items, int32_t count)
     {
         if (!items)
         {
             return;
         }
-        for (int i = 0; i < count; ++i)
+        for (int32_t i = 0; i < count; ++i)
         {
             delete[] items[i].surface;
             delete[] items[i].reading;

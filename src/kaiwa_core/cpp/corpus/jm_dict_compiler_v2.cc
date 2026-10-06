@@ -1,5 +1,6 @@
 #include "dicts/jm_dict_compiler_v2.hh"
 
+#include <cstdint>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -28,10 +29,10 @@
 namespace
 {
 const std::string DICT_NAME = "JMDICT";
-constexpr int XML_READER_FLAGS =
+constexpr int32_t XML_READER_FLAGS =
     XML_PARSE_HUGE | XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_COMPACT | XML_PARSE_NOENT | XML_PARSE_DTDATTR;
 
-void bindOptional(SQLite::Statement &stmt, int index, const std::string &value)
+void bindOptional(SQLite::Statement &stmt, int32_t index, const std::string &value)
 {
     if (value.empty())
     {
@@ -93,7 +94,7 @@ struct EntryData
         std::string ls_wasei;
         std::string ls_type;
         std::string dial;
-        int senseNo{0};
+        int32_t senseNo{0};
     };
 
     struct GlossRow
@@ -102,7 +103,7 @@ struct EntryData
         std::string lang;
         std::string gender;
         std::string type;
-        int senseNo{0};
+        int32_t senseNo{0};
     };
 
     /// A <misc> tag together with the sense it qualifies. It used to be
@@ -112,7 +113,7 @@ struct EntryData
     struct MiscRow
     {
         std::string text;
-        int senseNo{0};
+        int32_t senseNo{0};
     };
 
     void reset()
@@ -135,7 +136,7 @@ struct EntryData
     std::vector<std::string> posEntries;
     std::vector<MiscRow> miscEntries;
     /// Counts <sense> elements within the current entry, 1-based.
-    int senseOrdinal{0};
+    int32_t senseOrdinal{0};
 };
 
 // ── Statement bundle passed to free-function flush ─────────────────
@@ -494,7 +495,7 @@ void processTextNode(ParserState &state, xmlTextReaderPtr reader)
     }
 }
 
-bool isTextNodeType(int nodeType)
+bool isTextNodeType(int32_t nodeType)
 {
     return nodeType == XML_READER_TYPE_TEXT || nodeType == XML_READER_TYPE_SIGNIFICANT_WHITESPACE ||
            nodeType == XML_READER_TYPE_ENTITY_REFERENCE;
@@ -712,7 +713,7 @@ uint32_t countEntries(const std::string &unpackedFilename)
     }
 
     uint32_t total = 0;
-    int ret = xmlTextReaderRead(reader);
+    int32_t ret = xmlTextReaderRead(reader);
     while (ret == 1)
     {
         if (Jmdict::isStart(reader, "entry"))
@@ -760,10 +761,10 @@ bool JmdictCompilerV2::parseDictionary(const std::string &filename)
         InsertStatements stmts{*insertKanjiStmt_, *insertReadStmt_, *insertSenseStmt_,
                                *insertGlossStmt_, *insertPosStmt_,  *insertMiscStmt_};
 
-        int ret = xmlTextReaderRead(reader);
+        int32_t ret = xmlTextReaderRead(reader);
         while (ret == 1)
         {
-            const int nodeType = xmlTextReaderNodeType(reader);
+            const int32_t nodeType = xmlTextReaderNodeType(reader);
             bool needsFlush = false;
 
             if (nodeType == XML_READER_TYPE_ELEMENT)

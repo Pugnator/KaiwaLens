@@ -6,6 +6,7 @@
 #include "kaiwa/platform/display.hh"
 #include "win32_internal.hh"
 
+#include <cstdint>
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
@@ -13,14 +14,14 @@
 namespace Kaiwa::Platform::Display
 {
 
-std::optional<std::pair<int, int>> pointer()
+std::optional<std::pair<int32_t, int32_t>> pointer()
 {
     POINT pt{};
     if (!GetCursorPos(&pt))
     {
         return std::nullopt;
     }
-    return std::make_pair(static_cast<int>(pt.x), static_cast<int>(pt.y));
+    return std::make_pair(static_cast<int32_t>(pt.x), static_cast<int32_t>(pt.y));
 }
 
 GLFWmonitor *monitorAtPointer()
@@ -34,15 +35,15 @@ GLFWmonitor *monitorAtPointer()
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
     GetMonitorInfo(hMon, &mi);
-    const int monX = mi.rcMonitor.left;
-    const int monY = mi.rcMonitor.top;
+    const int32_t monX = mi.rcMonitor.left;
+    const int32_t monY = mi.rcMonitor.top;
 
-    int count = 0;
+    int32_t count = 0;
     GLFWmonitor **monitors = glfwGetMonitors(&count);
-    for (int i = 0; i < count; ++i)
+    for (int32_t i = 0; i < count; ++i)
     {
-        int mx = 0;
-        int my = 0;
+        int32_t mx = 0;
+        int32_t my = 0;
         glfwGetMonitorPos(monitors[i], &mx, &my);
         if (mx == monX && my == monY)
         {
@@ -63,7 +64,7 @@ float scale(GLFWmonitor *monitor)
     return x;
 }
 
-std::pair<int, int> clientToDesktop(GLFWwindow *window, int x, int y)
+std::pair<int32_t, int32_t> clientToDesktop(GLFWwindow *window, int32_t x, int32_t y)
 {
     POINT pt{x, y};
     if (window != nullptr)
@@ -73,7 +74,7 @@ std::pair<int, int> clientToDesktop(GLFWwindow *window, int x, int y)
         // conversion, no scaling.
         ClientToScreen(glfwGetWin32Window(window), &pt);
     }
-    return {static_cast<int>(pt.x), static_cast<int>(pt.y)};
+    return {static_cast<int32_t>(pt.x), static_cast<int32_t>(pt.y)};
 }
 
 Rect windowRect(GLFWwindow *window)

@@ -23,6 +23,7 @@
 
 #include "kaiwa_api.hh"
 
+#include <cstdint>
 #include <ctime>
 #include <memory>
 #include <string>
@@ -34,8 +35,8 @@ namespace Notes
 /// What the card and the review queue want to know about one word.
 struct LookupStats
 {
-    int count = 0;        ///< Deliberate lookups, debounced.
-    int distinctDays = 0; ///< Days on which it was looked up.
+    int32_t count = 0;        ///< Deliberate lookups, debounced.
+    int32_t distinctDays = 0; ///< Days on which it was looked up.
     std::time_t firstSeen = 0;
     std::time_t lastSeen = 0;
     std::string lastContext; ///< The OCR line of the most recent meeting.
@@ -45,7 +46,7 @@ struct LookupStats
 struct FrequentLookup
 {
     std::string word;
-    int count = 0;
+    int32_t count = 0;
     std::time_t lastSeen = 0;
 };
 
@@ -72,10 +73,10 @@ class KAIWA_API LookupLog
     LookupStats stats(const std::string &word) const;
 
     /// Words by lookup count, descending — the natural review queue.
-    std::vector<FrequentLookup> mostLookedUp(int limit) const;
+    std::vector<FrequentLookup> mostLookedUp(int32_t limit) const;
 
     /// Latest lookups, newest first, one row per event.
-    std::vector<FrequentLookup> recent(int limit) const;
+    std::vector<FrequentLookup> recent(int32_t limit) const;
 
   private:
     struct Impl;

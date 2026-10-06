@@ -1,6 +1,7 @@
 #include "dicts/unpacker.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <bzlib.h>
@@ -104,7 +105,7 @@ bool ArchiveExtractor::extractBz2(const std::string &outFilename)
         return false;
     }
 
-    int bzError;
+    int32_t bzError;
     BZFILE *bzipInput = BZ2_bzReadOpen(&bzError, inputFile, 0, 0, nullptr, 0);
     if (bzError != BZ_OK)
     {
@@ -114,11 +115,11 @@ bool ArchiveExtractor::extractBz2(const std::string &outFilename)
         return false;
     }
 
-    const int BufferSize = 8192;
+    const int32_t BufferSize = 8192;
     std::vector<char> buffer(BufferSize);
     while (bzError == BZ_OK)
     {
-        int bytesRead = BZ2_bzRead(&bzError, bzipInput, buffer.data(), BufferSize);
+        int32_t bytesRead = BZ2_bzRead(&bzError, bzipInput, buffer.data(), BufferSize);
         if (bzError == BZ_OK || bzError == BZ_STREAM_END)
         {
             const auto bytesToWrite = static_cast<size_t>(bytesRead);

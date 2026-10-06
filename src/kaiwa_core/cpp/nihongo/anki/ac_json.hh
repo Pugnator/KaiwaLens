@@ -134,7 +134,7 @@ class JsonBuilder
     JsonBuilder &value(const std::string &v);
     JsonBuilder &value(const char *v);
     JsonBuilder &value(int64_t v);
-    JsonBuilder &value(int v);
+    JsonBuilder &value(int32_t v);
     JsonBuilder &value(bool v);
     JsonBuilder &valueNull();
 
@@ -142,7 +142,7 @@ class JsonBuilder
     JsonBuilder &kv(const std::string &k, const std::string &v);
     JsonBuilder &kv(const std::string &k, const char *v);
     JsonBuilder &kv(const std::string &k, int64_t v);
-    JsonBuilder &kv(const std::string &k, int v);
+    JsonBuilder &kv(const std::string &k, int32_t v);
     JsonBuilder &kv(const std::string &k, bool v);
     JsonBuilder &kvNull(const std::string &k);
 

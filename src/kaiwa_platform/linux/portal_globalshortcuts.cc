@@ -10,6 +10,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <chrono>
 #include <cstring>
 #include <map>
@@ -28,7 +29,7 @@ constexpr auto kSettle = std::chrono::milliseconds(300);
 
 std::mutex g_mutex;
 std::string g_handle;
-std::map<int, Combo> g_bindings;
+std::map<int32_t, Combo> g_bindings;
 bool g_dirty = false;
 std::chrono::steady_clock::time_point g_lastBind;
 std::string g_pendingRequest;
@@ -42,7 +43,7 @@ DBus::Connection *bus()
 }
 
 /// The hotkey id in a portal shortcut id; -1 when it is not ours.
-int idOf(const std::string &shortcut)
+int32_t idOf(const std::string &shortcut)
 {
     if (shortcut.rfind(kPrefix, 0) != 0)
     {
@@ -59,7 +60,7 @@ int idOf(const std::string &shortcut)
 }
 } // namespace
 
-std::string shortcutId(int id)
+std::string shortcutId(int32_t id)
 {
     return kPrefix + std::to_string(id);
 }
@@ -113,7 +114,7 @@ bool createSession(DBus::Connection &connection, std::string &handle, std::strin
 }
 
 bool requestBind(DBus::Connection &connection, const std::string &handle,
-                 const std::vector<std::pair<int, Combo>> &bindings, std::string &requestPath, std::string &error)
+                 const std::vector<std::pair<int32_t, Combo>> &bindings, std::string &requestPath, std::string &error)
 {
     const std::string token = Portal::newToken();
     requestPath = Portal::requestPath(connection, token);
@@ -182,7 +183,7 @@ void watchActivated(DBus::Connection &connection, const std::string &handle)
                             {
                                 return false;
                             }
-                            const int id = idOf(shortcut);
+                            const int32_t id = idOf(shortcut);
                             if (id < 0)
                             {
                                 return false;
@@ -224,7 +225,7 @@ void start()
     LOG_INFO("Hotkeys (portal): GlobalShortcuts session {}\n", g_handle);
 }
 
-bool bind(int id, const Combo &combo)
+bool bind(int32_t id, const Combo &combo)
 {
     std::lock_guard lock(g_mutex);
     if (g_handle.empty())
@@ -237,7 +238,7 @@ bool bind(int id, const Combo &combo)
     return true;
 }
 
-void unbind(int id)
+void unbind(int32_t id)
 {
     std::lock_guard lock(g_mutex);
     if (g_bindings.erase(id) > 0)
@@ -300,7 +301,7 @@ void flush()
         return;
     }
     g_dirty = false;
-    std::vector<std::pair<int, Combo>> bindings(g_bindings.begin(), g_bindings.end());
+    std::vector<std::pair<int32_t, Combo>> bindings(g_bindings.begin(), g_bindings.end());
     std::string error;
     if (!requestBind(*connection, g_handle, bindings, g_pendingRequest, error))
     {

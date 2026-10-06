@@ -30,6 +30,7 @@
 
 #include "imgui.h"
 
+#include <cstdint>
 #include <functional>
 #include <vector>
 
@@ -39,10 +40,10 @@ namespace KaiwaUI::PopupHost
 /// A screen rectangle in pixels, inclusive-exclusive.
 struct Rect
 {
-    int left = 0;
-    int top = 0;
-    int right = 0;
-    int bottom = 0;
+    int32_t left = 0;
+    int32_t top = 0;
+    int32_t right = 0;
+    int32_t bottom = 0;
 };
 
 /// Show the host covering @p area (screen pixels), creating it on first

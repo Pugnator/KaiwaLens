@@ -9,12 +9,13 @@
 #include "luabind/lua_facade.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include <cstdint>
 
 namespace Grammar
 {
 namespace
 {
-std::string readStringField(lua_State *L, int tableIndex, const char *field)
+std::string readStringField(lua_State *L, int32_t tableIndex, const char *field)
 {
     std::string result;
     lua_getfield(L, tableIndex, field);
@@ -28,7 +29,7 @@ std::string readStringField(lua_State *L, int tableIndex, const char *field)
     return result;
 }
 
-std::size_t readSizeField(lua_State *L, int tableIndex, const char *field)
+std::size_t readSizeField(lua_State *L, int32_t tableIndex, const char *field)
 {
     std::size_t result = 0;
     lua_getfield(L, tableIndex, field);
@@ -71,13 +72,13 @@ class ConstructionFinder::Impl
             tableRef = facade_->callFunction<LuaScripting::TableReference>("find", utf8);
 
             lua_rawgeti(L, LUA_REGISTRYINDEX, tableRef);
-            const int listIndex = lua_gettop(L);
+            const int32_t listIndex = lua_gettop(L);
             lua_pushnil(L);
             while (lua_next(L, listIndex) != 0)
             {
                 if (lua_istable(L, -1))
                 {
-                    const int entryIndex = lua_absindex(L, -1);
+                    const int32_t entryIndex = lua_absindex(L, -1);
                     ConstructionMatch match;
                     match.surface = readStringField(L, entryIndex, "surface");
                     match.id = readStringField(L, entryIndex, "id");

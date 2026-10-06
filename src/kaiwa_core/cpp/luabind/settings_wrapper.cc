@@ -3,17 +3,18 @@
 #include "luabind/lua_bind.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include <cstdint>
 
 namespace LuaScripting
 {
-static int Settings_getDictionaryNames(lua_State *L)
+static int32_t Settings_getDictionaryNames(lua_State *L)
 {
     RECORD_CALL();
     auto names = Settings::getDictionaryNames();
     return luaPushVectorString(L, names);
 }
 
-static int Settings_getDictionaryUrls(lua_State *L)
+static int32_t Settings_getDictionaryUrls(lua_State *L)
 {
     RECORD_CALL();
     const char *dictionaryName = luaL_checkstring(L, 1);
@@ -21,7 +22,7 @@ static int Settings_getDictionaryUrls(lua_State *L)
     return luaPushVectorString(L, urls);
 }
 
-static int Settings_isDictionaryEnabled(lua_State *L)
+static int32_t Settings_isDictionaryEnabled(lua_State *L)
 {
     RECORD_CALL();
     const char *dictionaryName = luaL_checkstring(L, 1);
@@ -30,7 +31,7 @@ static int Settings_isDictionaryEnabled(lua_State *L)
     return 1;
 }
 
-static int Settings_setDictionaryEnabled(lua_State *L)
+static int32_t Settings_setDictionaryEnabled(lua_State *L)
 {
     RECORD_CALL();
     const char *dictionaryName = luaL_checkstring(L, 1);
@@ -39,7 +40,7 @@ static int Settings_setDictionaryEnabled(lua_State *L)
     return 0;
 }
 
-static int Settings_getDictionaryLastUpdate(lua_State *L)
+static int32_t Settings_getDictionaryLastUpdate(lua_State *L)
 {
     RECORD_CALL();
     const char *dictionaryName = luaL_checkstring(L, 1);
@@ -48,7 +49,7 @@ static int Settings_getDictionaryLastUpdate(lua_State *L)
     return 1;
 }
 
-static int Settings_setDictionaryLastUpdate(lua_State *L)
+static int32_t Settings_setDictionaryLastUpdate(lua_State *L)
 {
     RECORD_CALL();
     const char *dictionaryName = luaL_checkstring(L, 1);
@@ -58,7 +59,7 @@ static int Settings_setDictionaryLastUpdate(lua_State *L)
     return 1;
 }
 
-static int Settings_getRomanizationMode(lua_State *L)
+static int32_t Settings_getRomanizationMode(lua_State *L)
 {
     RECORD_CALL();
     std::string mode = Settings::getRomanizationMode();
@@ -66,7 +67,7 @@ static int Settings_getRomanizationMode(lua_State *L)
     return 1;
 }
 
-static int Settings_getMainDatabasePath(lua_State *L)
+static int32_t Settings_getMainDatabasePath(lua_State *L)
 {
     RECORD_CALL();
     std::string path = Settings::getMainDatabasePath();

@@ -9,6 +9,7 @@
  */
 #include "gtest/gtest.h"
 
+#include <cstdint>
 #include <update/update_checker.hh>
 #include <update/model_updater.hh>
 
@@ -17,10 +18,10 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
-using SockLen = int;
+using SockLen = int32_t;
 inline void sendText(SOCKET s, const std::string &text)
 {
-    send(s, text.c_str(), static_cast<int>(text.size()), 0);
+    send(s, text.c_str(), static_cast<int32_t>(text.size()), 0);
 }
 #else
 // The same one-shot server on POSIX sockets (spec 026): a socket is a file
@@ -29,10 +30,10 @@ inline void sendText(SOCKET s, const std::string &text)
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
-using SOCKET = int;
+using SOCKET = int32_t;
 using SockLen = socklen_t;
 constexpr SOCKET INVALID_SOCKET = -1;
-inline int closesocket(SOCKET s)
+inline int32_t closesocket(SOCKET s)
 {
     return close(s);
 }
@@ -65,7 +66,7 @@ std::filesystem::path scratchDir()
 struct OneShotServer
 {
     SOCKET listener = INVALID_SOCKET;
-    int port = 0;
+    int32_t port = 0;
     std::thread worker;
 
     explicit OneShotServer(std::string response)
@@ -138,9 +139,9 @@ TEST(UpdateDownload, FetchesVerifiesAndRenamesOnlyThen)
     OneShotServer server(httpOk(kPayload));
 
     const auto dest = dir / "staged" / "installer.exe";
-    int lastPercent = -2;
+    int32_t lastPercent = -2;
     const std::string error =
-        Update::downloadFile(server.url(), dest.string(), kPayloadSha, [&](int p) { lastPercent = p; });
+        Update::downloadFile(server.url(), dest.string(), kPayloadSha, [&](int32_t p) { lastPercent = p; });
     EXPECT_TRUE(error.empty()) << error;
     ASSERT_TRUE(std::filesystem::exists(dest)) << "the verified file takes the real name";
     EXPECT_FALSE(std::filesystem::exists(dest.string() + ".part")) << "no litter";
@@ -190,12 +191,12 @@ namespace
 struct RangeServer
 {
     SOCKET listener = INVALID_SOCKET;
-    int port = 0;
+    int32_t port = 0;
     std::thread worker;
     std::vector<std::string> ranges;
     std::mutex mutex;
 
-    RangeServer(int connections, bool ignoreRanges, std::size_t truncateAt = std::string::npos)
+    RangeServer(int32_t connections, bool ignoreRanges, std::size_t truncateAt = std::string::npos)
     {
 #ifdef _WIN32
         WSADATA wsa;
@@ -225,7 +226,7 @@ struct RangeServer
             [this, connections, ignoreRanges, truncateAt]
             {
                 const std::string payload = kPayload;
-                for (int i = 0; i < connections; ++i)
+                for (int32_t i = 0; i < connections; ++i)
                 {
                     const SOCKET client = accept(listener, nullptr, nullptr);
                     if (client == INVALID_SOCKET)
@@ -326,9 +327,9 @@ TEST(UpdateDownload, TheNextAttemptResumesWhereTheLineDropped)
     writeFile(dest.string() + ".part", std::string(kPayload).substr(0, 20));
 
     RangeServer server(1, false);
-    int lastPercent = -2;
+    int32_t lastPercent = -2;
     const std::string error =
-        Update::downloadFile(server.url(), dest.string(), kPayloadSha, [&](int p) { lastPercent = p; });
+        Update::downloadFile(server.url(), dest.string(), kPayloadSha, [&](int32_t p) { lastPercent = p; });
     EXPECT_TRUE(error.empty()) << error;
     ASSERT_EQ(server.seen(), std::vector<std::string>{"20"}) << "one request, for the rest only";
     EXPECT_TRUE(Update::verifyFileSha256(dest.string(), kPayloadSha)) << "the resumed file passes the checksum gate";

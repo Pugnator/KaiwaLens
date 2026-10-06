@@ -6,6 +6,7 @@
  * and batch deduplication with cancellation.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 #include "nihongo/anki/ac_store.hh"
 #include <atomic>
@@ -199,8 +200,8 @@ TEST_F(AcDedupTest, BatchLocalDbDedupSkipsExisting)
     store_->updateExportedNoteStatus(r2, "confirmed", 200);
 
     // Simulate batch: check dedup for each
-    int duplicates = 0;
-    int toAdd = 0;
+    int32_t duplicates = 0;
+    int32_t toAdd = 0;
     for (auto *surface : items)
     {
         if (store_->findExportedNote(surface, "Japanese"))
@@ -237,7 +238,7 @@ TEST_F(AcDedupTest, BatchAllDuplicatesSkipsAll)
         store_->updateExportedNoteStatus(r, "confirmed", fakeNoteId++);
     }
 
-    int duplicates = 0;
+    int32_t duplicates = 0;
     for (auto *surface : items)
     {
         if (store_->findExportedNote(surface, "Mining"))
@@ -265,8 +266,8 @@ TEST_F(AcDedupTest, BatchPreFetchSetPreventsLocalLookup)
         "\xe8\xa6\x8b\xe3\x82\x8b", // 見る — not in prefetch
     };
 
-    int skippedByPrefetch = 0;
-    int reachedDbCheck = 0;
+    int32_t skippedByPrefetch = 0;
+    int32_t reachedDbCheck = 0;
     for (auto *surface : items)
     {
         if (prefetchSet.count(surface) > 0)
@@ -291,7 +292,7 @@ TEST_F(AcDedupTest, BatchCancellationPartialResult)
     const char *items[] = {"\xe9\xa3\x9f\xe3\x81\xb9\xe3\x82\x8b", "\xe9\xa3\xb2\xe3\x82\x80",
                            "\xe8\xa6\x8b\xe3\x82\x8b", "\xe8\x81\x9e\xe3\x81\x8f", "\xe8\xa9\xb1\xe3\x81\x99"};
 
-    int processed = 0;
+    int32_t processed = 0;
     for (std::size_t i = 0; i < std::size(items); ++i)
     {
         if (cancel.load())

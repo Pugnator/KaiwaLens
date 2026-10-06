@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <format>
 #include <set>
 #include <regex>
@@ -252,7 +253,7 @@ std::vector<uint32_t> TatoebaSearch::examples_for_plain_form(const std::string &
             static constexpr const char SQL_LIM[] = "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form=? LIMIT ?;";
             auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_LIM);
             stmt.bind(1, plain_form);
-            stmt.bind(2, static_cast<int>(limit));
+            stmt.bind(2, static_cast<int32_t>(limit));
             while (stmt.executeStep())
             {
                 result.push_back(stmt.getColumn("TatoebaID"));
@@ -302,7 +303,7 @@ std::vector<uint32_t> TatoebaSearch::voiced_examples_for_plain_form(const std::s
         requestStmt.bind(1, plain_form);
         if (limit > 0)
         {
-            requestStmt.bind(2, static_cast<int>(limit));
+            requestStmt.bind(2, static_cast<int32_t>(limit));
         }
         while (requestStmt.executeStep())
         {
@@ -380,7 +381,7 @@ std::vector<uint32_t> TatoebaSearch::example_ids_by_reading(const std::string &r
             static constexpr const char SQL_LIM[] = "SELECT TatoebaID FROM TatoebaIndices WHERE reading=? LIMIT ?;";
             auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL_LIM);
             stmt.bind(1, reading);
-            stmt.bind(2, static_cast<int>(limit));
+            stmt.bind(2, static_cast<int32_t>(limit));
             while (stmt.executeStep())
             {
                 result.push_back(stmt.getColumn("TatoebaID"));
@@ -424,7 +425,7 @@ std::vector<uint32_t> TatoebaSearch::example_ids_by_reading_with_audio(const std
         requestStmt.bind(1, reading);
         if (limit > 0)
         {
-            requestStmt.bind(2, static_cast<int>(limit));
+            requestStmt.bind(2, static_cast<int32_t>(limit));
         }
 
         while (requestStmt.executeStep())

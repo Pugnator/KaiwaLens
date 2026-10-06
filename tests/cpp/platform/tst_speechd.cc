@@ -9,6 +9,7 @@
  * - runs without a sound card or a speech-dispatcher.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/speech.hh"
@@ -32,7 +33,7 @@ struct Fake
     std::string module;                                                              ///< the current output module
     std::string voice;
     std::string said;
-    int cancels = 0;
+    int32_t cancels = 0;
 } g_fake;
 
 Speechd::SpdConnection *const kConnection = reinterpret_cast<Speechd::SpdConnection *>(0x1);
@@ -45,7 +46,7 @@ char *copy(const std::string &s)
     return out;
 }
 
-Speechd::SpdConnection *fakeOpen(const char *, const char *, const char *, int, void *, int, char **error)
+Speechd::SpdConnection *fakeOpen(const char *, const char *, const char *, int32_t, void *, int32_t, char **error)
 {
     if (!g_fake.answers)
     {
@@ -79,7 +80,7 @@ void freeModules(char **list)
     std::free(list); // NOLINT(cppcoreguidelines-no-malloc)
 }
 
-int fakeSetModule(Speechd::SpdConnection *, const char *module)
+int32_t fakeSetModule(Speechd::SpdConnection *, const char *module)
 {
     if (g_fake.modules.count(module) == 0)
     {
@@ -114,24 +115,24 @@ void freeVoices(Speechd::SpdVoice **list)
     std::free(list); // NOLINT(cppcoreguidelines-no-malloc)
 }
 
-int fakeSetVoice(Speechd::SpdConnection *, const char *voice)
+int32_t fakeSetVoice(Speechd::SpdConnection *, const char *voice)
 {
     g_fake.voice = voice;
     return 0;
 }
 
-int fakeSetLanguage(Speechd::SpdConnection *, const char *)
+int32_t fakeSetLanguage(Speechd::SpdConnection *, const char *)
 {
     return 0;
 }
 
-int fakeSay(Speechd::SpdConnection *, int, const char *text)
+int32_t fakeSay(Speechd::SpdConnection *, int32_t, const char *text)
 {
     g_fake.said = g_fake.module + "/" + g_fake.voice + ": " + text;
     return 1;
 }
 
-int fakeCancel(Speechd::SpdConnection *)
+int32_t fakeCancel(Speechd::SpdConnection *)
 {
     ++g_fake.cancels;
     return 0;

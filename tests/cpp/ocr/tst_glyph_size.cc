@@ -3,6 +3,7 @@
  * @brief How tall a recognised line's glyphs are, measured in the image
  *        (spec 036 US2): synthetic lines whose ink height is known.
  */
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include <opencv2/imgproc.hpp>
@@ -15,12 +16,12 @@ namespace
 {
 /// A crop @p rows tall of light ground with dark "glyphs" (blocks with gaps
 /// between them, as characters are) spanning rows [@p top, @p top + @p ink).
-cv::Mat line(int rows, int top, int ink, bool lightOnDark = false)
+cv::Mat line(int32_t rows, int32_t top, int32_t ink, bool lightOnDark = false)
 {
     const cv::Scalar ground = lightOnDark ? cv::Scalar(30, 30, 30) : cv::Scalar(235, 235, 235);
     const cv::Scalar glyph = lightOnDark ? cv::Scalar(240, 240, 240) : cv::Scalar(20, 20, 20);
     cv::Mat img(rows, 240, CV_8UC3, ground);
-    for (int x = 10; x + 20 < img.cols; x += 28)
+    for (int32_t x = 10; x + 20 < img.cols; x += 28)
     {
         cv::rectangle(img, cv::Point(x, top), cv::Point(x + 19, top + ink - 1), glyph, cv::FILLED);
     }

@@ -4,6 +4,7 @@
  */
 
 #include "ac_protocol.hh"
+#include <cstdint>
 #include <algorithm>
 #include <cctype>
 
@@ -184,7 +185,7 @@ std::optional<AcResponse> parseResponse(const std::string &json)
     return resp;
 }
 
-int parseVersionResponse(const std::string &json)
+int32_t parseVersionResponse(const std::string &json)
 {
     auto resp = parseResponse(json);
     if (!resp || resp->hasError())
@@ -195,7 +196,7 @@ int parseVersionResponse(const std::string &json)
     {
         return -1;
     }
-    return static_cast<int>(resp->result.asInt());
+    return static_cast<int32_t>(resp->result.asInt());
 }
 
 std::vector<std::string> parseStringArrayResponse(const std::string &json)
@@ -299,7 +300,7 @@ void parseNoteFields(const JsonValue &note, AnkiNoteInfo &info)
         return;
     }
 
-    std::vector<std::pair<int, std::string>> ordered;
+    std::vector<std::pair<int32_t, std::string>> ordered;
     for (const auto &[fieldName, fieldObj] : note["fields"].objectItems())
     {
         if (!fieldObj.isObject() || !fieldObj.has("value"))
@@ -307,8 +308,8 @@ void parseNoteFields(const JsonValue &note, AnkiNoteInfo &info)
             continue;
         }
         info.fields[fieldName] = fieldObj["value"].asString();
-        int ord =
-            fieldObj.has("order") ? static_cast<int>(fieldObj["order"].asInt()) : static_cast<int>(ordered.size());
+        int32_t ord = fieldObj.has("order") ? static_cast<int32_t>(fieldObj["order"].asInt())
+                                            : static_cast<int32_t>(ordered.size());
         ordered.emplace_back(ord, fieldName);
     }
 
@@ -415,7 +416,7 @@ namespace
 std::string toLower(const std::string &s)
 {
     std::string r = s;
-    std::transform(r.begin(), r.end(), r.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    std::transform(r.begin(), r.end(), r.begin(), [](uint8_t c) { return static_cast<char>(std::tolower(c)); });
     return r;
 }
 

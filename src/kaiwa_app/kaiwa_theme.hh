@@ -18,6 +18,7 @@
 
 #include "imgui.h"
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -79,7 +80,7 @@ struct KaiwaPalette
     /// the card's own ground (field report, 2026-09-25). Five, like the
     /// popups' palette; text roles, measured on every ground by
     /// tools/check_contrast.py like the rest.
-    static constexpr int kExampleWords = 5;
+    static constexpr int32_t kExampleWords = 5;
     ImVec4 exampleWord[kExampleWords];
 
     /// The capture popups' own colours (spec 025 US2). They sit over the

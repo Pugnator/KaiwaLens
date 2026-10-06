@@ -1,8 +1,9 @@
+#include <cstdint>
 #include <luabind/lua_context.hh>
 #include "logger/log.hpp"
 
 // The module's entry point is in this same library (kaiwa_module.cc).
-extern "C" int luaopen_kaiwa_core(lua_State *L);
+extern "C" int32_t luaopen_kaiwa_core(lua_State *L);
 
 namespace LuaScripting
 {

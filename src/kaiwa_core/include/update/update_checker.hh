@@ -99,7 +99,7 @@ UPDATE_API std::uint64_t pruneInstallerStaging(const std::string &stagingDir, co
  * @return Empty on success, else a one-line reason.
  */
 UPDATE_API std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
-                                    const std::function<void(int)> &progress);
+                                    const std::function<void(int32_t)> &progress);
 
 /// The exact reason downloadFile returns when it was stopped through the
 /// cancel flag, so a caller can tell "the user left" from "the network
@@ -120,7 +120,7 @@ inline constexpr std::string_view kDownloadCancelled = "Download cancelled.";
  * @param cancel  May be nullptr, which is the four-argument overload.
  */
 UPDATE_API std::string downloadFile(const std::string &url, const std::string &destPath, const std::string &sha256,
-                                    const std::function<void(int)> &progress, const std::atomic<bool> *cancel);
+                                    const std::function<void(int32_t)> &progress, const std::atomic<bool> *cancel);
 
 /// What a finished update check shows (spec 017 T022).
 enum class CheckOutcome

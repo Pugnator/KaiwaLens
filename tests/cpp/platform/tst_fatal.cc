@@ -6,6 +6,7 @@
  * ends the process, so it is checked by hand (`--test-fatal`).
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/fatal.hh"
@@ -23,7 +24,7 @@ class FatalTest : public ::testing::Test
   protected:
     std::terminate_handler previous_ = std::get_terminate();
     std::string told_;
-    int dumps_ = 0;
+    int32_t dumps_ = 0;
 
     void SetUp() override
     {
@@ -47,7 +48,7 @@ TEST_F(FatalTest, MainsWorkPassesItsExitCodeThrough)
 
 TEST_F(FatalTest, AnExceptionThatReachesMainIsToldAndDumped)
 {
-    const int code = Fatal::guard([]() -> int { throw std::runtime_error("the corpus is locked"); });
+    const int32_t code = Fatal::guard([]() -> int32_t { throw std::runtime_error("the corpus is locked"); });
     EXPECT_EQ(code, 1);
     EXPECT_EQ(told_, "the corpus is locked");
     EXPECT_EQ(dumps_, 1);
@@ -55,14 +56,14 @@ TEST_F(FatalTest, AnExceptionThatReachesMainIsToldAndDumped)
 
 TEST_F(FatalTest, AnythingThrownIsNamedSomehow)
 {
-    EXPECT_EQ(Fatal::guard([]() -> int { throw 42; }), 1);
+    EXPECT_EQ(Fatal::guard([]() -> int32_t { throw 42; }), 1);
     EXPECT_EQ(told_, "an error of an unknown kind");
 }
 
 TEST_F(FatalTest, ItIsToldOnlyOnce)
 {
-    (void)Fatal::guard([]() -> int { throw std::runtime_error("first"); });
-    (void)Fatal::guard([]() -> int { throw std::runtime_error("second"); });
+    (void)Fatal::guard([]() -> int32_t { throw std::runtime_error("first"); });
+    (void)Fatal::guard([]() -> int32_t { throw std::runtime_error("second"); });
     EXPECT_EQ(told_, "first");
     EXPECT_EQ(dumps_, 1);
 }

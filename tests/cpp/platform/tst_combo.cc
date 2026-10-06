@@ -10,6 +10,7 @@
  * combo naming no key is not a combo.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/hotkeys.hh"
@@ -153,7 +154,7 @@ TEST(Combo, AMacShowsShortcutsWithItsOwnKeyNames)
     // Plain ASCII: every font the interface uses has it.
     for (char c : toMacDisplay(*parseCombo("Shift+Win+Ctrl+Alt+F12")))
     {
-        EXPECT_LT(static_cast<unsigned char>(c), 0x80u);
+        EXPECT_LT(static_cast<uint8_t>(c), 0x80u);
     }
 }
 

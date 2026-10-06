@@ -1,6 +1,7 @@
 #include "gtest/gtest.h"
 #include "kaiwalens.hh"
 #include "nihongo/unidic_search.hh"
+#include <cstdint>
 #include <chrono>
 #include <numeric>
 #include <algorithm>
@@ -64,13 +65,13 @@ struct PerfStats
     double p95_ms;
     double min_ms;
     double max_ms;
-    int count;
+    int32_t count;
 };
 
 PerfStats computeStats(std::vector<double> &timings)
 {
     PerfStats s{};
-    s.count = static_cast<int>(timings.size());
+    s.count = static_cast<int32_t>(timings.size());
     if (s.count == 0)
     {
         return s;
@@ -135,7 +136,7 @@ TEST_F(DictSearchPerfTest, JmDictByKanji)
     ASSERT_NE(search, nullptr);
     std::vector<double> timings;
     timings.reserve(kKanjiWords.size());
-    int hits = 0;
+    int32_t hits = 0;
 
     for (const auto &w : kKanjiWords)
     {
@@ -163,7 +164,7 @@ TEST_F(DictSearchPerfTest, JmDictByReading)
     ASSERT_NE(search, nullptr);
     std::vector<double> timings;
     timings.reserve(kReadings.size());
-    int hits = 0;
+    int32_t hits = 0;
 
     for (const auto &r : kReadings)
     {
@@ -191,7 +192,7 @@ TEST_F(DictSearchPerfTest, JmDictByGlossary)
     ASSERT_NE(search, nullptr);
     std::vector<double> timings;
     timings.reserve(kGlossary.size());
-    int hits = 0;
+    int32_t hits = 0;
 
     for (const auto &g : kGlossary)
     {
@@ -269,7 +270,7 @@ TEST_F(DictSearchPerfTest, KanjiDictLookup)
     ASSERT_NE(search, nullptr);
     std::vector<double> timings;
     timings.reserve(kKanjiLiterals.size());
-    int hits = 0;
+    int32_t hits = 0;
 
     for (const auto &lit : kKanjiLiterals)
     {
@@ -307,7 +308,7 @@ TEST_F(DictSearchPerfTest, TatoebaExamples)
     ASSERT_NE(search, nullptr);
     std::vector<double> timings;
     timings.reserve(kKanjiWords.size());
-    int hits = 0;
+    int32_t hits = 0;
 
     for (const auto &w : kKanjiWords)
     {
@@ -336,7 +337,7 @@ TEST_F(DictSearchPerfTest, UniDicSurfaceLookup)
     ASSERT_NE(search->unidict, nullptr);
     std::vector<double> timings;
     timings.reserve(kSurfaces.size());
-    int hits = 0;
+    int32_t hits = 0;
 
     for (const auto &w : kSurfaces)
     {

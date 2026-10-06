@@ -3,6 +3,7 @@
 
 #include "kaiwa/platform/input_region.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <limits>
 
@@ -11,15 +12,15 @@ namespace Kaiwa::Platform
 
 namespace
 {
-std::int16_t clampShort(long long v)
+std::int16_t clampShort(int64_t v)
 {
     return static_cast<std::int16_t>(
-        std::clamp<long long>(v, std::numeric_limits<std::int16_t>::min(), std::numeric_limits<std::int16_t>::max()));
+        std::clamp<int64_t>(v, std::numeric_limits<std::int16_t>::min(), std::numeric_limits<std::int16_t>::max()));
 }
 
-std::uint16_t clampUnsigned(long long v)
+std::uint16_t clampUnsigned(int64_t v)
 {
-    return static_cast<std::uint16_t>(std::clamp<long long>(v, 0, std::numeric_limits<std::uint16_t>::max()));
+    return static_cast<std::uint16_t>(std::clamp<int64_t>(v, 0, std::numeric_limits<std::uint16_t>::max()));
 }
 } // namespace
 
@@ -54,7 +55,7 @@ std::vector<ShortRect> InputRegion::toShortRects() const
     return out;
 }
 
-bool InputRegion::contains(int x, int y) const
+bool InputRegion::contains(int32_t x, int32_t y) const
 {
     return std::any_of(rects_.begin(), rects_.end(),
                        [&](const Rect &r) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; });

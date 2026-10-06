@@ -8,6 +8,7 @@
  * (constitution: non-ASCII literals in C++).
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "../dict_requirements.hh"
@@ -155,7 +156,7 @@ TEST(TourMock, EveryStrokeParses)
     ASSERT_NE(set, nullptr);
     for (const auto &[character, kanji] : set->kanji)
     {
-        EXPECT_EQ(static_cast<int>(kanji.strokes.size()), kanji.strokeCount) << character;
+        EXPECT_EQ(static_cast<int32_t>(kanji.strokes.size()), kanji.strokeCount) << character;
     }
 }
 
@@ -294,9 +295,9 @@ TEST(TourMock, FactsMatchTheDictionaries)
         // Its accent: every value the mock draws is one UniDic gives.
         if (!word.accent.empty())
         {
-            const std::vector<int> accents =
+            const std::vector<int32_t> accents =
                 Nihongo::parseAccentTypes(search->unidict->accent_type_by_surface(word.dictionaryForm, word.reading));
-            for (const int accent : word.accent)
+            for (const int32_t accent : word.accent)
             {
                 EXPECT_NE(std::find(accents.begin(), accents.end(), accent), accents.end())
                     << word.dictionaryForm << ": UniDic has no accent type " << accent;
@@ -311,7 +312,7 @@ TEST(TourMock, FactsMatchTheDictionaries)
         ASSERT_EQ(cps.size(), 1u);
         const uint32_t entry = search->kanjidict->id_by_code_point(static_cast<uint32_t>(cps.front()));
         ASSERT_NE(entry, 0u) << "not in KANJIDIC";
-        EXPECT_EQ(static_cast<int>(search->kanjidict->stroke_number_by_id(entry)), kanji.strokeCount);
+        EXPECT_EQ(static_cast<int32_t>(search->kanjidict->stroke_number_by_id(entry)), kanji.strokeCount);
         std::vector<std::string> kun;
         for (const auto &reading : search->kanjidict->kun_by_id(entry))
         {

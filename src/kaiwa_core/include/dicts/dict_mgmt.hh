@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <cstddef>
 #include <string>
 #include <memory>
@@ -9,7 +10,7 @@
 #include "kaiwa_api.hh"
 
 #include <functional>
-using ProgressCallback = std::function<void(int, const char *)>;
+using ProgressCallback = std::function<void(int32_t, const char *)>;
 
 class BaseDictCompiler;
 // UpdateResult lives with the compiler base class; declared here rather than

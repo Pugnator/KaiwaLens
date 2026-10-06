@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,7 +29,7 @@ struct Word
 {
     std::string text;  ///< As recognised.
     bool word = false; ///< Japanese, so it can be looked up; false for punctuation, Latin, digits.
-    int span = -1;     ///< The construction span it belongs to, or -1.
+    int32_t span = -1; ///< The construction span it belongs to, or -1.
     /// The word runs past its construction on either side. The popup words
     /// are the scanner's, not the tokenizer's, so one word can hold a whole
     /// chain: 聞いておいてください is one word around ～ておく. The span
@@ -68,11 +69,11 @@ struct Decision
  *
  * @param spanSurfaces The surface of each construction span, by span index.
  */
-Decision onClick(const std::vector<Word> &words, int index, const std::vector<std::string> &spanSurfaces);
+Decision onClick(const std::vector<Word> &words, int32_t index, const std::vector<std::string> &spanSurfaces);
 
 /// As a click, debounced: nothing when the word (or construction) is the one
 /// already requested, so moving within a word does not re-issue the lookup.
-Decision onHover(const std::vector<Word> &words, int index, const std::vector<std::string> &spanSurfaces,
+Decision onHover(const std::vector<Word> &words, int32_t index, const std::vector<std::string> &spanSurfaces,
                  const std::string &lastRequested);
 
 /// Japanese, or it is not looked up.
@@ -81,8 +82,8 @@ bool isWord(const std::string &utf8);
 /// A word among all the popups: popup, then word, in reading order.
 struct WordPosition
 {
-    int popup = -1;
-    int token = -1;
+    int32_t popup = -1;
+    int32_t token = -1;
     bool valid() const
     {
         return popup >= 0 && token >= 0;
@@ -96,16 +97,16 @@ struct WordPosition
 /// The next (step > 0) or previous word from @p from over every popup's
 /// words, skipping what is not a word, wrapping at the ends. From nowhere:
 /// the first word, or the last when stepping back.
-WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition from, int step);
+WordPosition stepWord(const std::vector<std::vector<bool>> &words, WordPosition from, int32_t step);
 
 /// The keys onKey knows, by the codes Windows calls VK_ESCAPE and VK_RETURN -
 /// which are also their ASCII codes, so no system header is needed to
 /// name them (spec 026: this file compiles into cpp_tests on Linux).
-constexpr unsigned kKeyEscape = 0x1B;
-constexpr unsigned kKeyReturn = 0x0D;
+constexpr uint32_t kKeyEscape = 0x1B;
+constexpr uint32_t kKeyReturn = 0x0D;
 
 /// A key on the popups: Escape closes the card first and the popups
 /// second; Enter looks up the whole line.
-Decision onKey(unsigned virtualKey, bool inLookupMode, const std::string &wholeLine);
+Decision onKey(uint32_t virtualKey, bool inLookupMode, const std::string &wholeLine);
 
 } // namespace PopupInteraction

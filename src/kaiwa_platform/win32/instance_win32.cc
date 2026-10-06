@@ -20,6 +20,7 @@
 #include "logger/log.hpp"
 #include "win32_internal.hh"
 
+#include <cstdint>
 #include <sddl.h>
 
 namespace Kaiwa::Platform::Instance
@@ -27,7 +28,7 @@ namespace Kaiwa::Platform::Instance
 
 namespace
 {
-int g_waitedMs = 0;
+int32_t g_waitedMs = 0;
 
 /// Hold "Global\<appId>Running" for the life of the process. Every account
 /// may open it (a copy in another account's session holds the same one),
@@ -52,7 +53,7 @@ void holdGlobal(const std::string &appId)
 }
 } // namespace
 
-bool acquire(const std::string &appId, int waitForPredecessorMs)
+bool acquire(const std::string &appId, int32_t waitForPredecessorMs)
 {
     const std::string name = appId + "Running";
     HANDLE running = CreateMutexA(nullptr, FALSE, name.c_str());
@@ -77,12 +78,12 @@ bool acquire(const std::string &appId, int waitForPredecessorMs)
     return !alreadyRunning;
 }
 
-int waitedMs()
+int32_t waitedMs()
 {
     return g_waitedMs;
 }
 
-std::string send(const std::string &, const std::string &, int)
+std::string send(const std::string &, const std::string &, int32_t)
 {
     // No command channel on Windows yet (contracts/command-channel.md: added
     // only if the owner wants `--capture` here).

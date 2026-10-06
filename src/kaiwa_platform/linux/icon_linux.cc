@@ -5,6 +5,7 @@
 #include "kaiwa/platform/icon.hh"
 #include "icon_embedded.hh"
 
+#include <cstdint>
 #include <GLFW/glfw3.h>
 
 #include <vector>
@@ -22,9 +23,9 @@ void Icon::apply(GLFWwindow *window)
     for (std::size_t i = 0; i < kEmbeddedIconCount; ++i)
     {
         const auto &icon = kEmbeddedIcons[i];
-        images.push_back({icon.size, icon.size, const_cast<unsigned char *>(icon.rgba)});
+        images.push_back({icon.size, icon.size, const_cast<uint8_t *>(icon.rgba)});
     }
-    glfwSetWindowIcon(window, static_cast<int>(images.size()), images.data());
+    glfwSetWindowIcon(window, static_cast<int32_t>(images.size()), images.data());
 }
 
 } // namespace Kaiwa::Platform

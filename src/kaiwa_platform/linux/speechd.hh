@@ -7,6 +7,7 @@
 /// says why it cannot speak. Only the calls KaiwaLens makes are here, with
 /// the library's own C signatures; the connection is an opaque pointer.
 #pragma once
+#include <cstdint>
 
 namespace Kaiwa::Platform::Speechd
 {
@@ -24,24 +25,24 @@ struct SpdVoice
 struct Api
 {
     // NOLINTBEGIN(readability-identifier-naming) the library's names
-    SpdConnection *(*spd_open2)(const char *clientName, const char *connectionName, const char *userName, int mode,
-                                void *address, int autospawn, char **errorResult) = nullptr;
+    SpdConnection *(*spd_open2)(const char *clientName, const char *connectionName, const char *userName, int32_t mode,
+                                void *address, int32_t autospawn, char **errorResult) = nullptr;
     void (*spd_close)(SpdConnection *connection) = nullptr;
     char **(*spd_list_modules)(SpdConnection *connection) = nullptr;
     void (*free_spd_modules)(char **modules) = nullptr;
-    int (*spd_set_output_module)(SpdConnection *connection, const char *module) = nullptr;
+    int32_t (*spd_set_output_module)(SpdConnection *connection, const char *module) = nullptr;
     SpdVoice **(*spd_list_synthesis_voices)(SpdConnection *connection) = nullptr;
     void (*free_spd_voices)(SpdVoice **voices) = nullptr;
-    int (*spd_set_synthesis_voice)(SpdConnection *connection, const char *voice) = nullptr;
-    int (*spd_set_language)(SpdConnection *connection, const char *language) = nullptr;
-    int (*spd_say)(SpdConnection *connection, int priority, const char *text) = nullptr;
-    int (*spd_cancel)(SpdConnection *connection) = nullptr;
+    int32_t (*spd_set_synthesis_voice)(SpdConnection *connection, const char *voice) = nullptr;
+    int32_t (*spd_set_language)(SpdConnection *connection, const char *language) = nullptr;
+    int32_t (*spd_say)(SpdConnection *connection, int32_t priority, const char *text) = nullptr;
+    int32_t (*spd_cancel)(SpdConnection *connection) = nullptr;
     // NOLINTEND(readability-identifier-naming)
 };
 
 /// SPD_MODE_SINGLE and SPD_TEXT, from the library's enums.
-inline constexpr int kModeSingle = 0;
-inline constexpr int kPriorityText = 3;
+inline constexpr int32_t kModeSingle = 0;
+inline constexpr int32_t kPriorityText = 3;
 
 /// Use @p api instead of the library, and forget any connection; nullptr
 /// goes back to the library. Tests only.

@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -21,7 +22,7 @@
 namespace PopupText
 {
 /// Number of UTF-8 codepoints in a null-terminated string.
-int utf8CharCount(const char *text);
+int32_t utf8CharCount(const char *text);
 
 /// UTF-8 → UTF-16 and back (Win32 code pages, not byte-wise widening).
 std::wstring utf8ToWide(const std::string &text);

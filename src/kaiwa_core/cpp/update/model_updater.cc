@@ -9,6 +9,7 @@
 #include "logger/log.hpp"
 #include "nihongo/anki/ac_json.hh"
 
+#include <cstdint>
 #include <picosha2.h>
 
 #include <curl/curl.h>
@@ -53,7 +54,7 @@ fs::path fileUrlToPath(const std::string &url)
 {
     std::string path = url.substr(7); // strip "file://"
     // file:///C:/x — drop the leading slash before a drive letter.
-    if (path.size() >= 3 && path[0] == '/' && std::isalpha(static_cast<unsigned char>(path[1])) && path[2] == ':')
+    if (path.size() >= 3 && path[0] == '/' && std::isalpha(static_cast<uint8_t>(path[1])) && path[2] == ':')
     {
         path.erase(0, 1);
     }
@@ -147,7 +148,7 @@ bool downloadToFile(const std::string &url, const fs::path &target)
 std::string toLowerHex(std::string value)
 {
     std::transform(value.begin(), value.end(), value.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                   [](uint8_t c) { return static_cast<char>(std::tolower(c)); });
     return value;
 }
 } // namespace
@@ -244,7 +245,7 @@ bool verifyFileSha256(const std::string &path, const std::string &expectedHex)
     {
         return false;
     }
-    std::vector<unsigned char> hash(picosha2::k_digest_size);
+    std::vector<uint8_t> hash(picosha2::k_digest_size);
     picosha2::hash256(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>(), hash.begin(), hash.end());
     return picosha2::bytes_to_hex_string(hash.begin(), hash.end()) == toLowerHex(expectedHex);
 }

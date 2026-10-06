@@ -33,12 +33,12 @@ namespace Kaiwa::OCR::Raster
 struct ImageView
 {
     const uint8_t *data = nullptr;
-    int width = 0;
-    int height = 0;
-    int channels = 0;
-    int stride = 0; ///< Bytes per row.
+    int32_t width = 0;
+    int32_t height = 0;
+    int32_t channels = 0;
+    int32_t stride = 0; ///< Bytes per row.
 
-    const uint8_t *row(int y) const
+    const uint8_t *row(int32_t y) const
     {
         return data + static_cast<std::size_t>(y) * static_cast<std::size_t>(stride);
     }
@@ -52,23 +52,23 @@ struct ImageView
 struct Image
 {
     std::vector<uint8_t> px;
-    int width = 0;
-    int height = 0;
-    int channels = 0;
+    int32_t width = 0;
+    int32_t height = 0;
+    int32_t channels = 0;
 
     Image() = default;
-    Image(int w, int h, int c)
+    Image(int32_t w, int32_t h, int32_t c)
         : px(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * static_cast<std::size_t>(c), 0), width(w),
           height(h), channels(c)
     {
     }
 
-    uint8_t *row(int y)
+    uint8_t *row(int32_t y)
     {
         return px.data() +
                static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * static_cast<std::size_t>(channels);
     }
-    const uint8_t *row(int y) const
+    const uint8_t *row(int32_t y) const
     {
         return px.data() +
                static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * static_cast<std::size_t>(channels);
@@ -108,7 +108,7 @@ Image toThreeChannel(const ImageView &src);
  *
  * Edge coordinates are clamped, matching OpenCV's replicated border.
  */
-Image resizeBilinear(const ImageView &src, int width, int height);
+Image resizeBilinear(const ImageView &src, int32_t width, int32_t height);
 
 /**
  * @brief A projective map, as its eight free coefficients.
@@ -154,25 +154,25 @@ bool solvePerspective(const Geom::PointF from[4], const Geom::PointF to[4], Pers
  * repeat the edge rather than fade to black, because black reads as a
  * stroke.
  */
-Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int width, int height);
+Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int32_t width, int32_t height);
 
 /// An 8-bit single-channel image this module owns and writes into.
 struct Mask
 {
     std::vector<uint8_t> px;
-    int width = 0;
-    int height = 0;
+    int32_t width = 0;
+    int32_t height = 0;
 
     Mask() = default;
-    Mask(int w, int h) : px(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), 0), width(w), height(h)
+    Mask(int32_t w, int32_t h) : px(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), 0), width(w), height(h)
     {
     }
 
-    uint8_t &at(int x, int y)
+    uint8_t &at(int32_t x, int32_t y)
     {
         return px[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)];
     }
-    uint8_t at(int x, int y) const
+    uint8_t at(int32_t x, int32_t y) const
     {
         return px[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)];
     }
@@ -206,7 +206,7 @@ void fillPolygon(Mask &mask, const std::vector<Geom::Point> &polygon, uint8_t va
  * step was tuned against that shape — so "a better ellipse" here would be a
  * behaviour change wearing an improvement's clothes.
  */
-std::vector<uint8_t> ellipseKernel(int size);
+std::vector<uint8_t> ellipseKernel(int32_t size);
 
 /**
  * @brief Grow @p mask by @p kernel, in place.
@@ -218,7 +218,7 @@ std::vector<uint8_t> ellipseKernel(int size);
  * An even @p size has no true centre; the anchor goes to `size / 2`, matching
  * OpenCV. Callers here always pass an odd size.
  */
-void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int size);
+void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int32_t size);
 
 /**
  * @brief Mean of @p values where @p mask is non-zero.
@@ -231,6 +231,6 @@ void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int size);
  * the caller compares the result against a threshold, so a NaN would be a
  * box that neither passes nor fails.
  */
-float maskedMean(const float *values, int width, int height, int stride, const Mask &mask);
+float maskedMean(const float *values, int32_t width, int32_t height, int32_t stride, const Mask &mask);
 
 } // namespace Kaiwa::OCR::Raster

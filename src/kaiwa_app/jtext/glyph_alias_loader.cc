@@ -11,6 +11,7 @@
 #include "imgui_internal.h"
 #include "misc/freetype/imgui_freetype.h"
 
+#include <cstdint>
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_ADVANCES_H
@@ -36,7 +37,7 @@ struct AliasSource
     const std::vector<std::pair<uint32_t, uint16_t>> *aliases = nullptr; ///< sorted by codepoint
     FT_Face face = nullptr;
     FT_Int32 loadFlags = 0;
-    unsigned int userFlags = 0;
+    uint32_t userFlags = 0;
     std::unordered_map<const ImFontBaked *, FT_Size> sizes;
 };
 
@@ -56,15 +57,15 @@ FT_Library library()
 /// copies bytes it does not own (imgui_draw.cpp, ImMemdup), so the pointer
 /// the caller had never reaches the loader - and not the config's, which
 /// moves as the atlas's source vector grows.
-uint64_t fontIdentity(const void *data, int size)
+uint64_t fontIdentity(const void *data, int32_t size)
 {
-    const auto *bytes = static_cast<const unsigned char *>(data);
-    const int tables = size >= 6 ? (bytes[4] << 8) | bytes[5] : 0;
-    const int directory = std::min(size, 12 + 16 * tables);
+    const auto *bytes = static_cast<const uint8_t *>(data);
+    const int32_t tables = size >= 6 ? (bytes[4] << 8) | bytes[5] : 0;
+    const int32_t directory = std::min(size, 12 + 16 * tables);
     constexpr uint64_t fnvOffset = 1469598103934665603ULL;
     constexpr uint64_t fnvPrime = 1099511628211ULL;
     uint64_t hash = fnvOffset ^ static_cast<uint64_t>(size);
-    for (int i = 0; i < directory; ++i)
+    for (int32_t i = 0; i < directory; ++i)
     {
         hash = (hash ^ bytes[i]) * fnvPrime;
     }
@@ -105,7 +106,7 @@ AliasSource *sourceOf(const ImFontConfig *src)
 }
 
 /// The glyph an alias stands for, 0 when @p codepoint is no alias.
-int aliasGlyph(const AliasSource &source, ImWchar codepoint)
+int32_t aliasGlyph(const AliasSource &source, ImWchar codepoint)
 {
     if (source.aliases == nullptr)
     {
@@ -119,7 +120,7 @@ int aliasGlyph(const AliasSource &source, ImWchar codepoint)
 
 /// The stock loader's load flags for these user flags
 /// (imgui_freetype.cpp, ImGui_ImplFreeType_FontSrcData::InitFont).
-FT_Int32 loadFlagsFor(unsigned int user)
+FT_Int32 loadFlagsFor(uint32_t user)
 {
     FT_Int32 flags = 0;
     if ((user & ImGuiFreeTypeLoaderFlags_Bitmap) == 0)
@@ -240,7 +241,7 @@ bool activateSize(AliasSource &source, const ImFontConfig *src, ImFontBaked *bak
 /// An aliased glyph, rasterised the way the stock loader rasterises one
 /// (imgui_freetype.cpp, ImGui_ImplFreeType_FontBakedLoadGlyph): same size,
 /// same hinting, same offsets - only the glyph index comes from the alias.
-bool loadAliasGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, AliasSource &source, int glyphIndex,
+bool loadAliasGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, AliasSource &source, int32_t glyphIndex,
                     ImWchar codepoint, ImFontGlyph *outGlyph, float *outAdvanceX)
 {
     if (!activateSize(source, src, baked) ||
@@ -269,8 +270,8 @@ bool loadAliasGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, A
         return false;
     }
     const FT_Bitmap &bitmap = slot->bitmap;
-    const int w = static_cast<int>(bitmap.width);
-    const int h = static_cast<int>(bitmap.rows);
+    const int32_t w = static_cast<int32_t>(bitmap.width);
+    const int32_t h = static_cast<int32_t>(bitmap.rows);
     outGlyph->Codepoint = codepoint & 0x3FFFFFFU; // a 26-bit field; Unicode needs 21
     outGlyph->AdvanceX = advance;
     if (w == 0 || h == 0 || bitmap.pixel_mode != FT_PIXEL_MODE_GRAY)
@@ -283,9 +284,9 @@ bool loadAliasGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, A
         return false;
     }
     ImTextureRect *r = ImFontAtlasPackGetRect(atlas, pack);
-    ImVector<unsigned char> &pixels = atlas->Builder->TempBuffer;
+    ImVector<uint8_t> &pixels = atlas->Builder->TempBuffer;
     pixels.resize(w * h);
-    for (int y = 0; y < h; ++y)
+    for (int32_t y = 0; y < h; ++y)
     {
         std::memcpy(pixels.Data + static_cast<std::ptrdiff_t>(y) * w,
                     bitmap.buffer + static_cast<std::ptrdiff_t>(y) * bitmap.pitch, static_cast<std::size_t>(w));
@@ -412,7 +413,7 @@ bool bakedLoadGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, v
     AliasSource *source = sourceOf(src);
     if (source != nullptr)
     {
-        if (const int glyph = aliasGlyph(*source, codepoint); glyph != 0)
+        if (const int32_t glyph = aliasGlyph(*source, codepoint); glyph != 0)
         {
             return loadAliasGlyph(atlas, src, baked, *source, glyph, codepoint, outGlyph, outAdvanceX);
         }
@@ -475,7 +476,7 @@ void useGlyphAliases(ImFontConfig &config, std::span<const uint8_t> fontBytes,
     // wants no aliases of its own (the tour's, the toast's) must not erase
     // those the main window registered. It did, 2026-09-29, and every column
     // drawn after the first toast lost the font's own vertical glyphs.
-    auto &registered = aliasesByFont()[fontIdentity(fontBytes.data(), static_cast<int>(fontBytes.size()))];
+    auto &registered = aliasesByFont()[fontIdentity(fontBytes.data(), static_cast<int32_t>(fontBytes.size()))];
     if (!aliases.empty())
     {
         registered = aliases;

@@ -6,6 +6,7 @@
  * These tests are written FIRST and should FAIL until T015-T017 are implemented.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 #include "nihongo/grammar/word_analyzer.hh"
 #include "nihongo/grammar/adjective.hh"
@@ -57,7 +58,7 @@ class WordAnalyzerTest : public ::testing::Test
 
 void trimInPlace(std::string &value)
 {
-    auto notSpace = [](unsigned char ch) { return !std::isspace(ch); };
+    auto notSpace = [](uint8_t ch) { return !std::isspace(ch); };
 
     value.erase(value.begin(), std::find_if(value.begin(), value.end(), notSpace));
     value.erase(std::find_if(value.rbegin(), value.rend(), notSpace).base(), value.end());

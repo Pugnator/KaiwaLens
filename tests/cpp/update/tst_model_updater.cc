@@ -7,6 +7,7 @@
  * version stamp are all exercised without a network.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "update/model_updater.hh"
@@ -25,7 +26,7 @@ using Update::ModelUpdateStatus;
 
 std::string sha256Hex(const std::string &content)
 {
-    std::vector<unsigned char> hash(picosha2::k_digest_size);
+    std::vector<uint8_t> hash(picosha2::k_digest_size);
     picosha2::hash256(content.begin(), content.end(), hash.begin(), hash.end());
     return picosha2::bytes_to_hex_string(hash.begin(), hash.end());
 }

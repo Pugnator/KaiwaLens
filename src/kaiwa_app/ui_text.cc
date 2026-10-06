@@ -10,6 +10,7 @@
 #include "kaiwa/platform/locale.hh"
 #include "text_utf.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <chrono>
 #include <format>
@@ -88,7 +89,7 @@ void load(State &s)
     std::sort(files.begin(), files.end(),
               [](const auto &a, const auto &b)
               {
-                  const int byCode = std::string_view(a.code).compare(b.code);
+                  const int32_t byCode = std::string_view(a.code).compare(b.code);
                   return byCode != 0 ? byCode < 0 : std::string_view(a.area) < std::string_view(b.area);
               });
 
@@ -351,7 +352,7 @@ std::string fill(std::string_view key, Lang::Args args)
     return Lang::fill(tr(key), args);
 }
 
-std::string plural(std::string_view key, long long n, Lang::Args args)
+std::string plural(std::string_view key, int64_t n, Lang::Args args)
 {
     std::string text;
     {
@@ -398,12 +399,12 @@ std::string plural(std::string_view key, long long n, Lang::Args args)
     return Lang::fill(text, all);
 }
 
-std::string number(long long n)
+std::string number(int64_t n)
 {
     return Kaiwa::Platform::Locale::formatNumber(currentCode(), std::to_string(n), 0);
 }
 
-std::string number(double value, int decimals)
+std::string number(double value, int32_t decimals)
 {
     decimals = std::clamp(decimals, 0, 9);
     // No fixed buffer: a large value would have lost its trailing digits.
@@ -432,7 +433,7 @@ std::string slug(std::string_view english)
     bool gap = false;
     for (const char c : english)
     {
-        const auto u = static_cast<unsigned char>(c);
+        const auto u = static_cast<uint8_t>(c);
         if ((u >= 'a' && u <= 'z') || (u >= '0' && u <= '9') || (u >= 'A' && u <= 'Z'))
         {
             if (gap && !out.empty())

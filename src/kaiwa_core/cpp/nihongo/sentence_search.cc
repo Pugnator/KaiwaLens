@@ -9,6 +9,7 @@
 #include "luabind/lua_context.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include <cstdint>
 
 namespace Nihongo::SentenceSearch
 {
@@ -18,7 +19,7 @@ constexpr const char *kModule = "SentenceSearch";
 
 void pushWords(lua_State *L, const std::vector<Word> &words)
 {
-    lua_createtable(L, static_cast<int>(words.size()), 0);
+    lua_createtable(L, static_cast<int32_t>(words.size()), 0);
     for (std::size_t i = 0; i < words.size(); ++i)
     {
         lua_createtable(L, 0, 3);
@@ -55,7 +56,7 @@ std::vector<bool> counted(const std::vector<Word> &words)
     std::vector<bool> result(words.size(), false);
     LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
     auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
-    const int top = lua_gettop(L);
+    const int32_t top = lua_gettop(L);
     if (pushFunction(L, "countedList"))
     {
         pushWords(L, words);
@@ -83,11 +84,11 @@ std::vector<std::size_t> rank(const std::vector<std::vector<Word>> &sentences, c
     std::vector<std::size_t> order;
     LuaScripting::LuaLock luaLock(LuaScripting::LuaContextManager::getInstance().stateMutex());
     auto *L = LuaScripting::LuaContextManager::getInstance().getLuaState();
-    const int top = lua_gettop(L);
+    const int32_t top = lua_gettop(L);
     if (pushFunction(L, "rank"))
     {
         // rank(candidates, known = nil): nil asks KnownWords.
-        lua_createtable(L, static_cast<int>(sentences.size()), 0);
+        lua_createtable(L, static_cast<int32_t>(sentences.size()), 0);
         for (std::size_t i = 0; i < sentences.size(); ++i)
         {
             lua_createtable(L, 0, 3);

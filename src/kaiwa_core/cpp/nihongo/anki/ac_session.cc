@@ -4,6 +4,7 @@
  */
 
 #include "ac_session.hh"
+#include <cstdint>
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -33,7 +34,7 @@ char *safeStrdup(const std::string &s)
 
 } // anonymous namespace
 
-AcStudyItem *getSessionItems(AcStore &store, const AcSessionConfig &config, int *outCount)
+AcStudyItem *getSessionItems(AcStore &store, const AcSessionConfig &config, int32_t *outCount)
 {
     *outCount = 0;
 
@@ -49,7 +50,7 @@ AcStudyItem *getSessionItems(AcStore &store, const AcSessionConfig &config, int 
     }
 
     // Apply limit: take first N (they're sorted by anki_note_id ASC from DB)
-    if (config.limit > 0 && static_cast<int>(items.size()) > config.limit)
+    if (config.limit > 0 && static_cast<int32_t>(items.size()) > config.limit)
     {
         items.resize(static_cast<size_t>(config.limit));
     }
@@ -64,10 +65,10 @@ AcStudyItem *getSessionItems(AcStore &store, const AcSessionConfig &config, int 
     }
 
     std::mt19937 rng(seed);
-    for (int i = static_cast<int>(items.size()) - 1; i > 0; --i)
+    for (int32_t i = static_cast<int32_t>(items.size()) - 1; i > 0; --i)
     {
         std::uniform_int_distribution dist(0, i);
-        int j = dist(rng);
+        int32_t j = dist(rng);
         std::swap(items[static_cast<size_t>(i)], items[static_cast<size_t>(j)]);
     }
 
@@ -94,7 +95,7 @@ AcStudyItem *getSessionItems(AcStore &store, const AcSessionConfig &config, int 
         result[i].local_id = items[i].id;
     }
 
-    *outCount = static_cast<int>(items.size());
+    *outCount = static_cast<int32_t>(items.size());
     return result;
 }
 

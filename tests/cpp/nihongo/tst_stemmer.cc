@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "nihongo/grammar/stemmer_base.hh"
@@ -57,7 +58,7 @@ std::pair<std::string, std::string> splitLastUtf8Character(const std::string &te
     while (index > 0)
     {
         --index;
-        const unsigned char byte = static_cast<unsigned char>(text[index]);
+        const uint8_t byte = static_cast<uint8_t>(text[index]);
         if ((byte & 0xC0) != 0x80)
         {
             return {text.substr(0, index), text.substr(index)};

@@ -4,6 +4,7 @@
  */
 
 #include "ac_http.hh"
+#include <cstdint>
 #include <curl/curl.h>
 #include <algorithm>
 #include <cctype>
@@ -34,11 +35,11 @@ bool isLocalhostHost(const std::string &host)
     }
     std::string lower = host;
     std::transform(lower.begin(), lower.end(), lower.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                   [](uint8_t c) { return static_cast<char>(std::tolower(c)); });
     return lower == "127.0.0.1" || lower == "::1" || lower == "localhost";
 }
 
-HttpResult httpPostJson(const std::string &url, const std::string &jsonBody, int timeoutMs)
+HttpResult httpPostJson(const std::string &url, const std::string &jsonBody, int32_t timeoutMs)
 {
     HttpResult result;
 
@@ -75,7 +76,7 @@ HttpResult httpPostJson(const std::string &url, const std::string &jsonBody, int
     {
         long httpCode = 0;
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpCode);
-        result.statusCode = static_cast<int>(httpCode);
+        result.statusCode = static_cast<int32_t>(httpCode);
     }
     else if (res == CURLE_OPERATION_TIMEDOUT)
     {
@@ -127,12 +128,12 @@ bool isTransientError(const HttpResult &res)
 
 } // anonymous namespace
 
-HttpResult httpPostJsonWithRetry(const std::string &url, const std::string &jsonBody, int timeoutMs, int maxRetries,
-                                 const int *backoffMs)
+HttpResult httpPostJsonWithRetry(const std::string &url, const std::string &jsonBody, int32_t timeoutMs,
+                                 int32_t maxRetries, const int32_t *backoffMs)
 {
     HttpResult result = httpPostJson(url, jsonBody, timeoutMs);
 
-    int attempt = 0;
+    int32_t attempt = 0;
     while (attempt < maxRetries && !result.ok() && isTransientError(result))
     {
         if (backoffMs && backoffMs[attempt] > 0)

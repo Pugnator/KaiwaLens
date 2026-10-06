@@ -1,3 +1,4 @@
+#include <cstdint>
 /// @file tst_ppocr_engine.cc
 /// @brief Integration test for PaddleOCREngine via the IOCREngine interface.
 ///
@@ -228,7 +229,7 @@ TEST(PPOCREngine, RecognizeRawWorks)
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
 
-    auto result = engine.recognizeRaw(img.data, img.cols, img.rows, static_cast<int>(img.step));
+    auto result = engine.recognizeRaw(img.data, img.cols, img.rows, static_cast<int32_t>(img.step));
     EXPECT_GE(result.items.size(), 1u);
 }
 
@@ -368,7 +369,7 @@ TEST(PPOCREngine, VerticalTextRecognised)
             bool has_japanese = false;
             for (const char raw : item.text)
             {
-                const auto c = static_cast<unsigned char>(raw);
+                const auto c = static_cast<uint8_t>(raw);
                 if (c >= 0x80)
                 {
                     has_japanese = true;

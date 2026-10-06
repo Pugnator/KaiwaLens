@@ -9,6 +9,7 @@
  * check enforces, so a broken file fails here too, not only in CI.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "lang_catalog.hh"
@@ -146,16 +147,16 @@ TEST_F(UiText, TheShippedRussianCountsTheRussianWay)
     ASSERT_EQ(Text::currentCode(), "ru");
     const std::string raz = "\xD1\x80\xD0\xB0\xD0\xB7 ";          // "раз "
     const std::string raza = "\xD1\x80\xD0\xB0\xD0\xB7\xD0\xB0 "; // "раза "
-    const auto lookups = [](int n) { return Text::plural("card.lookups", n, {{"date", "D"}}); };
-    for (int n : {1, 21})
+    const auto lookups = [](int32_t n) { return Text::plural("card.lookups", n, {{"date", "D"}}); };
+    for (int32_t n : {1, 21})
     {
         EXPECT_NE(lookups(n).find(std::to_string(n) + " " + raz), std::string::npos) << lookups(n);
     }
-    for (int n : {3, 22})
+    for (int32_t n : {3, 22})
     {
         EXPECT_NE(lookups(n).find(std::to_string(n) + " " + raza), std::string::npos) << lookups(n);
     }
-    for (int n : {5, 11, 12})
+    for (int32_t n : {5, 11, 12})
     {
         EXPECT_NE(lookups(n).find(std::to_string(n) + " " + raz), std::string::npos) << lookups(n);
     }

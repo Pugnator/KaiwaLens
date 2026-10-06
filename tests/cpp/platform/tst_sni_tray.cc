@@ -9,6 +9,7 @@
  * while it waits.
  */
 
+#include <cstdint>
 #include <gtest/gtest.h>
 
 #include "kaiwa/platform/events.hh"
@@ -239,7 +240,7 @@ TEST_F(SniTray, TheItemRegistersAndItsMenuIsTheModel)
     ASSERT_TRUE(pixmaps);
     DBus::Reader pixmapArgs(pixmaps.get());
     DBus::Reader list = pixmapArgs.recurse().recurse(); // variant, then array
-    int count = 0;
+    int32_t count = 0;
     while (!list.atEnd())
     {
         DBus::Reader pixmap = list.recurse();

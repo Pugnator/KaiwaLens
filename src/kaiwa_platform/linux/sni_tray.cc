@@ -22,6 +22,7 @@
 
 #include "logger/log.hpp"
 
+#include <cstdint>
 #include <map>
 #include <unistd.h>
 
@@ -136,7 +137,7 @@ void writeProperties(DBus::Writer &w, const Node &node, std::int32_t id)
             });
 }
 
-void writeLayout(DBus::Writer &w, std::int32_t id, int depth)
+void writeLayout(DBus::Writer &w, std::int32_t id, int32_t depth)
 {
     const auto &nodes = tray().nodes;
     const auto found = nodes.find(id);

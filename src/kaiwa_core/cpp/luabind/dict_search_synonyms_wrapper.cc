@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <lua.hpp>
 #include "dict_search.hh"
 #include <luabind/lua_bind.hh>
@@ -12,14 +13,14 @@ static std::shared_ptr<Search::DictSearch> &getDictSearchInstance()
     return Search::DictSearch::sharedInstance();
 }
 
-static int DictSearch_synonyms_by_word(lua_State *L)
+static int32_t DictSearch_synonyms_by_word(lua_State *L)
 {
     std::string word = luaL_checkstring(L, -1);
     std::vector<std::string> synonyms = getDictSearchInstance()->synonyms->synonyms_by_word(word);
     return luaPushVectorString(L, synonyms);
 }
 
-static int DictSearch_synonyms_all_words(lua_State *L)
+static int32_t DictSearch_synonyms_all_words(lua_State *L)
 {
     std::vector<std::string> words = getDictSearchInstance()->synonyms->all_words();
     return luaPushVectorString(L, words);

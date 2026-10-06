@@ -4,6 +4,7 @@
  */
 
 #include "tour_screen_state.hh"
+#include <cstdint>
 
 namespace Tour
 {
@@ -141,7 +142,7 @@ void PretendScreen::apply(Event event, std::string_view detail, const MockSet &s
     case Event::SubtitleAdvanced:
         if (!set.subtitles.empty())
         {
-            subtitle = (subtitle + 1) % static_cast<int>(set.subtitles.size());
+            subtitle = (subtitle + 1) % static_cast<int32_t>(set.subtitles.size());
         }
         if (stripFollowing)
         {

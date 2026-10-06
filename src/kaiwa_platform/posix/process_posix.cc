@@ -10,6 +10,7 @@
 #include "posix_internal.hh"
 #include "util/self_path.hh"
 
+#include <cstdint>
 #include <cerrno>
 #include <filesystem>
 #include <spawn.h>
@@ -49,7 +50,7 @@ bool start(const std::string &path, const std::vector<std::string> &args, const 
         posix_spawn_file_actions_addchdir_np(&actions, workingDir.c_str());
     }
     pid_t pid = 0;
-    const int error = posix_spawn(&pid, path.c_str(), &actions, nullptr, argv.data(), environ);
+    const int32_t error = posix_spawn(&pid, path.c_str(), &actions, nullptr, argv.data(), environ);
     posix_spawn_file_actions_destroy(&actions);
     if (error != 0)
     {
@@ -103,7 +104,7 @@ bool openFolder(const std::string &folder)
     std::string target = folder;
     char *argv[] = {program, target.data(), nullptr};
     pid_t pid = 0;
-    const int error = posix_spawnp(&pid, program, nullptr, nullptr, argv, environ);
+    const int32_t error = posix_spawnp(&pid, program, nullptr, nullptr, argv, environ);
     if (error != 0)
     {
         g_lastError = std::generic_category().message(error);
@@ -120,7 +121,7 @@ std::string lastError()
     return g_lastError;
 }
 
-void exitNow(int code)
+void exitNow(int32_t code)
 {
     ::_exit(code);
 }

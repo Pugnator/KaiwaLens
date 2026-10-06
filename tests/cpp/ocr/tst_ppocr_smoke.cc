@@ -1,3 +1,4 @@
+#include <cstdint>
 /// @file tst_ppocr_smoke.cc
 /// @brief Smoke test for PaddleOCR ONNX inference pipeline.
 ///        Loads models, runs detection + recognition on a test image,
@@ -324,7 +325,7 @@ TEST(PPOCRSmoke, GlyphSizesFitTheirLines)
     cfg.cpu_threads = 2;
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
-    int pages = 0;
+    int32_t pages = 0;
     for (const char *page : {"large_text", "large_text2", "subtitle_line", "tategaki", "article_dense"})
     {
         const std::string path = kTestData + "/ocr/" + page + "/image.png";

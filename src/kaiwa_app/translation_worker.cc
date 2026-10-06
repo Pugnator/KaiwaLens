@@ -9,6 +9,7 @@
 #include "logger/log.hpp"
 #include "settings/manager.hh"
 
+#include <cstdint>
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 
@@ -44,7 +45,7 @@ std::string requestBody(const std::string &text)
         -1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
-Reply parseReply(long status, const std::string &body)
+Reply parseReply(int32_t status, const std::string &body)
 {
     Reply reply;
     reply.reached = true;
@@ -79,13 +80,14 @@ size_t collect(void *data, size_t size, size_t count, std::string *out)
 
 /// curl's progress callback: a non-zero answer ends the transfer. It is
 /// called at least about once a second, even while nothing arrives.
-int abortWhenCancelled(void *cancel, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+int32_t abortWhenCancelled(void *cancel, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
 {
     return static_cast<const std::atomic<bool> *>(cancel)->load() ? 1 : 0;
 }
 } // namespace
 
-Reply translate(const Translator &translator, const std::string &text, int timeoutMs, const std::atomic<bool> *cancel)
+Reply translate(const Translator &translator, const std::string &text, int32_t timeoutMs,
+                const std::atomic<bool> *cancel)
 {
     Reply reply;
     CURL *curl = curl_easy_init();
@@ -121,7 +123,7 @@ Reply translate(const Translator &translator, const std::string &text, int timeo
         LOG_DEBUG("Strip: translator '{}' unreachable: {}\n", translator.name, curl_easy_strerror(res));
         return reply;
     }
-    return parseReply(status, answer);
+    return parseReply(static_cast<int32_t>(status), answer);
 }
 
 std::string asSentence(const std::string &recognised)
@@ -130,14 +132,14 @@ std::string asSentence(const std::string &recognised)
     out.reserve(recognised.size());
     for (std::size_t i = 0; i < recognised.size(); ++i)
     {
-        const unsigned char c = static_cast<unsigned char>(recognised[i]);
+        const uint8_t c = static_cast<uint8_t>(recognised[i]);
         if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
         {
             continue;
         }
         // U+3000, the ideographic space: E3 80 80.
-        if (c == 0xE3 && i + 2 < recognised.size() && static_cast<unsigned char>(recognised[i + 1]) == 0x80 &&
-            static_cast<unsigned char>(recognised[i + 2]) == 0x80)
+        if (c == 0xE3 && i + 2 < recognised.size() && static_cast<uint8_t>(recognised[i + 1]) == 0x80 &&
+            static_cast<uint8_t>(recognised[i + 2]) == 0x80)
         {
             i += 2;
             continue;

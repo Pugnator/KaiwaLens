@@ -11,6 +11,7 @@
 /// and where the log is, and the program exits.
 #pragma once
 
+#include <cstdint>
 #include <exception>
 #include <functional>
 #include <string>
@@ -28,7 +29,7 @@ void install(Tell tell, std::function<void()> dump = {});
 
 /// main()'s own work: its exit code, or 1 after the path above when an
 /// exception reached it.
-int guard(const std::function<int()> &body) noexcept;
+int32_t guard(const std::function<int32_t()> &body) noexcept;
 
 /// @p error in words: its what(), or what kind of error it was.
 std::string describe(const std::exception_ptr &error);

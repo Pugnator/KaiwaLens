@@ -72,7 +72,7 @@ class Writer
 
     /// A container: @p kind is DBUS_TYPE_ARRAY, _VARIANT, _STRUCT or
     /// _DICT_ENTRY; @p signature the contained type (arrays, variants).
-    Writer &open(int kind, const char *signature, const std::function<void(Writer &)> &body);
+    Writer &open(int32_t kind, const char *signature, const std::function<void(Writer &)> &body);
     Writer &variant(const char *signature, const std::function<void(Writer &)> &body)
     {
         return open(DBUS_TYPE_VARIANT, signature, body);
@@ -102,7 +102,7 @@ class Reader
     {
     }
 
-    int type() const;
+    int32_t type() const;
     bool atEnd() const
     {
         return type() == DBUS_TYPE_INVALID;
@@ -114,7 +114,7 @@ class Reader
     bool boolean();
     /// A unix file descriptor passed with the message (type 'h'): a
     /// descriptor of the caller's own, to close; -1 when there is none.
-    int unixFd();
+    int32_t unixFd();
     /// The container at the cursor, and the cursor moved past it.
     Reader recurse();
     /// Past the value at the cursor, whatever it is.
@@ -149,11 +149,11 @@ class Connection
     bool requestName(const std::string &name);
     void releaseName(const std::string &name);
     /// Whether anyone owns @p name.
-    bool nameHasOwner(const std::string &name, int timeoutMs = 500);
+    bool nameHasOwner(const std::string &name, int32_t timeoutMs = 500);
 
     /// Call and wait up to @p timeoutMs; the reply, or nothing with the
     /// reason in lastError() - a D-Bus error included.
-    Message call(const Message &request, int timeoutMs);
+    Message call(const Message &request, int32_t timeoutMs);
     /// Send without waiting (signals, replies, calls whose answer we skip).
     void send(const Message &message);
 
@@ -189,7 +189,7 @@ class Connection
 
 /// Properties.Get(@p interface, @p property) on (@p destination, @p path),
 /// read as an unsigned or signed integer; -1 when it is not there.
-long propertyInt(Connection &bus, const char *destination, const char *path, const char *interface,
-                 const char *property, int timeoutMs = 500);
+int64_t propertyInt(Connection &bus, const char *destination, const char *path, const char *interface,
+                    const char *property, int32_t timeoutMs = 500);
 
 } // namespace Kaiwa::Platform::DBus

@@ -7,6 +7,7 @@
 #include "logger/log.hpp"
 #include "settings/manager.hh"
 
+#include <cstdint>
 #include <algorithm>
 #include <array>
 #include <unordered_map>
@@ -130,13 +131,13 @@ void Mask::add(Group group)
 {
     if (group != Group::Count)
     {
-        bits |= (1U << static_cast<unsigned>(group));
+        bits |= (1U << static_cast<uint32_t>(group));
     }
 }
 
 bool Mask::has(Group group) const
 {
-    return group != Group::Count && (bits & (1U << static_cast<unsigned>(group))) != 0;
+    return group != Group::Count && (bits & (1U << static_cast<uint32_t>(group))) != 0;
 }
 
 bool Mask::hidesMiscTag(std::string_view miscText) const
