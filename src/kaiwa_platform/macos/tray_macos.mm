@@ -10,6 +10,7 @@
 
 #include "kaiwa/platform/tray.hh"
 #include "macos_internal.hh"
+#include "macos_strings.hh"
 
 #import <AppKit/AppKit.h>
 #import <UserNotifications/UserNotifications.h>
@@ -41,7 +42,7 @@ std::atomic<bool> g_notesRefused{false};
             [menu addItem:[NSMenuItem separatorItem]];
             continue;
         }
-        NSMenuItem *entry = [[NSMenuItem alloc] initWithTitle:[NSString stringWithUTF8String:item.label.c_str()]
+        NSMenuItem *entry = [[NSMenuItem alloc] initWithTitle:Kaiwa::Platform::MacOS::toNSString(item.label)
                                                        action:nil
                                                 keyEquivalent:@""];
         if (!item.submenu.empty())
@@ -114,6 +115,9 @@ bool show(const std::string &tooltip, std::function<TrayMenu()> menu)
         icon.size = NSMakeSize(18, 18);
         g_item.button.image = icon;
         g_delegate = [[KaiwaTrayMenu alloc] init];
+        // The product's name, never translated; a status item's menu does
+        // not show its title anyway.
+        // NOLINTNEXTLINE(clang-analyzer-optin.osx.cocoa.localizability.NonLocalizedStringChecker)
         NSMenu *items = [[NSMenu alloc] initWithTitle:@"KaiwaLens"];
         items.autoenablesItems = NO;
         items.delegate = g_delegate;
@@ -128,7 +132,7 @@ void setTooltip(const std::string &tooltip)
 {
     if (g_item != nil)
     {
-        g_item.button.toolTip = [NSString stringWithUTF8String:tooltip.c_str()];
+        g_item.button.toolTip = MacOS::toNSString(tooltip);
     }
 }
 
@@ -140,8 +144,8 @@ void notify(const std::string &title, const std::string &text)
         return;
     }
     UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
-    NSString *nsTitle = [NSString stringWithUTF8String:title.c_str()];
-    NSString *nsText = [NSString stringWithUTF8String:text.c_str()];
+    NSString *nsTitle = MacOS::toNSString(title);
+    NSString *nsText = MacOS::toNSString(text);
     // macOS asks the learner the first time; later calls answer at once.
     [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert
                           completionHandler:^(BOOL granted, NSError *error) {
@@ -149,8 +153,9 @@ void notify(const std::string &title, const std::string &text)
                             {
                                 g_notesRefused.store(true);
                                 LOG_INFO("Tray: notes refused ({}): {}: {}\n",
-                                         error != nil ? error.localizedDescription.UTF8String : "by the learner",
-                                         nsTitle.UTF8String, nsText.UTF8String);
+                                         error != nil ? MacOS::fromNSString(error.localizedDescription)
+                                                      : std::string("by the learner"),
+                                         MacOS::fromNSString(nsTitle), MacOS::fromNSString(nsText));
                                 return;
                             }
                             UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];

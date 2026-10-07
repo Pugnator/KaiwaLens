@@ -18,6 +18,7 @@
 
 #include "kaiwa/platform/capture.hh"
 #include "macos_internal.hh"
+#include "macos_strings.hh"
 
 #import <CoreGraphics/CoreGraphics.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
@@ -63,6 +64,9 @@ SCShareableContent *shareableContent(std::string &error)
                                                    failure = e;
                                                    dispatch_semaphore_signal(done);
                                                  }];
+    // Waited for on purpose: the capture contract is synchronous, and since
+    // 0.80.6 it is called on the screen-reading thread, never the main one.
+    // NOLINTNEXTLINE(clang-analyzer-optin.performance.GCDAntipattern)
     if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) != 0)
     {
         error = "ScreenCaptureKit did not say what can be shared within 2 s";
@@ -70,7 +74,7 @@ SCShareableContent *shareableContent(std::string &error)
     }
     if (found == nil)
     {
-        error = failure != nil ? failure.localizedDescription.UTF8String : "ScreenCaptureKit shares nothing";
+        error = failure != nil ? MacOS::fromNSString(failure.localizedDescription) : "ScreenCaptureKit shares nothing";
     }
     return found;
 }
@@ -175,13 +179,15 @@ Image grab(const Rect &area)
                                 failure = e;
                                 dispatch_semaphore_signal(done);
                               }];
+    // As above: synchronous by contract, off the main thread.
+    // NOLINTNEXTLINE(clang-analyzer-optin.performance.GCDAntipattern)
     if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) != 0)
     {
         return fail("ScreenCaptureKit gave no picture within 2 s");
     }
     if (picture == nullptr)
     {
-        return fail(failure != nil ? failure.localizedDescription.UTF8String : "ScreenCaptureKit gave no picture");
+        return fail(failure != nil ? MacOS::fromNSString(failure.localizedDescription) : "ScreenCaptureKit gave no picture");
     }
     Image image;
     const bool converted = toBgra(picture, image);

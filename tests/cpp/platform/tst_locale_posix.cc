@@ -5,8 +5,8 @@
  *
  * The language tests are Linux's: macOS answers from System Settings first
  * (macos/locale_macos.cc, spec 032 T034) and the variables set here are its
- * fallback, so there they skip. The formats are the same code on both and
- * run on both.
+ * fallback, so they are not built there. The formats are the same code on
+ * both and run on both.
  *
  * Formats follow the INTERFACE language, not the system's locale (spec 024
  * research R10), so they must come out the same whatever locales the
@@ -28,6 +28,7 @@ using namespace Kaiwa::Platform;
 
 namespace
 {
+#ifndef __APPLE__ // the language tests below are Linux's
 /// Sets the locale variables for one test and puts every one back.
 class Environment
 {
@@ -67,14 +68,7 @@ class Environment
   private:
     std::map<std::string, std::optional<std::string>> saved_;
 };
-
-/// macOS takes the learner's languages from System Settings before the
-/// environment (locale_macos.cc): what these tests set is not its answer.
-#ifdef __APPLE__
-#define SKIP_WHERE_THE_SYSTEM_DECIDES() GTEST_SKIP() << "macOS answers from System Settings first"
-#else
-#define SKIP_WHERE_THE_SYSTEM_DECIDES() (void)0
-#endif
+#endif // __APPLE__
 
 /// 2026-09-23 15:04 local time.
 std::time_t aTuesdayAfternoon()
@@ -90,9 +84,13 @@ std::time_t aTuesdayAfternoon()
 }
 } // namespace
 
+// Not on macOS: it takes the learner's languages from System Settings before
+// the environment (locale_macos.cc), so what these set is not its answer. Left
+// out rather than skipped: a GTEST_SKIP leaves the rest of the body unreachable,
+// and the Mac's strict warnings refuse that (-Wunreachable-code).
+#ifndef __APPLE__
 TEST(LocalePosix, LanguageListsEveryPreferenceInOrder)
 {
-    SKIP_WHERE_THE_SYSTEM_DECIDES();
     Environment env({{"LANGUAGE", "ru_RU:en_GB:en"}, {"LANG", "de_DE.UTF-8"}});
     const auto languages = Locale::uiLanguages();
     ASSERT_GE(languages.size(), 3u);
@@ -103,7 +101,6 @@ TEST(LocalePosix, LanguageListsEveryPreferenceInOrder)
 
 TEST(LocalePosix, WithoutLanguageTheFirstSetVariableDecides)
 {
-    SKIP_WHERE_THE_SYSTEM_DECIDES();
     {
         Environment env({{"LC_ALL", "ja_JP.UTF-8"}, {"LC_MESSAGES", "fr_FR.UTF-8"}, {"LANG", "de_DE.UTF-8"}});
         EXPECT_EQ(Locale::uiLanguages(), std::vector<std::string>{"ja-JP"});
@@ -120,7 +117,6 @@ TEST(LocalePosix, WithoutLanguageTheFirstSetVariableDecides)
 
 TEST(LocalePosix, CAndPosixNameNoLanguage)
 {
-    SKIP_WHERE_THE_SYSTEM_DECIDES();
     // A container's C.UTF-8, or no variable at all: nothing to prefer, so
     // the application falls back to English, as on Windows without a
     // released match.
@@ -137,6 +133,8 @@ TEST(LocalePosix, CAndPosixNameNoLanguage)
         EXPECT_TRUE(Locale::uiLanguages().empty());
     }
 }
+
+#endif // __APPLE__
 
 TEST(LocalePosix, NumbersFollowTheInterfaceLanguageWhateverTheSystemLocale)
 {

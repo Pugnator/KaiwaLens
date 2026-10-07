@@ -9,6 +9,7 @@
 
 #include "kaiwa/platform/speech.hh"
 #include "macos_internal.hh"
+#include "macos_strings.hh"
 
 #import <AVFoundation/AVFoundation.h>
 
@@ -51,7 +52,7 @@ std::vector<Voice> voices()
     {
         for (AVSpeechSynthesisVoice *voice in [AVSpeechSynthesisVoice speechVoices])
         {
-            out.push_back({std::string(voice.identifier.UTF8String), std::string(voice.language.UTF8String)});
+            out.push_back({MacOS::fromNSString(voice.identifier), MacOS::fromNSString(voice.language)});
         }
     }
     return out;
@@ -62,14 +63,14 @@ bool speak(const std::string &text, const std::string &voiceName)
     @autoreleasepool
     {
         AVSpeechSynthesisVoice *voice =
-            [AVSpeechSynthesisVoice voiceWithIdentifier:[NSString stringWithUTF8String:voiceName.c_str()]];
+            [AVSpeechSynthesisVoice voiceWithIdentifier:MacOS::toNSString(voiceName)];
         if (voice == nil)
         {
             LOG_INFO("Speech: no voice {}\n", voiceName);
             return false;
         }
         AVSpeechUtterance *utterance =
-            [AVSpeechUtterance speechUtteranceWithString:[NSString stringWithUTF8String:text.c_str()]];
+            [AVSpeechUtterance speechUtteranceWithString:MacOS::toNSString(text)];
         utterance.voice = voice;
         [synthesizer() speakUtterance:utterance];
         return true;

@@ -11,6 +11,7 @@
 
 #include "kaiwa/platform/clipboard.hh"
 #include "macos_internal.hh"
+#include "macos_strings.hh"
 
 #import <AppKit/AppKit.h>
 
@@ -27,6 +28,8 @@ namespace
 /// Read and written on the main thread only (watch, pump).
 bool g_watching = false;
 NSInteger g_lastCount = 0;
+// A time_point's default constructor sets zero and cannot throw.
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 std::chrono::steady_clock::time_point g_lastPoll;
 constexpr auto kPollEvery = std::chrono::milliseconds(250); // [H] a copy is noticed within a quarter second
 } // namespace
@@ -52,7 +55,7 @@ std::string text()
     @autoreleasepool
     {
         NSString *value = [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString];
-        return value != nil ? std::string(value.UTF8String) : std::string();
+        return MacOS::fromNSString(value);
     }
 }
 
