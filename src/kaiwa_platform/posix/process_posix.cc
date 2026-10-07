@@ -47,7 +47,13 @@ bool start(const std::string &path, const std::vector<std::string> &args, const 
     posix_spawn_file_actions_init(&actions);
     if (!workingDir.empty())
     {
+        // macOS 26 renamed it to POSIX 2024's name and deprecated the _np
+        // one; glibc has only the _np name.
+#if defined(__APPLE__) && __MAC_OS_X_VERSION_MIN_REQUIRED >= 260000
+        posix_spawn_file_actions_addchdir(&actions, workingDir.c_str());
+#else
         posix_spawn_file_actions_addchdir_np(&actions, workingDir.c_str());
+#endif
     }
     pid_t pid = 0;
     const int32_t error = posix_spawn(&pid, path.c_str(), &actions, nullptr, argv.data(), environ);
