@@ -95,7 +95,6 @@
       "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64-ucrt.cmake",
       "cacheVariables": {
         "KAIWA_MSYS2_SYSROOT": "${sourceDir}/build-win64/sysroot",
-        "KAIWA_VENDOR_OPENCV": "ON",
         "KAIWA_USE_CCACHE": "OFF"
       }
     }

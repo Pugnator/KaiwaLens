@@ -306,7 +306,7 @@ for the libraries the Windows build takes from its prefix.
 ```shell
 brew install mingw-w64                                  # GCC for x86_64-w64-mingw32
 python3 tools/msys2_sysroot.py install build-win64/sysroot
-cmake --preset win64-cross -DKAIWA_WITH_PADDLEOCR=OFF -DKAIWA_VENDOR_OPENCV=OFF
+cmake --preset win64-cross
 cmake --build --preset win64-cross
 ```
 
@@ -316,9 +316,9 @@ cmake --build --preset win64-cross
   winpthread) is the cross compiler's own.
 - The Lua rules are compiled to bytecode by a `luac` built for the machine
   doing the build (`cmake/lua.cmake`); the bytecode is the same.
-- OCR is off until OpenCV leaves the tree (spec 019): the vendored OpenCV
-  does not cross-compile. curl is built without brotli, IDN, HTTP/2 and SSH,
-  which the MSYS2 prefix happened to offer it.
+- OCR is in: it needs only ONNX Runtime, from Microsoft's win-x64 archive.
+  curl is built without brotli, IDN, HTTP/2 and SSH, which the MSYS2
+  prefix happened to offer it.
 - Running the tests and building the installer need Wine (and, on Apple
   Silicon, Rosetta). `tools/check_shipped_dlls.py build-win64` checks the
   DLLs with mingw-w64's `objdump` first on `PATH`.

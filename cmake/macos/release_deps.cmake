@@ -3,10 +3,9 @@
 # The developer build takes OpenSSL and libarchive from Homebrew, which
 # builds them for the Mac it runs on: one architecture, that Mac's macOS.
 # The release is one disk image for Apple Silicon and Intel, macOS 15 and
-# later (owner, 2026-10-07), so it builds both itself, the way OpenCV is
-# built (cmake/opencv_vendored.cmake): pinned source, a separate build,
-# static libraries, cached under the build directory and skipped once
-# there. Static, so nothing more goes into Contents/Frameworks.
+# later (owner, 2026-10-07), so it builds both itself: pinned source, a
+# separate build, static libraries, cached under the build directory and
+# skipped once there. Static, so nothing more goes into Contents/Frameworks.
 #
 # OpenSSL is curl's TLS, as on Windows and Linux (#383: TLS 1.3 for
 # NINJAL). The 3.5 line is OpenSSL's long-term support; curl 8.15 predates
