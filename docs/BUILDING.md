@@ -269,6 +269,35 @@ jobs run: `cpp_tests`, the OCR suites, the dictionary-free Lua suites, the
 platform-boundary check and the bundle's signature. It runs on the Mac only;
 no macOS job runs on GitHub.
 
+## macOS: the disk image
+
+One `KaiwaLens.app` for Apple Silicon and Intel, macOS 15 and later, in a
+`.dmg` with the usual Applications link (owner, 2026-10-07):
+
+```shell
+tools/macos_dmg.sh   # build-macos-release/KaiwaLens-<version>-macos.dmg and its .sha256
+```
+
+It uses the `macos-release` preset, a separate build directory. Homebrew's
+libraries are built for the Mac they are installed on, so the release finds
+none of them (the preset ignores Homebrew's prefixes) and builds its own:
+OpenSSL 3.5 and libarchive, universal and static
+(`cmake/macos/release_deps.cmake`), and OpenCV for both architectures. ONNX
+Runtime is Microsoft's universal2 archive; nlohmann-json is headers only, so
+Homebrew's copy serves both. The first run takes about 40 minutes; later runs
+reuse what is under `build-macos-release/vendored-*`.
+
+The script stops before making the image if any file in the bundle lacks
+an architecture, needs a macOS newer than 15.0, or names a Homebrew path.
+It warns when the OCR models are missing: they come from the private
+release (`gh auth login` first), and without them OCR is off.
+
+**Not yet for the public.** The app is signed ad hoc and not notarized, so
+macOS refuses a copy downloaded from the site until it is allowed in System
+Settings > Privacy & Security > Open Anyway. That needs a paid Apple
+Developer membership: a Developer ID signature with the hardened runtime,
+then notarization and stapling.
+
 ## Third-party libraries
 
 Each retains its own licence. Full texts are under `externals/` and in the

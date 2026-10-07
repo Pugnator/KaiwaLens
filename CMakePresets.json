@@ -69,6 +69,27 @@
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
+    },
+    {
+      "name": "macos-release",
+      "inherits": "base",
+      "displayName": "macOS release: universal, macOS 15+ (tools/macos_dmg.sh)",
+      "description": "One KaiwaLens.app for Apple Silicon and Intel, macOS 15 and later, with its own OpenSSL and libarchive (cmake/macos/release_deps.cmake) and nothing of Homebrew's but nlohmann-json's headers. tools/macos_dmg.sh builds it and makes the disk image.",
+      "binaryDir": "${sourceDir}/build-macos-release",
+      "cacheVariables": {
+        "KAIWA_MACOS_RELEASE": "ON",
+        "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "15.0",
+        "CMAKE_IGNORE_PREFIX_PATH": "/opt/homebrew;/usr/local",
+        "KAIWA_LENS_WITH_TESTS": "OFF",
+        "KAIWA_USE_CCACHE": "OFF",
+        "CURL_ZSTD": "OFF",
+        "CURL_BROTLI": "OFF",
+        "USE_NGHTTP2": "OFF",
+        "USE_LIBIDN2": "OFF",
+        "CURL_USE_LIBPSL": "OFF",
+        "CURL_USE_LIBSSH2": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -95,6 +116,13 @@
     {
       "name": "macos",
       "configurePreset": "macos"
+    },
+    {
+      "name": "macos-release",
+      "configurePreset": "macos-release",
+      "targets": [
+        "kaiwa_macos_bundle"
+      ]
     }
   ]
 }

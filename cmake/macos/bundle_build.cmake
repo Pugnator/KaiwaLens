@@ -43,6 +43,8 @@ function(rpaths file out)
     string(REGEX REPLACE ".*path ([^\n]*) \\(offset" "\\1" _path "${_entry}")
     list(APPEND _paths "${_path}")
   endforeach()
+  # A universal file answers once per architecture.
+  list(REMOVE_DUPLICATES _paths)
   set(${out} "${_paths}" PARENT_SCOPE)
 endfunction()
 
@@ -57,6 +59,7 @@ function(dependencies file out)
       list(APPEND _deps "${CMAKE_MATCH_1}")
     endif()
   endforeach()
+  list(REMOVE_DUPLICATES _deps)
   set(${out} "${_deps}" PARENT_SCOPE)
 endfunction()
 

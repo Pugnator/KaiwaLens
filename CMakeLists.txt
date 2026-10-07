@@ -55,14 +55,34 @@ if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   endif()
 endif()
 
+# ─── The Mac release (owner, 2026-10-07) ─────────────────────────────────
+#
+# One disk image for Apple Silicon and Intel, macOS 15 and later: the
+# macos-release preset. Homebrew's libraries are built for this Mac alone,
+# so the release builds its own OpenSSL and libarchive, and finds nothing
+# else of Homebrew's (the preset ignores its prefixes). nlohmann-json is
+# headers only, so Homebrew's copy serves both architectures; it is named
+# here because the prefix it lives in is ignored.
+option(KAIWA_MACOS_RELEASE "Build the universal Mac release (cmake/macos/release_deps.cmake)" OFF)
+if(APPLE AND KAIWA_MACOS_RELEASE)
+  include(cmake/macos/release_deps.cmake)
+  find_program(KAIWA_BREW brew PATHS /opt/homebrew/bin /usr/local/bin NO_DEFAULT_PATH)
+  if(KAIWA_BREW AND NOT nlohmann_json_DIR)
+    execute_process(COMMAND "${KAIWA_BREW}" --prefix nlohmann-json OUTPUT_VARIABLE _kaiwa_json_prefix
+                    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    set(nlohmann_json_DIR "${_kaiwa_json_prefix}/share/cmake/nlohmann_json" CACHE PATH "Header-only JSON")
+  endif()
+endif()
+
 # ─── Homebrew's keg-only packages on macOS (spec 028 T003) ──────────────
 #
 # OpenSSL 3 and libarchive are keg-only: Homebrew keeps them out of its
 # prefix's include and lib so they cannot shadow the system's, and CMake
 # then does not find them. A preset cannot run `brew --prefix`, so the
 # configure asks Homebrew itself, and only for what was not named: an
-# OPENSSL_ROOT_DIR given on the command line still wins.
-if(APPLE)
+# OPENSSL_ROOT_DIR given on the command line still wins. Not for the
+# release, which builds its own.
+if(APPLE AND NOT KAIWA_MACOS_RELEASE)
   find_program(KAIWA_BREW brew PATHS /opt/homebrew/bin /usr/local/bin)
   if(KAIWA_BREW)
     foreach(_kaiwa_keg openssl@3 libarchive)

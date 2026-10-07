@@ -83,13 +83,31 @@ if(NOT EXISTS "${_ocv_prefix}/OpenCVConfig.cmake"
   # A separate CMake run inherits none of ours: on macOS it must build for
   # the same architecture, deployment target and SDK, or the static
   # libraries link with warnings or not at all (spec 028 T005).
+  # Through an initial cache, not -D: CMAKE_OSX_ARCHITECTURES is a list,
+  # and "-D...=arm64;x86_64" appended to a list splits into two arguments,
+  # so the universal release built OpenCV for arm64 alone (2026-10-07).
   set(_ocv_apple_args)
   if(APPLE)
+    set(_ocv_initial "")
     foreach(_ocv_var CMAKE_OSX_ARCHITECTURES CMAKE_OSX_DEPLOYMENT_TARGET CMAKE_OSX_SYSROOT)
       if(${_ocv_var})
-        list(APPEND _ocv_apple_args "-D${_ocv_var}=${${_ocv_var}}")
+        string(APPEND _ocv_initial "set(${_ocv_var} \"${${_ocv_var}}\" CACHE STRING \"\")\n")
       endif()
     endforeach()
+    # One build for two architectures: OpenCV's per-CPU code (KleidiCV's
+    # -mcpu=armv8-a, the SIMD dispatch, libpng's NEON filters) assumes one,
+    # and the x86_64 slice failed on each in turn. The OCR path calls almost
+    # nothing of OpenCV's any more (spec 019), so the SIMD costs nothing.
+    list(LENGTH CMAKE_OSX_ARCHITECTURES _ocv_arch_count)
+    if(_ocv_arch_count GREATER 1)
+      string(APPEND _ocv_initial "set(WITH_KLEIDICV OFF CACHE BOOL \"\")\n"
+                                 "set(ENABLE_NEON OFF CACHE BOOL \"\")\n"
+                                 "set(PNG_ARM_NEON off CACHE STRING \"\")\n"
+                                 "set(CPU_BASELINE \"\" CACHE STRING \"\")\n"
+                                 "set(CPU_DISPATCH \"\" CACHE STRING \"\")\n")
+    endif()
+    file(WRITE "${_ocv_root}/apple-cache.cmake" "${_ocv_initial}")
+    set(_ocv_apple_args -C "${_ocv_root}/apple-cache.cmake")
   endif()
   # Codecs: PNG only, from OpenCV's own bundled copy. imdecode/imencode
   # handle screenshots and the test fixtures, both PNG; every other decoder

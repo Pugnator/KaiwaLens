@@ -20,7 +20,13 @@ elseif(APPLE)
     # One archive per architecture; no universal build (spec 028, Out of
     # Scope). Pinned (2026-09-29) as the Linux one is: the release assets as
     # downloaded over TLS from GitHub, 8269089 and 7256903 bytes.
-    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+    # The release is one bundle for both (KAIWA_MACOS_RELEASE): Microsoft's
+    # universal2 archive, 15388158 bytes (2026-10-07).
+    list(LENGTH CMAKE_OSX_ARCHITECTURES _ORT_ARCH_COUNT)
+    if(_ORT_ARCH_COUNT GREATER 1)
+        set(_ORT_ARCH "universal2")
+        set(_ORT_SHA256 f0309e28fbcf870bfb6fc8ed8b88e6f501183102347bad50e9103534cee5e97d)
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
         set(_ORT_ARCH "arm64")
         set(_ORT_SHA256 236c49c9065213b0ec9dec874e3619da3d01cbc8b984bb24291247293454d0f4)
     else()
