@@ -19,6 +19,21 @@ on screen.
 
 ---
 
+## 0.80.7 — In the tray, and a speaker on the card
+
+- KaiwaLens lives in the tray alone: it no longer adds a button to the
+  taskbar.
+- Settings, the Anki deck list and the welcome screens are no longer
+  see-through.
+- The word card opens larger, and its buttons move to a second line
+  instead of running off the edge.
+- Hear it is a speaker button. Point at it to see what it does.
+- Words you save to Anki get KaiwaLens's own card: the word large, its
+  reading over it on the back, every meaning, an example sentence with
+  the word marked, and its level. Anki makes it on your first save.
+- The level and word-class tags you turn on in Settings now reach Anki.
+- KaiwaLens takes less space on disk.
+
 ## 0.80.6 — Cards that open at once
 
 - The first word you point at after a capture opens its card at once.
