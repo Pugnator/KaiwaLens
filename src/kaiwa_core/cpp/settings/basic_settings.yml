@@ -104,8 +104,8 @@ ui:
   # Never shown in Settings; development builds always show drafts.
   show_draft_languages: false
   word_lookup:
-    width: 680
-    height: 560
+    width: 820
+    height: 720
   # The tour's window (spec 031), in logical pixels; remembered when the
   # learner resizes it.
   tour:

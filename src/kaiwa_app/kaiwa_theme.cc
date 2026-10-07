@@ -498,6 +498,43 @@ bool kaiwaButton(const char *label, const ImVec2 &size)
     return pressed;
 }
 
+float kaiwaSpeakerButtonWidth()
+{
+    return ImGui::GetFontSize() + ImGui::GetStyle().FramePadding.x * 2.0f;
+}
+
+bool kaiwaSpeakerButton(const char *id)
+{
+    RECORD_CALL();
+    // A SmallButton's frame: as tall as the text beside it, no padding above
+    // or below, so the row's buttons line up.
+    const float height = ImGui::GetFontSize();
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(ImGui::GetStyle().FramePadding.x, 0.0f));
+    const bool pressed = ImGui::Button(id, ImVec2(kaiwaSpeakerButtonWidth(), height));
+    ImGui::PopStyleVar();
+
+    // The box and cone of a loudspeaker, and two waves leaving it.
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    const float s = height * 0.72f;
+    const float left = (min.x + max.x) * 0.5f - s * 0.45f;
+    const float cy = (min.y + max.y) * 0.5f;
+    const float neck = left + s * 0.24f;
+    const float mouth = left + s * 0.48f;
+    const ImU32 ink = ImGui::GetColorU32(ImGuiCol_Text);
+    const float stroke = std::max(1.0f, height * 0.08f);
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(ImVec2(left, cy - s * 0.15f), ImVec2(neck, cy + s * 0.15f), ink);
+    draw->AddQuadFilled(ImVec2(neck, cy - s * 0.15f), ImVec2(mouth, cy - s * 0.38f), ImVec2(mouth, cy + s * 0.38f),
+                        ImVec2(neck, cy + s * 0.15f), ink);
+    for (const float radius : {s * 0.2f, s * 0.42f})
+    {
+        draw->PathArcTo(ImVec2(mouth, cy), radius, -0.8f, 0.8f);
+        draw->PathStroke(ink, ImDrawFlags_None, stroke);
+    }
+    return pressed;
+}
+
 #ifdef KAIWA_UI_TESTS
 std::vector<KaiwaClippedLabel> kaiwaTakeClippedLabels()
 {

@@ -186,8 +186,6 @@ card.hear_it.tip = Синтезированный голос, а не носит
 card.hear_it.setup = Установить японский голос
 # en: Speaking…
 card.hear_it.speaking = Говорит…
-# en: ({voice})
-card.voice.computer_note = ({voice})
 # en: Japanese voice
 card.voice.title = Японский голос
 # en: Open Windows settings

@@ -37,8 +37,8 @@ tour.card.kanji.caption = Откройте «Иероглифы».
 tour.card.strokes.caption = Наведите на схему, чтобы увидеть черты крупно.
 # en: Open Examples.
 tour.card.examples.caption = Откройте «Примеры».
-# en: Click Hear it to hear the word.
-tour.card.hear.caption = Нажмите «Послушать», чтобы услышать слово.
+# en: Click the speaker to hear the word.
+tour.card.hear.caption = Нажмите на динамик, чтобы услышать слово.
 # en: The card keeps the size and place you give it.
 tour.card.size.caption = Карточка запоминает свой размер и место.
 # en: Press {key:hotkeys.watch} to read along with a video.

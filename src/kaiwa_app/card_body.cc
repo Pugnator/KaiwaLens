@@ -393,34 +393,39 @@ void drawHeadline(const View &view)
 }
 
 /// Save, Grammar, Relationships, Hear (spec 022, US3). An action that cannot
-/// run here is not drawn; why is one hover away on the (?) that ends the
-/// row. What an action found shows under the row, and stays until the card
-/// moves to another word.
+/// run here is not drawn. What an action found shows under the row, and
+/// stays until the card moves to another word.
 void drawActions(const View &view, State &state, const Sink &sink)
 {
     const WordCardModel &cardModel = view.header;
-    std::string hiddenReasons;
     bool firstInRow = true;
-    const auto nextInRow = [&firstInRow]
+    const float rowEnd = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    // Beside the item before when @p width still fits, else on a line of its
+    // own: the row wraps rather than running off a narrow card.
+    const auto nextInRow = [&firstInRow, rowEnd](float width)
     {
-        if (!firstInRow)
+        if (!firstInRow && ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + width <= rowEnd)
         {
             ImGui::SameLine();
         }
         firstInRow = false;
     };
+    const auto textWidth = [](const char *text) { return ImGui::CalcTextSize(text, nullptr, true).x; };
+    const auto buttonWidth = [&textWidth](const char *label)
+    { return textWidth(label) + ImGui::GetStyle().FramePadding.x * 2.0f; };
     ImGui::Spacing();
     for (const auto &action : view.actions)
     {
         if (!action.available && action.kind != KaiwaUI::CardAction::Kind::Hear)
         {
-            hiddenReasons += (hiddenReasons.empty() ? "" : "\n") + std::string(ui::tr(action.unavailableReason));
             continue;
         }
         switch (action.kind)
         {
         case KaiwaUI::CardAction::Kind::Save:
-            nextInRow();
+            nextInRow(view.saving  ? textWidth(ui::tr("card.action.saving"))
+                      : view.saved ? textWidth(ui::tr("card.action.saved"))
+                                   : buttonWidth(ui::label("card.action.save")));
             if (view.saving)
             {
                 ImGui::TextDisabled("%s", ui::tr("card.action.saving"));
@@ -440,14 +445,14 @@ void drawActions(const View &view, State &state, const Sink &sink)
             }
             break;
         case KaiwaUI::CardAction::Kind::Grammar:
-            nextInRow();
+            nextInRow(buttonWidth(ui::label("card.action.grammar")));
             if (ImGui::SmallButton(ui::label("card.action.grammar")))
             {
                 state.panel = state.panel == Panel::Grammar ? Panel::None : Panel::Grammar;
             }
             break;
         case KaiwaUI::CardAction::Kind::Relationships:
-            nextInRow();
+            nextInRow(buttonWidth(ui::label("card.action.relations")));
             if (ImGui::SmallButton(ui::label("card.action.relations")))
             {
                 if (state.panel == Panel::Relationships)
@@ -476,27 +481,22 @@ void drawActions(const View &view, State &state, const Sink &sink)
                 // and beats claiming an answer we do not have.
                 break;
             }
-            nextInRow();
+            nextInRow(action.available ? kaiwaSpeakerButtonWidth() : buttonWidth(ui::label("card.hear_it.setup")));
             if (action.available)
             {
-                if (view.speaking)
-                {
-                    ImGui::TextDisabled("%s", ui::tr("card.hear_it.speaking"));
-                }
-                else if (ImGui::SmallButton(ui::label("card.hear_it")))
+                // A speaker, not words: what it does is in its tooltip. It
+                // stays put while the voice speaks, greyed, so the row does
+                // not jump.
+                ImGui::BeginDisabled(view.speaking);
+                if (kaiwaSpeakerButton("###card.hear_it"))
                 {
                     call(sink.hear);
                 }
+                ImGui::EndDisabled();
                 place(sink, "hear");
-                ImGui::SetItemTooltip("%s", ui::tr("card.hear_it.tip"));
-                // Which voice speaks, when the owner knows (the tour's
-                // pretend card has none to name).
-                if (!view.voiceLabel.empty())
-                {
-                    ImGui::SameLine();
-                    ImGui::TextDisabled("%s",
-                                        ui::fill("card.voice.computer_note", {{"voice", view.voiceLabel}}).c_str());
-                }
+                ImGui::SetItemTooltip("%s\n%s",
+                                      view.speaking ? ui::tr("card.hear_it.speaking") : ui::tr("card.hear_it"),
+                                      ui::tr("card.hear_it.tip"));
             }
             else
             {
@@ -512,13 +512,6 @@ void drawActions(const View &view, State &state, const Sink &sink)
         }
         }
     }
-    if (!hiddenReasons.empty())
-    {
-        nextInRow();
-        ImGui::TextDisabled("(?)");
-        ImGui::SetItemTooltip("%s", hiddenReasons.c_str());
-    }
-
     if (!view.saveMessage.empty())
     {
         ImGui::TextWrapped("%s", view.saveMessage.c_str());

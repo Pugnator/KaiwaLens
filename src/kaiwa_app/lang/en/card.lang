@@ -132,7 +132,6 @@ card.hear_it.tip = A synthesised voice, not a native speaker
 card.hear_it.setup = Set up a Japanese voice
 card.hear_it.speaking = Speaking…
 # {voice} is card.voice.computer.
-card.voice.computer_note = ({voice})
 card.voice.title = Japanese voice
 card.voice.open_settings = Open Windows settings
 card.voice.close = Close

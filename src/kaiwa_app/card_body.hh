@@ -142,8 +142,6 @@ struct View
     bool saved = false;
     std::string saveMessage;
     Voices voices = Voices::Unknown;
-    /// "Computer voice (Haruka)": what Hear it speaks with.
-    std::string voiceLabel;
     /// Hear it is speaking now: the button says so.
     bool speaking = false;
 

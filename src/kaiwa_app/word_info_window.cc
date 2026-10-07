@@ -397,8 +397,8 @@ namespace
 /// That is why the resize grip in the screenshot belonged to an ImGui panel
 /// which could only move inside the real window.  The native host owns size
 /// now; these are only its first-use dimensions and its usable floor.
-constexpr int32_t kCardHostDefaultW = 680;
-constexpr int32_t kCardHostDefaultH = 560;
+constexpr int32_t kCardHostDefaultW = 820;
+constexpr int32_t kCardHostDefaultH = 720;
 constexpr int32_t kCardHostMinW = 520;
 constexpr int32_t kCardHostMinH = 360;
 
@@ -882,7 +882,6 @@ void drawKaiwa_wordInfoWindow()
         view.voices = voices == KaiwaUI::Speech::VoiceAvailability::Unknown   ? KaiwaUI::Card::Voices::Unknown
                       : voices == KaiwaUI::Speech::VoiceAvailability::Present ? KaiwaUI::Card::Voices::Present
                                                                               : KaiwaUI::Card::Voices::Absent;
-        view.voiceLabel = KaiwaUI::Speech::synthesisedLabel();
         view.saving = KaiwaUI::Flashcards::saving();
         view.saved = s_saved;
         view.saveMessage = s_saveMessage;

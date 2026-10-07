@@ -1665,8 +1665,8 @@ void registerTests(ImGuiTestEngine *engine)
             ctx->LogInfo("idle: window %dx%d (was %dx%d), prompt %.0fx%.0f", w, h, w0, h0,
                          static_cast<double>(prompt->Size.x), static_cast<double>(prompt->Size.y));
             // Not the whole screen, which was the field report. Not "smaller
-            // than the host was": a fresh profile starts the host at its
-            // 680x560 floor, narrower than the pseudo-language's prompt, and
+            // than the host was": a fresh profile starts the host at the
+            // card's default size, narrower than the pseudo-language's prompt, and
             // a window that grows to fit its prompt is doing its job. (A
             // failed check also stops the engine's later calls, so this one
             // used to take the Later lookup below down with it.)

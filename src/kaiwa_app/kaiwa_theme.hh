@@ -225,6 +225,13 @@ bool kaiwaSecondaryButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
 /// that used ImGui::Button with a fixed size.
 bool kaiwaButton(const char *label, const ImVec2 &size = ImVec2(0, 0));
 
+/// A speaker, drawn: the size of an ImGui::SmallButton, with no text. @p id
+/// is an ID only ("###..."); what it does belongs in the item's tooltip.
+bool kaiwaSpeakerButton(const char *id);
+
+/// The width kaiwaSpeakerButton takes, for laying out a row before drawing.
+float kaiwaSpeakerButtonWidth();
+
 #ifdef KAIWA_UI_TESTS
 /// A button one of the three above drew narrower than its label - only
 /// possible with a negative (fill) width in too small a space. The UI
