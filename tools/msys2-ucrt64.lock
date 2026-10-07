@@ -1,0 +1,16 @@
+# MSYS2 UCRT64 packages for the Windows cross build (tools/msys2_sysroot.py lock).
+# filename sha256
+mingw-w64-ucrt-x86_64-bzip2-1.0.8-4-any.pkg.tar.zst f03a2174034ddd2d96cecd34f617c5f8e2ef86c812b8d2bb3b8875257f2c8bfa
+mingw-w64-ucrt-x86_64-expat-2.8.5-1-any.pkg.tar.zst f47c7e78d4664c5cce7b26605f3c2dfcfad4a8ed2e9445c952f8f8863d5e7eb9
+mingw-w64-ucrt-x86_64-gettext-runtime-1.0-1-any.pkg.tar.zst ba693dda4ac375af76ce481ff3a6e7481286546cc7dc6d56c7021dae34084157
+mingw-w64-ucrt-x86_64-libarchive-3.8.9-6-any.pkg.tar.zst e19e2386eabd743494db13617aafc0a1dde159074580d2e1d6a919af49bdb6c8
+mingw-w64-ucrt-x86_64-libb2-0.98.1-3-any.pkg.tar.zst dfb554635119d3c46adb00c9d0c589bb38d1cb0781b10ecf31de07ce388bd0c0
+mingw-w64-ucrt-x86_64-libiconv-1.19-1-any.pkg.tar.zst 9a500f38c2b91808741c62fae746b3e9110b33a1ecf5c30fa0c66dbedddf7e16
+mingw-w64-ucrt-x86_64-lz4-1.10.0-1-any.pkg.tar.zst 00a807df81a4b7e82445178b8625962ed592cf1f0a08a8e04c8b9338c4362638
+mingw-w64-ucrt-x86_64-nlohmann-json-3.12.0-1-any.pkg.tar.zst 11dca2f0b7b4ddc39acab59bcfbe745512e963d33da4c95c17997c39e8f50a27
+mingw-w64-ucrt-x86_64-openssl-3.6.5-1-any.pkg.tar.zst 773e021ebad83f14b5c103db467411e8ff064663e1c7e7f730e2be72f4117064
+mingw-w64-ucrt-x86_64-pcre2-10.49-1-any.pkg.tar.zst 63172179db724ac71e2439a7981134c1bcab8049bdddfd349b32b8f76ed52d1e
+mingw-w64-ucrt-x86_64-wineditline-2.208-1-any.pkg.tar.zst b07b34de1669e16cfd6743691914f5a66ad4013500bbf0e4c7a7644046ae7b1c
+mingw-w64-ucrt-x86_64-xz-5.8.4-1-any.pkg.tar.zst a9d771f816d8c0c5bde152ffb27a687ede91079b8e77e5b8297efa3b5a835934
+mingw-w64-ucrt-x86_64-zlib-1.3.2-2-any.pkg.tar.zst 841401182976d2f9e17e5c0ebaac51f2a8014140ea53d67625e91c8fb3c85ea0
+mingw-w64-ucrt-x86_64-zstd-1.5.7-2-any.pkg.tar.zst dbdb8427280046a2b41697780aa4c52983b708082b0da4755951dc3bea96ca89

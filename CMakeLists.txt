@@ -754,7 +754,12 @@ endif()
 # ─── Copy UCRT64 / MinGW runtime DLLs into the output directory ───────────────
 # The installer copies everything from build/bin, so these must be present there.
 if(WIN32 AND MINGW)
-  get_filename_component(MINGW_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  # A cross build names the folder (cmake/toolchains/mingw-w64-ucrt.cmake).
+  if(KAIWA_MINGW_BIN_DIR)
+    set(MINGW_BIN_DIR "${KAIWA_MINGW_BIN_DIR}")
+  else()
+    get_filename_component(MINGW_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  endif()
 
   # Core MinGW runtime
   set(UCRT64_RUNTIME_DLLS

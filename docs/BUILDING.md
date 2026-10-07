@@ -298,6 +298,32 @@ Settings > Privacy & Security > Open Anyway. That needs a paid Apple
 Developer membership: a Developer ID signature with the hardened runtime,
 then notarization and stapling.
 
+## Windows, cross-compiled from macOS or Linux
+
+The Windows build without Windows (owner, 2026-10-07): mingw-w64's GCC,
+which targets UCRT as MSYS2's UCRT64 does, and MSYS2's own UCRT64 packages
+for the libraries the Windows build takes from its prefix.
+
+```shell
+brew install mingw-w64                                  # GCC for x86_64-w64-mingw32
+python3 tools/msys2_sysroot.py install build-win64/sysroot
+cmake --preset win64-cross -DKAIWA_WITH_PADDLEOCR=OFF -DKAIWA_VENDOR_OPENCV=OFF
+cmake --build --preset win64-cross
+```
+
+- `tools/msys2-ucrt64.lock` names each package and its SHA-256, so a build
+  takes the same libraries until `tools/msys2_sysroot.py lock` renews it
+  against MSYS2's index. The compiler's runtime (libstdc++, libgcc_s,
+  winpthread) is the cross compiler's own.
+- The Lua rules are compiled to bytecode by a `luac` built for the machine
+  doing the build (`cmake/lua.cmake`); the bytecode is the same.
+- OCR is off until OpenCV leaves the tree (spec 019): the vendored OpenCV
+  does not cross-compile. curl is built without brotli, IDN, HTTP/2 and SSH,
+  which the MSYS2 prefix happened to offer it.
+- Running the tests and building the installer need Wine (and, on Apple
+  Silicon, Rosetta). `tools/check_shipped_dlls.py build-win64` checks the
+  DLLs with mingw-w64's `objdump` first on `PATH`.
+
 ## Third-party libraries
 
 Each retains its own licence. Full texts are under `externals/` and in the

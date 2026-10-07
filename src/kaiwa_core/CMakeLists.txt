@@ -396,6 +396,9 @@ target_link_libraries(KAIWA_CORE PRIVATE
 
 if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   get_filename_component(COMPILER_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  if(KAIWA_MINGW_BIN_DIR)
+    set(COMPILER_DIR "${KAIWA_MINGW_BIN_DIR}") # a cross build (cmake/toolchains)
+  endif()
   set(STD_CPP_DLL_PATH "${COMPILER_DIR}/libstdc++-6.dll")
   add_custom_command(TARGET KAIWA_CORE POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy_if_different

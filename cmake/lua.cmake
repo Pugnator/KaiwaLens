@@ -78,3 +78,27 @@ set_target_properties(luac PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DI
 # What the rest of the build refers to. LUAC_EXECUTABLE replaces the previous
 # assumption that a `luac` binary appeared next to the extracted sources.
 set(LUAC_EXECUTABLE $<TARGET_FILE:luac> CACHE INTERNAL "Lua bytecode compiler")
+
+# A cross build (cmake/toolchains/mingw-w64-ucrt.cmake) cannot run the luac
+# it builds: it is a Windows program. The bytecode is compiled instead by a
+# luac for the machine doing the build, from the same Lua sources and the
+# host's own C compiler. The bytecode is the same: Lua's header checks the
+# sizes of an instruction, an integer and a number and the byte order, and
+# 64-bit little-endian Windows and macOS or Linux agree on all four.
+if(CMAKE_CROSSCOMPILING)
+  find_program(KAIWA_HOST_CC NAMES cc clang gcc REQUIRED)
+  set(_luac_host "${CMAKE_BINARY_DIR}/luac_host/luac")
+  if(CMAKE_HOST_APPLE)
+    set(_luac_host_os LUA_USE_MACOSX)
+  else()
+    set(_luac_host_os LUA_USE_LINUX)
+  endif()
+  add_custom_command(
+    OUTPUT "${_luac_host}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/luac_host"
+    COMMAND "${KAIWA_HOST_CC}" -O2 -w -D${_luac_host_os} -o "${_luac_host}" ${_LUA_LIB_PATHS} "${_LUA_SRC}/luac.c" -lm
+    DEPENDS LuaCompiler
+    COMMENT "luac for this machine, to compile the Lua rules of a cross build"
+    VERBATIM)
+  add_custom_target(luac_host DEPENDS "${_luac_host}")
+endif()

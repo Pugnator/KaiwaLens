@@ -90,6 +90,19 @@
         "CURL_USE_LIBPSL": "OFF",
         "CURL_USE_LIBSSH2": "OFF"
       }
+    },
+    {
+      "name": "win64-cross",
+      "inherits": "base",
+      "displayName": "Windows x64, cross-compiled with mingw-w64 (UCRT)",
+      "description": "The Windows build from macOS or Linux: mingw-w64's GCC (brew install mingw-w64) and MSYS2's UCRT64 libraries unpacked by `tools/msys2_sysroot.py install build-win64/sysroot`.",
+      "binaryDir": "${sourceDir}/build-win64",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64-ucrt.cmake",
+      "cacheVariables": {
+        "KAIWA_MSYS2_SYSROOT": "${sourceDir}/build-win64/sysroot",
+        "KAIWA_VENDOR_OPENCV": "ON",
+        "KAIWA_USE_CCACHE": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -123,6 +136,10 @@
       "targets": [
         "kaiwa_macos_bundle"
       ]
+    },
+    {
+      "name": "win64-cross",
+      "configurePreset": "win64-cross"
     }
   ]
 }

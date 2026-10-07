@@ -10,6 +10,13 @@ set(LUA_BIN_DIR ${CMAKE_BINARY_DIR}/kaiwa_core/lua)
 # Naming the target rather than a path is what lets Ninja order this step
 # after luac exists instead of hoping it does (#381).
 set(LUA_EXECUTABLE $<TARGET_FILE:luac>)
+set(_luac_target luac)
+# A cross build's luac is a program for the target: the host's compiles
+# the bytecode instead (cmake/lua.cmake).
+if(TARGET luac_host)
+    set(LUA_EXECUTABLE "${CMAKE_BINARY_DIR}/luac_host/luac")
+    set(_luac_target luac_host)
+endif()
 
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/lua_sources.lst LUA_FILES_LIST)
 # Read when CMake configures: a file added to or removed from the list must
@@ -39,7 +46,7 @@ foreach(CurrentLuaFile IN LISTS LUA_SINGLE_FILES)
         COMMENT "Compiling Lua file: ${CurrentLuaFile}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${TargetDirectory}"
         COMMAND ${LUA_EXECUTABLE} -o ${OutputFile} ${CurrentLuaFile}
-        DEPENDS ${CurrentLuaFile} luac
+        DEPENDS ${CurrentLuaFile} ${_luac_target}
         VERBATIM
     )
 endforeach()
@@ -52,6 +59,6 @@ set_source_files_properties(
 )
 
 add_custom_target(LuaBytecode ALL DEPENDS ${ALL_LUA_BYTECODE_FILES} ${EMBEDDED_LUA_LIST})
-add_dependencies(LuaBytecode luac)
+add_dependencies(LuaBytecode ${_luac_target})
 
 include_directories(${LUA_SRC_DIR})
