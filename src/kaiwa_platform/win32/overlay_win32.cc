@@ -107,6 +107,23 @@ void configure(GLFWwindow *window, const Style &style)
     SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
 }
 
+void keepOffTaskbar(GLFWwindow *window)
+{
+    // An owned window gets no taskbar button - unless it is WS_EX_APPWINDOW,
+    // which GLFW gives every window it creates, and which put the button
+    // back the first time the window was shown. The owner is the tray's
+    // hidden window, which is never shown. WS_EX_TOOLWINDOW would do the
+    // same but shrink the title bar Settings wears and drop Alt+Tab.
+    HWND hwnd = handle(window);
+    HWND owner = Win32::messageWindow();
+    if (hwnd != nullptr && owner != nullptr)
+    {
+        SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(owner));
+        const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & ~static_cast<LONG_PTR>(WS_EX_APPWINDOW));
+    }
+}
+
 void setNoActivate(GLFWwindow *window, bool on)
 {
     HWND hwnd = handle(window);

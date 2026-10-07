@@ -168,6 +168,18 @@ void configure(GLFWwindow *window, const Style &style)
     XFlush(display);
 }
 
+void keepOffTaskbar(GLFWwindow *window)
+{
+    ::Display *display = X11::glfwDisplay();
+    if (window == nullptr || display == nullptr)
+    {
+        return;
+    }
+    X11::ErrorTrap trap;
+    netWmState(display, X11::windowOf(window), true, "_NET_WM_STATE_SKIP_TASKBAR");
+    XFlush(display);
+}
+
 void setNoActivate(GLFWwindow *window, bool on)
 {
     if (window == nullptr)

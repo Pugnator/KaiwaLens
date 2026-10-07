@@ -23,6 +23,12 @@ struct Style
 /// some systems read these only when a window is mapped.
 void configure(GLFWwindow *window, const Style &style);
 
+/// No taskbar button for @p window: the tray icon stands for the
+/// application. Unlike Style::toolWindow it keeps its frame and its Alt+Tab
+/// entry - the capture overlay, which Settings and the dictionary draw in.
+/// Call before the window is first shown.
+void keepOffTaskbar(GLFWwindow *window);
+
 /// Turn "never takes focus" on or off for a window already shown.
 void setNoActivate(GLFWwindow *window, bool on);
 

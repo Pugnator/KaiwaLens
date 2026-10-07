@@ -118,6 +118,11 @@ void configure(GLFWwindow *window, const Style &style)
     setNoActivate(window, style.noActivate);
 }
 
+void keepOffTaskbar(GLFWwindow *)
+{
+    // The Dock shows the application, not its windows.
+}
+
 void setNoActivate(GLFWwindow *window, bool on)
 {
     if (NSWindow *ns = native(window); ns != nil)

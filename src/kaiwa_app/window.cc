@@ -416,6 +416,8 @@ GLFWwindow *captureOverlayInit()
         // T035). It takes the keyboard - the selection's Escape, Settings.
         Kaiwa::Platform::Overlay::configure(win, {/*topmost=*/true, /*noActivate=*/false, /*toolWindow=*/true});
     }
+    // The tray icon is the application's one handle (owner, 2026-10-07).
+    Kaiwa::Platform::Overlay::keepOffTaskbar(win);
 
     glfwMakeContextCurrent(win);
     // Idle's own opacity (main.cc sets it every idle frame): the window
