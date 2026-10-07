@@ -61,6 +61,7 @@ if(NOT EXISTS "${_ORT_MARKER}")
         file(DOWNLOAD "${_ORT_URL}" "${_ORT_ZIP}"
              SHOW_PROGRESS
              TIMEOUT 300
+             INACTIVITY_TIMEOUT 60 # a stall fails in a minute, not five
              STATUS _dl_status
              ${_ORT_HASH_ARGS}
              TLS_VERIFY ON)

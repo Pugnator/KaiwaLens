@@ -60,11 +60,16 @@ if(NOT EXISTS "${_ocv_prefix}/OpenCVConfig.cmake"
 
   if(NOT EXISTS "${_ocv_src}/CMakeLists.txt")
     message(STATUS "OpenCV: downloading ${KAIWA_OPENCV_VERSION} source")
+    # A stall fails after a minute without a byte. With no timeout at all a
+    # stalled network held the Mac's configure here for 90 minutes on a
+    # 0-byte tarball (2026-10-07); an overall limit would cut off a slow
+    # but healthy download of the largest source we fetch.
     file(DOWNLOAD
       "https://github.com/opencv/opencv/archive/refs/tags/${KAIWA_OPENCV_VERSION}.tar.gz"
       "${_ocv_tarball}"
       EXPECTED_HASH "SHA256=${KAIWA_OPENCV_SHA256}"
       SHOW_PROGRESS
+      INACTIVITY_TIMEOUT 60
       STATUS _ocv_dl)
     list(GET _ocv_dl 0 _ocv_dl_code)
     if(NOT _ocv_dl_code EQUAL 0)

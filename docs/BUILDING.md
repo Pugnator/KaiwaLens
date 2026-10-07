@@ -231,8 +231,10 @@ can bring Command Line Tools newer than the Xcode in `/Applications`, and
 then the SDK the build finds is the newer one while the linker is Xcode's:
 the first Apple Silicon build (Xcode 26.6, Command Line Tools 27) stopped
 in `project()` with `ld: tapi error: malformed file ... unknown
-architecture arm64e.x1-macos`. Update Xcode to the tools' version, or
-build with them alone - `export
+architecture arm64e.x1-macos`. It matters only while Xcode is older than
+the Command Line Tools: with the same version of both (Xcode 27 and its
+tools, on the same Mac, 2026-10-07) there is nothing to set. Until then,
+update Xcode, or build with the tools alone - `export
 DEVELOPER_DIR=/Library/Developer/CommandLineTools` for the shell, or
 `sudo xcode-select -s /Library/Developer/CommandLineTools` for good.
 

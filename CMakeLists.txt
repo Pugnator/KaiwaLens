@@ -701,7 +701,8 @@ if(WIN32 OR APPLE)
       configure_file("${_ca_found}" "${KAIWA_CA_BUNDLE}" COPYONLY)
     else()
       message(STATUS "CA bundle: none in the toolchain, downloading from curl.se")
-      file(DOWNLOAD "https://curl.se/ca/cacert.pem" "${KAIWA_CA_BUNDLE}" STATUS _ca_dl TLS_VERIFY ON)
+      file(DOWNLOAD "https://curl.se/ca/cacert.pem" "${KAIWA_CA_BUNDLE}" STATUS _ca_dl TLS_VERIFY ON
+                    TIMEOUT 120 INACTIVITY_TIMEOUT 60) # a stalled network fails instead of hanging
       list(GET _ca_dl 0 _ca_dl_code)
       if(NOT _ca_dl_code EQUAL 0)
         list(GET _ca_dl 1 _ca_dl_msg)

@@ -73,6 +73,7 @@ function(fetch_model_asset ASSET_NAME SHA256 OUTPUT_FILE)
             "${OUTPUT_FILE}"
             SHOW_PROGRESS
             TIMEOUT 600
+            INACTIVITY_TIMEOUT 60 # a stall fails in a minute, not ten
             STATUS _dl_status)
         list(GET _dl_status 0 _dl_code)
         if(NOT _dl_code EQUAL 0)
