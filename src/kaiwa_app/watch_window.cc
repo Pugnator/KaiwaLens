@@ -61,7 +61,7 @@
 
 #include "ocr/image_utils.hh"
 #include "ocr/ocr_manager.hh"
-#include <opencv2/core.hpp>
+#include "ocr/raster.hh"
 
 #include "popup_text.hh"
 
@@ -192,7 +192,7 @@ WatchState g_watch;
 /// it, so it needs no lock; a re-armed region is noticed by its session.
 struct ReadMemory
 {
-    cv::Mat prevFrame;
+    Kaiwa::OCR::Raster::Image prevFrame;
     uint32_t session = 0;
 };
 
@@ -201,9 +201,10 @@ ReadMemory g_readMemory;
 /// Mean absolute per-pixel difference against the previous capture.
 /// Cheap on a subtitle-strip-sized region; the threshold absorbs
 /// compression/dithering noise so a static frame never reaches OCR.
-bool frameChanged(const cv::Mat &frame, const cv::Mat &previous, double threshold)
+bool frameChanged(const Kaiwa::OCR::Raster::Image &frame, const Kaiwa::OCR::Raster::Image &previous, double threshold)
 {
-    if (previous.empty() || frame.size() != previous.size() || frame.type() != previous.type())
+    if (previous.empty() || frame.width != previous.width || frame.height != previous.height ||
+        frame.channels != previous.channels)
     {
         return true;
     }
@@ -212,14 +213,14 @@ bool frameChanged(const cv::Mat &frame, const cv::Mat &previous, double threshol
     // of two and no temporary the size of the frame, which on a subtitle
     // strip re-read every 400 ms is the difference between allocating
     // nothing and allocating constantly.
-    const int32_t channels = frame.channels();
+    const int32_t channels = frame.channels;
     double total = 0.0;
     std::size_t count = 0;
-    for (int32_t y = 0; y < frame.rows; ++y)
+    for (int32_t y = 0; y < frame.height; ++y)
     {
-        const uint8_t *a = frame.ptr<uint8_t>(y);
-        const uint8_t *b = previous.ptr<uint8_t>(y);
-        const int32_t n = frame.cols * channels;
+        const uint8_t *a = frame.row(y);
+        const uint8_t *b = previous.row(y);
+        const int32_t n = frame.width * channels;
         for (int32_t i = 0; i < n; ++i)
         {
             total += std::abs(static_cast<int32_t>(a[i]) - static_cast<int32_t>(b[i]));
@@ -456,7 +457,7 @@ void requestWords(const std::string &text)
 
 /// What a read of the watched region found, on the UI thread: the toast a
 /// refused share earns, and a changed frame for the OCR worker.
-void onWatchRead(uint32_t session, bool got, bool refused, const std::string &why, const cv::Mat &changed)
+void onWatchRead(uint32_t session, bool got, bool refused, const std::string &why, Kaiwa::OCR::Raster::Image changed)
 {
     g_watch.reading = false;
     // A read for a region since re-armed, or one that lands after Watch was
@@ -492,7 +493,7 @@ void onWatchRead(uint32_t session, bool got, bool refused, const std::string &wh
         // Watch mode refreshes continuously; a per-frame toast would be noise.
         hideCaptureStatus();
         // Latest-wins single-slot queue: a burst of changes never backs up.
-        Kaiwa::OCR::OCRManager::get().submitCapture(changed, g_watch.x, g_watch.y, g_watch.w, g_watch.h);
+        Kaiwa::OCR::OCRManager::get().submitCapture(std::move(changed), g_watch.x, g_watch.y, g_watch.w, g_watch.h);
     }
 }
 
@@ -519,21 +520,23 @@ void readWatchRegion()
             const std::string why = refused ? Kaiwa::Platform::ScreenCapture::lastError() : std::string();
             if (g_readMemory.session != session)
             {
-                g_readMemory.prevFrame.release();
+                g_readMemory.prevFrame = {};
                 g_readMemory.session = session;
             }
-            cv::Mat changed;
+            Kaiwa::OCR::Raster::Image changed;
             if (got)
             {
-                cv::Mat frame = Kaiwa::OCR::imageToMat(capture);
+                Kaiwa::OCR::Raster::Image frame = Kaiwa::OCR::captureToImage(capture);
                 if (!frame.empty() && frameChanged(frame, g_readMemory.prevFrame, threshold))
                 {
-                    g_readMemory.prevFrame = frame.clone();
+                    g_readMemory.prevFrame = frame;
                     changed = std::move(frame);
                 }
             }
-            KaiwaUI::Tasks::post([session, got, refused, why, changed]
-                                 { onWatchRead(session, got, refused, why, changed); });
+            // Moved, not copied: the frame's pixels are the image's own now,
+            // not a reference-counted cv::Mat (spec 019).
+            KaiwaUI::Tasks::post([session, got, refused, why, changed = std::move(changed)]() mutable
+                                 { onWatchRead(session, got, refused, why, std::move(changed)); });
         });
 }
 

@@ -5,6 +5,8 @@
 
 #include <cstdint>
 #include <algorithm>
+#include <array>
+#include <cfloat>
 #include <cmath>
 
 namespace Kaiwa::OCR::Raster
@@ -468,6 +470,107 @@ float maskedMean(const float *values, int32_t width, int32_t height, int32_t str
         }
     }
     return count != 0 ? static_cast<float>(sum / static_cast<double>(count)) : 0.0f;
+}
+
+Image rotateQuarterCounterClockwise(const ImageView &src)
+{
+    if (src.empty())
+    {
+        return {};
+    }
+    // Destination is src.height wide and src.width tall.
+    Image out(src.height, src.width, src.channels);
+    const std::size_t channels = static_cast<std::size_t>(src.channels);
+    for (int32_t y = 0; y < out.height; ++y)
+    {
+        uint8_t *dst = out.row(y);
+        const int32_t sx = src.width - 1 - y;
+        for (int32_t x = 0; x < out.width; ++x)
+        {
+            const uint8_t *from = src.row(x) + static_cast<std::size_t>(sx) * channels;
+            std::copy(from, from + channels, dst + static_cast<std::size_t>(x) * channels);
+        }
+    }
+    return out;
+}
+
+Mask toGray(const ImageView &src)
+{
+    if (src.empty())
+    {
+        return {};
+    }
+    Mask out(src.width, src.height);
+    for (int32_t y = 0; y < src.height; ++y)
+    {
+        const uint8_t *from = src.row(y);
+        for (int32_t x = 0; x < src.width; ++x)
+        {
+            const uint8_t *p = from + static_cast<std::size_t>(x) * static_cast<std::size_t>(src.channels);
+            if (src.channels >= 3)
+            {
+                // OpenCV's fixed-point weights (imgproc's color.hpp:
+                // B2Y 1868, G2Y 9617, R2Y 4899, shift 14), rounded by adding
+                // half before the shift.
+                const uint32_t y14 = static_cast<uint32_t>(p[0]) * 1868u + static_cast<uint32_t>(p[1]) * 9617u +
+                                     static_cast<uint32_t>(p[2]) * 4899u + (1u << 13);
+                out.at(x, y) = static_cast<uint8_t>(y14 >> 14);
+            }
+            else
+            {
+                out.at(x, y) = p[0];
+            }
+        }
+    }
+    return out;
+}
+
+uint8_t otsuThreshold(const Mask &gray)
+{
+    if (gray.px.empty())
+    {
+        return 0;
+    }
+    std::array<std::size_t, 256> hist{};
+    for (const uint8_t v : gray.px)
+    {
+        ++hist[v];
+    }
+    // OpenCV's getThreshVal_Otsu_8u, step for step, quirks included: mu1 is
+    // scaled by q1 before the guard, so a skipped level still moves it.
+    const double scale = 1.0 / static_cast<double>(gray.px.size());
+    double mu = 0.0;
+    for (std::size_t i = 0; i < hist.size(); ++i)
+    {
+        mu += static_cast<double>(i) * static_cast<double>(hist[i]);
+    }
+    mu *= scale;
+    double mu1 = 0.0;
+    double q1 = 0.0;
+    double maxSigma = 0.0;
+    uint8_t maxVal = 0;
+    for (std::size_t i = 0; i < hist.size(); ++i)
+    {
+        const double pI = static_cast<double>(hist[i]) * scale;
+        mu1 *= q1;
+        q1 += pI;
+        const double q2 = 1.0 - q1;
+        // FLT_EPSILON in a double comparison, as OpenCV has it.
+        constexpr double kEpsilon = static_cast<double>(FLT_EPSILON);
+        if ((std::min)(q1, q2) < kEpsilon || (std::max)(q1, q2) > 1.0 - kEpsilon)
+        {
+            continue;
+        }
+        mu1 = (mu1 + static_cast<double>(i) * pI) / q1;
+        const double mu2 = (mu - q1 * mu1) / q2;
+        const double sigma = q1 * q2 * (mu1 - mu2) * (mu1 - mu2);
+        if (sigma > maxSigma)
+        {
+            maxSigma = sigma;
+            maxVal = static_cast<uint8_t>(i);
+        }
+    }
+    return maxVal;
 }
 
 } // namespace Kaiwa::OCR::Raster

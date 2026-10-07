@@ -53,21 +53,7 @@ jobs:
           mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
           mingw-w64-ucrt-x86_64-tools-git
           mingw-w64-ucrt-x86_64-github-cli
-          mingw-w64-ucrt-x86_64-opencv
           mingw-w64-ucrt-x86_64-ccache
-
-    # OpenCV comes from the repo now, not a pin (#330).
-    #
-    # It was pinned to 4.12.0-13 because OpenCV 5 relocated the
-    # contour/geometry entry points the OCR code calls, and nobody had
-    # checked whether 5 produced the same RESULTS. That check has now been
-    # run (opencv5_validation.yml, and the workflow is kept for re-asking):
-    # every OCR ground-truth test - recognised text, vertical text, box
-    # geometry, confidence - agrees across both majors.
-    #
-    # So `update: true` resolving opencv to 5.x is the intended state, and
-    # the version-suffixed runtime DLLs (libopencv_core-412 vs -500, the
-    # OpenEXR/Imath chain) are globbed in CMakeLists rather than named.
 
     # The compiler cache, carried between runs (#020 dependency diet).
     # Measured locally: KAIWA_CORE from an empty build directory takes

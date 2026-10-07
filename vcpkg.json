@@ -3,7 +3,7 @@
     "Dependencies that MSYS2 supplies on the MinGW/UCRT64 build and that MSVC",
     "has no source for (#381). Everything else the project needs is either a",
     "submodule under externals/ (curl, libxml2, yaml-cpp, SQLiteCpp, rapidcsv,",
-    "logger) or fetched by CMake (Lua, ONNX Runtime, OpenCV, the OCR models),",
+    "logger) or fetched by CMake (Lua, ONNX Runtime, the OCR models),",
     "so this list is deliberately short and should stay that way.",
     "",
     "No builtin-baseline: the vcpkg checkout is shallow, and pinning a commit",

@@ -233,4 +233,37 @@ void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int32_t size);
  */
 float maskedMean(const float *values, int32_t width, int32_t height, int32_t stride, const Mask &mask);
 
+/**
+ * @brief @p src turned a quarter turn counter-clockwise.
+ *
+ * What a vertical column is turned by before it is read as a line (#399):
+ * the destination is @p src's height wide and its width tall, and its pixel
+ * (x, y) is the source's (width - 1 - y, x). `cv::rotate` with
+ * ROTATE_90_COUNTERCLOCKWISE, which this replaced, is a transpose and a
+ * vertical flip; this is the same map in one pass.
+ */
+Image rotateQuarterCounterClockwise(const ImageView &src);
+
+/**
+ * @brief One channel of brightness, as `cv::cvtColor`'s BGR2GRAY gives it.
+ *
+ * `(B*1868 + G*9617 + R*4899 + 8192) >> 14`: the 0.114 / 0.587 / 0.299
+ * weights in OpenCV's 14-bit fixed point, rounded the same way, so a
+ * threshold over the result finds the same ink. A fourth channel is
+ * ignored; one channel is copied.
+ */
+Mask toGray(const ImageView &src);
+
+/**
+ * @brief Otsu's threshold for @p gray, as `cv::threshold`'s THRESH_OTSU
+ * computes it.
+ *
+ * The level that maximises the between-class variance over the 256-bin
+ * histogram, the first such level on a tie, with OpenCV's guard skipping
+ * a split that leaves either class (near) empty. A pixel is above the
+ * threshold when it is strictly greater. Zero for a one-tone image, which
+ * is what OpenCV answers there too.
+ */
+uint8_t otsuThreshold(const Mask &gray);
+
 } // namespace Kaiwa::OCR::Raster

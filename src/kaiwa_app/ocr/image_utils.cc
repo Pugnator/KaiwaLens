@@ -8,43 +8,27 @@
 #include "ocr/ocr_log.hh"
 #include "ocr/raster.hh"
 
-#include <cstring>
-
 namespace Kaiwa::OCR
 {
 
-cv::Mat imageToMat(const Kaiwa::Platform::Image &image)
+Raster::Image captureToImage(const Kaiwa::Platform::Image &image)
 {
     if (image.empty())
     {
-        LOG_ERROR("imageToMat: empty capture\n");
+        LOG_ERROR("captureToImage: empty capture\n");
         return {};
     }
 
     // Spec 019: a channel drop, not a colour conversion. The capture is
     // BGRA because that is what every platform gives without converting;
     // the models want three channels in the same order.
-    const Raster::Image three =
-        Raster::toThreeChannel(Raster::ImageView{image.pixels.data(), image.width, image.height, 4, image.stride});
-    if (three.empty())
-    {
-        return {};
-    }
-
-    cv::Mat bgr(three.height, three.width, CV_8UC3);
-    for (int32_t y = 0; y < three.height; ++y)
-    {
-        std::memcpy(bgr.ptr<uint8_t>(y), three.row(y), static_cast<std::size_t>(three.width) * 3);
-    }
-    return bgr;
+    return Raster::toThreeChannel(Raster::ImageView{image.pixels.data(), image.width, image.height, 4, image.stride});
 }
 
-// byteArrayToMat is gone (spec 019). It decoded a PNG into a Mat and had
-// no caller in the application - only a round-trip test that existed to
-// exercise it, which went with it. It was the only cv::imdecode in the
-// project, so removing it also removes most of what made "which PNG
-// library do we adopt?" a question. The remaining half is one cv::imencode
-// in the HTTP engine; see the spec.
+// byteArrayToMat is gone (spec 019). It decoded a PNG and had no caller in
+// the application - only a round-trip test that existed to exercise it,
+// which went with it. The application reads its images off the screen, never
+// from a file; the tests' and the bench's PNGs are read by ocr/png_read.hh.
 
 } // namespace Kaiwa::OCR
 

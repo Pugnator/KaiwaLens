@@ -210,8 +210,8 @@ settings.licence.models = Apache-2.0 — PaddlePaddle
 settings.source.font = Noto Sans JP
 # en: SIL Open Font License 1.1 - Google
 settings.licence.font = SIL Open Font License 1.1 — Google
-# en: Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua and others) and their licences are listed in THIRD-PARTY-NOTICES.md, which comes with KaiwaLens.
-settings.licences.libraries = Встроенные библиотеки (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua и другие) и их лицензии перечислены в файле THIRD-PARTY-NOTICES.md, который поставляется с KaiwaLens.
+# en: Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, Lua and others) and their licences are listed in THIRD-PARTY-NOTICES.md, which comes with KaiwaLens.
+settings.licences.libraries = Встроенные библиотеки (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, Lua и другие) и их лицензии перечислены в файле THIRD-PARTY-NOTICES.md, который поставляется с KaiwaLens.
 # en: Close
 settings.close = Закрыть
 

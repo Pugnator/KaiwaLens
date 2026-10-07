@@ -9,7 +9,7 @@
 #include <gtest/gtest.h>
 #include <filesystem>
 #include <iostream>
-#include <opencv2/imgcodecs.hpp>
+#include "ocr/png_read.hh"
 
 #include "ocr/paddleocr_engine.hh"
 #include "ocr/preprocess.hh"
@@ -133,10 +133,10 @@ TEST(PPOCRSmoke, DetPreprocessValidTensor)
 {
     SKIP_IF_NO_IMAGE();
 
-    cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty()) << "Failed to load test image: " << kTestImage;
 
-    auto pre = Kaiwa::OCR::detPreprocess(img, 960);
+    auto pre = Kaiwa::OCR::detPreprocess(img.view(), 960);
     EXPECT_FALSE(pre.tensor.empty());
     EXPECT_GT(pre.height, 0);
     EXPECT_GT(pre.width, 0);
@@ -156,7 +156,7 @@ TEST(PPOCRSmoke, DetectionFindsBoxes)
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
-    cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
 
     // Use the full engine to run detection + recognition
@@ -170,7 +170,7 @@ TEST(PPOCRSmoke, DetectionFindsBoxes)
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
-    auto result = engine.recognize(img);
+    auto result = engine.recognize(img.view());
 
     // The test image contains Japanese text — detection should find regions
     std::cout << "[  INFO  ] Detection returned " << result.items.size() << " items in " << result.elapsed_ms
@@ -202,7 +202,7 @@ TEST(PPOCRSmoke, RecogniseTestImage)
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
-    cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty()) << "Failed to load test image: " << kTestImage;
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
@@ -215,7 +215,7 @@ TEST(PPOCRSmoke, RecogniseTestImage)
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
-    auto result = engine.recognize(img);
+    auto result = engine.recognize(img.view());
 
     // --- Basic pipeline assertions ---
     EXPECT_LT(result.elapsed_ms, 5000.0) << "Inference should complete within 5 seconds";
@@ -284,8 +284,8 @@ TEST(PPOCRSmoke, MissingModelsReturnEmpty)
     EXPECT_FALSE(engine.isReady());
 
     // recognize() on a non-ready engine should return empty, not crash
-    cv::Mat dummy(100, 100, CV_8UC3, cv::Scalar(0, 0, 0));
-    auto result = engine.recognize(dummy);
+    const Kaiwa::OCR::Raster::Image dummy(100, 100, 3); // black: every byte 0
+    auto result = engine.recognize(dummy.view());
     EXPECT_TRUE(result.items.empty());
 }
 
@@ -305,8 +305,8 @@ TEST(PPOCRSmoke, EmptyImageReturnsEmpty)
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
 
-    cv::Mat empty_img;
-    auto result = engine.recognize(empty_img);
+    const Kaiwa::OCR::Raster::Image empty_img;
+    auto result = engine.recognize(empty_img.view());
     EXPECT_TRUE(result.items.empty()) << "Empty image should produce no results";
 }
 
@@ -329,13 +329,13 @@ TEST(PPOCRSmoke, GlyphSizesFitTheirLines)
     for (const char *page : {"large_text", "large_text2", "subtitle_line", "tategaki", "article_dense"})
     {
         const std::string path = kTestData + "/ocr/" + page + "/image.png";
-        cv::Mat img = cv::imread(path, cv::IMREAD_COLOR);
+        const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(path);
         if (img.empty())
         {
             continue;
         }
         ++pages;
-        const auto result = engine.recognize(img);
+        const auto result = engine.recognize(img.view());
         std::vector<float> sizes;
         for (const auto &item : result.items)
         {

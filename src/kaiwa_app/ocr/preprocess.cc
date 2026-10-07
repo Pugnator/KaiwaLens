@@ -6,17 +6,8 @@
 
 #include "preprocess.hh"
 #include "ocr/raster.hh"
-#include <cstring>
 #include <algorithm>
 #include <cmath>
-#include <opencv2/imgproc.hpp>
-#if CV_VERSION_MAJOR >= 5
-// OpenCV 5 moved contourArea/boundingRect/minAreaRect/getPerspectiveTransform
-// out of imgproc into the new geometry module (#330). Same cv:: namespace and
-// same signatures, so only the include changes; imgproc is still needed for
-// findContours, dilate, cvtColor and the rest.
-#include <opencv2/geometry.hpp>
-#endif
 
 namespace Kaiwa::OCR
 {
@@ -58,15 +49,7 @@ static std::vector<float> normalizeAndTranspose(const Raster::Image &img, const 
     return out;
 }
 
-/// Spec 019: read a cv::Mat without copying it. The Mat is still the
-/// capture type - replacing THAT is the last step of this work - but no
-/// OpenCV algorithm runs on it here any more.
-static Raster::ImageView viewOf(const cv::Mat &m)
-{
-    return Raster::ImageView{m.data, m.cols, m.rows, m.channels(), static_cast<int32_t>(m.step)};
-}
-
-DetPreResult detPreprocess(const cv::Mat &src, int32_t max_side)
+DetPreResult detPreprocess(const Raster::ImageView &src, int32_t max_side)
 {
     DetPreResult res;
     if (src.empty())
@@ -74,7 +57,7 @@ DetPreResult detPreprocess(const cv::Mat &src, int32_t max_side)
         return res;
     }
 
-    const Raster::Image img = Raster::toThreeChannel(viewOf(src));
+    const Raster::Image img = Raster::toThreeChannel(src);
     if (img.empty())
     {
         return res;
@@ -107,7 +90,7 @@ DetPreResult detPreprocess(const cv::Mat &src, int32_t max_side)
     return res;
 }
 
-RecPreResult recPreprocess(const cv::Mat &src, int32_t rec_height, int32_t max_width)
+RecPreResult recPreprocess(const Raster::ImageView &src, int32_t rec_height, int32_t max_width)
 {
     RecPreResult res;
     if (src.empty())
@@ -115,7 +98,7 @@ RecPreResult recPreprocess(const cv::Mat &src, int32_t rec_height, int32_t max_w
         return res;
     }
 
-    const Raster::Image img = Raster::toThreeChannel(viewOf(src));
+    const Raster::Image img = Raster::toThreeChannel(src);
     if (img.empty())
     {
         return res;
@@ -140,7 +123,7 @@ RecPreResult recPreprocess(const cv::Mat &src, int32_t rec_height, int32_t max_w
     return res;
 }
 
-cv::Mat cropTextRegion(const cv::Mat &src, const std::vector<cv::Point2f> &polygon)
+Raster::Image cropTextRegion(const Raster::ImageView &src, const std::vector<Geom::PointF> &polygon)
 {
     if (polygon.size() != 4 || src.empty())
     {
@@ -185,21 +168,7 @@ cv::Mat cropTextRegion(const cv::Mat &src, const std::vector<cv::Point2f> &polyg
         return {};
     }
 
-    const Raster::Image cropped = Raster::warpPerspective(viewOf(src), toSrc, dst_w, dst_h);
-    if (cropped.empty())
-    {
-        return {};
-    }
-
-    // Back into a Mat, because the Mat is still the type this function
-    // returns. That is the last thing to go and it goes all at once.
-    cv::Mat out(dst_h, dst_w, CV_MAKETYPE(CV_8U, cropped.channels));
-    for (int32_t y = 0; y < dst_h; ++y)
-    {
-        std::memcpy(out.ptr<uint8_t>(y), cropped.row(y),
-                    static_cast<std::size_t>(dst_w) * static_cast<std::size_t>(cropped.channels));
-    }
-    return out;
+    return Raster::warpPerspective(src, toSrc, dst_w, dst_h);
 }
 
 } // namespace Kaiwa::OCR

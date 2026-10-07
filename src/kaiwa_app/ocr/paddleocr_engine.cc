@@ -10,7 +10,6 @@
 #include "path_utils.hh"
 #include <chrono>
 #include <filesystem>
-#include <opencv2/imgproc.hpp>
 #include "ocr/ocr_log.hh"
 
 namespace Kaiwa::OCR
@@ -172,7 +171,8 @@ bool PaddleOCREngine::loadModels()
     return ready_;
 }
 
-std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const cv::Mat &image, int32_t max_side, float det_thresh)
+std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView &image, int32_t max_side,
+                                                        float det_thresh)
 {
     auto det_pre = detPreprocess(image, max_side);
     if (det_pre.tensor.empty())
@@ -207,7 +207,7 @@ std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const cv::Mat &image, in
     return detPostprocess(det_data, out_h, out_w, det_pre.ratio_h, det_pre.ratio_w, det_thresh);
 }
 
-std::vector<DetectedBox> PaddleOCREngine::detectText(const cv::Mat &image, int32_t max_side, float det_thresh)
+std::vector<DetectedBox> PaddleOCREngine::detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh)
 {
     // Many fragments is the signature of glyphs too large for the detector:
     // one headline shatters into dozens of stroke specks. A handful of them
@@ -237,7 +237,7 @@ std::vector<DetectedBox> PaddleOCREngine::detectText(const cv::Mat &image, int32
     return boxes;
 }
 
-OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
+OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
 {
     OCREngineResult result;
 
@@ -291,16 +291,8 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
 
         for (auto &box : boxes)
         {
-            // Convert Point2f to cv::Point2f
-            std::vector<cv::Point2f> cv_polygon;
-            cv_polygon.reserve(box.polygon.size());
-            for (auto &p : box.polygon)
-            {
-                cv_polygon.emplace_back(p.x, p.y);
-            }
-
             // Crop text region
-            cv::Mat cropped = cropTextRegion(image, cv_polygon);
+            Raster::Image cropped = cropTextRegion(image, box.polygon);
             if (cropped.empty())
             {
                 continue;
@@ -318,20 +310,18 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
             // the squares, 20.6% turned counter-clockwise, 97.1% clockwise; every
             // other case unchanged (#399).
             bool verticalRotated = false;
-            if (isVerticalTextCrop(cropped.rows, cropped.cols))
+            if (isVerticalTextCrop(cropped.height, cropped.width))
             {
-                cv::Mat turned;
-                cv::rotate(cropped, turned, cv::ROTATE_90_COUNTERCLOCKWISE);
-                cropped = turned;
+                cropped = Raster::rotateQuarterCounterClockwise(cropped.view());
                 verticalRotated = true;
             }
 
             // How big the glyphs are, across the line (a column is turned by
             // now): what KaiwaLens draws at the source's size uses it (spec 036).
-            const float glyphSize = measureGlyphSize(cropped);
+            const float glyphSize = measureGlyphSize(cropped.view());
 
             // Preprocess for recognition
-            auto rec_pre = recPreprocess(cropped, config_.rec_height, config_.rec_width);
+            auto rec_pre = recPreprocess(cropped.view(), config_.rec_height, config_.rec_width);
             if (rec_pre.tensor.empty())
             {
                 continue;
@@ -360,8 +350,8 @@ OCREngineResult PaddleOCREngine::recognize(const cv::Mat &image)
 
             auto rec_result = recPostprocess(rec_data, seq_len, num_chars, dictionary_);
 
-            LOG_DEBUG("PaddleOCR rec region: {}x{} (cropped) → text=\"{}\" conf={:.3f} thresh={:.3f}{}\n", cropped.cols,
-                      cropped.rows, rec_result.text, rec_result.confidence, rec_thresh,
+            LOG_DEBUG("PaddleOCR rec region: {}x{} (cropped) → text=\"{}\" conf={:.3f} thresh={:.3f}{}\n",
+                      cropped.width, cropped.height, rec_result.text, rec_result.confidence, rec_thresh,
                       verticalRotated ? " [vertical]" : "");
 
             if (!rec_result.text.empty() && rec_result.confidence >= rec_thresh)
@@ -414,8 +404,7 @@ OCREngineResult PaddleOCREngine::recognizeRaw(const uint8_t *bgrData, int32_t wi
     {
         return {};
     }
-    cv::Mat img(height, width, CV_8UC3, const_cast<uint8_t *>(bgrData), static_cast<std::size_t>(stride));
-    return recognize(img);
+    return recognize(Raster::ImageView{bgrData, width, height, 3, stride});
 }
 
 } // namespace Kaiwa::OCR

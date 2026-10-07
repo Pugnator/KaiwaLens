@@ -50,7 +50,6 @@ All cache variables.
 | `KAIWA_LENS_WITH_CMDTOOL` | `ON` | Build the CLI front-end. |
 | `KAIWA_LENS_WITH_TESTS` | `ON` | Enable the GoogleTest targets and the interface-test host. |
 | `KAIWA_WITH_PADDLEOCR` | `ON` (desktop) | Native OCR inference through ONNX Runtime. |
-| `KAIWA_VENDOR_OPENCV` | `ON` (desktop) | Build OpenCV from source, static, rather than use a system package. The first build takes 15-25 minutes; the install is cached in the build tree. |
 | `KAIWA_REQUIRE_OCR` | `OFF` | Fail the configure when OCR cannot be built. Release builds and CI set it, so a package can never ship an application that cannot read. |
 | `KAIWA_LENS_WITH_INSTALLER` | `ON` (Windows) | Build the Inno Setup installer target. |
 | `KAIWA_PROFILING` | `ON` | Record per-call-site timing (`RECORD_CALL`). |
@@ -224,7 +223,7 @@ brew install cmake ninja openssl@3 libarchive nlohmann-json llvm   # llvm: clang
 git clone --recursive https://github.com/Pugnator/KaiwaLens.git
 cd KaiwaLens
 cmake --preset macos            # finds Homebrew's OpenSSL and libarchive itself
-cmake --build --preset macos    # the first build also builds OpenCV: 15-25 minutes
+cmake --build --preset macos
 ```
 
 **One toolchain, not two.** The compiler, the linker and the SDK must come
@@ -282,7 +281,7 @@ It uses the `macos-release` preset, a separate build directory. Homebrew's
 libraries are built for the Mac they are installed on, so the release finds
 none of them (the preset ignores Homebrew's prefixes) and builds its own:
 OpenSSL 3.5 and libarchive, universal and static
-(`cmake/macos/release_deps.cmake`), and OpenCV for both architectures. ONNX
+(`cmake/macos/release_deps.cmake`). ONNX
 Runtime is Microsoft's universal2 archive; nlohmann-json is headers only, so
 Homebrew's copy serves both. The first run takes about 40 minutes; later runs
 reuse what is under `build-macos-release/vendored-*`.
@@ -352,10 +351,10 @@ statically with no optional dependencies - ImGui's font rasteriser),
 
 **OCR** — [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0,
 model weights, converted to ONNX once by `tools/convert_ppocrv5_models.sh`),
-[ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT),
-[OpenCV](https://opencv.org/) (Apache-2.0). The OpenCV dependency is the
-largest in the tree and
-[spec 019](../specs/019-opencv-free-ocr/spec.md) is the plan to remove it.
+[ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT). OpenCV was
+the largest dependency in the tree until 2026-10-07, when the last of what the
+OCR path used of it was written into the tree
+([spec 019](../specs/019-opencv-free-ocr/spec.md)); nothing builds or links it now.
 
 **CLI and testing** — [CLI11](https://github.com/CLIUtils/CLI11) (BSD-3),
 [GoogleTest](https://github.com/google/googletest) (BSD-3),

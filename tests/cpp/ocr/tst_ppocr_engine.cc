@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <filesystem>
 #include <iostream>
-#include <opencv2/imgcodecs.hpp>
+#include "ocr/png_read.hh"
 
 #include "ocr/paddleocr_engine.hh"
 
@@ -57,7 +57,7 @@ TEST(PPOCREngine, RecognizeReturnsResults)
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
-    cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
@@ -71,7 +71,7 @@ TEST(PPOCREngine, RecognizeReturnsResults)
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
 
-    auto result = engine.recognize(img);
+    auto result = engine.recognize(img.view());
 
     ASSERT_GE(result.items.size(), 1u) << "Should detect at least 1 text region";
 
@@ -87,7 +87,7 @@ TEST(PPOCREngine, ConfidenceAboveHalf)
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
-    cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
@@ -100,7 +100,7 @@ TEST(PPOCREngine, ConfidenceAboveHalf)
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
-    auto result = engine.recognize(img);
+    auto result = engine.recognize(img.view());
     ASSERT_FALSE(result.items.empty());
 
     bool found_high = false;
@@ -123,7 +123,7 @@ TEST(PPOCREngine, PolygonFourPoints)
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
-    cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
@@ -136,7 +136,7 @@ TEST(PPOCREngine, PolygonFourPoints)
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
-    auto result = engine.recognize(img);
+    auto result = engine.recognize(img.view());
     ASSERT_FALSE(result.items.empty());
 
     for (size_t i = 0; i < result.items.size(); ++i)
@@ -154,7 +154,7 @@ TEST(PPOCREngine, RecognizedTextFuzzyMatch)
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
-    cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
@@ -167,7 +167,7 @@ TEST(PPOCREngine, RecognizedTextFuzzyMatch)
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
-    auto result = engine.recognize(img);
+    auto result = engine.recognize(img.view());
     ASSERT_FALSE(result.items.empty());
 
     // Look for known substrings that should appear:
@@ -214,9 +214,8 @@ TEST(PPOCREngine, RecognizeRawWorks)
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
-    cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
-    ASSERT_TRUE(img.isContinuous()) << "Expected continuous memory layout";
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
     cfg.det_model_path = kDetModel;
@@ -229,7 +228,7 @@ TEST(PPOCREngine, RecognizeRawWorks)
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
 
-    auto result = engine.recognizeRaw(img.data, img.cols, img.rows, static_cast<int32_t>(img.step));
+    auto result = engine.recognizeRaw(img.px.data(), img.width, img.height, img.width * 3);
     EXPECT_GE(result.items.size(), 1u);
 }
 
@@ -241,7 +240,7 @@ TEST(PPOCREngine, LastInferenceMsTracked)
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_IMAGE();
 
-    cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
@@ -254,7 +253,7 @@ TEST(PPOCREngine, LastInferenceMsTracked)
     ASSERT_TRUE(engine.init());
     EXPECT_DOUBLE_EQ(engine.lastInferenceMs(), 0.0);
 
-    engine.recognize(img);
+    engine.recognize(img.view());
     EXPECT_GT(engine.lastInferenceMs(), 0.0) << "lastInferenceMs should be updated after recognize()";
     std::cout << "[  INFO  ] Last inference: " << engine.lastInferenceMs() << " ms\n";
 }
@@ -283,7 +282,7 @@ TEST(PPOCREngine, VerticalTextDetected)
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_VERTICAL_IMAGE();
 
-    cv::Mat img = cv::imread(kVerticalImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kVerticalImage);
     ASSERT_FALSE(img.empty()) << "Failed to load vertical test image";
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
@@ -297,7 +296,7 @@ TEST(PPOCREngine, VerticalTextDetected)
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
 
-    auto result = engine.recognize(img);
+    auto result = engine.recognize(img.view());
 
     std::cout << "[  INFO  ] Vertical image: " << result.items.size() << " items in " << result.elapsed_ms << " ms\n";
     for (size_t i = 0; i < result.items.size(); ++i)
@@ -338,7 +337,7 @@ TEST(PPOCREngine, VerticalTextRecognised)
     SKIP_IF_NO_MODELS();
     SKIP_IF_NO_VERTICAL_IMAGE();
 
-    cv::Mat img = cv::imread(kVerticalImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kVerticalImage);
     ASSERT_FALSE(img.empty());
 
     Kaiwa::OCR::PaddleOCRConfig cfg;
@@ -351,7 +350,7 @@ TEST(PPOCREngine, VerticalTextRecognised)
 
     Kaiwa::OCR::PaddleOCREngine engine(cfg);
     ASSERT_TRUE(engine.init());
-    auto result = engine.recognize(img);
+    auto result = engine.recognize(img.view());
     ASSERT_FALSE(result.items.empty());
 
     // The image contains 心に、京都を。in artistic calligraphy.

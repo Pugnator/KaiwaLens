@@ -17,83 +17,18 @@ if(WIN32)
   add_definitions("-D_CRT_NONSTDC_NO_DEPRECATE")
 endif()
 
-if(WIN32)
-  set(OpenCV_DLL_DIR "C:/Dev/opencv/build/x64/vc16/bin")
-endif()
-
 # PaddleOCR native OCR (ONNX Runtime). The sources are no longer listed
 # here: they build once into the kaiwa_ocr library, which this app and
 # both OCR test binaries link (cmake/ocr_shared.cmake).
+# Nothing here can be missing any more: OpenCV was the one dependency that
+# could be, and a missing one compiled OCR out (or failed the configure when
+# KAIWA_REQUIRE_OCR asked for it, #294). It left on 2026-10-07 (spec 019);
+# ONNX Runtime is fetched by the root list file, which fails there if it
+# cannot be.
 if(KAIWA_WITH_PADDLEOCR)
   set(OCR_NATIVE_SOURCES "")
-  # Find OpenCV (prefer MSYS2 ucrt64 install).
-  #
-  # Build against either major (#330). The four contour/geometry entry points
-  # this code uses moved into a new `geometry` module in 5, so the component
-  # list differs — but they kept their namespace and signatures, so the call
-  # sites needed one conditional include and nothing else.
-  #
-  # 4 is tried FIRST on purpose. It is what we ship and what CI pins, and the
-  # OpenCV 5 build is verified to compile and link but not yet to produce
-  # identical detection geometry. A box with both installed should keep
-  # building what it ships until that comparison has been run.
-  # An explicitly-set OpenCV_DIR wins, whichever major it names — otherwise
-  # asking for 4 first would quietly ignore it and use the system 4 instead,
-  # which is worse than either default.
-  # The vendored build (KAIWA_VENDOR_OPENCV) is set up once in the root
-  # list file and its targets are already in this scope, so re-running
-  # find_package here would silently prefer the prefix copy over the one
-  # we just built - which is exactly what happened the first time.
-  if(KAIWA_VENDOR_OPENCV AND OpenCV_LIBS)
-    set(OpenCV_FOUND TRUE)
-  endif()
-  if(NOT OpenCV_FOUND AND OpenCV_DIR)
-    find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
-  endif()
-  if(NOT OpenCV_FOUND)
-    find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
-  endif()
-  if(NOT OpenCV_FOUND)
-    find_package(OpenCV 5 QUIET COMPONENTS core imgproc imgcodecs geometry)
-  endif()
-  # Whatever route got us to 5, the geometry module has to be linked.
-  if(OpenCV_FOUND AND NOT KAIWA_VENDOR_OPENCV AND OpenCV_VERSION_MAJOR GREATER_EQUAL 5)
-    find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs geometry)
-  endif()
-  if(NOT OpenCV_FOUND AND WIN32)
-    set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
-    find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
-  endif()
-  if(NOT OpenCV_FOUND)
-    # Fatal when OCR was required rather than merely preferred (#294).
-    #
-    # This branch is why a release could ship OCR models next to an app that
-    # cannot OCR. The model download runs from the root list file, long before
-    # this directory is added, so it is unaffected — and the `set(... OFF)`
-    # below is directory-scoped, so the root never learns OCR was dropped
-    # either. The release then packaged det.onnx/rec.onnx, checked they were
-    # present, and called that proof: the guard asserted on the artifact that
-    # is always there and never on the capability. Fail at configure time,
-    # where the cause is still legible.
-    set(KAIWA_OCR_MISSING_OPENCV
-      "OpenCV 4 not found (found version: '${OpenCV_VERSION}').\n"
-      "Install via: pacman -S mingw-w64-ucrt-x86_64-opencv\n"
-      "Or set OpenCV_DIR to your OpenCV 4 CMake config directory.\n"
-      "OpenCV 5 is not yet supported (#307).\n")
-    if(KAIWA_REQUIRE_OCR)
-      message(FATAL_ERROR
-        ${KAIWA_OCR_MISSING_OPENCV}
-        "KAIWA_REQUIRE_OCR is ON, so refusing to build an app without OCR.")
-    endif()
-    message(WARNING ${KAIWA_OCR_MISSING_OPENCV} "OCR will be built out.")
-    set(OCR_NATIVE_SOURCES "")
-    set(KAIWA_WITH_PADDLEOCR OFF)
-  else()
-    message(STATUS "OpenCV found: ${OpenCV_VERSION} at ${OpenCV_DIR}")
-    # OpenCV is settled, so the OCR layer can be built - once, here.
-    if(NOT TARGET kaiwa_ocr)
-      include(${CMAKE_SOURCE_DIR}/cmake/ocr_shared.cmake)
-    endif()
+  if(NOT TARGET kaiwa_ocr)
+    include(${CMAKE_SOURCE_DIR}/cmake/ocr_shared.cmake)
   endif()
 else()
   set(OCR_NATIVE_SOURCES "")
@@ -213,7 +148,7 @@ separate_release_and_debug(KAIWA_APP)
 kaiwa_add_deb(TARGET KAIWA_APP ICONS kaiwa OUTPUT_TARGET kaiwa_deb)
 kaiwa_add_macos_bundle(TARGET KAIWA_APP OUTPUT_TARGET kaiwa_macos_bundle)
 target_include_directories(KAIWA_APP PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_include_directories(KAIWA_APP SYSTEM PUBLIC imgui glfw/include ${OpenCV_INCLUDE_DIRS})
+target_include_directories(KAIWA_APP SYSTEM PUBLIC imgui glfw/include)
 kaiwa_strict_warnings(KAIWA_APP)
 kaiwa_windows_manifest(KAIWA_APP)
 add_dependencies(KAIWA_APP Fonts)
@@ -242,11 +177,10 @@ else()
                                          ${CMAKE_DL_LIBS})
 endif()
 
-# PaddleOCR: link ONNX Runtime + OpenCV
+# PaddleOCR: link ONNX Runtime
 if(KAIWA_WITH_PADDLEOCR)
-  target_link_libraries(KAIWA_APP PUBLIC kaiwa_ocr onnxruntime::onnxruntime ${OpenCV_LIBS})
+  target_link_libraries(KAIWA_APP PUBLIC kaiwa_ocr onnxruntime::onnxruntime)
   target_compile_definitions(KAIWA_APP PRIVATE KAIWA_HAS_PADDLEOCR)
-  target_include_directories(KAIWA_APP SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
   # Copy the ONNX Runtime library beside the binary: onnxruntime.dll, or on
   # Linux libonnxruntime.so.<version>, found there through $ORIGIN.
   add_custom_command(TARGET KAIWA_APP POST_BUILD
@@ -344,7 +278,7 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   ui_text.cc
   # The rest of the screens, so the pseudo-language pass sees every one.
   # KAIWA_HAS_PADDLEOCR is not defined here: Settings compiles without its
-  # OCR section, as kaiwa_app does in a build without OpenCV.
+  # OCR section, as kaiwa_app does in a build without OCR.
   settings_window.cc
   update_window.cc
   first_run_window.cc

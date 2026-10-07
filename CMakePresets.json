@@ -20,20 +20,16 @@
       "inherits": "base",
       "displayName": "MSYS2 UCRT64 GCC (the shipping toolchain)",
       "description": "What releases are built with. Requires an MSYS2 UCRT64 environment on PATH.",
-      "binaryDir": "${sourceDir}/build",
-      "cacheVariables": {
-        "KAIWA_VENDOR_OPENCV": "ON"
-      }
+      "binaryDir": "${sourceDir}/build"
     },
     {
       "name": "ucrt64-tests",
       "inherits": "ucrt64",
       "displayName": "UCRT64, tests only (no OCR)",
-      "description": "What .github/workflows/tests.yml builds: PaddleOCR off, so no OpenCV and no model download.",
+      "description": "What .github/workflows/tests.yml builds: PaddleOCR off, so no ONNX Runtime and no model download.",
       "binaryDir": "${sourceDir}/build-tests",
       "cacheVariables": {
-        "KAIWA_WITH_PADDLEOCR": "OFF",
-        "KAIWA_VENDOR_OPENCV": "OFF"
+        "KAIWA_WITH_PADDLEOCR": "OFF"
       }
     },
     {
@@ -55,7 +51,6 @@
         "USE_LIBIDN2": "OFF",
         "CURL_USE_LIBSSH2": "OFF",
         "KAIWA_WITH_PADDLEOCR": "OFF",
-        "KAIWA_VENDOR_OPENCV": "OFF",
         "KAIWA_LENS_WITH_APP": "OFF",
         "KAIWA_LENS_WITH_INSTALLER": "OFF"
       }

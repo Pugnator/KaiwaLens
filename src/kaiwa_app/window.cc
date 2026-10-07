@@ -108,13 +108,13 @@ void readSelection(double x, double y, double w, double h)
                 KaiwaUI::Tasks::post([x, y, refused, why] { showCaptureFailed(x, y, refused, why); });
                 return;
             }
-            const cv::Mat mat = Kaiwa::OCR::imageToMat(capture);
-            if (mat.empty())
+            Kaiwa::OCR::Raster::Image image = Kaiwa::OCR::captureToImage(capture);
+            if (image.empty())
             {
                 return;
             }
             KaiwaUI::Tasks::post(
-                [mat, x, y, w, h]
+                [image = std::move(image), x, y, w, h]() mutable
                 {
                     // A new selection or a watch begun while this one was
                     // read: its result would land in the middle of that one.
@@ -129,7 +129,7 @@ void readSelection(double x, double y, double w, double h)
                     // overlay is already hidden, so its own indicator is
                     // never seen.
                     noteCaptureSubmitted(x, y, ocrMgr.isReady());
-                    ocrMgr.submitCapture(mat, x, y, w, h);
+                    ocrMgr.submitCapture(std::move(image), x, y, w, h);
                 });
         });
 }

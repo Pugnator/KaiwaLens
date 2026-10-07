@@ -26,7 +26,7 @@ One C++23 engine, two shells:
 - **`kaiwa_app`** — the overlay, on Windows, Linux and (as a developer build)
   macOS: screen-capture OCR (PaddleOCR/ONNX), hover-to-lookup, the word card,
   dictionary and grammar windows, Anki deck browser. The only shell that links
-  OpenCV/ONNX; `kaiwa_bench`, the OCR benchmark, links them too. What only the
+  ONNX Runtime; `kaiwa_bench`, the OCR benchmark, links them too. What only the
   operating system can do sits behind `src/kaiwa_platform` (spec 026).
 - **`kaiwa_cli`** — scriptable access to everything, plus the batch tools
   (corpus generators, sentence search) that deliberately bypass the facade.

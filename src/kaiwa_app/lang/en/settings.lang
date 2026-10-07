@@ -149,5 +149,5 @@ settings.source.models = PP-OCRv5 models
 settings.licence.models = Apache-2.0 - PaddlePaddle
 settings.source.font = Noto Sans JP
 settings.licence.font = SIL Open Font License 1.1 - Google
-settings.licences.libraries = Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, OpenCV, Lua and others) and their licences are listed in THIRD-PARTY-NOTICES.md, which comes with KaiwaLens.
+settings.licences.libraries = Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, Lua and others) and their licences are listed in THIRD-PARTY-NOTICES.md, which comes with KaiwaLens.
 settings.close = Close

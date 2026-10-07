@@ -4,9 +4,9 @@
 #include "ocr_manager.hh"
 
 #include <cstdint>
+#include <algorithm>
 #include <chrono>
 #ifdef KAIWA_HAS_PADDLEOCR
-#include <opencv2/imgproc.hpp>
 #endif
 #include "ocr_engine_factory.hh"
 #include "ocr/ocr_log.hh"
@@ -126,7 +126,7 @@ void OCRManager::reapAbandoned()
 }
 
 #ifdef KAIWA_HAS_PADDLEOCR
-void OCRManager::submitCapture(cv::Mat image, double x, double y, double w, double h)
+void OCRManager::submitCapture(Raster::Image image, double x, double y, double w, double h)
 {
     if (!engine_.load() || !running_.load())
     {
@@ -284,13 +284,14 @@ void warmUpEngine(Kaiwa::OCR::IOCREngine &engine)
     // user is waiting; what is drawn on it is never read back. cv::putText
     // was the last thing in the tree pulling in a font renderer for four
     // characters nobody sees.
-    cv::Mat canvas(96, 320, CV_8UC3, cv::Scalar(255, 255, 255));
+    Raster::Image canvas(320, 96, 3);
+    std::fill(canvas.px.begin(), canvas.px.end(), uint8_t{255});
     for (int32_t i = 0; i < 4; ++i)
     {
         const int32_t x = 16 + i * 72;
         for (int32_t y = 20; y < 76; ++y)
         {
-            uint8_t *row = canvas.ptr<uint8_t>(y);
+            uint8_t *row = canvas.row(y);
             for (int32_t w = 0; w < 24; ++w)
             {
                 const int32_t px = x + w;
@@ -300,7 +301,7 @@ void warmUpEngine(Kaiwa::OCR::IOCREngine &engine)
             }
         }
     }
-    const auto result = engine.recognize(canvas);
+    const auto result = engine.recognize(canvas.view());
     const auto ms =
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
     // Logged, not asserted: what matters is that the cost was paid here. An
@@ -345,7 +346,7 @@ void OCRManager::workerLoop()
     {
         // Wait for work
 #ifdef KAIWA_HAS_PADDLEOCR
-        cv::Mat image;
+        Raster::Image image;
 #endif
         CaptureRegion region;
 
@@ -442,7 +443,7 @@ void OCRManager::workerLoop()
                 auto done = std::make_shared<std::atomic<bool>>(false);
                 inflight_.fetch_add(1, std::memory_order_acq_rel);
                 auto task = std::make_shared<std::packaged_task<OCREngineResult()>>(
-                    [engine, img = std::move(image)]() mutable { return engine->recognize(img); });
+                    [engine, img = std::move(image)]() mutable { return engine->recognize(img.view()); });
                 auto future = task->get_future();
                 std::thread runner(
                     [this, task, done]

@@ -9,15 +9,8 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <iterator>
 #include <numeric>
-#include <opencv2/imgproc.hpp>
-#if CV_VERSION_MAJOR >= 5
-// OpenCV 5 moved contourArea/boundingRect/minAreaRect/getPerspectiveTransform
-// out of imgproc into the new geometry module (#330). Same cv:: namespace and
-// same signatures, so only the include changes; imgproc is still needed for
-// findContours, dilate, cvtColor and the rest.
-#include <opencv2/geometry.hpp>
-#endif
 #include "ocr/geometry.hh"
 #include "ocr/raster.hh"
 #include "ocr/ocr_log.hh"
@@ -25,64 +18,42 @@
 namespace Kaiwa::OCR
 {
 
-/* ── Spec 019: the geometry is ours now ─────────────────────────────────
+/* ── Spec 019: the geometry is ours ─────────────────────────────────────
  *
  * findContours, contourArea, boundingRect and minAreaRect come from
- * ocr/geometry.cc rather than from OpenCV. They are the four operations
- * this file is built on and the reason OpenCV is in the tree at all.
- *
- * They were validated in isolation first — twelve tests in
- * tst_geometry.cc, four of them differential against OpenCV — but
- * synthetic images are not detector bitmaps, and the spec is explicit
- * that a slightly wrong box is a slightly wrong read. THIS is the change
- * that puts them in front of the real fixtures, and `ocr_smoke_tests` is
- * what says whether they belong there.
- *
- * Everything else here is still OpenCV: fillPoly, dilate, mean, the Mat
- * itself. Those are spec 019 step 3 and each is a few dozen lines.
+ * ocr/geometry.cc, the mask operations from ocr/raster.cc, and the points
+ * and rectangles are Geom's. Nothing in this file is OpenCV's any more:
+ * every operation was validated against it, differentially, before it
+ * went (tst_geometry.cc, tst_raster.cc), and then on the real fixtures.
  */
 namespace
 {
 
-/// Contours as cv::Point, so the rest of this file is unchanged. The
-/// conversion is a copy of a few hundred points per frame and does not
-/// show up beside the inference it follows.
-std::vector<std::vector<cv::Point>> findContoursIn(const Raster::Mask &mask, Geom::Retrieval mode)
+using Polygon = std::vector<Geom::Point>;
+
+double areaOf(const Polygon &poly)
 {
-    std::vector<std::vector<cv::Point>> out;
-    for (const auto &contour : Geom::findContours(mask.view(), mode))
+    return Geom::contourArea(poly);
+}
+
+Geom::Rect boundsOf(const Polygon &poly)
+{
+    return Geom::boundingRect(poly);
+}
+
+/// @p a clipped to @p b, as `cv::Rect`'s `&=` gives it: empty (all zero)
+/// when they do not overlap.
+Geom::Rect intersect(const Geom::Rect &a, const Geom::Rect &b)
+{
+    const int32_t x0 = (std::max)(a.x, b.x);
+    const int32_t y0 = (std::max)(a.y, b.y);
+    const int32_t x1 = (std::min)(a.x + a.width, b.x + b.width);
+    const int32_t y1 = (std::min)(a.y + a.height, b.y + b.height);
+    if (x1 <= x0 || y1 <= y0)
     {
-        std::vector<cv::Point> converted;
-        converted.reserve(contour.size());
-        for (const Geom::Point &pt : contour)
-        {
-            converted.emplace_back(pt.x, pt.y);
-        }
-        out.push_back(std::move(converted));
+        return {};
     }
-    return out;
-}
-
-std::vector<Geom::Point> toGeom(const std::vector<cv::Point> &poly)
-{
-    std::vector<Geom::Point> pts;
-    pts.reserve(poly.size());
-    for (const cv::Point &p : poly)
-    {
-        pts.push_back(Geom::Point{p.x, p.y});
-    }
-    return pts;
-}
-
-double areaOf(const std::vector<cv::Point> &poly)
-{
-    return Geom::contourArea(toGeom(poly));
-}
-
-cv::Rect boundsOf(const std::vector<cv::Point> &poly)
-{
-    const Geom::Rect r = Geom::boundingRect(toGeom(poly));
-    return cv::Rect(r.x, r.y, r.width, r.height);
+    return {x0, y0, x1 - x0, y1 - y0};
 }
 
 } // namespace
@@ -93,7 +64,7 @@ cv::Rect boundsOf(const std::vector<cv::Point> &poly)
 // ---------------------------------------------------------------------------
 
 /// Compute the perimeter of a polygon.
-static double polygonPerimeter(const std::vector<cv::Point> &poly)
+static double polygonPerimeter(const Polygon &poly)
 {
     double peri = 0.0;
     for (size_t i = 0; i < poly.size(); ++i)
@@ -107,7 +78,7 @@ static double polygonPerimeter(const std::vector<cv::Point> &poly)
 
 /// Expand a polygon outward by a ratio (simplified Clipper unclip).
 /// Uses the Minkowski sum approach: offset = area * ratio / perimeter.
-static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, float ratio)
+static Polygon unclipPolygon(const Polygon &poly, float ratio)
 {
     double area = std::abs(areaOf(poly));
     double peri = polygonPerimeter(poly);
@@ -118,8 +89,8 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
 
     double offset = area * static_cast<double>(ratio) / peri;
 
-    // Use OpenCV's offset approach: dilate the filled polygon
-    cv::Rect bbox = boundsOf(poly);
+    // The offset as a dilation of the filled polygon.
+    const Geom::Rect bbox = boundsOf(poly);
     int32_t pad = static_cast<int32_t>(std::ceil(offset)) + 2;
     int32_t w = bbox.width + 2 * pad;
     int32_t h = bbox.height + 2 * pad;
@@ -146,7 +117,7 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
     Raster::dilate(mask, Raster::ellipseKernel(ksize), ksize);
 
     // Find the expanded contour
-    std::vector<std::vector<cv::Point>> expanded_contours = findContoursIn(mask, Geom::Retrieval::External);
+    std::vector<Polygon> expanded_contours = Geom::findContours(mask.view(), Geom::Retrieval::External);
     if (expanded_contours.empty())
     {
         return poly;
@@ -157,29 +128,24 @@ static std::vector<cv::Point> unclipPolygon(const std::vector<cv::Point> &poly, 
                                       [](const auto &a, const auto &b) { return areaOf(a) < areaOf(b); });
 
     // Shift back
-    std::vector<cv::Point> result;
+    Polygon result;
     result.reserve(biggest.size());
     for (auto &p : biggest)
     {
-        result.emplace_back(p.x + bbox.x - pad, p.y + bbox.y - pad);
+        result.push_back(Geom::Point{p.x + bbox.x - pad, p.y + bbox.y - pad});
     }
     return result;
 }
 
 /// Get a 4-point bounding polygon (minimum area rect) from an arbitrary contour.
-static std::vector<cv::Point2f> getMinAreaQuad(const std::vector<cv::Point> &contour)
+static std::vector<Geom::PointF> getMinAreaQuad(const Polygon &contour)
 {
-    const Geom::Quad quad = Geom::minAreaRect(toGeom(contour));
+    const Geom::Quad quad = Geom::minAreaRect(contour);
 
     // Order points: top-left, top-right, bottom-right, bottom-left
-    std::vector<cv::Point2f> ordered;
-    ordered.reserve(4);
-    for (const Geom::PointF &c : quad.corner)
-    {
-        ordered.emplace_back(c.x, c.y);
-    }
+    std::vector<Geom::PointF> ordered(std::begin(quad.corner), std::end(quad.corner));
     // Sort by y first
-    std::sort(ordered.begin(), ordered.end(), [](const cv::Point2f &a, const cv::Point2f &b) { return a.y < b.y; });
+    std::sort(ordered.begin(), ordered.end(), [](const Geom::PointF &a, const Geom::PointF &b) { return a.y < b.y; });
     // Top two points: left has smaller x
     if (ordered[0].x > ordered[1].x)
     {
@@ -222,7 +188,7 @@ std::vector<DetectedBox> detPostprocess(const float *output, int32_t out_h, int3
 
     // Find contours. RETR_LIST: a hole is a candidate too, because a
     // ring-shaped glyph's inside is text as often as it is background.
-    std::vector<std::vector<cv::Point>> contours = findContoursIn(bitmap, Geom::Retrieval::List);
+    std::vector<Polygon> contours = Geom::findContours(bitmap.view(), Geom::Retrieval::List);
 
     // Process each contour
     constexpr std::size_t kMaxCandidates = 1000;
@@ -246,8 +212,7 @@ std::vector<DetectedBox> detPostprocess(const float *output, int32_t out_h, int3
         }
 
         // Compute average score inside the contour
-        cv::Rect bbox = boundsOf(contour);
-        bbox &= cv::Rect(0, 0, out_w, out_h); // Clamp to image
+        const Geom::Rect bbox = intersect(boundsOf(contour), Geom::Rect{0, 0, out_w, out_h}); // Clamp to image
         if (bbox.width <= 0 || bbox.height <= 0)
         {
             continue;
@@ -314,8 +279,42 @@ std::vector<DetectedBox> detPostprocess(const float *output, int32_t out_h, int3
 namespace
 {
 
+/// An axis-aligned float rectangle, with the two questions `cv::Rect2f`
+/// answered here: half-open containment, and overlap.
+struct RectF
+{
+    float x = 0.f;
+    float y = 0.f;
+    float width = 0.f;
+    float height = 0.f;
+
+    float area() const
+    {
+        return width * height;
+    }
+    /// Half-open, as OpenCV's: the left and top edges are in, the right and
+    /// bottom ones out.
+    bool contains(const Geom::PointF &p) const
+    {
+        return x <= p.x && p.x < x + width && y <= p.y && p.y < y + height;
+    }
+    /// The overlap, empty (all zero) when there is none.
+    RectF operator&(const RectF &o) const
+    {
+        const float x0 = (std::max)(x, o.x);
+        const float y0 = (std::max)(y, o.y);
+        const float x1 = (std::min)(x + width, o.x + o.width);
+        const float y1 = (std::min)(y + height, o.y + o.height);
+        if (x1 <= x0 || y1 <= y0)
+        {
+            return {};
+        }
+        return {x0, y0, x1 - x0, y1 - y0};
+    }
+};
+
 /// Axis-aligned bounds of a box's quad.
-cv::Rect2f boundsOf(const DetectedBox &box)
+RectF boundsOf(const DetectedBox &box)
 {
     if (box.polygon.empty())
     {
@@ -342,20 +341,22 @@ bool centreInside(const DetectedBox &outer, const DetectedBox &inner)
     {
         return false;
     }
-    cv::Point2f centre{0.f, 0.f};
+    Geom::PointF centre{0.f, 0.f};
     for (const auto &p : inner.polygon)
     {
-        centre += p;
+        centre.x += p.x;
+        centre.y += p.y;
     }
-    centre /= static_cast<float>(inner.polygon.size());
+    centre.x /= static_cast<float>(inner.polygon.size());
+    centre.y /= static_cast<float>(inner.polygon.size());
     return boundsOf(outer).contains(centre);
 }
 
 /// How much of `inner` lies inside `outer`, as a fraction of `inner`'s area.
 float overlapFraction(const DetectedBox &inner, const DetectedBox &outer)
 {
-    const cv::Rect2f a = boundsOf(inner);
-    const cv::Rect2f b = boundsOf(outer);
+    const RectF a = boundsOf(inner);
+    const RectF b = boundsOf(outer);
     const float area = a.area();
     if (area <= 0.f)
     {
@@ -557,41 +558,40 @@ std::vector<std::string> loadDictionary(const std::string &path)
     return dict;
 }
 
-float measureGlyphSize(const cv::Mat &lineCrop)
+float measureGlyphSize(const Raster::ImageView &lineCrop)
 {
-    if (lineCrop.empty() || lineCrop.rows < 4 || lineCrop.cols < 4)
+    if (lineCrop.empty() || lineCrop.height < 4 || lineCrop.width < 4)
     {
         return 0.f;
     }
-    cv::Mat gray;
-    if (lineCrop.channels() == 3)
+    // Otsu over the grey levels, as cv::threshold's THRESH_OTSU did: a pixel
+    // above the level is one class. Both matched OpenCV exactly before it
+    // went (tst_raster.cc).
+    const Raster::Mask gray = Raster::toGray(lineCrop);
+    const uint8_t level = Raster::otsuThreshold(gray);
+    std::size_t above = 0;
+    for (const uint8_t v : gray.px)
     {
-        cv::cvtColor(lineCrop, gray, cv::COLOR_BGR2GRAY);
+        above += v > level ? 1u : 0u;
     }
-    else if (lineCrop.channels() == 4)
-    {
-        cv::cvtColor(lineCrop, gray, cv::COLOR_BGRA2GRAY);
-    }
-    else
-    {
-        gray = lineCrop;
-    }
-    cv::Mat ink;
-    cv::threshold(gray, ink, 0, 255, cv::THRESH_BINARY | cv::THRESH_OTSU);
     // Text covers less of its box than the ground does, whichever is darker.
-    if (static_cast<std::size_t>(cv::countNonZero(ink)) * 2 > ink.total())
+    const bool inkIsAbove = above * 2 <= gray.px.size();
+    const auto isInk = [&](int32_t x, int32_t y) { return (gray.at(x, y) > level) == inkIsAbove; };
+    const int32_t rows = gray.height;
+    const int32_t cols = gray.width;
+    const int32_t minPerRow = std::max(2, cols / 50);
+    std::vector<int32_t> perRow(static_cast<std::size_t>(rows), 0);
+    for (int32_t r = 0; r < rows; ++r)
     {
-        cv::bitwise_not(ink, ink);
-    }
-    const int32_t minPerRow = std::max(2, ink.cols / 50);
-    std::vector<int32_t> perRow(static_cast<std::size_t>(ink.rows), 0);
-    for (int32_t r = 0; r < ink.rows; ++r)
-    {
-        const int32_t n = cv::countNonZero(ink.row(r));
+        int32_t n = 0;
+        for (int32_t c = 0; c < cols; ++c)
+        {
+            n += isInk(c, r) ? 1 : 0;
+        }
         perRow[static_cast<std::size_t>(r)] = n >= minPerRow ? n : 0;
     }
     // Bands of ink rows, a gap of a few rows inside a glyph line allowed.
-    const int32_t maxGap = std::max(1, ink.rows / 12);
+    const int32_t maxGap = std::max(1, rows / 12);
     int32_t bestFirst = -1, bestLast = -1;
     int64_t bestWeight = 0;
     int32_t first = -1, last = -1, gap = 0;
@@ -608,7 +608,7 @@ float measureGlyphSize(const cv::Mat &lineCrop)
         weight = 0;
         gap = 0;
     };
-    for (int32_t r = 0; r < ink.rows; ++r)
+    for (int32_t r = 0; r < rows; ++r)
     {
         const int32_t n = perRow[static_cast<std::size_t>(r)];
         if (n > 0)

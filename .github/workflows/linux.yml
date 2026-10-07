@@ -16,7 +16,7 @@
 # Stage 1 (spec 026 T001): the core library, the CLI and cpp_tests, as the
 # Windows Tests job builds them. Stage 2 (T032, T036): the application,
 # the interface test host, kaiwa_bench and the OCR suites build, with OCR
-# (ONNX Runtime, static OpenCV), and the application prints its
+# (ONNX Runtime), and the application prints its
 # session report. Stage 4 (T048): the published corpus is fetched, and
 # cpp_tests and the interface tests run against it - the interface tests
 # under Xvfb with software GL.
@@ -97,18 +97,17 @@ jobs:
         restore-keys: |
           linux-2604-gcc-ccache-
 
-    # Built once from source and reused: the OpenCV install (15-25 minutes
-    # cold; cmake/opencv_vendored.cmake skips the build when it is there),
-    # ONNX Runtime (downloaded against its pinned hash) and the models.
-    - name: Restore OpenCV, ONNX Runtime and the models
+    # Fetched once and reused: ONNX Runtime (downloaded against its pinned
+    # hash) and the models. OpenCV, built from source here for 15-25
+    # minutes cold, left the tree on 2026-10-07 (spec 019).
+    - name: Restore ONNX Runtime and the models
       id: deps
       uses: actions/cache/restore@v4
       with:
         path: |
-          build/vendored-opencv/install
           build/externals/onnxruntime
           build/models/ppocr
-        key: linux-2604-gcc-deps-${{ hashFiles('cmake/opencv_vendored.cmake', 'cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
+        key: linux-2604-gcc-deps-${{ hashFiles('cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
 
     - name: Point ccache at the cached directory
       run: |
@@ -146,15 +145,14 @@ jobs:
         path: .ccache
         key: linux-2604-gcc-ccache-${{ github.sha }}
 
-    - name: Save OpenCV, ONNX Runtime and the models
+    - name: Save ONNX Runtime and the models
       if: always() && steps.deps.outputs.cache-hit != 'true' && hashFiles('build/models/ppocr/rec.onnx') != ''
       uses: actions/cache/save@v4
       with:
         path: |
-          build/vendored-opencv/install
           build/externals/onnxruntime
           build/models/ppocr
-        key: linux-2604-gcc-deps-${{ hashFiles('cmake/opencv_vendored.cmake', 'cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
+        key: linux-2604-gcc-deps-${{ hashFiles('cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
 
     # What the application finds and which implementation each service
     # uses (contracts/command-channel.md). No display here, so no monitors;
@@ -474,16 +472,14 @@ jobs:
         restore-keys: |
           linux-2604-clang-ccache-
 
-    # The build job's: OpenCV is built by GCC, and Clang links it (the same
-    # libstdc++).
-    - name: Restore OpenCV, ONNX Runtime and the models
+    # The build job's cache: ONNX Runtime and the models.
+    - name: Restore ONNX Runtime and the models
       uses: actions/cache/restore@v4
       with:
         path: |
-          build/vendored-opencv/install
           build/externals/onnxruntime
           build/models/ppocr
-        key: linux-2604-gcc-deps-${{ hashFiles('cmake/opencv_vendored.cmake', 'cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
+        key: linux-2604-gcc-deps-${{ hashFiles('cmake/onnxruntime.cmake', 'cmake/ppocr_models.cmake', 'cmake/ppocr_models_download.cmake') }}
 
     - name: Point ccache at the cached directory
       run: |

@@ -222,7 +222,6 @@ Verified from the licence files in each checkout unless marked otherwise.
 | LuaUnit — Philippe Fremy | BSD |
 | GoogleTest — Google Inc. | BSD-3-Clause |
 | ONNX Runtime — Microsoft | MIT *(declared upstream)* |
-| OpenCV | Apache-2.0 *(declared upstream)* |
 | nlohmann/json — Niels Lohmann | MIT |
 | libarchive — Tim Kientzle and contributors | BSD-2-Clause *(declared upstream)* |
 | FreeType 2.14.3 — The FreeType Project | FreeType License (FTL) / GPL-2.0 (dual) — used under the FTL; see below. Statically linked, built without zlib, bzip2, libpng, HarfBuzz or Brotli |
@@ -234,6 +233,11 @@ here for completeness rather than obligation: **GoogleTest** (BSD-3-Clause),
 **LuaUnit** (BSD), **imgui_test_engine** (the interface-test host; Omar Cornut,
 the Dear ImGui Test Engine License) and, for converting the PP-OCR models once,
 **Paddle2ONNX** (Apache-2.0) with **protobuf** (BSD-3-Clause).
+
+OpenCV (Apache-2.0) was listed here until 2026-10-07, built from source and
+linked statically into the application for its OCR. Its last uses - the image
+type, a quarter turn and a grey threshold - were written into the tree and it
+left (specs/019-opencv-free-ocr); the application no longer contains any of it.
 
 Asio and Crow were listed here until 2026-09-30: they served the web server
 deleted on 2026-09-18, and nothing in the tree uses them any more.

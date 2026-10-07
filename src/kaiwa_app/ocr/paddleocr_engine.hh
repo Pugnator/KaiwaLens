@@ -11,7 +11,6 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <opencv2/core.hpp>
 #include <onnxruntime_cxx_api.h>
 
 namespace Kaiwa::OCR
@@ -35,7 +34,7 @@ struct PaddleOCRConfig
 
 /// PaddleOCR inference via ONNX Runtime.
 ///
-/// Runs PP-OCRv4 detection + recognition on a BGR cv::Mat.
+/// Runs PP-OCRv4 detection + recognition on a three-channel BGR image.
 /// Models are loaded lazily on first `recognize()` call.
 class PaddleOCREngine : public IOCREngine
 {
@@ -44,7 +43,7 @@ class PaddleOCREngine : public IOCREngine
     ~PaddleOCREngine() override;
 
     // IOCREngine interface
-    OCREngineResult recognize(const cv::Mat &image) override;
+    OCREngineResult recognize(const Raster::ImageView &image) override;
     OCREngineResult recognizeRaw(const uint8_t *bgrData, int32_t width, int32_t height, int32_t stride) override;
     std::string name() const override
     {
@@ -111,11 +110,11 @@ class PaddleOCREngine : public IOCREngine
 
     /// Run detection once, at one scale. Returns boxes in source-image
     /// coordinates. Throws Ort::Exception on an inference failure.
-    std::vector<DetectedBox> detectAtScale(const cv::Mat &image, int32_t max_side, float det_thresh);
+    std::vector<DetectedBox> detectAtScale(const Raster::ImageView &image, int32_t max_side, float det_thresh);
 
     /// Run detection, re-running it at a coarser scale if the first pass
     /// came back as stroke debris rather than text (issue #386).
-    std::vector<DetectedBox> detectText(const cv::Mat &image, int32_t max_side, float det_thresh);
+    std::vector<DetectedBox> detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh);
 
     PaddleOCRConfig config_;
     /// The live-tunable subset of config_, held separately because the

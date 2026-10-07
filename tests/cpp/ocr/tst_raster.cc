@@ -1,16 +1,16 @@
 /**
  * @file tst_raster.cc
- * @brief The mask operations, against known answers and against OpenCV
- *        (spec 019, step 3).
+ * @brief The pixel operations, against known answers (spec 019).
  *
- * Same shape as tst_geometry.cc and for the same reason: a differential test
- * alone passes when both sides are wrong together, so the answers that can be
- * worked out by hand are asserted by hand first.
- *
- * The elliptical kernel is the one place here where matching OpenCV is the
- * requirement rather than a convenience. Its shape is not a definition of an
- * ellipse, it is OpenCV's rasterisation of one, and the detector's unclip
- * ratio was tuned against that footprint. So it is compared cell for cell.
+ * Each of these was also compared with OpenCV, differentially, for as long
+ * as OpenCV was in the tree: the kernel cell for cell, the dilation exactly,
+ * the polygon fill within a rim of edge pixels, the resize and the warp
+ * within two levels, and the quarter turn, the grey conversion and Otsu's
+ * threshold exactly. All of them agreed on 2026-10-07, and OpenCV left that
+ * day (specs/019-opencv-free-ocr). What stays is what can be worked out by
+ * hand, and OpenCV's elliptical kernel, frozen: that footprint is the one
+ * place where matching OpenCV is a requirement, because the detector's
+ * unclip ratio was tuned against it.
  */
 
 #include <cstdint>
@@ -18,13 +18,9 @@
 
 #include "ocr/raster.hh"
 
-#include <opencv2/imgproc.hpp>
-#if __has_include(<opencv2/geometry.hpp>)
-// OpenCV 5 moved getPerspectiveTransform out of imgproc (#330).
-#include <opencv2/geometry.hpp>
-#endif
-
+#include <algorithm>
 #include <array>
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -34,41 +30,12 @@ using Raster::Mask;
 namespace
 {
 
-cv::Mat toMat(const Mask &m)
-{
-    cv::Mat out(m.height, m.width, CV_8UC1);
-    for (int32_t y = 0; y < m.height; ++y)
-    {
-        for (int32_t x = 0; x < m.width; ++x)
-        {
-            out.at<uint8_t>(y, x) = m.at(x, y);
-        }
-    }
-    return out;
-}
-
 int32_t countSet(const Mask &m)
 {
     int32_t n = 0;
     for (uint8_t v : m.px)
     {
         n += v != 0 ? 1 : 0;
-    }
-    return n;
-}
-
-/// How many pixels the two disagree on.
-int32_t disagreement(const Mask &mine, const cv::Mat &theirs)
-{
-    int32_t n = 0;
-    for (int32_t y = 0; y < mine.height; ++y)
-    {
-        for (int32_t x = 0; x < mine.width; ++x)
-        {
-            const bool a = mine.at(x, y) != 0;
-            const bool b = theirs.at<uint8_t>(y, x) != 0;
-            n += (a != b) ? 1 : 0;
-        }
     }
     return n;
 }
@@ -105,22 +72,44 @@ TEST(RasterFill, DegenerateInputFillsNothingAndDoesNotCrash)
     EXPECT_NE(m.at(0, 0), 0);
 }
 
-TEST(RasterKernel, MatchesOpenCVCellForCell)
+TEST(RasterKernel, KeepsOpenCVsFootprint)
 {
-    for (int32_t size : {1, 3, 5, 7, 9, 11, 15, 21, 31})
+    // cv::getStructuringElement(MORPH_ELLIPSE)'s rows, as half-widths about
+    // the centre column: row y is set over [size/2 - dx, size/2 + dx]. Taken
+    // from OpenCV's own arithmetic, and equal cell for cell to what OpenCV
+    // gave while it was here.
+    struct Footprint
     {
-        const auto mine = Raster::ellipseKernel(size);
-        const cv::Mat theirs = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(size, size));
-        ASSERT_EQ(static_cast<int32_t>(mine.size()), theirs.rows * theirs.cols) << "size " << size;
-        for (int32_t y = 0; y < theirs.rows; ++y)
+        int32_t size;
+        std::vector<int32_t> halfWidth;
+    };
+    const std::vector<Footprint> footprints = {
+        {1, {0}},
+        {3, {0, 1, 0}},
+        {5, {0, 2, 2, 2, 0}},
+        {7, {0, 2, 3, 3, 3, 2, 0}},
+        {9, {0, 3, 3, 4, 4, 4, 3, 3, 0}},
+        {11, {0, 3, 4, 5, 5, 5, 5, 5, 4, 3, 0}},
+        {15, {0, 4, 5, 6, 6, 7, 7, 7, 7, 7, 6, 6, 5, 4, 0}},
+        {21, {0, 4, 6, 7, 8, 9, 9, 10, 10, 10, 10, 10, 10, 10, 9, 9, 8, 7, 6, 4, 0}},
+        {31, {0,  5,  7,  9,  10, 11, 12, 13, 13, 14, 14, 14, 15, 15, 15, 15,
+              15, 15, 15, 14, 14, 14, 13, 13, 12, 11, 10, 9,  7,  5,  0}},
+    };
+    for (const Footprint &f : footprints)
+    {
+        const auto mine = Raster::ellipseKernel(f.size);
+        ASSERT_EQ(static_cast<int32_t>(mine.size()), f.size * f.size) << "size " << f.size;
+        const int32_t centre = f.size / 2;
+        for (int32_t y = 0; y < f.size; ++y)
         {
-            for (int32_t x = 0; x < theirs.cols; ++x)
+            const int32_t dx = f.halfWidth[static_cast<std::size_t>(y)];
+            for (int32_t x = 0; x < f.size; ++x)
             {
-                EXPECT_EQ(
-                    mine[static_cast<std::size_t>(y) * static_cast<std::size_t>(size) + static_cast<std::size_t>(x)] !=
-                        0,
-                    theirs.at<uint8_t>(y, x) != 0)
-                    << "size " << size << " at " << x << "," << y
+                const bool expected = x >= centre - dx && x <= centre + dx;
+                EXPECT_EQ(mine[static_cast<std::size_t>(y) * static_cast<std::size_t>(f.size) +
+                               static_cast<std::size_t>(x)] != 0,
+                          expected)
+                    << "size " << f.size << " at " << x << "," << y
                     << ": the unclip ratio was tuned against OpenCV's exact footprint";
             }
         }
@@ -159,72 +148,6 @@ TEST(RasterDilate, GrowsAndLeavesEmptyAlone)
 }
 
 /* ── The same answers as OpenCV ───────────────────────────────────── */
-
-TEST(RasterVsOpenCV, DilationMatchesOnRealShapes)
-{
-    for (int32_t size : {3, 5, 7, 9, 15})
-    {
-        Mask mine(40, 30);
-        // A blob and a stroke, which is what an unclip mask holds.
-        for (int32_t y = 8; y < 18; ++y)
-        {
-            for (int32_t x = 5; x < 20; ++x)
-            {
-                mine.at(x, y) = 255;
-            }
-        }
-        for (int32_t i = 0; i < 10; ++i)
-        {
-            mine.at(25 + i, 5 + i) = 255;
-        }
-
-        cv::Mat theirs = toMat(mine);
-        const cv::Mat kernel = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(size, size));
-        cv::dilate(theirs, theirs, kernel);
-
-        Raster::dilate(mine, Raster::ellipseKernel(size), size);
-        EXPECT_EQ(disagreement(mine, theirs), 0) << "kernel " << size << ": dilation must agree exactly";
-    }
-}
-
-TEST(RasterVsOpenCV, PolygonFillAgreesWithinAPixelOfEdge)
-{
-    // Quadrilaterals like the ones the unclip step fills: rectangles,
-    // rotated boxes, and a long thin one.
-    const std::vector<std::vector<Geom::Point>> shapes = {
-        {{4, 4}, {30, 4}, {30, 20}, {4, 20}},
-        {{18, 3}, {33, 15}, {20, 27}, {5, 15}},
-        {{2, 12}, {36, 10}, {36, 14}, {2, 16}},
-        {{10, 5}, {28, 8}, {25, 24}, {7, 20}},
-    };
-
-    for (std::size_t i = 0; i < shapes.size(); ++i)
-    {
-        Mask mine(40, 30);
-        Raster::fillPolygon(mine, shapes[i]);
-
-        cv::Mat theirs = cv::Mat::zeros(30, 40, CV_8UC1);
-        std::vector<cv::Point> cvPts;
-        for (const Geom::Point &p : shapes[i])
-        {
-            cvPts.emplace_back(p.x, p.y);
-        }
-        std::vector<std::vector<cv::Point>> polys = {cvPts};
-        cv::fillPoly(theirs, polys, 255);
-
-        // Not required to be identical: a fill rule is a convention about
-        // which side of an edge a boundary pixel belongs to, and the two
-        // conventions differ at the edge. What matters is that the mask
-        // covers the same region - it is used to AVERAGE a score over it,
-        // so a rim of pixels either way moves the mean by a fraction.
-        const int32_t differ = disagreement(mine, theirs);
-        const int32_t area = cv::countNonZero(theirs);
-        EXPECT_LE(differ, std::max(4, area / 10))
-            << "shape " << i << ": " << differ << " pixels differ out of " << area;
-    }
-}
-
-/* ── Colour conversion and resize (step 3c) ───────────────────────── */
 
 TEST(RasterConvert, DropsAlphaAndSpreadsGrey)
 {
@@ -268,72 +191,6 @@ TEST(RasterResize, KnownAnswersAndDegenerateInput)
     EXPECT_TRUE(Raster::resizeBilinear(Raster::ImageView{}, 4, 4).empty());
     EXPECT_TRUE(Raster::resizeBilinear(Raster::ImageView{src.data(), 4, 4, 1, 4}, 0, 4).empty());
 }
-
-TEST(RasterVsOpenCV, ResizeAgreesCloselyEnoughForADetector)
-{
-    // The shapes the detector actually asks for: a capture scaled down to
-    // a multiple of 32, and a crop scaled to a fixed recogniser height.
-    const std::vector<std::pair<cv::Size, cv::Size>> cases = {
-        {{200, 150}, {96, 64}}, {{64, 48}, {192, 144}}, {{300, 40}, {320, 48}}, {{120, 90}, {120, 90}}};
-
-    for (std::size_t i = 0; i < cases.size(); ++i)
-    {
-        const cv::Size from = cases[i].first;
-        const cv::Size to = cases[i].second;
-
-        cv::Mat src(from.height, from.width, CV_8UC3);
-        uint32_t s = static_cast<uint32_t>(i) + 1;
-        for (int32_t y = 0; y < from.height; ++y)
-        {
-            for (int32_t x = 0; x < from.width; ++x)
-            {
-                // Structure rather than noise: an image of pure noise
-                // resizes to mush and would hide a real disagreement.
-                const uint8_t v = static_cast<uint8_t>((x * 3 + y * 5) % 256);
-                src.at<cv::Vec3b>(y, x) = cv::Vec3b(v, static_cast<uint8_t>(255 - v), static_cast<uint8_t>(v / 2));
-            }
-        }
-        (void)s;
-
-        cv::Mat theirs;
-        cv::resize(src, theirs, to, 0, 0, cv::INTER_LINEAR);
-
-        const Raster::Image mine = Raster::resizeBilinear(
-            Raster::ImageView{src.data, from.width, from.height, 3, static_cast<int32_t>(src.step)}, to.width,
-            to.height);
-        ASSERT_EQ(mine.width, to.width);
-        ASSERT_EQ(mine.height, to.height);
-
-        // Not bit-identical: OpenCV's INTER_LINEAR is a fixed-point
-        // implementation and this is floating point, so the two round
-        // differently in the last bit. What matters is that no pixel is
-        // meaningfully different - the result feeds a network whose input
-        // is then divided by 255 and normalised.
-        int32_t worst = 0;
-        double total = 0.0;
-        for (int32_t y = 0; y < to.height; ++y)
-        {
-            for (int32_t x = 0; x < to.width; ++x)
-            {
-                for (int32_t c = 0; c < 3; ++c)
-                {
-                    const int32_t a = mine.px[(static_cast<std::size_t>(y) * static_cast<std::size_t>(to.width) +
-                                               static_cast<std::size_t>(x)) *
-                                                  3 +
-                                              static_cast<std::size_t>(c)];
-                    const int32_t b = theirs.at<cv::Vec3b>(y, x)[c];
-                    worst = std::max(worst, std::abs(a - b));
-                    total += std::abs(a - b);
-                }
-            }
-        }
-        const double mean = total / (static_cast<double>(to.width) * to.height * 3);
-        EXPECT_LE(worst, 2) << "case " << i << ": a pixel differs by " << worst << " levels";
-        EXPECT_LT(mean, 0.5) << "case " << i << ": mean difference " << mean << " levels";
-    }
-}
-
-/* ── The perspective warp (step 4) ────────────────────────────────── */
 
 TEST(RasterWarp, AnUprightCropIsTheRegionItself)
 {
@@ -383,78 +240,65 @@ TEST(RasterWarp, DegenerateQuadsAreRefusedNotGuessed)
     EXPECT_TRUE(Raster::warpPerspective(Raster::ImageView{}, identity, 4, 4).empty());
 }
 
-TEST(RasterVsOpenCV, WarpAgreesOnRotatedTextBoxes)
+// ── The quarter turn, grey and Otsu ────────────────────────────────────────
+
+TEST(RasterRotate, AQuarterTurnCounterClockwise)
 {
-    // The shapes cropTextRegion is handed: upright, rotated a little, and
-    // a genuine trapezoid from a photographed page.
-    const std::vector<std::array<cv::Point2f, 4>> quads = {
-        {cv::Point2f{10, 10}, cv::Point2f{70, 10}, cv::Point2f{70, 30}, cv::Point2f{10, 30}},
-        {cv::Point2f{12, 14}, cv::Point2f{71, 8}, cv::Point2f{74, 28}, cv::Point2f{15, 34}},
-        {cv::Point2f{8, 20}, cv::Point2f{72, 6}, cv::Point2f{78, 26}, cv::Point2f{11, 38}},
-    };
+    // 3 wide, 2 tall, one channel:   a b c      turned:   c f
+    //                                d e f                b e
+    //                                                     a d
+    Raster::Image src(3, 2, 1);
+    const uint8_t values[] = {'a', 'b', 'c', 'd', 'e', 'f'};
+    std::copy(std::begin(values), std::end(values), src.px.begin());
+    const Raster::Image turned = Raster::rotateQuarterCounterClockwise(src.view());
+    ASSERT_EQ(turned.width, 2);
+    ASSERT_EQ(turned.height, 3);
+    const std::vector<uint8_t> expected = {'c', 'f', 'b', 'e', 'a', 'd'};
+    EXPECT_EQ(turned.px, expected);
+    // Channels travel together.
+    Raster::Image bgr(2, 1, 3);
+    const uint8_t pixels[] = {1, 2, 3, 4, 5, 6};
+    std::copy(std::begin(pixels), std::end(pixels), bgr.px.begin());
+    const Raster::Image column = Raster::rotateQuarterCounterClockwise(bgr.view());
+    ASSERT_EQ(column.width, 1);
+    ASSERT_EQ(column.height, 2);
+    EXPECT_EQ(column.px, (std::vector<uint8_t>{4, 5, 6, 1, 2, 3}));
+    EXPECT_TRUE(Raster::rotateQuarterCounterClockwise(Raster::ImageView{}).empty());
+}
 
-    cv::Mat src(60, 100, CV_8UC3);
-    for (int32_t y = 0; y < src.rows; ++y)
+TEST(RasterGray, OpenCVsWeightsAndRounding)
+{
+    // Pure blue, green, red, white, black, in BGR: what cv::cvtColor gives
+    // them is 29, 150, 76, 255, 0 (0.114, 0.587, 0.299 in 14-bit fixed
+    // point, rounded).
+    Raster::Image src(5, 1, 3);
+    const uint8_t pixels[] = {255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0};
+    std::copy(std::begin(pixels), std::end(pixels), src.px.begin());
+    const Mask gray = Raster::toGray(src.view());
+    EXPECT_EQ(gray.px, (std::vector<uint8_t>{29, 150, 76, 255, 0}));
+    // A fourth channel is ignored; one channel is copied.
+    Raster::Image bgra(1, 1, 4);
+    const uint8_t red[] = {0, 0, 255, 7};
+    std::copy(std::begin(red), std::end(red), bgra.px.begin());
+    EXPECT_EQ(Raster::toGray(bgra.view()).px, std::vector<uint8_t>{76});
+    Raster::Image one(1, 1, 1);
+    one.px[0] = 123;
+    EXPECT_EQ(Raster::toGray(one.view()).px, std::vector<uint8_t>{123});
+}
+
+TEST(RasterOtsu, TheFirstLevelThatSeparatesBest)
+{
+    // Two tones: every split between them separates equally well, and the
+    // first is taken - the darker tone itself, so "above" is the lighter.
+    Mask twoTone(10, 2);
+    for (std::size_t i = 0; i < twoTone.px.size(); ++i)
     {
-        for (int32_t x = 0; x < src.cols; ++x)
-        {
-            const uint8_t v = static_cast<uint8_t>((x * 7 + y * 11) % 256);
-            src.at<cv::Vec3b>(y, x) = cv::Vec3b(v, static_cast<uint8_t>(255 - v), static_cast<uint8_t>((x + y) % 256));
-        }
+        twoTone.px[i] = i % 2 == 0 ? 50 : 200;
     }
-
-    for (std::size_t i = 0; i < quads.size(); ++i)
-    {
-        const auto &q = quads[i];
-        const int32_t w = 48;
-        const int32_t h = 20;
-        const std::vector<cv::Point2f> from(q.begin(), q.end());
-        const std::vector<cv::Point2f> to = {{0.f, 0.f},
-                                             {static_cast<float>(w - 1), 0.f},
-                                             {static_cast<float>(w - 1), static_cast<float>(h - 1)},
-                                             {0.f, static_cast<float>(h - 1)}};
-
-        cv::Mat theirs;
-        cv::warpPerspective(src, theirs, cv::getPerspectiveTransform(from, to), cv::Size(w, h), cv::INTER_LINEAR,
-                            cv::BORDER_REPLICATE);
-
-        // Ours solves the reverse map directly rather than inverting the
-        // forward one, which is the same map with one fewer step: crop -> quad.
-        Geom::PointF gQuad[4];
-        Geom::PointF gCrop[4];
-        for (std::size_t k = 0; k < 4; ++k)
-        {
-            gQuad[k] = Geom::PointF{q[k].x, q[k].y};
-            gCrop[k] = Geom::PointF{to[k].x, to[k].y};
-        }
-        Raster::Perspective toSrc;
-        ASSERT_TRUE(Raster::solvePerspective(gCrop, gQuad, toSrc)) << "quad " << i;
-
-        const Raster::Image mine = Raster::warpPerspective(
-            Raster::ImageView{src.data, src.cols, src.rows, 3, static_cast<int32_t>(src.step)}, toSrc, w, h);
-
-        int32_t worst = 0;
-        double total = 0.0;
-        for (int32_t y = 0; y < h; ++y)
-        {
-            for (int32_t x = 0; x < w; ++x)
-            {
-                for (int32_t c = 0; c < 3; ++c)
-                {
-                    const int32_t a = mine.row(y)[static_cast<std::size_t>(x) * 3 + static_cast<std::size_t>(c)];
-                    const int32_t b = theirs.at<cv::Vec3b>(y, x)[c];
-                    worst = std::max(worst, std::abs(a - b));
-                    total += std::abs(a - b);
-                }
-            }
-        }
-        const double mean = total / (static_cast<double>(w) * h * 3);
-        // Same reasoning as the resize: OpenCV's INTER_LINEAR is
-        // fixed-point and this is not, so they round apart in the last
-        // bit. The bound is what matters, and this image has a hard
-        // gradient in every direction so a real disagreement would be
-        // large rather than marginal.
-        EXPECT_LE(worst, 2) << "quad " << i << ": a pixel differs by " << worst << " levels";
-        EXPECT_LT(mean, 0.5) << "quad " << i << ": mean difference " << mean;
-    }
+    EXPECT_EQ(Raster::otsuThreshold(twoTone), 50);
+    // One tone: no split leaves both classes, and the answer is 0.
+    Mask flat(4, 4);
+    std::fill(flat.px.begin(), flat.px.end(), uint8_t{90});
+    EXPECT_EQ(Raster::otsuThreshold(flat), 0);
+    EXPECT_EQ(Raster::otsuThreshold(Mask{}), 0);
 }

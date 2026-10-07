@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <gtest/gtest.h>
 
-#include <opencv2/imgcodecs.hpp>
+#include "ocr/png_read.hh"
 
 #include "ocr/paddleocr_engine.hh"
 #include "dict_search.hh"
@@ -103,7 +103,7 @@ TEST(E2ELatency, HotkeyPathBudget)
         GTEST_SKIP() << "JMdict not populated";
     }
 
-    cv::Mat img = cv::imread(kTestImage, cv::IMREAD_COLOR);
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
 
     // ── Stage 0: engine warm-up (reported once, not part of steady state) ──
@@ -119,8 +119,8 @@ TEST(E2ELatency, HotkeyPathBudget)
 
     // ── Stage 1: OCR inference, warm ───────────────────────────────────────
     Kaiwa::OCR::OCREngineResult ocrResult;
-    (void)engine.recognize(img); // first-run allocation noise out of the way
-    const auto ocrStats = stats(timeIterations(15, [&] { ocrResult = engine.recognize(img); }));
+    (void)engine.recognize(img.view()); // first-run allocation noise out of the way
+    const auto ocrStats = stats(timeIterations(15, [&] { ocrResult = engine.recognize(img.view()); }));
     ASSERT_FALSE(ocrResult.items.empty());
 
     // ── Stage 2: tokenization of every recognized line ─────────────────────

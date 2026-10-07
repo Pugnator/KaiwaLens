@@ -7,7 +7,8 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 
 #include <vector>
-#include <opencv2/core.hpp>
+
+#include "raster.hh"
 
 namespace Kaiwa::OCR
 {
@@ -18,7 +19,7 @@ namespace Kaiwa::OCR
 /// 3. Normalise with ImageNet mean/std.
 /// 4. Convert HWC → CHW float32.
 ///
-/// @param src        Input BGR image (CV_8UC3).
+/// @param src        Input BGR image, three channels.
 /// @param max_side   Maximum side length (default 960).
 /// @return           CHW float32 tensor data.  outH and outW written to params.
 struct DetPreResult
@@ -30,7 +31,7 @@ struct DetPreResult
     float ratio_w = 1.f;
 };
 
-DetPreResult detPreprocess(const cv::Mat &src, int32_t max_side = 960);
+DetPreResult detPreprocess(const Raster::ImageView &src, int32_t max_side = 960);
 
 /// Pre-process a cropped text-line image for the PP-OCR recognition model (CRNN).
 /// 1. Resize to fixed height (48) keeping aspect ratio, clamp width to max_width.
@@ -38,7 +39,7 @@ DetPreResult detPreprocess(const cv::Mat &src, int32_t max_side = 960);
 /// 3. Convert HWC → CHW float32.
 /// 4. Pad width to max_width with zeros.
 ///
-/// @param src        Cropped BGR text-line image (CV_8UC3).
+/// @param src        Cropped BGR text-line image, three channels.
 /// @param rec_height Fixed recognition height (default 48).
 /// @param max_width  Maximum recognition width (default 320).
 struct RecPreResult
@@ -49,11 +50,11 @@ struct RecPreResult
     int32_t padded_width = 0;
 };
 
-RecPreResult recPreprocess(const cv::Mat &src, int32_t rec_height = 48, int32_t max_width = 1280);
+RecPreResult recPreprocess(const Raster::ImageView &src, int32_t rec_height = 48, int32_t max_width = 1280);
 
 /// Crop a text region from a full image given its 4-point polygon
 /// and apply perspective transform to get an axis-aligned rectangle.
-cv::Mat cropTextRegion(const cv::Mat &src, const std::vector<cv::Point2f> &polygon);
+Raster::Image cropTextRegion(const Raster::ImageView &src, const std::vector<Geom::PointF> &polygon);
 
 } // namespace Kaiwa::OCR
 

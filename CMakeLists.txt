@@ -317,44 +317,24 @@ set(KAIWA_LENS_WITH_CMDTOOL ON CACHE BOOL "Commandline interface for kaiwa_core"
 
 set(KAIWA_LENS_WITH_TESTS ON CACHE BOOL "Build tests for kaiwa_core.dll")
 
-# Desktop Linux builds both applications too (spec 026 R13). The OCR
-# stack follows there with T033-T035; until then a Linux configure finds
-# no OpenCV and builds KaiwaLens without OCR, saying so. macOS builds them
-# as a developer build, not a release (spec 028).
+# Desktop Linux builds both applications too (spec 026 R13), OCR included.
+# macOS builds them as a developer build, and a disk image (spec 028).
 if(WIN32 OR APPLE OR (UNIX AND NOT ANDROID))
   set(KAIWA_DESKTOP ON)
   set(KAIWA_LENS_WITH_APP ON CACHE BOOL "Build the application for kaiwa_core")
   set(KAIWA_WITH_PADDLEOCR ON CACHE BOOL "Build with PaddleOCR native inference (ONNX Runtime)")
-  # Static OpenCV from source: what ships on both systems (see the Windows
-  # notes below, and cmake/opencv_vendored.cmake).
-  option(KAIWA_VENDOR_OPENCV "Build OpenCV from source (static) rather than using a system package" ON)
 else()
   set(KAIWA_DESKTOP OFF)
 endif()
 
 if(WIN32)
   set(KAIWA_LENS_WITH_INSTALLER ON CACHE BOOL "Build the Windows installer for the project")
-  # Build OpenCV from source instead of taking it from the MSYS2 prefix.
-  # OFF by default: the prefix build is seconds, this one is minutes, and
-  # a dev box that already has a working OpenCV should not pay that on
-  # every fresh checkout. Turn it ON for a build that owes the prefix
-  # nothing - reproducible, statically linked, no DLL set to ship (#330).
-  # ON since the vendored build got CI coverage. It is what ships: no
-  # OpenCV or codec DLLs in the payload, no MSYS2 prefix coupling, no
-  # version-suffixed DLL names to keep globbing, and a pinned source
-  # tarball instead of whatever the runner resolved that day.
-  #
-  # Measured: 58 DLLs / 78.9 MB becomes 26 / 36.5 MB while kaiwa_app.exe
-  # grows 7.9 -> 30.6 MB, so -19.8 MB net across both apps. The game
-  # gains most - it links no OCR, yet both installers glob build/bin for
-  # DLLs, so it has been shipping the whole codec chain for nothing.
-  #
-  # OFF still works and is covered by CI; it is the faster build for a
-  # dev box that already has the MSYS2 package.
-  # KAIWA_WITH_PADDLEOCR is a preference: a developer box without OpenCV 4
-  # degrades to a build with OCR compiled out rather than failing. That is
-  # wrong for a release, where OCR is the product — so a release asks for it
-  # as a requirement and the missing-OpenCV path becomes fatal (#294).
+  # KAIWA_WITH_PADDLEOCR is a preference: a developer box without ONNX
+  # Runtime degrades to a build with OCR compiled out rather than failing.
+  # That is wrong for a release, where OCR is the product - so a release
+  # asks for it as a requirement and the missing path becomes fatal (#294).
+  # OpenCV is no longer one of the things that can be missing: the OCR path
+  # has none since 2026-10-07 (spec 019).
   set(KAIWA_REQUIRE_OCR OFF CACHE BOOL "Fail configuration if OCR cannot be built (release builds)")
 endif()
 
@@ -610,13 +590,6 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     include(cmake/vcruntime.cmake)
     kaiwa_bundle_vcruntime()
   endif()
-  # OpenCV is set up HERE, before anything that consumes it: the app's own
-  # list file and the smoke-test target both look for OpenCV, and a
-  # find_package running before the vendored targets exist silently wins
-  # with the prefix copy.
-  if(KAIWA_VENDOR_OPENCV)
-    include(cmake/opencv_vendored.cmake)
-  endif()
 endif()
 
 # ImWchar is 32-bit everywhere imgui.h is seen (spec 025 R12): the bundled
@@ -813,79 +786,6 @@ if(WIN32 AND MINGW)
     libssh2-1.dll
   )
 
-  # OpenCV + image codec dependencies (used by PaddleOCR path)
-  if(KAIWA_WITH_PADDLEOCR)
-    # These names carry versions, and the versions move: OpenCV 4.12 ships
-    # libopencv_core-412.dll where 5.0 ships -500, and the OpenEXR/Imath
-    # chain renames on nearly every minor (3_3 -> 3_4, Imath 3_1 -> 3_2).
-    # A hardcoded list is therefore a build break waiting for the next
-    # upgrade - it is exactly what failed first when OpenCV 5 landed
-    # (#330). Glob the version-suffixed families instead: only one of each
-    # is installed in the prefix, so the pattern resolves uniquely, and a
-    # package bump stops being our problem.
-    # A statically linked OpenCV has no DLLs to copy, and no codec chain
-    # behind it either - the whole list below is a package-build concern.
-    # Guarded on the OPTION rather than KAIWA_OPENCV_IS_STATIC because this
-    # runs before OpenCV is selected further down.
-    if(NOT KAIWA_VENDOR_OPENCV)
-    set(_versioned_dll_globs
-      libopencv_core-*.dll
-      libopencv_imgproc-*.dll
-      libopencv_imgcodecs-*.dll
-      # OpenCV 5 moved the contour/geometry entry points into their own
-      # module, so it is a real runtime dependency there and simply absent
-      # in 4 - the glob covers both without a version test.
-      libopencv_geometry-*.dll
-      libOpenEXR-*.dll
-      libOpenEXRCore-*.dll
-      libOpenEXRUtil-*.dll
-      libImath-*.dll
-      libIex-*.dll
-      libIlmThread-*.dll
-      libopenjph-*.dll
-    )
-    foreach(_glob ${_versioned_dll_globs})
-      file(GLOB _matches RELATIVE "${MINGW_BIN_DIR}" "${MINGW_BIN_DIR}/${_glob}")
-      foreach(_match ${_matches})
-        # PyImath and friends match some patterns without being ours.
-        if(NOT _match MATCHES "Py")
-          list(APPEND UCRT64_RUNTIME_DLLS "${_match}")
-        endif()
-      endforeach()
-    endforeach()
-
-    list(APPEND UCRT64_RUNTIME_DLLS
-      libjpeg-8.dll
-      libpng16-16.dll
-      libtiff-6.dll
-      libwebp-7.dll
-      libwebpdemux-2.dll
-      libwebpmux-3.dll
-      libsharpyuv-0.dll
-      libopenjp2-7.dll
-      libdeflate.dll
-      libjbig-0.dll
-      libLerc.dll
-      libtbb12.dll
-      # OpenCV 5's imgcodecs adds JPEG XL, AVIF and their dependencies.
-      # Missing on an OpenCV 4 prefix, and the copy step skips what does
-      # not exist, so listing them is safe on both.
-      libjxl.dll
-      libjxl_cms.dll
-      libjxl_threads.dll
-      libavif-16.dll
-      libaom.dll
-      libdav1d-7.dll
-      libSvtAv1Enc-3.dll
-      libyuv.dll
-      libhwy.dll
-      libbrotlicommon.dll
-      libbrotlidec.dll
-      libbrotlienc.dll
-    )
-    endif()
-  endif()
-
   set(_copy_commands)
   foreach(_dll ${UCRT64_RUNTIME_DLLS})
     if(EXISTS "${MINGW_BIN_DIR}/${_dll}")
@@ -972,56 +872,8 @@ if (KAIWA_LENS_WITH_APP)
   endif()
 endif()
 
-# ─── PaddleOCR Smoke Tests (desktop systems; ONNX Runtime + OpenCV) ───
+# ─── PaddleOCR Smoke Tests (desktop systems; ONNX Runtime) ───
 if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
-  # Find OpenCV in root scope for the test target.
-  #
-  # Build against either major (#330). The four contour/geometry entry points
-  # this code uses moved into a new `geometry` module in 5, so the component
-  # list differs — but they kept their namespace and signatures, so the call
-  # sites needed one conditional include and nothing else.
-  #
-  # 4 is tried FIRST on purpose. It is what we ship and what CI pins, and the
-  # OpenCV 5 build is verified to compile and link but not yet to produce
-  # identical detection geometry. A box with both installed should keep
-  # building what it ships until that comparison has been run.
-  # An explicitly-set OpenCV_DIR wins, whichever major it names — otherwise
-  # asking for 4 first would quietly ignore it and use the system 4 instead,
-  # which is worse than either default.
-  # Vendored OpenCV is already configured above and its targets are in
-  # scope; searching again would prefer the prefix copy.
-  if(KAIWA_VENDOR_OPENCV AND OpenCV_LIBS)
-    set(OpenCV_FOUND TRUE)
-  endif()
-  if(NOT OpenCV_FOUND AND OpenCV_DIR)
-    find_package(OpenCV QUIET COMPONENTS core imgproc imgcodecs)
-  endif()
-  if(NOT OpenCV_FOUND)
-    find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
-  endif()
-  if(NOT OpenCV_FOUND)
-    find_package(OpenCV 5 QUIET COMPONENTS core imgproc imgcodecs geometry)
-  endif()
-  # Whatever route got us to 5, the geometry module has to be linked.
-  # NOT when vendoring: this re-search would find the PREFIX copy and
-  # overwrite OpenCV_LIBS with its shared libraries, quietly undoing the
-  # static build we just made (the vendored module list already includes
-  # geometry for 5.x).
-  if(OpenCV_FOUND AND NOT KAIWA_VENDOR_OPENCV AND OpenCV_VERSION_MAJOR GREATER_EQUAL 5)
-    find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs geometry)
-  endif()
-  if(NOT OpenCV_FOUND AND WIN32)
-    set(OpenCV_DIR "C:/msys64/ucrt64/lib/cmake/opencv4" CACHE PATH "OpenCV CMake config directory")
-    find_package(OpenCV 4 QUIET COMPONENTS core imgproc imgcodecs)
-  endif()
-
-  if(NOT OpenCV_FOUND)
-    message(WARNING
-      "OpenCV not found (looked for 5 then 4). "
-      "The OCR smoke tests will be skipped.")
-  endif()
-
-  if(OpenCV_FOUND)
     set(GTEST_DIR ${CMAKE_SOURCE_DIR}/tests/googletest)
     set(GTEST_SRC ${GTEST_DIR}/googletest)
     # googletest is built ONCE and linked by all three test binaries; it
@@ -1039,6 +891,15 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     if(NOT TARGET kaiwa_ocr)
       include(${CMAKE_SOURCE_DIR}/cmake/ocr_shared.cmake)
     endif()
+
+    # The fixtures' PNGs, for the tests and the bench (spec 019): what
+    # cv::imread did, with zlib, which already ships for curl and
+    # libarchive. Not the app's - it never reads an image from a file.
+    find_package(ZLIB REQUIRED)
+    add_library(kaiwa_ocr_png STATIC src/kaiwa_app/ocr/png_read.cc)
+    target_link_libraries(kaiwa_ocr_png PUBLIC kaiwa_ocr ZLIB::ZLIB)
+    set_target_properties(kaiwa_ocr_png PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    kaiwa_strict_warnings(kaiwa_ocr_png)
 
     set(OCR_SMOKE_SOURCES
       tests/cpp/ocr/tst_ppocr_smoke.cc
@@ -1064,16 +925,15 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       ${GMOCK_SRC} ${GMOCK_SRC}/include
       externals/logger
       externals
-      ${OpenCV_INCLUDE_DIRS}
     )
     kaiwa_strict_warnings(ocr_smoke_tests)
 
     target_link_libraries(ocr_smoke_tests PRIVATE
       kaiwa_gtest
       kaiwa_ocr
+      kaiwa_ocr_png
       KAIWA_CORE tinyLog
       onnxruntime::onnxruntime
-      ${OpenCV_LIBS}
     )
 
     target_compile_definitions(ocr_smoke_tests PRIVATE
@@ -1122,15 +982,14 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       src/kaiwa_app/readerwriterqueue
       externals/logger
       externals
-      ${OpenCV_INCLUDE_DIRS}
     )
     kaiwa_strict_warnings(kaiwa_bench)
 
     target_link_libraries(kaiwa_bench PRIVATE
       kaiwa_ocr
+      kaiwa_ocr_png
       KAIWA_CORE tinyLog
       onnxruntime::onnxruntime
-      ${OpenCV_LIBS}
     )
 
     target_compile_definitions(kaiwa_bench PRIVATE
@@ -1158,7 +1017,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       tests/cpp/ocr/tst_ocr_types.cc
       tests/cpp/ocr/tst_det_rescale.cc
       # Spec 019's decision gate: hand-written contour geometry against
-      # known answers, and against OpenCV while OpenCV is still here.
+      # known answers, and what it agreed on with OpenCV before it went.
       tests/cpp/ocr/tst_geometry.cc
       tests/cpp/ocr/tst_raster.cc
       tests/cpp/ocr/tst_glyph_size.cc
@@ -1182,7 +1041,6 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       externals/logger
       externals
       externals/curl/include
-      ${OpenCV_INCLUDE_DIRS}
     )
     kaiwa_strict_warnings(ocr_unit_tests)
 
@@ -1191,7 +1049,6 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       kaiwa_ocr
       KAIWA_CORE tinyLog
       onnxruntime::onnxruntime
-      ${OpenCV_LIBS}
       libcurl
     )
 
@@ -1212,9 +1069,6 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
 
     add_dependencies(ocr_unit_tests PaddleOCRModels KAIWA_CORE)
 
-  else()
-    message(STATUS "OpenCV not found — OCR smoke tests will not be built")
-  endif()
 endif()
 
 # Vendored libraries: their headers are system headers in our targets, so

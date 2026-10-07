@@ -42,7 +42,7 @@ jobs:
         fetch-depth: 1
         submodules: 'recursive'
 
-    # The shipping build (release.yml): vendored OpenCV, OCR required. The
+    # The shipping build (release.yml): OCR required. The
     # caches are the ones windows_build.yml and release.yml fill, restored
     # only; this job saves nothing but its own compiler cache.
     - name: Restore OCR model cache
@@ -51,25 +51,6 @@ jobs:
         path: build/models/ppocr
         key: ${{ runner.os }}-ppocr-models-${{ hashFiles('cmake/ppocr_models_download.cmake', 'cmake/ppocr_models.cmake') }}
         restore-keys: ${{ runner.os }}-ppocr-models-
-
-    - name: Restore vendored OpenCV
-      uses: actions/cache/restore@v4
-      with:
-        path: build/vendored-opencv/install
-        key: ${{ runner.os }}-vendored-opencv-${{ hashFiles('cmake/opencv_vendored.cmake') }}
-
-    - uses: msys2/setup-msys2@v2
-      with:
-        release: true
-        msystem: UCRT64
-        update: true
-        install: |
-          make git mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-gcc
-          mingw-w64-ucrt-x86_64-bzip2 mingw-w64-ucrt-x86_64-libarchive mingw-w64-ucrt-x86_64-yaml-cpp
-          mingw-w64-ucrt-x86_64-nlohmann-json mingw-w64-ucrt-x86_64-python
-          mingw-w64-ucrt-x86_64-tools-git
-          mingw-w64-ucrt-x86_64-github-cli
-          mingw-w64-ucrt-x86_64-ccache
 
     - name: Restore compiler cache
       uses: actions/cache@v4

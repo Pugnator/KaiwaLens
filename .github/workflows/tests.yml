@@ -40,8 +40,7 @@ jobs:
         fetch-depth: 1
         submodules: 'recursive'
 
-    # No opencv. The whole OpenCV search sits inside
-    # `if(KAIWA_WITH_PADDLEOCR AND WIN32)`, and this job configures with
+    # No ONNX Runtime and no models: this job configures with
     # PaddleOCR off — measured: cpp_tests then builds and lists the same 737
     # tests, because the OCR test files belong to ocr_unit_tests and
     # ocr_smoke_tests, not to this binary. Dropping it takes the largest
@@ -87,14 +86,13 @@ jobs:
         # are built here, so naming these two keeps the model download - and
         # the app, the game, the installer and the packaging - out of the job.
         #
-        # PADDLEOCR=OFF is what lets opencv leave the install list above. It
-        # costs this job nothing: verified locally that cpp_tests built this
+        # PADDLEOCR=OFF keeps the OCR stack out of this job. It costs this
+        # job nothing: verified locally that cpp_tests built this
         # way lists the same 737 tests. The OCR engine itself is covered by
         # ocr_unit_tests and ocr_smoke_tests in windows_build.yml.
         cmake -B build -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
           -DKAIWA_WITH_PADDLEOCR=OFF \
-          -DKAIWA_VENDOR_OPENCV=OFF \
           -DKAIWA_WERROR=ON \
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
         cmake --build build --target KaiwaCPP_tests KAIWA_CLI

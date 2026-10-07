@@ -15,7 +15,7 @@
 #include <vector>
 
 #ifdef KAIWA_HAS_PADDLEOCR
-#include <opencv2/core.hpp>
+#include "raster.hh"
 #endif
 
 // Forward-declare
@@ -76,7 +76,7 @@ class OCRManager
 
 #ifdef KAIWA_HAS_PADDLEOCR
     /// Submit a captured image for OCR processing.
-    void submitCapture(cv::Mat image, double x, double y, double w, double h);
+    void submitCapture(Raster::Image image, double x, double y, double w, double h);
 #endif
 
     /// Whether a result is available for the UI to consume.
@@ -181,7 +181,7 @@ class OCRManager
 
     // Pending capture (single-slot queue: latest capture wins)
 #ifdef KAIWA_HAS_PADDLEOCR
-    cv::Mat pending_image_;
+    Raster::Image pending_image_;
 #endif
     CaptureRegion pending_region_;
     bool has_pending_ = false;

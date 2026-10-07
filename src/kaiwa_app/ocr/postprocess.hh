@@ -8,7 +8,9 @@
 
 #include <string>
 #include <vector>
-#include <opencv2/core.hpp>
+
+#include "geometry.hh"
+#include "raster.hh"
 
 namespace Kaiwa::OCR
 {
@@ -16,8 +18,8 @@ namespace Kaiwa::OCR
 /// A detected text polygon with area information.
 struct DetectedBox
 {
-    std::vector<cv::Point2f> polygon; ///< 4-point bounding quad, in source-image coordinates
-    float score = 0.f;                ///< Detection confidence
+    std::vector<Geom::PointF> polygon; ///< 4-point bounding quad, in source-image coordinates
+    float score = 0.f;                 ///< Detection confidence
     /// The box's longest edge in the detector's own input pixels rather than
     /// the source image's. The detector's receptive field is a fixed number
     /// of those pixels, so this — and not the source-image size — is what
@@ -97,7 +99,7 @@ RecResult recPostprocess(const float *output, int32_t seq_len, int32_t num_chars
 /// only when enough of it is (stray specks do not), and of the bands of ink
 /// rows, the heaviest is the line: a sliver of the line above or of the
 /// page's furigana at the crop's edge is not counted.
-float measureGlyphSize(const cv::Mat &lineCrop);
+float measureGlyphSize(const Raster::ImageView &lineCrop);
 
 /// Load the character dictionary from a file (one character per line).
 /// Index 0 is reserved for blank; dictionary entries start at index 1.

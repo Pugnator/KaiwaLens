@@ -9,32 +9,23 @@
  * validated FIRST, and that if it does not reproduce the baseline the right
  * answer is to stop.
  *
- * This file is that validation, and it is in two halves.
+ * This file was that validation, in two halves. The first asserts against
+ * shapes whose answers are known by hand: a differential test alone would
+ * pass if both implementations were wrong the same way.
  *
- * The first half asserts against shapes whose answers are known by hand. That
- * matters more than it looks: a differential test alone would pass if both
- * implementations were wrong the same way, and it would leave nobody able to
- * say what the right answer was.
- *
- * The second half is differential, against OpenCV, while OpenCV is still
- * here. The tolerance is stated in `geometry.hh` and was fixed before the
- * code was written — contour count exact, area within 1% or 1 px², bounding
- * box within 1 px, min-area-rect corners within 1.5 px after matching each to
- * its nearest partner.
+ * The second half was differential, against OpenCV, with the tolerance
+ * stated in `geometry.hh` and fixed before the code was written - contour
+ * count exact, area within 1% or 1 px², bounding box within 1 px,
+ * min-area-rect corners within 1.5 px. It held from 2026-09-22 until OpenCV
+ * left the tree on 2026-10-07 (specs/019-opencv-free-ocr). What it proved
+ * is kept as the contour counts it agreed on, over the same thirty
+ * text-like images.
  */
 
 #include <cstdint>
 #include <gtest/gtest.h>
 
 #include "ocr/geometry.hh"
-
-#include <opencv2/imgproc.hpp>
-#if __has_include(<opencv2/geometry.hpp>)
-// OpenCV 5 moved the contour functions out of imgproc into their own
-// header (#330). Both are included so this file builds against 4 and 5,
-// which is the same thing postprocess.cc does.
-#include <opencv2/geometry.hpp>
-#endif
 
 #include <algorithm>
 #include <cmath>
@@ -75,13 +66,6 @@ struct Canvas
     {
         return BinaryImage{px.data(), w, h, w};
     }
-
-    cv::Mat mat() const
-    {
-        // OpenCV writes its labels into the image it is given, so it gets a
-        // copy. That difference is deliberate and documented in geometry.hh.
-        return cv::Mat(h, w, CV_8UC1, const_cast<uint8_t *>(px.data())).clone();
-    }
 };
 
 /// xorshift, so a "random" image is the same image on every machine and a
@@ -116,34 +100,6 @@ Canvas textLikeCanvas(uint32_t seed, int32_t w = 160, int32_t h = 96)
         }
     }
     return c;
-}
-
-double areaOf(const std::vector<cv::Point> &c)
-{
-    return std::abs(cv::contourArea(c));
-}
-
-/// Corners match when each has a partner within @p tol. Compared as SETS
-/// because a rectangle is the same rectangle whichever corner is listed
-/// first — the comparison that assumed an order was the first thing to
-/// produce a false failure here.
-bool cornersAgree(const Quad &mine, const cv::Point2f theirs[4], float tol)
-{
-    for (int32_t i = 0; i < 4; ++i)
-    {
-        float best = std::numeric_limits<float>::max();
-        for (int32_t j = 0; j < 4; ++j)
-        {
-            const float dx = mine.corner[i].x - theirs[j].x;
-            const float dy = mine.corner[i].y - theirs[j].y;
-            best = std::min(best, std::sqrt(dx * dx + dy * dy));
-        }
-        if (best > tol)
-        {
-            return false;
-        }
-    }
-    return true;
 }
 
 } // namespace
@@ -255,112 +211,31 @@ TEST(GeomMinAreaRect, DegenerateInputIsClampedNotFatal)
     EXPECT_NO_THROW((void)minAreaRect({{1, 1}, {5, 5}}));
 }
 
-/* ── Half two: the same answers as OpenCV ─────────────────────────── */
+/* ── Half two: what agreed with OpenCV ─────────────────────────────── */
 
-TEST(GeomVsOpenCV, ContourCountMatchesOnTextLikeImages)
+TEST(GeomFrozen, ContourCountsOpenCVAgreedOn)
 {
-    for (uint32_t seed = 1; seed <= 30; ++seed)
+    // Region counts on textLikeCanvas(seed), outer borders only and every
+    // border: equal to cv::findContours with RETR_EXTERNAL and RETR_LIST for
+    // as long as OpenCV was here to ask. A dropped or invented region is not
+    // a rounding difference, so the count is exact.
+    struct Counts
     {
-        Canvas c = textLikeCanvas(seed);
-
-        std::vector<std::vector<cv::Point>> theirs;
-        cv::Mat m = c.mat();
-        cv::findContours(m, theirs, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-
-        const auto mine = findContours(c.view(), Retrieval::External);
-        EXPECT_EQ(mine.size(), theirs.size()) << "seed " << seed << ": region count must be exact";
-    }
-}
-
-TEST(GeomVsOpenCV, AreaAndBoundingBoxAgreeWithinTolerance)
-{
-    int32_t compared = 0;
-    for (uint32_t seed = 1; seed <= 30; ++seed)
+        uint32_t seed;
+        std::size_t external;
+        std::size_t list;
+    };
+    const Counts expected[] = {
+        {1u, 11, 15},  {2u, 14, 15},  {3u, 10, 11},  {4u, 8, 11},   {5u, 8, 10},   {6u, 11, 15},
+        {7u, 8, 10},   {8u, 6, 6},    {9u, 8, 9},    {10u, 8, 8},   {11u, 15, 15}, {12u, 14, 18},
+        {13u, 10, 11}, {14u, 13, 15}, {15u, 8, 9},   {16u, 11, 15}, {17u, 6, 8},   {18u, 10, 11},
+        {19u, 12, 13}, {20u, 10, 13}, {21u, 12, 14}, {22u, 9, 10},  {23u, 6, 7},   {24u, 11, 13},
+        {25u, 10, 13}, {26u, 12, 12}, {27u, 8, 9},   {28u, 9, 9},   {29u, 15, 15}, {30u, 9, 11},
+    };
+    for (const Counts &c : expected)
     {
-        Canvas c = textLikeCanvas(seed);
-
-        std::vector<std::vector<cv::Point>> theirs;
-        cv::Mat m = c.mat();
-        cv::findContours(m, theirs, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-        auto mine = findContours(c.view(), Retrieval::External);
-        if (mine.size() != theirs.size())
-        {
-            continue; // the count test above owns that failure
-        }
-
-        // Both are produced in raster order of the starting pixel, but
-        // match by bounding box rather than by index: an ordering
-        // difference is not a geometry difference.
-        for (const auto &t : theirs)
-        {
-            const cv::Rect tb = cv::boundingRect(t);
-            const auto best = std::min_element(mine.begin(), mine.end(),
-                                               [&](const std::vector<Point> &a, const std::vector<Point> &b)
-                                               {
-                                                   const Rect ra = boundingRect(a);
-                                                   const Rect rb = boundingRect(b);
-                                                   return std::abs(ra.x - tb.x) + std::abs(ra.y - tb.y) <
-                                                          std::abs(rb.x - tb.x) + std::abs(rb.y - tb.y);
-                                               });
-            ASSERT_NE(best, mine.end());
-            const Rect mb = boundingRect(*best);
-            EXPECT_LE(std::abs(mb.x - tb.x), 1) << "seed " << seed;
-            EXPECT_LE(std::abs(mb.y - tb.y), 1) << "seed " << seed;
-            EXPECT_LE(std::abs(mb.width - tb.width), 1) << "seed " << seed;
-            EXPECT_LE(std::abs(mb.height - tb.height), 1) << "seed " << seed;
-
-            const double ta = areaOf(t);
-            const double ma = std::abs(contourArea(*best));
-            EXPECT_LE(std::abs(ma - ta), std::max(1.0, ta * 0.01))
-                << "seed " << seed << ": area " << ma << " vs OpenCV " << ta;
-            ++compared;
-        }
-    }
-    EXPECT_GT(compared, 100) << "the comparison must actually have run on a useful number of regions";
-}
-
-TEST(GeomVsOpenCV, MinAreaRectAgreesWithinTolerance)
-{
-    int32_t compared = 0;
-    for (uint32_t seed = 1; seed <= 30; ++seed)
-    {
-        Canvas c = textLikeCanvas(seed);
-        std::vector<std::vector<cv::Point>> theirs;
-        cv::Mat m = c.mat();
-        cv::findContours(m, theirs, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
-
-        for (const auto &t : theirs) //-V1078
-        {
-            if (t.size() < 3)
-            {
-                continue;
-            }
-            std::vector<Point> pts;
-            pts.reserve(t.size());
-            for (const cv::Point &p : t)
-            {
-                pts.push_back(Point{p.x, p.y});
-            }
-
-            cv::Point2f box[4];
-            cv::minAreaRect(t).points(box);
-            const Quad q = minAreaRect(pts);
-            EXPECT_TRUE(cornersAgree(q, box, 1.5f)) << "seed " << seed << ": min-area rect corners drifted past 1.5 px";
-            ++compared;
-        }
-    }
-    EXPECT_GT(compared, 100);
-}
-
-TEST(GeomVsOpenCV, HolesAreFoundTheSameWay)
-{
-    for (uint32_t seed = 1; seed <= 20; ++seed)
-    {
-        Canvas c = textLikeCanvas(seed);
-        std::vector<std::vector<cv::Point>> theirs;
-        cv::Mat m = c.mat();
-        cv::findContours(m, theirs, cv::RETR_LIST, cv::CHAIN_APPROX_SIMPLE);
-        EXPECT_EQ(findContours(c.view(), Retrieval::List).size(), theirs.size())
-            << "seed " << seed << ": RETR_LIST must find the holes too";
+        const Canvas canvas = textLikeCanvas(c.seed);
+        EXPECT_EQ(findContours(canvas.view(), Retrieval::External).size(), c.external) << "seed " << c.seed;
+        EXPECT_EQ(findContours(canvas.view(), Retrieval::List).size(), c.list) << "seed " << c.seed;
     }
 }

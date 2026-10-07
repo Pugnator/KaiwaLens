@@ -1,6 +1,6 @@
 # ─── The OCR engine, compiled once ───────────────────────────────────────
 #
-# src/kaiwa_app/ocr is the ONNX Runtime + OpenCV inference layer, and it
+# src/kaiwa_app/ocr is the ONNX Runtime inference layer, and it
 # was built three times: into the app, into ocr_smoke_tests, and into
 # ocr_unit_tests. Measured from ninja's own log, 201.6s of compilation of
 # which 104.3s was the same files compiled again:
@@ -15,8 +15,8 @@
 # by the test sources themselves - never by the engine. The three targets
 # were compiling byte-for-byte equivalent objects.
 #
-# Include this only where OpenCV has already been found: the caller owns
-# that search, because the app and the root list file each run their own.
+# It needs ONNX Runtime and nothing else: no OpenCV since 2026-10-07 (spec
+# 019) - the images, the geometry and the pixel operations are its own.
 
 set(_ocr_dir "${CMAKE_SOURCE_DIR}/src/kaiwa_app/ocr")
 
@@ -24,9 +24,8 @@ add_library(kaiwa_ocr STATIC
   "${_ocr_dir}/paddleocr_engine.cc"
   "${_ocr_dir}/preprocess.cc"
   "${_ocr_dir}/postprocess.cc"
-  # Spec 019: the contour geometry the post-processing is built on,
-  # written out so OpenCV can eventually leave. Not wired into
-  # postprocess.cc yet - the decision gate is tst_geometry.cc.
+  # Spec 019: the contour geometry and the pixel operations the
+  # post-processing is built on, which replaced OpenCV.
   "${_ocr_dir}/geometry.cc"
   "${_ocr_dir}/raster.cc"
   "${_ocr_dir}/image_utils.cc"
@@ -43,7 +42,6 @@ target_include_directories(kaiwa_ocr SYSTEM PUBLIC
   "${CMAKE_SOURCE_DIR}/externals/logger"
   "${CMAKE_SOURCE_DIR}/externals"
   "${CMAKE_SOURCE_DIR}/externals/curl/include"
-  ${OpenCV_INCLUDE_DIRS}
 )
 kaiwa_strict_warnings(kaiwa_ocr)
 
@@ -58,7 +56,6 @@ target_link_libraries(kaiwa_ocr PUBLIC kaiwa_platform_core)
 target_link_libraries(kaiwa_ocr PUBLIC
   KAIWA_CORE tinyLog
   onnxruntime::onnxruntime
-  ${OpenCV_LIBS}
   libcurl
 )
 

@@ -33,7 +33,7 @@
 #include "nihongo/unicode_convert.hh"
 
 #include <cstdint>
-#include <opencv2/imgcodecs.hpp>
+#include "ocr/png_read.hh"
 
 #include <algorithm>
 #include <charconv>
@@ -328,8 +328,9 @@ int main(int32_t argc, char **argv)
     // The first inference allocates; the app pays this at startup now, and a
     // benchmark that included it would report a number no user ever sees.
     {
-        cv::Mat warm(96, 320, CV_8UC3, cv::Scalar(255, 255, 255));
-        (void)engine.recognize(warm);
+        Kaiwa::OCR::Raster::Image warm(320, 96, 3);
+        std::fill(warm.px.begin(), warm.px.end(), uint8_t{255});
+        (void)engine.recognize(warm.view());
     }
 
     auto search = Search::DictSearch::sharedInstance();
@@ -363,7 +364,7 @@ int main(int32_t argc, char **argv)
             continue;
         }
 
-        cv::Mat image = cv::imread((caseDir / "image.png").string(), cv::IMREAD_COLOR);
+        const Kaiwa::OCR::Raster::Image image = Kaiwa::OCR::readPngAsBgr((caseDir / "image.png").string());
         if (image.empty())
         {
             std::printf("[bench] %-16s SKIPPED (unreadable image)\n", name.c_str());
@@ -381,7 +382,7 @@ int main(int32_t argc, char **argv)
         }
 
         Kaiwa::OCR::OCREngineResult recognised;
-        const auto ocrSamples = timeIterations(iterations, [&] { recognised = engine.recognize(image); });
+        const auto ocrSamples = timeIterations(iterations, [&] { recognised = engine.recognize(image.view()); });
 
         const std::string joined = inReadingOrder(recognised);
         const std::u32string actual = normalise(joined);

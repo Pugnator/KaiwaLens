@@ -7,13 +7,13 @@
 #include <vector>
 
 #ifdef KAIWA_HAS_PADDLEOCR
-#include <opencv2/core.hpp>
+#include "raster.hh"
 #endif
 
 namespace Kaiwa::OCR
 {
 
-/// A 2D point (float).  Used regardless of OpenCV availability.
+/// A 2D point (float).
 struct Point2f
 {
     float x = 0.f;
@@ -81,11 +81,12 @@ class IOCREngine
     virtual ~IOCREngine() = default;
 
 #ifdef KAIWA_HAS_PADDLEOCR
-    /// Run OCR on a BGR cv::Mat image.
-    virtual OCREngineResult recognize(const cv::Mat &image) = 0;
+    /// Run OCR on a three-channel BGR image (spec 019: the image is ours,
+    /// not OpenCV's).
+    virtual OCREngineResult recognize(const Raster::ImageView &image) = 0;
 #endif
 
-    /// Run OCR on raw BGR pixel data (fallback for non-OpenCV builds).
+    /// Run OCR on raw BGR pixel data: recognize() over a view of it.
     virtual OCREngineResult recognizeRaw(const uint8_t *bgrData, int32_t width, int32_t height, int32_t stride) = 0;
 
     /// Human-readable engine name for logging / UI.

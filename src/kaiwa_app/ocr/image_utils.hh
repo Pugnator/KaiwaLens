@@ -10,14 +10,14 @@
 
 #include "kaiwa/platform/capture.hh"
 
-#include <opencv2/core.hpp>
+#include "ocr/raster.hh"
 
 namespace Kaiwa::OCR
 {
 
-/// The capture as cv::Mat, BGR, CV_8UC3: a channel drop, not a colour
+/// The capture as three-channel BGR: a channel drop, not a colour
 /// conversion. Empty for an empty capture.
-cv::Mat imageToMat(const Kaiwa::Platform::Image &image);
+Raster::Image captureToImage(const Kaiwa::Platform::Image &image);
 
 // byteArrayToMat was removed in spec 019: nothing in the application
 // called it, and it was the only PNG decode. If a byte array ever needs
