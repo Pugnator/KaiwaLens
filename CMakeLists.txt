@@ -512,6 +512,15 @@ if(WIN32)
   set(CURL_USE_SCHANNEL OFF CACHE BOOL "Use Windows Schannel for SSL/TLS" FORCE)
 endif()
 set(CURL_SSL_BACKENDS "openssl" CACHE STRING "SSL backends to enable" FORCE)
+# macOS 27's SDK declares pipe2, introduced in 27.0. curl's
+# check_function_exists only links, so it finds it, and the build then
+# rejects the call: the deployment target is older, and an unguarded
+# newer function is an error (-Werror=unguarded-availability-new). The
+# first Apple Silicon build stopped there (2026-10-07). Answered before
+# curl asks, curl uses pipe(), which every supported macOS has.
+if(APPLE)
+  set(HAVE_PIPE2 0 CACHE INTERNAL "pipe2 is macOS 27+; the deployment target is older")
+endif()
 add_subdirectory(externals/curl)
 set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "Disable yaml-cpp helper executables" FORCE)
 set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "Disable yaml-cpp tests" FORCE)

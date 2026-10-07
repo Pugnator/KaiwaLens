@@ -214,7 +214,9 @@ TEST_F(ConstructionsTest, CharClassGuardsAcceptGrammar)
         {"勝つために練習する", "purpose"},    // plain verb + ために
         {"子供のために働く", "purpose"},      // の + ために
         {"高いのに買った", "regardless"},     // plain adjective + のに
-        {"明日は雨が降るそうだ", "hearsay"},  // plain form + そうだ
+        // Hearsay そうだ is confirmed through the dictionary since the
+        // review of 2026-10-01: MorphologyConfirmsRealGrammar has it. Here
+        // it failed wherever there is no corpus (the first Mac build).
     };
     for (const auto &testCase : cases)
     {
@@ -387,6 +389,7 @@ TEST_F(ConstructionsTest, MorphologyConfirmsRealGrammar)
         {"音楽を聞きながら走る", "while-doing"},
         // The review of 2026-10-01 tightened these; the grammar must stay.
         {"明日行くそうだ", "hearsay"}, // confirmed through the hearsay group
+        {"明日は雨が降るそうだ", "hearsay"},
         {"あの店は高いそうです", "hearsay"},
         {"本を読んでもいい", "permission"}, // でも after ん is the te-form
         {"ここで泳いでもいいです", "permission"},

@@ -1,7 +1,12 @@
 /**
  * @file tst_locale_posix.cc
  * @brief The learner's languages and the interface's number and date
- * formats on Linux (spec 026 T037, research R11). Linux only.
+ * formats on Linux (spec 026 T037, research R11).
+ *
+ * The language tests are Linux's: macOS answers from System Settings first
+ * (macos/locale_macos.cc, spec 032 T034) and the variables set here are its
+ * fallback, so there they skip. The formats are the same code on both and
+ * run on both.
  *
  * Formats follow the INTERFACE language, not the system's locale (spec 024
  * research R10), so they must come out the same whatever locales the
@@ -63,6 +68,14 @@ class Environment
     std::map<std::string, std::optional<std::string>> saved_;
 };
 
+/// macOS takes the learner's languages from System Settings before the
+/// environment (locale_macos.cc): what these tests set is not its answer.
+#ifdef __APPLE__
+#define SKIP_WHERE_THE_SYSTEM_DECIDES() GTEST_SKIP() << "macOS answers from System Settings first"
+#else
+#define SKIP_WHERE_THE_SYSTEM_DECIDES() (void)0
+#endif
+
 /// 2026-09-23 15:04 local time.
 std::time_t aTuesdayAfternoon()
 {
@@ -79,6 +92,7 @@ std::time_t aTuesdayAfternoon()
 
 TEST(LocalePosix, LanguageListsEveryPreferenceInOrder)
 {
+    SKIP_WHERE_THE_SYSTEM_DECIDES();
     Environment env({{"LANGUAGE", "ru_RU:en_GB:en"}, {"LANG", "de_DE.UTF-8"}});
     const auto languages = Locale::uiLanguages();
     ASSERT_GE(languages.size(), 3u);
@@ -89,6 +103,7 @@ TEST(LocalePosix, LanguageListsEveryPreferenceInOrder)
 
 TEST(LocalePosix, WithoutLanguageTheFirstSetVariableDecides)
 {
+    SKIP_WHERE_THE_SYSTEM_DECIDES();
     {
         Environment env({{"LC_ALL", "ja_JP.UTF-8"}, {"LC_MESSAGES", "fr_FR.UTF-8"}, {"LANG", "de_DE.UTF-8"}});
         EXPECT_EQ(Locale::uiLanguages(), std::vector<std::string>{"ja-JP"});
@@ -105,6 +120,7 @@ TEST(LocalePosix, WithoutLanguageTheFirstSetVariableDecides)
 
 TEST(LocalePosix, CAndPosixNameNoLanguage)
 {
+    SKIP_WHERE_THE_SYSTEM_DECIDES();
     // A container's C.UTF-8, or no variable at all: nothing to prefer, so
     // the application falls back to English, as on Windows without a
     // released match.

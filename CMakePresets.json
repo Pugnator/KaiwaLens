@@ -64,7 +64,7 @@
       "name": "macos",
       "inherits": "base",
       "displayName": "macOS, Apple clang (developer build, spec 028)",
-      "description": "The Mac developer build: both applications, the CLI and the tests, for this machine's architecture. Needs Xcode's command-line tools and `brew install cmake ninja openssl@3 libarchive nlohmann-json`; the configure finds Homebrew's keg-only packages itself. See docs/BUILDING.md.",
+      "description": "The Mac developer build: both applications, the CLI and the tests, for this machine's architecture. Needs Xcode's command-line tools and `brew install cmake ninja openssl@3 libarchive nlohmann-json llvm` (llvm for the suites' clang-tidy); the configure finds Homebrew's keg-only packages itself. See docs/BUILDING.md.",
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
         "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0",

@@ -218,12 +218,23 @@ that brings it.
 
 ```shell
 xcode-select --install          # or the full Xcode
-brew install cmake ninja openssl@3 libarchive nlohmann-json
+brew install cmake ninja openssl@3 libarchive nlohmann-json llvm   # llvm: clang-tidy, for the suites
 git clone --recursive https://github.com/Pugnator/KaiwaLens.git
 cd KaiwaLens
 cmake --preset macos            # finds Homebrew's OpenSSL and libarchive itself
 cmake --build --preset macos    # the first build also builds OpenCV: 15-25 minutes
 ```
+
+**One toolchain, not two.** The compiler, the linker and the SDK must come
+from the same Xcode or the same Command Line Tools. Homebrew's installer
+can bring Command Line Tools newer than the Xcode in `/Applications`, and
+then the SDK the build finds is the newer one while the linker is Xcode's:
+the first Apple Silicon build (Xcode 26.6, Command Line Tools 27) stopped
+in `project()` with `ld: tapi error: malformed file ... unknown
+architecture arm64e.x1-macos`. Update Xcode to the tools' version, or
+build with them alone - `export
+DEVELOPER_DIR=/Library/Developer/CommandLineTools` for the shell, or
+`sudo xcode-select -s /Library/Developer/CommandLineTools` for good.
 
 The build gives `build/bin/kaiwa_app` and the tests, as on the other systems,
 and `build/bin/KaiwaLens.app`: the program with its libraries, models and CA
