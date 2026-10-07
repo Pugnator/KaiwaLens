@@ -56,7 +56,8 @@ constexpr const char *kCss = R"css(.card {
 }
 )css";
 
-constexpr const char *kFront = R"html(<div class="kl kl-front"><div class="kl-word" lang="ja">{{Expression}}</div></div>)html";
+constexpr const char *kFront =
+    R"html(<div class="kl kl-front"><div class="kl-word" lang="ja">{{Expression}}</div></div>)html";
 
 constexpr const char *kBack = R"html(<div class="kl kl-back">
 <div class="kl-word" lang="ja">{{#Furigana}}{{furigana:Furigana}}{{/Furigana}}{{^Furigana}}{{Expression}}{{/Furigana}}</div>

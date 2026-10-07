@@ -70,8 +70,7 @@ TEST(AcNoteType, FuriganaIsInAnkisBracketSyntax)
 TEST(AcNoteType, OneSenseIsALineSeveralAreAList)
 {
     EXPECT_EQ(meaningsHtml({{"weather forecast", "weather report"}}), "weather forecast; weather report");
-    EXPECT_EQ(meaningsHtml({{"to fall"}, {"to come down", ""}, {}}),
-              "<ol><li>to fall</li><li>to come down</li></ol>");
+    EXPECT_EQ(meaningsHtml({{"to fall"}, {"to come down", ""}, {}}), "<ol><li>to fall</li><li>to come down</li></ol>");
     EXPECT_EQ(meaningsHtml({{"rock & roll"}}), "rock &amp; roll");
     EXPECT_EQ(meaningsHtml({}), "");
 }

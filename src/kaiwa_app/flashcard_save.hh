@@ -86,10 +86,10 @@ struct Note
     std::string meaning; ///< The first gloss; used when @ref senses is empty.
     /// Every sense the learner sees, each its glosses.
     std::vector<std::vector<std::string>> senses{};
-    std::string scanned{};     ///< The form looked up, to find in the example.
-    std::string sentence{};    ///< An example sentence; empty for none.
-    std::string translation{}; ///< Its English, when the corpus has one.
-    uint32_t jlptLevel = 0;    ///< 5 = N5 ... 1 = N1; 0 unlisted.
+    std::string scanned{};      ///< The form looked up, to find in the example.
+    std::string sentence{};     ///< An example sentence; empty for none.
+    std::string translation{};  ///< Its English, when the corpus has one.
+    uint32_t jlptLevel = 0;     ///< 5 = N5 ... 1 = N1; 0 unlisted.
     std::string partOfSpeech{}; ///< "Noun", "Godan verb"; empty when unknown.
 };
 

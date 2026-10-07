@@ -37,3 +37,4 @@ card_body.cc	strokes.	# the name of a part the card reports to the tour (Sink::p
 tour/tour_panels.cc	kaiwalens.org	# a domain name, where the pretend Settings say the dictionaries come from; not translated
 settings_window.cc	tour.	# the prefix of the tour's settings keys, not interface text
 main.cc	kaiwalens --capture	# the command a learner binds in the desktop's keyboard settings, filled into {command}: a command line, not a phrase (spec 032 T014, T022)
+settings_window.cc	KaiwaLens Vocab	# the default Anki note type's name: AnkiConnect creates it under that name (nihongo/anki/ac_note_type.hh); an identifier in Anki, not interface text

@@ -198,8 +198,8 @@ AcResult AcExporter::addNote(const AcNoteFields &note, const std::atomic<bool> &
     }
 
     // Layer 2: Remote findNotes check
-    std::string findQuery = "\"deck:" + escapeSearch(deck) + "\" \"" + ctx_.fieldMapping().surface + ":" +
-                            escapeSearch(surface) + "\"";
+    std::string findQuery =
+        "\"deck:" + escapeSearch(deck) + "\" \"" + ctx_.fieldMapping().surface + ":" + escapeSearch(surface) + "\"";
     std::string findReq = buildFindNotesRequest(findQuery);
     auto findRes = httpPostJson(ctx_.url(), findReq, ctx_.timeoutMs());
 
