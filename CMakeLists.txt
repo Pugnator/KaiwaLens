@@ -1,5 +1,20 @@
 cmake_minimum_required(VERSION 3.21)
 
+# The Mac developer build runs on the macOS it is built on, and says so
+# (owner, 2026-10-07). It bundles Homebrew's OpenSSL, zstd and libarchive,
+# and Homebrew builds those for the Mac it runs on: claiming macOS 14 made
+# the linker warn that they were built for 27, and an app that would not
+# load below 27 said it ran on 14. A Mac release, when there is one, targets
+# the two latest releases and builds those libraries itself. Before
+# project(): the deployment target is read when the compiler is set up.
+if(CMAKE_HOST_APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+  execute_process(COMMAND sw_vers -productVersion OUTPUT_VARIABLE _kaiwa_host_macos
+                  OUTPUT_STRIP_TRAILING_WHITESPACE)
+  string(REGEX MATCH "^[0-9]+" _kaiwa_host_macos_major "${_kaiwa_host_macos}")
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "${_kaiwa_host_macos_major}.0"
+      CACHE STRING "The macOS the build runs on: this Mac's (developer build)")
+endif()
+
 project(KaiwaLens)
 
 # macOS's platform services speak to AppKit in Objective-C++ (spec 028 R3).

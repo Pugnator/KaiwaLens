@@ -212,7 +212,9 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
 ## macOS: a developer build
 
 KaiwaLens builds and runs on a Mac from source (spec 028). It is not a release:
-no disk image, no notarization, no update check. Most platform services are
+no disk image, no notarization, no update check. It targets the macOS it is
+built on, because the Homebrew libraries it bundles are built for that macOS:
+the app runs there and on later versions, not earlier. Most platform services are
 still arriving; `--log-session` names each one that is not ready and the task
 that brings it.
 
