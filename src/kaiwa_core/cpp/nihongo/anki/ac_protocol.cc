@@ -41,6 +41,29 @@ std::string buildCreateDeckRequest(const std::string &deckName)
     return b.str();
 }
 
+std::string buildCreateModelRequest(const NoteTypeSpec &spec)
+{
+    JsonBuilder b;
+    b.beginObject().kv("action", "createModel").kv("version", 6).key("params").beginObject();
+    b.kv("modelName", spec.name);
+    b.key("inOrderFields").beginArray();
+    for (const auto &field : spec.fields)
+    {
+        b.value(field);
+    }
+    b.endArray();
+    b.kv("css", spec.css);
+    b.kv("isCloze", false);
+    b.key("cardTemplates").beginArray();
+    for (const auto &card : spec.templates)
+    {
+        b.beginObject().kv("Name", card.name).kv("Front", card.front).kv("Back", card.back).endObject();
+    }
+    b.endArray();
+    b.endObject().endObject();
+    return b.str();
+}
+
 std::string buildModelNamesRequest()
 {
     JsonBuilder b;

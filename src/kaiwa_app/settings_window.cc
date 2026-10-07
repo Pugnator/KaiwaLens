@@ -361,7 +361,7 @@ void drawAnki()
     kaiwaSectionHeader(ui::tr("settings.flashcards"), kBody);
     kaiwaHint(ui::tr("settings.flashcards.hint"));
     drawTextSetting(ui::key("settings.flashcards.deck"), "anki.save.deck", "KaiwaLens", false);
-    drawTextSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", "Basic", false);
+    drawTextSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", "KaiwaLens Vocab", false);
 }
 
 #ifdef KAIWA_HAS_PADDLEOCR

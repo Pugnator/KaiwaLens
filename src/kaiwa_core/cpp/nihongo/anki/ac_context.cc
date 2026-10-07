@@ -131,6 +131,18 @@ void AcContext::setFieldMapping(std::string_view field, std::string_view ankiFie
     {
         fieldMapping_.exampleEn = ankiFieldName;
     }
+    else if (field == "furigana")
+    {
+        fieldMapping_.furigana = ankiFieldName;
+    }
+    else if (field == "level")
+    {
+        fieldMapping_.level = ankiFieldName;
+    }
+    else if (field == "part_of_speech")
+    {
+        fieldMapping_.partOfSpeech = ankiFieldName;
+    }
 }
 
 void AcContext::setProgressCallback(AcProgressCallback cb, void *userData)
@@ -245,6 +257,29 @@ bool AcContext::createDeck(const std::string &deckName) const
 {
     std::string req = buildCreateDeckRequest(deckName);
     auto res = httpPostJson(url(), req, timeoutMs_);
+    if (!res.ok())
+    {
+        return false;
+    }
+    auto parsed = parseResponse(res.body);
+    return parsed.has_value() && !parsed->hasError();
+}
+
+bool AcContext::ensureNoteType(const NoteTypeSpec &spec) const
+{
+    auto listed = httpPostJson(url(), buildModelNamesRequest(), timeoutMs_);
+    if (!listed.ok())
+    {
+        return false;
+    }
+    for (const auto &name : parseStringArrayResponse(listed.body))
+    {
+        if (name == spec.name)
+        {
+            return true;
+        }
+    }
+    auto res = httpPostJson(url(), buildCreateModelRequest(spec), timeoutMs_);
     if (!res.ok())
     {
         return false;

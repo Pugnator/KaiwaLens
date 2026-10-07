@@ -113,7 +113,7 @@ struct AnkiSettings
     int32_t port = 8765;
     int32_t timeoutMs = 5000;
     std::string deck = "KaiwaLens";
-    std::string model = "Basic";
+    std::string model = "KaiwaLens Vocab";
     std::string tagPrefix = "kaiwalens";
     bool autoTagJlpt = true;
     bool autoTagPos = false;

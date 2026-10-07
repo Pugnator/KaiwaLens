@@ -27,7 +27,7 @@ std::set<std::string, std::less<>> prefetchExistingExpressions(const AcContext &
 {
     std::set<std::string, std::less<>> existing;
 
-    std::string prefetchReq = buildFindNotesRequest("deck:" + deck);
+    std::string prefetchReq = buildFindNotesRequest("\"deck:" + escapeSearch(deck) + "\"");
     auto prefetchRes = httpPostJson(ctx.url(), prefetchReq, ctx.timeoutMs());
     if (!prefetchRes.ok())
     {
@@ -90,6 +90,10 @@ std::map<std::string, std::string, std::less<>> AcExporter::buildFieldMap(const 
     // Front and Back): a blank then never erases what the other wrote.
     const auto put = [&fields](const std::string &name, const char *value)
     {
+        if (name.empty())
+        {
+            return; // a role this note type has no field for
+        }
         const std::string text = value ? value : "";
         if (auto [it, added] = fields.try_emplace(name, text); !added && !text.empty())
         {
@@ -101,6 +105,9 @@ std::map<std::string, std::string, std::less<>> AcExporter::buildFieldMap(const 
     put(fm.meaning, note.meaning);
     put(fm.exampleJa, note.example_ja);
     put(fm.exampleEn, note.example_en);
+    put(fm.furigana, note.furigana);
+    put(fm.level, note.level);
+    put(fm.partOfSpeech, note.part_of_speech);
 
     return fields;
 }
@@ -191,7 +198,8 @@ AcResult AcExporter::addNote(const AcNoteFields &note, const std::atomic<bool> &
     }
 
     // Layer 2: Remote findNotes check
-    std::string findQuery = "\"deck:" + deck + "\" \"" + ctx_.fieldMapping().surface + ":" + surface + "\"";
+    std::string findQuery = "\"deck:" + escapeSearch(deck) + "\" \"" + ctx_.fieldMapping().surface + ":" +
+                            escapeSearch(surface) + "\"";
     std::string findReq = buildFindNotesRequest(findQuery);
     auto findRes = httpPostJson(ctx_.url(), findReq, ctx_.timeoutMs());
 

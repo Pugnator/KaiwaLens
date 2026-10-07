@@ -888,15 +888,59 @@ void drawKaiwa_wordInfoWindow()
         view.saveMessage = s_saveMessage;
 
         const uint32_t topId = top.getId();
-        sink.save = [&word]
+        sink.save = [&word, &top, &view, details, topId]
         {
             const std::string reading = !cardModel.dictionaryReading.empty() && cardModel.dictionaryReading != word
                                             ? cardModel.dictionaryReading
                                             : std::string();
-            if (KaiwaUI::Flashcards::save({word, reading, cardModel.gloss}))
+            KaiwaUI::Flashcards::Note note{word, reading, cardModel.gloss};
+            note.scanned = top.getSurface();
+            if (details)
             {
-                s_saveMessage.clear();
+                note.partOfSpeech = details->partsOfSpeech.jmdict;
             }
+            // The example the Examples page puts first (i+1 order when that
+            // ran), else the first fetched; none until examples arrive.
+            const auto &examples = !view.entries.empty() && !view.entries.front().examples.empty()
+                                       ? view.entries.front().examples
+                                       : top.getExamples();
+            if (!examples.empty())
+            {
+                note.sentence = examples.front().japanese;
+                note.translation = examples.front().translation;
+            }
+            s_saveMessage.clear();
+            // Senses and level are queries: in the background, as the save is.
+            KaiwaUI::Tasks::run(
+                [note = std::move(note), shown = top.getMeanings(), topId]() mutable
+                {
+                    {
+                        auto search = SnippetProcessor::get().lockSearch();
+                        if (search)
+                        {
+                            // The glosses the card shows, by sense: the
+                            // senses the learner hid stay out of the card.
+                            const std::unordered_set<std::string> visible(shown.begin(), shown.end());
+                            for (const auto &sense : search->jmdict->senses_by_id(topId))
+                            {
+                                std::vector<std::string> glosses;
+                                for (const auto &gloss : sense.glosses)
+                                {
+                                    if (visible.contains(gloss))
+                                    {
+                                        glosses.push_back(gloss);
+                                    }
+                                }
+                                if (!glosses.empty())
+                                {
+                                    note.senses.push_back(std::move(glosses));
+                                }
+                            }
+                            note.jlptLevel = search->jlpt->level_by_word(note.word);
+                        }
+                    }
+                    KaiwaUI::Flashcards::save(note);
+                });
         };
         sink.hear = [&word]
         {

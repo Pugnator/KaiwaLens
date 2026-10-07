@@ -174,6 +174,15 @@ extern "C"
         return impl(ctx)->createDeck(deck_name) ? 1 : 0;
     }
 
+    int32_t ac_ensure_kaiwa_note_type(AcHandle ctx)
+    {
+        if (!ctx)
+        {
+            return 0;
+        }
+        return impl(ctx)->ensureNoteType(Anki::kaiwaNoteType()) ? 1 : 0;
+    }
+
     int32_t ac_get_model_fields(AcHandle ctx, const char *model, char ***fields)
     {
         if (!ctx || !model || !fields)

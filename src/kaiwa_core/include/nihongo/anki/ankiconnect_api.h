@@ -205,6 +205,18 @@ extern "C"
     AC_API int32_t ac_create_deck(AcHandle ctx, const char *deck_name);
 
     /**
+     * @brief Make sure the KaiwaLens note type exists in Anki (synchronous).
+     *
+     * Creates "KaiwaLens Vocab" (its fields, card template and styling)
+     * when Anki does not have it; an existing one is left as it is, so a
+     * learner's own changes to it survive.
+     *
+     * @param ctx  Valid handle.
+     * @return     1 when the note type exists afterwards, 0 on failure.
+     */
+    AC_API int32_t ac_ensure_kaiwa_note_type(AcHandle ctx);
+
+    /**
      * @brief Get field names for a specific model (synchronous).
      *
      * @param ctx     Valid handle.

@@ -64,6 +64,9 @@ class AcContext
     int64_t secondsSinceLastImport();
     bool createDeck(const std::string &deckName) const;
     int32_t getModelNames(char ***names) const;
+    /// True when the note type exists in Anki, after creating it if it
+    /// was missing; false when Anki cannot be asked or refuses.
+    bool ensureNoteType(const NoteTypeSpec &spec) const;
     int32_t getModelFields(const std::string &model, char ***fields) const;
 
     // ──────── Import (Async) ────────

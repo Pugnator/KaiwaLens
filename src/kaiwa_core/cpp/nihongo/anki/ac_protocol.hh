@@ -10,6 +10,7 @@
 #define AC_PROTOCOL_HPP
 
 #include "ac_json.hh"
+#include "nihongo/anki/ac_note_type.hh"
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -49,6 +50,11 @@ struct FieldMapping
     std::string meaning = "Meaning";
     std::string exampleJa = "SentenceJa";
     std::string exampleEn = "SentenceEn";
+    /// The KaiwaLens note type's extra fields; an empty name leaves the
+    /// role out of the note, so a note type without them is not refused.
+    std::string furigana = "Furigana";
+    std::string level = "Level";
+    std::string partOfSpeech = "PartOfSpeech";
 };
 
 // ═══════════════════════════ Request Builders ════════════════════════════
@@ -61,6 +67,9 @@ std::string buildDeckNamesRequest();
 
 /** Build a "createDeck" request. */
 std::string buildCreateDeckRequest(const std::string &deckName);
+
+/** Build a "createModel" request: fields, styling and card templates. */
+std::string buildCreateModelRequest(const NoteTypeSpec &spec);
 
 /** Build a "modelNames" request. */
 std::string buildModelNamesRequest();

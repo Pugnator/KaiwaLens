@@ -140,6 +140,7 @@ set(TESTCASE_LUABIND
 set(TESTCASE_ANKICONNECT
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_json.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_protocol.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_note_type.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_dedup.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_contract.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/anki/tst_ac_store.cc

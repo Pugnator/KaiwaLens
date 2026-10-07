@@ -115,6 +115,11 @@ extern "C"
         const char *example_ja; /**< Example JP (may be NULL) */
         const char *example_en; /**< Example EN (may be NULL) */
         const char *tags;       /**< Space-separated tags (may be NULL) */
+        /* Added for the KaiwaLens note type; last, so a zero-initialised
+           struct from an older caller leaves them NULL. */
+        const char *furigana;       /**< Anki furigana syntax, 降[ふ]る (may be NULL) */
+        const char *level;          /**< JLPT level, "N4" (may be NULL) */
+        const char *part_of_speech; /**< Word class, "Noun" (may be NULL) */
     } AcNoteFields;
 
     /**

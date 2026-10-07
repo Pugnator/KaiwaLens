@@ -114,6 +114,57 @@ TEST(FlashcardSave, AStockBasicTakesTheWordFrontAndTheRestBack)
     EXPECT_TRUE(planNoteFields({}).surfaceField.empty()) << "no note type, nothing to fill";
 }
 
+TEST(FlashcardSave, TheKaiwaLensNoteTypeGetsEveryField)
+{
+    const auto plan = planNoteFields(
+        {"Expression", "Reading", "Furigana", "Meaning", "SentenceJa", "SentenceEn", "Level", "PartOfSpeech"});
+    EXPECT_EQ(plan.furiganaField, "Furigana");
+    EXPECT_EQ(plan.sentenceField, "SentenceJa");
+    EXPECT_EQ(plan.translationField, "SentenceEn");
+    EXPECT_EQ(plan.levelField, "Level");
+    EXPECT_EQ(plan.partOfSpeechField, "PartOfSpeech");
+
+    Note note{"天気予報", "てんきよほう", "weather forecast"};
+    note.senses = {{"weather forecast", "weather report"}};
+    note.sentence = "天気予報によると、明日は雨が降るそうだ。";
+    note.translation = "According to the weather forecast, it will rain tomorrow.";
+    note.jlptLevel = 4;
+    note.partOfSpeech = "Noun";
+    const NoteText text = composeNote(note, plan, {true, true, "kaiwalens"});
+    EXPECT_EQ(text.surface, "天気予報");
+    EXPECT_EQ(text.reading, "てんきよほう");
+    EXPECT_EQ(text.furigana, "天気予報[てんきよほう]");
+    EXPECT_EQ(text.meaning, "weather forecast; weather report");
+    EXPECT_EQ(text.sentence, "<span class=\"kl-mark\">天気予報</span>によると、明日は雨が降るそうだ。");
+    EXPECT_EQ(text.translation, "According to the weather forecast, it will rain tomorrow.");
+    EXPECT_EQ(text.level, "N4");
+    EXPECT_EQ(text.partOfSpeech, "Noun");
+    EXPECT_EQ(text.tags, "N4 kaiwalens::pos-noun");
+}
+
+TEST(FlashcardSave, ABasicBackHoldsTheReadingMeaningAndExample)
+{
+    Note note{"降る", "ふる", "to fall"};
+    note.scanned = "降っ";
+    note.sentence = "雨が降った。";
+    note.translation = "It rained.";
+    note.jlptLevel = 5;
+    const NoteText text = composeNote(note, planNoteFields({"Front", "Back"}), {false, false, "kaiwalens"});
+    EXPECT_EQ(text.surface, "降る");
+    EXPECT_EQ(text.meaning, "ふる<br>to fall<br><br>雨が<span class=\"kl-mark\">降っ</span>た。<br>It rained.");
+    EXPECT_TRUE(text.reading.empty());
+    EXPECT_TRUE(text.furigana.empty()) << "Basic has nowhere to show it";
+    EXPECT_TRUE(text.level.empty());
+    EXPECT_TRUE(text.tags.empty()) << "tagging is off";
+}
+
+TEST(FlashcardSave, AMeaningIsTextNotMarkup)
+{
+    Note note{"記号", "きごう", "symbol <sign>"};
+    const NoteText text = composeNote(note, planNoteFields({"Expression", "Meaning"}), {});
+    EXPECT_EQ(text.meaning, "きごう<br>symbol &lt;sign&gt;");
+}
+
 TEST(FlashcardSave, EveryOutcomeIsSaidAndOnlySuccessMarksTheWord)
 {
     EXPECT_EQ(outcomeFromAnki(AC_OK), SaveOutcome::Saved);

@@ -188,11 +188,12 @@ anki:
     # evening costs one sync. Adjust if it proves wrong in use.
     max_age_minutes: 60
   # The one deck and note type, for the word card's Save and for the game
-  # (Settings > Flashcards). The deck is created if missing; the note type
-  # must exist in Anki.
+  # (Settings > Flashcards). The deck is created if missing, and so is
+  # "KaiwaLens Vocab", KaiwaLens's own note type; any other note type must
+  # exist in Anki.
   save:
     deck: "KaiwaLens"
-    model: "Basic"
+    model: "KaiwaLens Vocab"
   tag_prefix: "kaiwalens"
   auto_tag_jlpt: true
   auto_tag_pos: false

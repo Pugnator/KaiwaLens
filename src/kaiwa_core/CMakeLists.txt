@@ -205,6 +205,7 @@ set(ANKI_SRCS
   ${SRCDIR}/nihongo/anki/ac_json.cc
   ${SRCDIR}/nihongo/anki/ac_http.cc
   ${SRCDIR}/nihongo/anki/ac_protocol.cc
+  ${SRCDIR}/nihongo/anki/ac_note_type.cc
   ${SRCDIR}/nihongo/anki/ac_store.cc
   ${SRCDIR}/nihongo/anki/ac_worker.cc
   ${SRCDIR}/nihongo/anki/ac_exporter.cc
