@@ -682,7 +682,7 @@ void drawKaiwa_ankiDeckWindow()
     }
 
     centerWindowOnCursorMonitor(overlayWindow, 700, 520);
-    glfwSetWindowOpacity(overlayWindow, 0.92f);
+    glfwSetWindowOpacity(overlayWindow, 1.0f);
 
     // Skip frame if framebuffer is in a transient invalid state
     {

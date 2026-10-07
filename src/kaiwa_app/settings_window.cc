@@ -1116,7 +1116,7 @@ void drawKaiwa_settingsWindow()
         restoreAndShow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
-    glfwSetWindowOpacity(overlayWindow, 0.9f);
+    glfwSetWindowOpacity(overlayWindow, 1.0f);
 
     // Skip frame if framebuffer is in a transient invalid state
     {

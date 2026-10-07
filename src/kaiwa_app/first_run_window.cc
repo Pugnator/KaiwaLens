@@ -392,7 +392,7 @@ void drawKaiwa_firstRunWindow()
         restoreAndShow(overlayWindow);
         glfwFocusWindow(overlayWindow);
     }
-    glfwSetWindowOpacity(overlayWindow, 0.95f);
+    glfwSetWindowOpacity(overlayWindow, 1.0f);
 
     {
         int32_t fbW = 0, fbH = 0, wW = 0, wH = 0;
