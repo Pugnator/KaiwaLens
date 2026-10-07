@@ -272,8 +272,8 @@ TEST(SettingsManagerConfig, ValidButIncompleteConfigReceivesMissingDefaults)
 
     ASSERT_TRUE(manager.reloadFromFile(incomplete.string(), false));
     EXPECT_EQ(manager.getDictDir(), "./db/");
-    EXPECT_EQ(manager.getInt("ui.word_lookup.width", 0), 680);
-    EXPECT_EQ(manager.getInt("ui.word_lookup.height", 0), 560);
+    EXPECT_EQ(manager.getInt("ui.word_lookup.width", 0), 820);
+    EXPECT_EQ(manager.getInt("ui.word_lookup.height", 0), 720);
     EXPECT_EQ(manager.getInt("word_lookup", 0), 560) << "unknown user keys should survive default merging";
 
     std::ifstream repairedFile(incomplete);
