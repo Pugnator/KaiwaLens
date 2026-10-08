@@ -10,7 +10,6 @@
 #include <cfloat>
 #include <fstream>
 #include <iterator>
-#include <map>
 #include <set>
 #include <optional>
 #include <thread>
@@ -42,14 +41,12 @@
 #include "known_words.hh"
 #include "kana_proc.hh"
 #include "user_notes.hh"
-#include "nihongo/sentence_search.hh"
 #include "nihongo/unidic_search.hh"
 #include "nihongo/grammar/constructions.hh"
 #include "nihongo/grammar/word_analyzer.hh"
 #include "nihongo/pitch_accent.hh"
 #include "lookup_log.hh"
 #include "logger/log.hpp"
-#include "nihongo/unicode_convert.hh"
 #include <dict_search.hh>
 #include "settings/manager.hh"
 #include "ui_text.hh"
@@ -126,32 +123,6 @@ void primeWordInfoWindow()
             const auto listed = Notes::notesGetUserWordNotesList(0);
             KaiwaUI::Tasks::post([listed] { myWords().ids.insert(listed.begin(), listed.end()); });
         });
-}
-
-/// The order SentenceSearch.rank gives each entry's examples (spec 032
-/// T061), by entry id. Lua: called in the background only.
-static std::map<uint32_t, std::vector<std::size_t>>
-exampleOrders(const std::vector<std::pair<uint32_t, std::vector<ExampleSentence>>> &entries)
-{
-    RECORD_CALL();
-    std::map<uint32_t, std::vector<std::size_t>> orders;
-    for (const auto &[id, examples] : entries)
-    {
-        std::vector<std::vector<Nihongo::SentenceSearch::Word>> sentences;
-        std::vector<std::size_t> lengths;
-        for (const auto &example : examples)
-        {
-            std::vector<Nihongo::SentenceSearch::Word> words;
-            for (const auto &token : example.tokens)
-            {
-                words.push_back({token.lookup ? token.word : token.text, token.reading, token.lookup});
-            }
-            sentences.push_back(std::move(words));
-            lengths.push_back(UnicodeConvert::detail::utf8ToUtf32(example.japanese).size());
-        }
-        orders[id] = Nihongo::SentenceSearch::rank(sentences, lengths);
-    }
-    return orders;
 }
 
 #ifdef KAIWA_UI_TESTS
@@ -722,67 +693,11 @@ void drawKaiwa_wordInfoWindow()
                                     myWords().ids.contains(wordInfo.getId())});
         }
         // The known words are built by the warm-up; until they are, nothing
-        // is marked known and nothing is reordered, rather than this frame
-        // reading two databases to build them.
+        // is marked known, rather than this frame reading two databases to
+        // build them.
         const auto &knownWords = Notes::KnownWords::shared();
         const bool knownReady = knownWords.built();
-        view.iPlusOne = Settings::SettingsManager::get().getBool("card.examples.i_plus_one", false);
-        view.knownWordsEmpty = !knownReady || knownWords.empty();
         view.exampleWordsPending = info.exampleWordsPending();
-        // i+1 first (spec 032 T061): each entry's fetched examples, in the
-        // order SentenceSearch.rank gives them against the known words, once
-        // the sentences are words. Ranked in the background: Lua.
-        if (knownReady && view.iPlusOne && s_cardState.page == KaiwaUI::Card::Page::Examples &&
-            !view.exampleWordsPending)
-        {
-            static std::string orderedFor;
-            static uint64_t orderedKnown = 0;
-            static std::map<uint32_t, std::vector<std::size_t>> orders;
-            static std::string askedFor;
-            static uint64_t askedKnown = 0;
-            const uint64_t generation = knownWords.generation();
-            if ((orderedFor != snippet || orderedKnown != generation) &&
-                (askedFor != snippet || askedKnown != generation))
-            {
-                askedFor = snippet;
-                askedKnown = generation;
-                std::vector<std::pair<uint32_t, std::vector<ExampleSentence>>> entries;
-                for (const auto &entry : view.entries)
-                {
-                    entries.emplace_back(entry.id, entry.examples);
-                }
-                KaiwaUI::Tasks::run(
-                    [entries = std::move(entries), snippet, generation]
-                    {
-                        auto ranked = exampleOrders(entries);
-                        KaiwaUI::Tasks::post(
-                            [ranked = std::move(ranked), snippet, generation]() mutable
-                            {
-                                orders = std::move(ranked);
-                                orderedFor = snippet;
-                                orderedKnown = generation;
-                            });
-                    });
-            }
-            if (orderedFor == snippet)
-            {
-                for (auto &entry : view.entries)
-                {
-                    const auto order = orders.find(entry.id);
-                    if (order == orders.end() || order->second.size() != entry.examples.size())
-                    {
-                        continue;
-                    }
-                    std::vector<ExampleSentence> ordered;
-                    ordered.reserve(entry.examples.size());
-                    for (const std::size_t i : order->second)
-                    {
-                        ordered.push_back(std::move(entry.examples[i]));
-                    }
-                    entry.examples = std::move(ordered);
-                }
-            }
-        }
         // Which example words the learner knows (spec 032 T060), asked each
         // frame the examples are open, so a word just added is known at once.
         // The set is in memory: a lookup, not a query.
@@ -1044,13 +959,6 @@ void drawKaiwa_wordInfoWindow()
                         }
                     });
             });
-    };
-    sink.iPlusOneChanged = [](bool on)
-    {
-        Settings::SettingsManager::get().setBool("card.examples.i_plus_one", on);
-#ifndef KAIWA_UI_TESTS
-        KaiwaUI::Tasks::saveSettings();
-#endif
     };
 
     KaiwaUI::Card::drawBody(view, s_cardState, sink);

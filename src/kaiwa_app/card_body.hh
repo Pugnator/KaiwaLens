@@ -126,11 +126,6 @@ struct View
     /// Examples page is open (Sink::exampleWords), and arrive later.
     bool exampleWordsPending = false;
     std::vector<KanjiRow> kanji;
-    /// The examples are offered i+1 first (spec 032 T061); the learner's
-    /// choice, which the owner keeps. With no known words there is nothing
-    /// to order by, and the page says how to have some.
-    bool iPlusOne = false;
-    bool knownWordsEmpty = false;
     /// The conjugation table of the entry conjugationEntry, shown on that
     /// entry's Word page; empty for a word that does not conjugate.
     uint32_t conjugationEntry = 0;
@@ -176,8 +171,6 @@ struct Sink
     /// The Examples page is open and View::exampleWordsPending: make the
     /// sentences' words. Asked every frame until they arrive.
     std::function<void()> exampleWords;
-    /// The i+1 switch was turned.
-    std::function<void(bool on)> iPlusOneChanged;
     /// "Add to my words" (@p add true) or its undoing, for entry @p entryId.
     std::function<void(uint32_t entryId, bool add)> myWords;
 

@@ -1077,35 +1077,11 @@ void drawExamplesPage(const View &view, const Sink &sink)
     bool hasExamples = false;
     bool needsSeparator = false;
     std::string openExampleWord;
-    // i+1 first (spec 032 T061): the order is the owner's, the switch here.
-    bool iPlusOne = view.iPlusOne;
-    const std::string switchLabel = std::string(ui::tr("card.examples.i_plus_one")) + "###card.examples.i_plus_one";
-    if (ImGui::Checkbox(switchLabel.c_str(), &iPlusOne))
-    {
-        call(sink.iPlusOneChanged, iPlusOne);
-    }
-    ImGui::SetItemTooltip("%s", ui::tr("card.examples.i_plus_one_tip"));
-    if (view.iPlusOne && view.knownWordsEmpty)
-    {
-        ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextDisabled("%s", ui::tr("card.examples.no_known_words"));
-        ImGui::PopTextWrapPos();
-    }
-    // What the underlines say, one hover away from saying it.
-    const bool marked = std::ranges::any_of(
-        view.entries,
-        [](const Entry &entry)
-        {
-            return std::ranges::any_of(entry.examples, [](const auto &example)
-                                       { return std::ranges::any_of(example.tokens, &ExampleToken::counted); });
-        });
-    if (marked)
-    {
-        ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextDisabled("%s", ui::tr("card.examples.legend"));
-        ImGui::PopTextWrapPos();
-        ImGui::SetItemTooltip("%s", ui::tr("card.examples.known_tip"));
-    }
+    // An entry's heading tells its sentences from another entry's. With one
+    // entry's sentences on the page it would only repeat the card's own
+    // reading and meaning (owner, 2026-10-08).
+    const bool severalEntries =
+        std::ranges::count_if(view.entries, [](const Entry &entry) { return !entry.examples.empty(); }) > 1;
     for (const auto &entry : view.entries)
     {
         const auto &examples = entry.examples;
@@ -1114,7 +1090,7 @@ void drawExamplesPage(const View &view, const Sink &sink)
             continue;
         }
         hasExamples = true;
-        if (view.entries.size() > 1)
+        if (severalEntries)
         {
             if (needsSeparator)
             {

@@ -122,16 +122,6 @@ card.my_words.in = В моих словах
 card.my_words.add_tip = Слова из вашего списка считаются знакомыми в примерах.
 # en: Press to take it off your list.
 card.my_words.in_tip = Нажмите, чтобы убрать слово из списка.
-# en: One new word first
-card.examples.i_plus_one = Сначала с одним новым словом
-# en: Sentences where you know every word but one come first.
-card.examples.i_plus_one_tip = Сначала предложения, в которых вы знаете все слова, кроме одного.
-# en: No known words yet. Import your cards from Anki in Settings, or add words to My words from a word card.
-card.examples.no_known_words = Знакомых слов пока нет. Импортируйте карточки из Anki в настройках или добавляйте слова в «Мои слова» с карточки слова.
-# en: Underlined: known words solid, new words dotted
-card.examples.legend = Подчёркнуто: знакомые слова сплошной линией, новые пунктиром
-# en: Known words are the ones in your Anki cards and the ones you add to My words.
-card.examples.known_tip = Знакомые слова — это слова из ваших карточек Anki и слова, добавленные в «Мои слова».
 # en: Conjugation
 card.conjugation.title = Спряжение
 # en: ▶ {label}

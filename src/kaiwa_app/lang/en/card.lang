@@ -84,15 +84,6 @@ card.my_words.add = Add to my words
 card.my_words.in = In my words
 card.my_words.add_tip = Words in your list count as known in example sentences.
 card.my_words.in_tip = Press to take it off your list.
-# The examples page's switch (spec 032): sentences with exactly one new
-# word first. The note shows when the learner has no known words yet.
-card.examples.i_plus_one = One new word first
-card.examples.i_plus_one_tip = Sentences where you know every word but one come first.
-card.examples.no_known_words = No known words yet. Import your cards from Anki in Settings, or add words to My words from a word card.
-# Example sentences (spec 032): the line under each word says whether
-# the learner knows it, and the tip says where known words come from.
-card.examples.legend = Underlined: known words solid, new words dotted
-card.examples.known_tip = Known words are the ones in your Anki cards and the ones you add to My words.
 # The word's conjugation table on the Word page (spec 032). {label} is the
 # form's name (grammar.term.*); the marker shows the form looked up without
 # relying on colour.
