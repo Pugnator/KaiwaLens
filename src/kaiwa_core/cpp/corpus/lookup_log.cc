@@ -34,6 +34,9 @@ LookupLog::LookupLog() : impl_(std::make_unique<Impl>())
     {
         impl_->db = std::make_unique<SQLite::Database>(Settings::getUserDatabasePath(),
                                                        SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
+        // UserNotes writes here too, from its own connection: wait for its
+        // lock rather than fail with SQLITE_BUSY.
+        impl_->db->setBusyTimeout(2000);
         // Same pragmas UserNotes runs on this database: WAL keeps the
         // worker's writes from blocking the card's reads.
         impl_->db->exec("PRAGMA main.journal_mode=WAL;"

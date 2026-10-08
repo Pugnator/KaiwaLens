@@ -31,6 +31,12 @@ UserNotes::UserNotes()
     {
         db = std::make_shared<SQLite::Database>(Settings::getUserDatabasePath(),
                                                 SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
+        // The lookup log writes to this database from its own connection,
+        // and another process can have it open. Without a timeout a write
+        // that meets their lock failed at once with SQLITE_BUSY: a note not
+        // saved - the likely cause of lua_usernotes failing once under the
+        // release's parallel ctest (2026-10-08) and passing on every rerun.
+        db->setBusyTimeout(2000);
         db->exec(SQL_OPTIONS);
         db->exec(SQL_SCHEME);
     }
