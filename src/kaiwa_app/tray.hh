@@ -17,7 +17,7 @@ Kaiwa::Platform::TrayMenu buildMenu();
 /// Do what entry @p id says.
 void onCommand(int32_t id);
 
-/// The tooltip: the name and running version, then @p status when there is one.
-std::string tooltip(const std::string &status);
+/// The tooltip: the name and running version.
+std::string tooltip();
 
 } // namespace KaiwaTray

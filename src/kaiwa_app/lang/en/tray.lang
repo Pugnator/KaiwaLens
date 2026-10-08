@@ -22,11 +22,8 @@ tray.remove_desktop_entry = Remove from the applications menu
 tray.desktop_entry_removed = Removed from the applications menu. KaiwaLens will not add itself again.
 # {reason}: what the system said, in its own words.
 tray.desktop_entry_not_removed = Could not remove KaiwaLens from the applications menu: {reason}
-# The notification-area tooltip: the name and version on the first line,
-# then what the text recognition is doing. {engine} is its engine's name.
+# The notification-area tooltip: the name and the running version.
 tray.tip.title = KaiwaLens {version}
-tray.tip.loading = Text recognition ({engine}): loading…
-tray.tip.ready = Text recognition ({engine}): ready
 tray.hotkey_unavailable.title = KaiwaLens: a keyboard shortcut is unavailable
 tray.hotkey_unavailable.body = Already used by another application:
 # One line per shortcut: {shortcut} as Windows writes it, {action} what it does.

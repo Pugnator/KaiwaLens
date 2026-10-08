@@ -113,33 +113,13 @@ TraceSeverity logSeverityFromName(const std::string &name)
     return TraceSeverity::info;
 }
 
-/// What the tray icon says on hover (KaiwaTray::tooltip): the name and the
-/// running version, then whatever the app is currently doing.
-void setTrayTooltip(const std::string &status)
-{
-    Kaiwa::Platform::Tray::setTooltip(KaiwaTray::tooltip(status));
-}
-
-/// The tooltip's second line, kept as its phrase and value rather than as
-/// text, so a language switch can word it again (FR-019).
-std::string g_trayStatusKey;
-std::string g_trayStatusEngine;
-
-void setTrayStatus(const char *key, const std::string &engine)
-{
-    g_trayStatusKey = key;
-    g_trayStatusEngine = engine;
-    setTrayTooltip(KaiwaUI::Text::fill(key, {{"engine", engine}}));
-}
-
 /// What Windows draws for us - the tray tooltip - worded again after a
 /// language switch. ImGui's
 /// windows look their text up every frame; these keep what they were given.
 /// The tray menu is built when it opens, and balloons when shown.
 void refreshNativeText()
 {
-    setTrayTooltip(g_trayStatusKey.empty() ? std::string()
-                                           : KaiwaUI::Text::fill(g_trayStatusKey, {{"engine", g_trayStatusEngine}}));
+    Kaiwa::Platform::Tray::setTooltip(KaiwaTray::tooltip());
 }
 } // namespace
 
@@ -484,7 +464,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     // show a bare name. The menu is built each time it opens.
     // No tray on this desktop (Fedora's GNOME as installed): the same menu
     // in a window, and a word about why, once (spec 026 T064).
-    if (!Kaiwa::Platform::Tray::show(KaiwaTray::tooltip(""), KaiwaTray::buildMenu))
+    if (!Kaiwa::Platform::Tray::show(KaiwaTray::tooltip(), KaiwaTray::buildMenu))
     {
         KaiwaMenu::open(/*becauseNoTray=*/true);
     }
@@ -587,10 +567,6 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             });
         ocrMgr.start(sm);
         LOG_INFO("OCR engine: {} (loading in background)\n", ocrMgr.engineName());
-
-        // The worker thread loads the models; the main loop refreshes this tooltip
-        // once the engine reports ready.
-        setTrayStatus(KaiwaUI::Text::key("tray.tip.loading"), ocrMgr.engineName());
     }
 #endif
     // Pre-initialize SnippetProcessor so first OCR click doesn't stall.
@@ -683,9 +659,6 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         900000 / (paceMode != nullptr && paceMode->refreshRate > 0 ? paceMode->refreshRate : 60));
     auto frameStarted = std::chrono::steady_clock::now();
     std::uint32_t nativeTextGeneration = KaiwaUI::Text::generation();
-#ifdef KAIWA_HAS_PADDLEOCR
-    bool ocrStatusPublished = false;
-#endif
     while (isAppRunning)
     {
         // `kaiwa_app --capture` with nothing running: this copy started, and
@@ -696,18 +669,6 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             LOG_INFO("Capture asked for on the command line\n");
             onHotkeyPressed(HOTKEY_CAPTURE_SCREEN);
         }
-#ifdef KAIWA_HAS_PADDLEOCR
-        if (!ocrStatusPublished)
-        {
-            auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
-            if (ocrMgr.isReady())
-            {
-                setTrayStatus(KaiwaUI::Text::key("tray.tip.ready"), ocrMgr.engineName());
-                ocrStatusPublished = true;
-            }
-        }
-#endif
-
         // Hotkey registration failures are raised here so the balloon comes from
         // the thread that owns the tray icon (#283).
         if (std::vector<std::pair<std::string, std::string>> hotkeyFailures; takeHotkeyFailures(hotkeyFailures))

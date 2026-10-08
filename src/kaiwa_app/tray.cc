@@ -162,20 +162,14 @@ void onCommand(int32_t id)
     }
 }
 
-std::string tooltip(const std::string &status)
+std::string tooltip()
 {
     // The version belongs here because this is the only place it is visible
     // without opening a window. "Which build am I running?" is the first
     // question any bug report has to answer, and before this the tooltip
-    // said "KaiwaLens" and nothing else. Too long for the system's limit,
-    // the platform cuts the end - the status - and keeps the version.
-    std::string tip = KaiwaUI::Text::fill("tray.tip.title", {{"version", KAIWA_VERSION}});
-    if (!status.empty())
-    {
-        tip += '\n';
-        tip += status;
-    }
-    return tip;
+    // said "KaiwaLens" and nothing else. Only the version: the text
+    // recognition's status line under it went (owner, 2026-10-07).
+    return KaiwaUI::Text::fill("tray.tip.title", {{"version", KAIWA_VERSION}});
 }
 
 } // namespace KaiwaTray
