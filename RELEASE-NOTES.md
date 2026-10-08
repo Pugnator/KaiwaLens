@@ -19,6 +19,16 @@ on screen.
 
 ---
 
+## 0.80.8 — A plainer examples page
+
+- The examples page shows the sentences and nothing else: the switch
+  and the note about underlines are gone. Words you know are still
+  underlined solid, new words dotted.
+- A word's reading and meaning are no longer repeated above its
+  sentences. They still head each group when the sentences belong to
+  different words.
+- The tray icon's tooltip shows the version only.
+
 ## 0.80.7 — In the tray, and a speaker on the card
 
 - KaiwaLens lives in the tray alone: it no longer adds a button to the
