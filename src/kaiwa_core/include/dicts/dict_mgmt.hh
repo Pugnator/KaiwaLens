@@ -117,7 +117,7 @@ KAIWA_API bool reindexDatabases();
 bool updateDictionary(BaseDictCompiler *compiler, bool forceUpdate = false);
 /// As updateDictionary(), reporting the outcome instead of collapsing
 /// "disabled" and "already current" into the same true as "installed" (#318).
-UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpdate = false);
+KAIWA_API UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpdate = false);
 KAIWA_API bool updateKanji(bool force = false);
 KAIWA_API bool updateKanjiVG(bool force = false);
 KAIWA_API bool updateJmDict(bool force = false);

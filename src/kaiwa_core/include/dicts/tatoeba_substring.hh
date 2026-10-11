@@ -24,6 +24,9 @@ inline constexpr const char ReadySQL[] =
 /// Uses optional distinct-value lookup data; absent/stale lookup data and
 /// wildcard-only patterns retain the original scan. No tokenizer required.
 KAIWA_API std::vector<uint32_t> writtenFormIds(SQLite::Database &db, const std::string &pattern, bool onlyGood);
+/// Reading/plain wildcard catalogues preserve source flags, duplicate rows and order.
+KAIWA_API bool wordIndexReady(SQLite::Database &db, bool reading);
+KAIWA_API std::vector<uint32_t> wordIds(SQLite::Database &db, const std::string &pattern, bool onlyGood, bool reading);
 /// Derived sentence indexes are invalidated by source edits and rebuilt on open.
 KAIWA_API bool sentenceIndexReady(SQLite::Database &db, bool english);
 /// Optional exact lookup is valid only for integer-affinity, integer-valued IDs.

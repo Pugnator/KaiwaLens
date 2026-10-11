@@ -124,8 +124,37 @@ std::vector<uint32_t> GlossaryStrategy::search(const Search::SearchRequest &requ
         // wildcard path case-sensitive means GLOB, which brings a different
         // pattern syntax to a `*` the user already typed.
         static constexpr const char SQL_EQ[] = "SELECT entry_id FROM GLOSS WHERE gloss = ? AND g_lang=?";
-        static constexpr const char SQL_LIKE[] = "SELECT entry_id FROM GLOSS WHERE gloss LIKE ? AND g_lang=?";
-        SQLite::Statement entryIDs(*db->getDatabase(), hasWildcard(request.getStringToSearch()) ? SQL_LIKE : SQL_EQ);
+        // The public composite already sorts unique entry IDs. Define that
+        // order here too, retaining raw duplicate IDs before composition.
+        static constexpr const char SQL_LIKE[] =
+            "SELECT entry_id FROM GLOSS WHERE gloss LIKE ? AND g_lang=? ORDER BY entry_id;";
+        static constexpr const char SQL_PREFIX[] = "SELECT entry_id FROM GLOSS INDEXED BY idx_gloss_lang_gloss_like "
+                                                   "WHERE gloss LIKE ? AND g_lang=? ORDER BY entry_id;";
+        static constexpr const char SQL_SCAN[] = "SELECT entry_id FROM GLOSS INDEXED BY idx_gloss_lang_gloss "
+                                                 "WHERE gloss LIKE ? AND g_lang=? ORDER BY entry_id;";
+        const auto pattern = request.getStringToSearch();
+        const bool wildcard = hasWildcard(pattern);
+        bool prefix = false;
+        if (wildcard && !pattern.empty() && pattern.front() != '%' && pattern.front() != '_')
+        {
+            prefix = db->getDatabase()
+                         ->execAndGet(
+                             "SELECT EXISTS(SELECT 1 FROM pragma_index_list('GLOSS') WHERE "
+                             "name='idx_gloss_lang_gloss_like' AND partial=0) "
+                             "AND (SELECT COUNT(*) FROM pragma_index_xinfo('idx_gloss_lang_gloss_like') WHERE key=1)=2 "
+                             "AND EXISTS(SELECT 1 FROM pragma_index_xinfo('idx_gloss_lang_gloss_like') WHERE seqno=0 "
+                             "AND name='g_lang') "
+                             "AND EXISTS(SELECT 1 FROM pragma_index_xinfo('idx_gloss_lang_gloss_like') WHERE seqno=1 "
+                             "AND name='gloss' AND coll='NOCASE');")
+                         .getInt() != 0;
+        }
+        const bool binaryIndex = wildcard && !prefix &&
+                                 db->getDatabase()
+                                         ->execAndGet("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' "
+                                                      "AND tbl_name='GLOSS' AND name='idx_gloss_lang_gloss');")
+                                         .getInt() != 0;
+        SQLite::Statement entryIDs(*db->getDatabase(),
+                                   wildcard ? (prefix ? SQL_PREFIX : (binaryIndex ? SQL_SCAN : SQL_LIKE)) : SQL_EQ);
 
         LOG_DEBUG("Is there a glossary? '{}'\n", request.getStringToSearch());
         entryIDs.bind(1, request.getStringToSearch());

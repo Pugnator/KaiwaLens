@@ -89,3 +89,12 @@ is the historical Windows/Linux pair; a new Linux comparison remains pending.
 Timings from differently loaded runs are not a speedup claim. Pixel regression
 cases cover light/dark backgrounds, slender strokes and touching-run fallback;
 the real model case pins the three corrected Japanese columns.
+
+Spec 047 follow-up (2026-10-11): sideways Latin runs turn together and small
+punctuation stays separate at larger scales. Windows tategaki CER is now 0%
+(34/34), with the four horizontal CERs unchanged. Five focused pixel/model
+cases pass, including real-source pixels at 1x/1.5x/2x and light/dark pixel
+geometry. Latest three-repeat evidence: `specs/047-search-ocr-lemma-followups/ocr-after.json`
+from the repository root (tategaki OCR p50 211 ms). These scaled variants use
+one captured font; broader mixed-orientation captures and Linux parity remain
+pending. Earlier figures above are historical, not current-platform parity.

@@ -54,7 +54,7 @@ class TatoebaSearch
 
 namespace TatoebaSearchStrategies
 {
-class ReadingStrategy : public Search::DatabaseSearchStrategy
+class KAIWA_API ReadingStrategy : public Search::DatabaseSearchStrategy
 {
   public:
     using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;
@@ -66,7 +66,7 @@ class ReadingStrategy : public Search::DatabaseSearchStrategy
     }
 };
 
-class KanjiStrategy : public Search::DatabaseSearchStrategy
+class KAIWA_API KanjiStrategy : public Search::DatabaseSearchStrategy
 {
   public:
     using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;

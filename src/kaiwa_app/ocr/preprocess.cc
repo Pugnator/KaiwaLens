@@ -123,7 +123,7 @@ RecPreResult recPreprocess(const Raster::ImageView &src, int32_t rec_height, int
     return res;
 }
 
-Raster::Image reflowVerticalText(const Raster::ImageView &column)
+Raster::Image reflowVerticalText(const Raster::ImageView &column, bool turnSidewaysRuns)
 {
     const auto fallback = [&]() { return Raster::rotateQuarterCounterClockwise(column); };
     if (column.empty() || column.channels != 3)
@@ -177,7 +177,29 @@ Raster::Image reflowVerticalText(const Raster::ImageView &column)
         // Rejoin disconnected strokes of one glyph, not two full glyphs.
         // Measured on the model's column crops: gaps up to one eighth of
         // the column width split strokes, but their joined height fits a cell.
-        if (!spans.empty() && top - spans.back().bottom <= std::max(1, column.width / 8) &&
+        const auto inkWidth = [&](int32_t start, int32_t stop)
+        {
+            int32_t left = column.width, right = -1;
+            for (int32_t row = start; row < stop; ++row)
+            {
+                for (int32_t x = 0; x < column.width; ++x)
+                {
+                    if (ink(x, row))
+                    {
+                        left = std::min(left, x);
+                        right = std::max(right, x);
+                    }
+                }
+            }
+            return right - left + 1;
+        };
+        // A small mark after a full glyph is a separate cell. Otherwise a
+        // wider detector crop at higher scale rejoins punctuation to the last
+        // sideways glyph and hides that glyph's orientation evidence.
+        const bool separateMark = !spans.empty() && (spans.back().bottom - spans.back().top) * 2 > column.width &&
+                                  (y - top) * 3 < column.width &&
+                                  inkWidth(top, y) * 2 < inkWidth(spans.back().top, spans.back().bottom);
+        if (!spans.empty() && !separateMark && top - spans.back().bottom <= std::max(1, column.width / 8) &&
             y - spans.back().top <= column.width)
         {
             spans.back().bottom = y;
@@ -199,43 +221,91 @@ Raster::Image reflowVerticalText(const Raster::ImageView &column)
         }
     }
     const int32_t cell = column.width;
-    Raster::Image line(cell * static_cast<int32_t>(spans.size()), cell, 3);
-    // The background tone is the majority side of the measured threshold.
-    std::fill(line.px.begin(), line.px.end(), darkInk ? uint8_t{255} : uint8_t{0});
-    for (std::size_t i = 0; i < spans.size(); ++i)
+    struct Bounds
     {
-        const auto &span = spans[i];
-        int32_t left = cell, right = -1;
+        int32_t left, right;
+    };
+    std::vector<Bounds> bounds;
+    for (const auto &span : spans)
+    {
+        Bounds box{cell, -1};
         for (int32_t y = span.top; y < span.bottom; ++y)
         {
             for (int32_t x = 0; x < cell; ++x)
             {
                 if (ink(x, y))
                 {
-                    left = std::min(left, x);
-                    right = std::max(right, x);
+                    box.left = std::min(box.left, x);
+                    box.right = std::max(box.right, x);
                 }
             }
         }
+        bounds.push_back(box);
+    }
+    std::vector<Raster::Image> glyphs;
+    int32_t lineWidth = 0;
+    for (std::size_t i = 0; i < spans.size();)
+    {
+        std::size_t end = i + 1;
+        int32_t wide = 0;
+        const int32_t firstWidth = bounds[i].right - bounds[i].left + 1;
+        if (turnSidewaysRuns && firstWidth * 2 > cell)
+        {
+            // A sideways run shares a baseline and glyph height (the column's
+            // x extent). Require two wide row spans, not one small kana or a
+            // long mark; retain a neighbouring tall glyph in the same run.
+            for (std::size_t k = i; k < spans.size(); ++k)
+            {
+                const int32_t width = bounds[k].right - bounds[k].left + 1;
+                if (std::abs(width - firstWidth) > std::max(2, firstWidth / 8) ||
+                    std::abs(bounds[k].left - bounds[i].left) > std::max(2, cell / 8) ||
+                    (k > i && spans[k].top - spans[k - 1].bottom > std::max(2, cell / 6)))
+                {
+                    break;
+                }
+                wide += width * 10 > (spans[k].bottom - spans[k].top) * 11;
+                end = k + 1;
+            }
+        }
+        const bool sideways = wide >= 2;
+        if (!sideways)
+        {
+            end = i + 1;
+        }
+        int32_t left = bounds[i].left, right = bounds[i].right;
+        for (std::size_t k = i + 1; k < end; ++k)
+        {
+            left = std::min(left, bounds[k].left);
+            right = std::max(right, bounds[k].right);
+        }
         const int32_t width = right - left + 1;
-        const int32_t height = span.bottom - span.top;
+        const int32_t height = spans[end - 1].bottom - spans[i].top;
         Raster::Image glyph(width, height, 3);
         for (int32_t y = 0; y < height; ++y)
         {
-            std::copy_n(column.row(span.top + y) + left * 3, width * 3, glyph.row(y));
+            std::copy_n(column.row(spans[i].top + y) + left * 3, width * 3, glyph.row(y));
         }
-        // A slender full-height stroke has the column's orientation; turn
-        // its pixels into the line's orientation. No character is named.
-        if (width * 5 < height && height * 2 > cell)
+        if (sideways || (width * 5 < height && height * 2 > cell))
         {
             glyph = Raster::rotateQuarterCounterClockwise(glyph.view());
         }
-        const int32_t dx = static_cast<int32_t>(i) * cell + (cell - glyph.width) / 2;
+        lineWidth += std::max(cell, glyph.width);
+        glyphs.push_back(std::move(glyph));
+        i = end;
+    }
+    Raster::Image line(lineWidth, cell, 3);
+    std::fill(line.px.begin(), line.px.end(), darkInk ? uint8_t{255} : uint8_t{0});
+    int32_t offset = 0;
+    for (const auto &glyph : glyphs)
+    {
+        const int32_t slot = std::max(cell, glyph.width);
+        const int32_t dx = offset + (slot - glyph.width) / 2;
         const int32_t dy = (cell - glyph.height) / 2;
         for (int32_t y = 0; y < glyph.height; ++y)
         {
             std::copy_n(glyph.row(y), glyph.width * 3, line.row(dy + y) + dx * 3);
         }
+        offset += slot;
     }
     return line;
 }

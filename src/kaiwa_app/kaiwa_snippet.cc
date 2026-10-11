@@ -67,7 +67,11 @@ void SnippetProcessor::workerThread()
     // Initialise DictSearch on the worker thread so it doesn't block the
     // GUI during startup (opening the SQLite DB + ensureIndexes + ANALYZE
     // can take several seconds).
-    search_.reset(new Search::DictSearch());
+    auto initialized = std::make_unique<Search::DictSearch>();
+    {
+        Kaiwa::Metrics::SqlLock lock(searchMutex_);
+        search_ = std::move(initialized);
+    }
     LOG_DEBUG("DictSearch initialised on worker thread\n");
     // The lookup history opens the user database — also worker-side, so the
     // GUI never waits on it (#368).
@@ -77,7 +81,8 @@ void SnippetProcessor::workerThread()
     // (~0.5 s bulk load) happens here instead of on the first capture.
     if (search_->jmdict)
     {
-        std::lock_guard<std::mutex> lock(searchMutex_);
+        Kaiwa::Metrics::SqlRequestScope requestMetrics("tokenizer-warmup");
+        Kaiwa::Metrics::SqlLock lock(searchMutex_);
         Tokenizer::JMDictTokenizerDict warmup(search_->jmdict.get());
         warmup.contains(U"の");
     }
@@ -152,7 +157,8 @@ void SnippetProcessor::workerThread()
             // milliseconds; example sentences are fetched afterwards. ──
             std::shared_ptr<const SnippetInfo> fast;
             {
-                std::lock_guard<std::mutex> lock(searchMutex_);
+                Kaiwa::Metrics::SqlRequestScope requestMetrics("card-fast");
+                Kaiwa::Metrics::SqlLock lock(searchMutex_);
                 fast = std::make_shared<const SnippetInfo>(buildInfoCore(snippetText, false));
             }
             publish(fast);
@@ -190,7 +196,8 @@ void SnippetProcessor::workerThread()
             {
                 std::shared_ptr<const SnippetInfo> full;
                 {
-                    std::lock_guard<std::mutex> lock(searchMutex_);
+                    Kaiwa::Metrics::SqlRequestScope requestMetrics("card-examples");
+                    Kaiwa::Metrics::SqlLock lock(searchMutex_);
                     // The details do not change with the examples.
                     full = std::make_shared<const SnippetInfo>(
                         buildInfoCore(snippetText, true, superseded, fast->details));
@@ -355,7 +362,8 @@ bool SnippetProcessor::runExampleWords()
     const auto superseded = [this] { return shouldStop_ || snipQ_->peek() != nullptr; };
     bool done = false;
     {
-        std::lock_guard<std::mutex> lock(searchMutex_);
+        Kaiwa::Metrics::SqlRequestScope requestMetrics("example-words");
+        Kaiwa::Metrics::SqlLock lock(searchMutex_);
         done = describeExampleWords(*search_, *described, superseded);
     }
     if (!done)
@@ -419,7 +427,8 @@ bool SnippetProcessor::runOnePrefetch()
     const auto started = std::chrono::steady_clock::now();
     std::shared_ptr<const SnippetInfo> card;
     {
-        std::lock_guard<std::mutex> lock(searchMutex_);
+        Kaiwa::Metrics::SqlRequestScope requestMetrics("card-prefetch");
+        Kaiwa::Metrics::SqlLock lock(searchMutex_);
         card = std::make_shared<const SnippetInfo>(buildInfoCore(lookup, withExamples, yield));
     }
     if (yield())

@@ -55,6 +55,7 @@ struct SearchAnswer
 /// @p query, the first 64 of them filled in.
 SearchAnswer findEntries(const std::string &query)
 {
+    Kaiwa::Metrics::SqlRequestScope requestMetrics("dictionary-window");
     SearchAnswer out;
 
     // Held only for these queries, so a hover lookup in flight can delay a

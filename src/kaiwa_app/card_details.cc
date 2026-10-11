@@ -11,6 +11,7 @@
 #include "dict_search.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include "metrics/sql_trace.hh"
 #include "nihongo/grammar/conjugation_tables.hh"
 #include "nihongo/grammar/word_analyzer.hh"
 #include "nihongo/kanji_similarity.hh"
@@ -82,6 +83,7 @@ std::shared_ptr<const CardDetails> buildCardDetails(Search::DictSearch &search, 
                                                     const SnippetInfo &info)
 {
     RECORD_CALL();
+    Kaiwa::Metrics::SqlRequestScope requestMetrics("card-details");
     // The snippet worker's own: nothing else calls these (Lua-locked, #329).
     static Grammar::ConstructionFinder constructionFinder;
     static Grammar::WordAnalyzer analyzer;

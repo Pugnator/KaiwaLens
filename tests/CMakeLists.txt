@@ -48,6 +48,7 @@ set(TESTCASE_DICT_SEARCH
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/search/tst_basic_search.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/search/tst_search_performance.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/search/tst_corpus_indexes.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/search/tst_search_followups.cc
 )
 
 set(TESTCASE_DICT_UPDATE
@@ -237,6 +238,7 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/jtext/font_tables.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/jtext/vertical_orientation.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/jtext/vertical_font.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/card_details.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/word_card_model.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/word_relationships.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/flashcard_save.cc

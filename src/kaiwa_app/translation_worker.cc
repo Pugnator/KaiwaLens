@@ -173,6 +173,7 @@ State &state()
 
 std::string corpusTranslation(const std::string &sentence)
 {
+    Kaiwa::Metrics::SqlRequestScope requestMetrics("subtitle-corpus");
     auto search = SnippetProcessor::get().lockSearch();
     if (!search || !search->example || sentence.empty())
     {

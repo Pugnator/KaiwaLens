@@ -55,7 +55,9 @@ RecPreResult recPreprocess(const Raster::ImageView &src, int32_t rec_height = 48
 /// Reflow separated glyphs in an upright column into a horizontal line.
 /// Uses foreground geometry only; touching/oversized glyph runs fall back
 /// to the model's quarter-turn column convention. Keeps small glyphs small.
-Raster::Image reflowVerticalText(const Raster::ImageView &column);
+/// Closely spaced spans sharing an x extent with two wide glyphs are turned
+/// together as a sideways run. Pass false for the upright-only baseline.
+Raster::Image reflowVerticalText(const Raster::ImageView &column, bool turnSidewaysRuns = true);
 
 /// Crop a text region from a full image given its 4-point polygon
 /// and apply perspective transform to get an axis-aligned rectangle.

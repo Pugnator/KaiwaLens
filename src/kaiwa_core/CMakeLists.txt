@@ -218,6 +218,7 @@ set(ANKI_SRCS
 # Runtime Block: the profiler, the voice check, the sense tags and the
 # runtime's start-up, which the applications and the command line share.
 set(RUNTIME_SRCS
+  ${SRCDIR}/sql_trace.cc
   ${SRCDIR}/nihongo/sense_tags.cc
   ${SRCDIR}/nihongo/voice_setup.cc
   ${SRCDIR}/kaiwa_runtime.cc

@@ -433,6 +433,9 @@ UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpda
             return UpdateResult::SQLerror;
         }
 
+        // Replacing a table also drops its indexes and readiness triggers.
+        // Restore source access before derivation, then cover any new tables.
+        corpus->ensureIndexes();
         compiler->afterMerge(*corpus);
         // The engine's tables are derived from UniDic and JMdict (spec 038):
         // an import of either derives them again, or the corpus would be
@@ -445,6 +448,7 @@ UpdateResult updateDictionaryDetailed(BaseDictCompiler *compiler, bool forceUpda
                 LOG_ERROR("Dictionary {} imported, the engine tables not derived: {}\n", name, why);
             }
         }
+        corpus->ensureIndexes();
         LOG_DEBUG("Dictionary {} updated successfully\n", compiler->getSelfName());
         auto dict = Settings::SettingsManager::get().getDictionarySettings(compiler->getSelfName());
         dict.last_update = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
@@ -704,140 +708,13 @@ bool reindexDatabases()
     try
     {
         auto base_ = Nihongo::CorpusBaseFactory::create();
-        base_->dropIndex();
-        SQLite::Statement queryList(*base_->getDatabase(), "SELECT name FROM sqlite_master WHERE type='table'");
-
-        while (queryList.executeStep())
+        if (!base_->getDatabase())
         {
-            std::string tableName = queryList.getColumn(0).getText();
-            if (tableName == "sqlite_sequence")
-            {
-                continue;
-            }
-
-            std::vector<std::string> indexQueries;
-            switch (SQLBuilder::StringToTableName(tableName))
-            {
-                using enum TableName;
-            case GLOSS:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
-                                "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id);"};
-                break;
-            case ReadElement:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_readelement_entryid ON ReadElement(entry_id);",
-                                "CREATE INDEX IF NOT EXISTS idx_readelement_reb ON ReadElement(reb);"};
-                break;
-            case KanjiElement:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_kanjielement_entryid ON KanjiElement(entry_id);",
-                                "CREATE INDEX IF NOT EXISTS idx_kanjielement_keb ON KanjiElement(keb);"};
-                break;
-            case SenseElement:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_sense_entry ON SenseElement(entry_id);",
-                                "CREATE INDEX IF NOT EXISTS idx_sense_field ON SenseElement(field);",
-                                "CREATE INDEX IF NOT EXISTS idx_sense_dial ON SenseElement(dial);"};
-                break;
-            case POS:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_pos_entry ON POS(entry_id);",
-                                "CREATE INDEX IF NOT EXISTS idx_pos_pos ON POS(pos);"};
-                break;
-            case MISC:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_misc_entry ON MISC(entry_id);"};
-                break;
-            case KanjiDict:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_kanjidict_literal ON KanjiDict(literal);",
-                                "CREATE INDEX IF NOT EXISTS idx_kanjidict_cp_value ON KanjiDict(cp_value);",
-                                "CREATE INDEX IF NOT EXISTS idx_kanjidict_jlpt ON KanjiDict(jlpt);",
-                                "CREATE INDEX IF NOT EXISTS idx_kanjidict_strokes ON KanjiDict(stroke_count);",
-                                "CREATE INDEX IF NOT EXISTS idx_kanjidict_grade ON KanjiDict(grade);",
-                                "CREATE INDEX IF NOT EXISTS idx_kanjidict_freq ON KanjiDict(freq);"};
-                break;
-            case KanjiDictMeaning:
-                indexQueries = {
-                    "CREATE INDEX IF NOT EXISTS idx_kanjidictmeaning_kanjiId ON KanjiDictMeaning(kanjiID);"};
-                break;
-            case KanjiDictNanori:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_kanjidictnanori_kanjiId ON KanjiDictNanori(kanjiID);"};
-                break;
-            case KanjiDictOn:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_kanjidicton_kanjiId ON KanjiDictOn(kanjiID);"};
-                break;
-            case KanjiDictKun:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_kanjidictkun_kanjiId ON KanjiDictKun(kanjiID);"};
-                break;
-            case KanjiVG:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_kanjivg_id ON KanjiVG(ID);"};
-                break;
-            case KanjiVG_group:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_kanjivg_group_groupId ON KanjiVG_group(groupID);"};
-                break;
-            case KanjiVG_stroke:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_kanjivg_stroke_strokeId ON KanjiVG_stroke(strokeID);"};
-                break;
-            case TatoebaIndices:
-                indexQueries = {
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_plain ON TatoebaIndices(plain_form);",
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_reading ON TatoebaIndices(reading);",
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_as_written ON TatoebaIndices(as_written);",
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_indices_tatoebaid ON TatoebaIndices(TatoebaID);"};
-                // sense and good_example are not indexed: no query filters on
-                // them (see kRetiredIndexes in corpus_base.cc).
-                break;
-            case TatoebaJPNExamples:
-                // Queried by ID for every example sentence displayed (#336).
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnexamples_id ON TatoebaJPNExamples(ID);"};
-                break;
-            case TatoebaENGExamples:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_tatoeba_engexamples_id ON TatoebaENGExamples(ID);"};
-                break;
-            case TatoebaJPNENGLinks:
-                indexQueries = {
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_jpnid ON TatoebaJPNENGLinks(JPNID);",
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_engid ON TatoebaJPNENGLinks(ENGID);"};
-                break;
-            case TatoebaJPNRUSLinks:
-                indexQueries = {
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_jpnid ON TatoebaJPNRUSLinks(JPNID);",
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_rusid ON TatoebaJPNRUSLinks(RUSID);"};
-                break;
-            case TatoebaTranscriptions:
-                indexQueries = {
-                    "CREATE INDEX IF NOT EXISTS idx_tatoeba_transcriptions_id ON TatoebaTranscriptions(TatoebaID);"};
-                break;
-            case TatoebaAudio:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_tatoeba_audio_audioid ON TatoebaAudio(AudioID);"};
-                break;
-            case JLPT:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_jlpt_level ON JLPT(level);",
-                                "CREATE INDEX IF NOT EXISTS idx_jlpt_word ON JLPT(word);"};
-                break;
-            case WordNetSynonyms:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_wordnet_wordlemma ON WordNetSynonyms(wordLemma);",
-                                "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymlemma ON WordNetSynonyms(synonymLemma);",
-                                "CREATE INDEX IF NOT EXISTS idx_wordnet_wordid ON WordNetSynonyms(wordID);",
-                                "CREATE INDEX IF NOT EXISTS idx_wordnet_synonymid ON WordNetSynonyms(synonymID);"};
-                break;
-            case UniDic:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_unidic_surface ON UniDic(surface);",
-                                "CREATE INDEX IF NOT EXISTS idx_unidic_lemma ON UniDic(lemma);",
-                                "CREATE INDEX IF NOT EXISTS idx_unidic_surface_form ON UniDic(surface_form);",
-                                "CREATE INDEX IF NOT EXISTS idx_unidic_id ON UniDic(ID);"};
-                break;
-            case ConjugatedForms:
-                indexQueries = {"CREATE INDEX IF NOT EXISTS idx_conjugated_entry ON ConjugatedForms(entry_id);",
-                                "CREATE INDEX IF NOT EXISTS idx_conjugated_form ON ConjugatedForms(form);"};
-                break;
-            default:
-                break;
-            }
-
-            for (const auto &indexQuery : indexQueries)
-            {
-                SQLite::Statement indexSt(*base_->getDatabase(), indexQuery);
-                indexSt.exec();
-            }
+            return false;
         }
-        base_->getDatabase()->exec(Nihongo::SQL_VACUUM);
-        base_->getDatabase()->exec(Nihongo::SQL_CHECKPOINT);
+        // One index catalogue and ownership policy. Do not drop constraints,
+        // custom indexes or curated indexes to rebuild ordinary access paths.
+        base_->ensureIndexes();
     }
     catch (const SQLite::Exception &e)
     {

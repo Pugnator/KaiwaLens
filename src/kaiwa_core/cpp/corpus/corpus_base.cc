@@ -14,6 +14,7 @@
 #include "base_dict_compiler.hh"
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+#include "metrics/sql_trace.hh"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include <SQLiteCpp/Backup.h>
 #include "../sqlite3/sqlite3.h"
@@ -98,6 +99,47 @@ void ensureTatoebaExactSentenceIndex(SQLite::Database &db)
     transaction.commit();
     LOG_INFO("ensureIndexes: prepared exact Tatoeba lookup in {} ms\n",
              std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+}
+void ensureTatoebaWordIndex(SQLite::Database &db, bool reading)
+{
+    RECORD_CALL();
+    if (TatoebaSubstring::wordIndexReady(db, reading))
+    {
+        return;
+    }
+    const std::string column = reading ? "reading" : "plain_form";
+    const std::string name = reading ? "TatoebaReadings" : "TatoebaPlainForms";
+    SQLite::Statement shape(db, "SELECT EXISTS(SELECT 1 FROM pragma_table_info('TatoebaIndices') "
+                                "WHERE name=? AND upper(type)='TEXT');");
+    shape.bind(1, column);
+    if (!shape.executeStep() || shape.getColumn(0).getInt() == 0)
+    {
+        return;
+    }
+    shape.reset();
+    if (db.execAndGet("SELECT EXISTS(SELECT 1 FROM TatoebaIndices WHERE " + column + " IS NOT NULL AND typeof(" +
+                      column + ")<>'text');")
+            .getInt() != 0)
+    {
+        return;
+    }
+    SQLite::Transaction transaction(db);
+    db.exec("CREATE TABLE IF NOT EXISTS TatoebaSubstringState(name TEXT PRIMARY KEY) WITHOUT ROWID;");
+    db.exec("DROP TRIGGER IF EXISTS " + name + "_insert; DROP TRIGGER IF EXISTS " + name +
+            "_update; DROP TABLE IF EXISTS " + name + ";");
+    db.exec("CREATE TABLE " + name + "(value TEXT PRIMARY KEY) WITHOUT ROWID;");
+    db.exec("INSERT OR IGNORE INTO " + name + " SELECT " + column + " FROM TatoebaIndices WHERE " + column +
+            " IS NOT NULL GROUP BY " + column + " COLLATE BINARY;");
+    db.exec("CREATE INDEX " + name + "_like ON " + name + "(value COLLATE NOCASE);");
+    for (const std::string event : {"INSERT", "UPDATE"})
+    {
+        db.exec("CREATE TRIGGER " + name + (event == "INSERT" ? "_insert" : "_update") + " AFTER " + event +
+                " ON TatoebaIndices BEGIN INSERT OR IGNORE INTO " + name + "(value) SELECT new." + column +
+                " WHERE typeof(new." + column + ")='text'; DELETE FROM TatoebaSubstringState WHERE name='" + name +
+                "' AND new." + column + " IS NOT NULL AND typeof(new." + column + ")<>'text'; END;");
+    }
+    db.exec("INSERT OR IGNORE INTO TatoebaSubstringState VALUES('" + name + "');");
+    transaction.commit();
 }
 void ensureTatoebaWrittenForms(SQLite::Database &db)
 {
@@ -205,8 +247,9 @@ void ensureTatoebaSentenceIndex(SQLite::Database &db, bool english)
 bool isTatoebaDerivedTable(const std::string &name)
 {
     RECORD_CALL();
-    return name == "TatoebaWrittenForms" || name == "TatoebaSubstringState" ||
-           name.starts_with("TatoebaJPNSubstrings") || name.starts_with("TatoebaENGSubstrings");
+    return name == "TatoebaWrittenForms" || name == "TatoebaSubstringState" || name == "TatoebaReadings" ||
+           name == "TatoebaPlainForms" || name.starts_with("TatoebaJPNSubstrings") ||
+           name.starts_with("TatoebaENGSubstrings");
 }
 } // namespace
 
@@ -219,6 +262,7 @@ CorpusAccessPoint::CorpusAccessPoint(const std::string &dictFile)
         db = std::make_shared<SQLite::Database>(dictFile.empty() ? Settings::getMainDatabasePath() : dictFile,
                                                 SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE | SQLite::OPEN_FULLMUTEX,
                                                 DATABASE_BUSY_TIMEOUT);
+        Kaiwa::Metrics::installSqlTrace(db->getHandle());
         db->exec(SQL_OPTIONS);
 
         // IF NOT EXISTS: this runs on EVERY connection, against a corpus
@@ -546,13 +590,13 @@ void CorpusAccessPoint::ensureIndexes()
     }
 
     // Each SQL is idempotent thanks to IF NOT EXISTS.
-    // Index list mirrors DictManagement::reindexDatabases().
-    // NOTE: columns store Japanese text in default BINARY collation so
-    // indexes must NOT specify COLLATE NOCASE or the query planner will
-    // refuse to use them for equality lookups (collation mismatch).
-    static constexpr std::array<const char *, 48> kIndexDDL = {
+    // This is the shared catalogue for opens, imports and reindexing.
+    // Keep BINARY access for exact lookups; separate NOCASE access serves
+    // LIKE prefixes without replacing the equality indexes.
+    static constexpr auto kIndexDDL = std::to_array<const char *>({
         // ── JMdict ──────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
+        "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss_like ON GLOSS(g_lang, gloss COLLATE NOCASE);",
         // (entry_id, ID): gloss_by_id orders by ID to get sense order, and
         // covering it removes the temp B-tree sort. See PERF-ANALYSIS.md.
         "CREATE INDEX IF NOT EXISTS idx_gloss_entry ON GLOSS(entry_id, ID);",
@@ -631,7 +675,8 @@ void CorpusAccessPoint::ensureIndexes()
         // The card reads an entry's rows; a form finds its entry.
         "CREATE INDEX IF NOT EXISTS idx_conjugated_entry ON ConjugatedForms(entry_id);",
         "CREATE INDEX IF NOT EXISTS idx_conjugated_form ON ConjugatedForms(form);",
-    };
+        "CREATE INDEX IF NOT EXISTS idx_wordnet_wordlemma ON WordNetSynonyms(wordLemma);",
+    });
 
     // One-time migration: drop indexes that were previously created with
     // COLLATE NOCASE so the IF NOT EXISTS below recreates them with the
@@ -684,6 +729,7 @@ void CorpusAccessPoint::ensureIndexes()
             LOG_DEBUG("ensureIndexes: curated corpus (v{}), leaving its schema untouched\n", ver);
             return;
         }
+        const auto schemaBefore = db->execAndGet("PRAGMA main.schema_version;").getInt();
         if (ver < kSchemaVersion)
         {
             LOG_DEBUG("ensureIndexes: migrating schema v{} → v{}\n", ver, kSchemaVersion);
@@ -762,14 +808,21 @@ void CorpusAccessPoint::ensureIndexes()
         // research R4), and a corpus's statistics change only with its data.
         SQLite::Statement stats(*db, "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='sqlite_stat1');");
         const bool haveStats = stats.executeStep() && stats.getColumn(0).getInt() != 0;
-        if (created || !haveStats)
-        {
-            trySqlExec(*db, "ANALYZE;");
-        }
 
         // Release sqlite_master readers before a stale catalogue is dropped.
         present.reset();
         stats.reset();
+        for (const bool reading : {true, false})
+        {
+            try
+            {
+                ensureTatoebaWordIndex(*db, reading);
+            }
+            catch (const SQLite::Exception &e)
+            {
+                LOG_DEBUG("ensureIndexes: word catalogue unavailable: {}\n", e.what());
+            }
+        }
         // Optional derived lookup; failure leaves substring scans available.
         try
         {
@@ -800,6 +853,13 @@ void CorpusAccessPoint::ensureIndexes()
             }
         }
 
+        const auto schemaAfter = db->execAndGet("PRAGMA main.schema_version;").getInt();
+        if (created || !haveStats || schemaBefore != schemaAfter)
+        {
+            // SQLite 3.46+ bounds analysis automatically. Include all tables
+            // here because a just-opened import connection has no query history.
+            trySqlExec(*db, sqlite3_libversion_number() >= 3046000 ? "PRAGMA optimize=0x10002;" : "ANALYZE;");
+        }
         LOG_DEBUG("ensureIndexes: done, all DDL processed\n");
     }
     catch (const SQLite::Exception &e)

@@ -76,6 +76,60 @@ std::vector<uint32_t> writtenFormIds(SQLite::Database &db, const std::string &pa
     }
     return result;
 }
+bool wordIndexReady(SQLite::Database &db, bool reading)
+{
+    RECORD_CALL();
+    const std::string name = reading ? "TatoebaReadings" : "TatoebaPlainForms";
+    const std::string index = reading ? "idx_tatoeba_indices_reading" : "idx_tatoeba_indices_plain";
+    try
+    {
+        SQLite::Statement ready(db, "SELECT COUNT(*) FROM sqlite_master WHERE "
+                                    "(type='table' AND name IN (?1,'TatoebaSubstringState')) OR "
+                                    "(type='index' AND name=?2 AND tbl_name='TatoebaIndices') OR "
+                                    "(type='index' AND name=?3 AND tbl_name=?1) OR "
+                                    "(type='trigger' AND tbl_name='TatoebaIndices' AND name IN (?4,?5));");
+        ready.bind(1, name);
+        ready.bind(2, index);
+        ready.bind(3, name + "_like");
+        ready.bind(4, name + "_insert");
+        ready.bind(5, name + "_update");
+        if (!ready.executeStep() || ready.getColumn(0).getInt() != 6)
+        {
+            return false;
+        }
+        SQLite::Statement state(db, "SELECT EXISTS(SELECT 1 FROM TatoebaSubstringState WHERE name=?);");
+        state.bind(1, name);
+        return state.executeStep() && state.getColumn(0).getInt() != 0;
+    }
+    catch (const SQLite::Exception &)
+    {
+        return false;
+    }
+}
+std::vector<uint32_t> wordIds(SQLite::Database &db, const std::string &pattern, bool onlyGood, bool reading)
+{
+    RECORD_CALL();
+    const std::string column = reading ? "reading" : "plain_form";
+    const std::string name = reading ? "TatoebaReadings" : "TatoebaPlainForms";
+    const bool fast = pattern.find_first_not_of("%_") != std::string::npos && wordIndexReady(db, reading);
+    const std::string candidates =
+        fast ? " AND " + column + " IN (SELECT value FROM " + name + " WHERE value LIKE ?1)" : "";
+    SQLite::Statement query(
+        db,
+        "SELECT TatoebaID FROM TatoebaIndices " +
+            (fast ? std::string("INDEXED BY ") + (reading ? "idx_tatoeba_indices_reading" : "idx_tatoeba_indices_plain")
+                  : "") +
+            " WHERE " + column + " LIKE ?1" + candidates + " AND good_example IN (?2,?3) ORDER BY TatoebaID ASC;");
+    query.bind(1, pattern);
+    query.bind(2, onlyGood ? 1 : 0);
+    query.bind(3, 1);
+    std::vector<uint32_t> result;
+    while (query.executeStep())
+    {
+        result.push_back(query.getColumn(0).getUInt());
+    }
+    return result;
+}
 bool sentenceIndexReady(SQLite::Database &db, bool english)
 {
     RECORD_CALL();
@@ -136,27 +190,8 @@ std::vector<uint32_t> ReadingStrategy::search(const Search::SearchRequest &reque
     std::vector<uint32_t> result;
     try
     {
-        SQLite::Statement entryIDs(*db->getDatabase(), "SELECT TatoebaID FROM TatoebaIndices WHERE reading LIKE ? AND "
-                                                       "good_example in (?, ?) ORDER BY TatoebaID ASC;");
-
-        LOG_DEBUG("Is there an indice with a reading like '{}'?\n", request.getStringToSearch());
-        entryIDs.bind(1, request.getStringToSearch());
-        if (request.shouldSearchOnlyGoodExamples())
-        {
-            entryIDs.bind(2, 1);
-            entryIDs.bind(3, 1);
-        }
-        else
-        {
-            entryIDs.bind(2, 0);
-            entryIDs.bind(3, 1);
-        }
-        LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
-        while (entryIDs.executeStep())
-        {
-            uint32_t posid = entryIDs.getColumn("TatoebaID").getUInt();
-            result.emplace_back(posid);
-        }
+        return Nihongo::TatoebaSubstring::wordIds(*db->getDatabase(), request.getStringToSearch(),
+                                                  request.shouldSearchOnlyGoodExamples(), true);
     }
     catch (const SQLite::Exception &e)
     {
@@ -173,27 +208,8 @@ std::vector<uint32_t> KanjiStrategy::search(const Search::SearchRequest &request
     std::vector<uint32_t> result;
     try
     {
-        SQLite::Statement entryIDs(*db->getDatabase(), "SELECT TatoebaID FROM TatoebaIndices WHERE plain_form LIKE ? "
-                                                       "AND good_example in (?, ?) ORDER BY TatoebaID ASC;");
-
-        LOG_DEBUG("Is there an indice with a writing like '{}'?\n", request.getStringToSearch());
-        entryIDs.bind(1, request.getStringToSearch());
-        if (request.shouldSearchOnlyGoodExamples())
-        {
-            entryIDs.bind(2, 1);
-            entryIDs.bind(3, 1);
-        }
-        else
-        {
-            entryIDs.bind(2, 0);
-            entryIDs.bind(3, 1);
-        }
-        LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
-        while (entryIDs.executeStep())
-        {
-            uint32_t posid = entryIDs.getColumn("TatoebaID").getUInt();
-            result.emplace_back(posid);
-        }
+        return Nihongo::TatoebaSubstring::wordIds(*db->getDatabase(), request.getStringToSearch(),
+                                                  request.shouldSearchOnlyGoodExamples(), false);
     }
     catch (const SQLite::Exception &e)
     {

@@ -142,7 +142,7 @@ class KanjiStrategy : public Search::DatabaseSearchStrategy
     }
 };
 
-class GlossaryStrategy : public Search::DatabaseSearchStrategy
+class KAIWA_API GlossaryStrategy : public Search::DatabaseSearchStrategy
 {
   public:
     using Search::DatabaseSearchStrategy::DatabaseSearchStrategy;

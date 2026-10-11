@@ -1045,20 +1045,15 @@ end
 -- defined with the analyser's reading below.
 local compound_class
 
+local function chain_class_validates(class, base)
+    if validates_with(chain_class_matchers[class], base) then return true end
+    return compound_class and compound_class(base) == class or false
+end
+
 local function chain_validates(candidate)
     for _, class in ipairs(candidate.classes) do
-        if validates_with(chain_class_matchers[class], candidate.base) then
+        if chain_class_validates(class, candidate.base) then
             return true
-        end
-    end
-    -- A compound JMdict lacks, which the analyser reads in its parts
-    -- (闘い抜く, 追加編制する): its class is the last part's (2026-10-03).
-    local class = compound_class and compound_class(candidate.base)
-    if class then
-        for _, allowed in ipairs(candidate.classes) do
-            if allowed == class then
-                return true
-            end
         end
     end
     return false
@@ -1100,7 +1095,7 @@ local function hiragana_or_same(text)
 end
 
 local function names_lemma(lemma, reading, wanted)
-    return lemma == wanted or hiragana_or_same(reading) == hiragana_or_same(wanted)
+    return Stemmer.dictionarySpelling(lemma) == wanted or hiragana_or_same(reading) == hiragana_or_same(wanted)
 end
 
 local function only_masu_stem(candidate)
@@ -1200,15 +1195,32 @@ end
 --- or a suffix that inflects, with no particle or auxiliary between - a
 --- compound (持ち + 続ける, 闘い + 抜く, 追加編制 + する, 分かり + やすい,
 --- 可愛 + がる), which the analyser reads in its parts.
+local function reading_lemma(unit)
+    local lemma = Stemmer.dictionarySpelling(unit.lemma)
+    -- UniDic files both サ変 and 五段 variants under ～する, even when
+    -- this reading uses the 五段 paradigm (称す -> 称される).
+    if (unit.conj_type or ""):find("^五段") and lemma:sub(-#"する") == "する" then
+        return lemma:sub(1, -#"る" - 1)
+    end
+    return lemma
+end
+
+local function suru_twin(a, b)
+    local function short_of(short, long)
+        return short:sub(-#"す") == "す" and short .. "る" == long
+    end
+    return short_of(a, b) or short_of(b, a)
+end
+
 local function analyser_supports(units, candidate)
-    if names_lemma(units[1].lemma, units[1].reading, candidate) then
+    if names_lemma(reading_lemma(units[1]), units[1].reading, candidate) then
         return true
     end
     local wanted = hiragana_or_same(candidate)
     local prefix = ""
     for k, unit in ipairs(units) do
         if k > 1 and (unit.pos == "動詞" or unit.pos == "形容詞" or unit.pos == "接尾辞") then
-            if hiragana_or_same(prefix .. unit.lemma) == wanted
+            if hiragana_or_same(prefix .. reading_lemma(unit)) == wanted
                 or hiragana_or_same(prefix .. (unit.reading or "")) == wanted then
                 return true
             end
@@ -1279,6 +1291,9 @@ end
 --- noun of. Cached: the chains offer a few guesses a word.
 local before_a_verb = {["動詞"] = true, ["名詞"] = true, ["接頭辞"] = true, ["接尾辞"] = true, ["形状詞"] = true}
 local before_suru = {["動詞"] = true, ["名詞"] = true, ["接頭辞"] = true, ["接尾辞"] = true, ["形状詞"] = true}
+-- Deictic manner + する is a productive pro-verb (こうする/どうする),
+-- not an arbitrary adverb + verb compound. Both units must be known.
+local deictic_manner = {["こう"] = true, ["そう"] = true, ["ああ"] = true, ["どう"] = true}
 -- Dictionary register labels validate humble noun + verb compounds; a
 -- generic noun followed by an ordinary verb remains insufficient evidence.
 local function register_label(word, label)
@@ -1326,7 +1341,30 @@ compound_class = function(candidate)
     end
     local class = nil
     local units = analyser_units(candidate)
-    if units and #units >= 2 and not not_first[units[1].pos] then
+    -- UniDic has lexical verbs that JMdict lacks (寄り倒す, 兼ね揃える).
+    -- One known dictionary-form unit is evidence, not a fallback's guess.
+    -- The deinflection chain must still license this exact conjugation class.
+    if units and #units == 1 and units[1].found and not units[1].via_fallback
+        and units[1].surface == candidate and names_lemma(units[1].lemma, units[1].reading, candidate)
+        and (units[1].pos == "動詞" or units[1].pos == "形容詞") then
+        class = unit_class(units[1])
+        -- UniDic-only short causatives must not displace the underlying
+        -- dictionary verb (蘇らす/蘇る, さびさす/さびる). Existing JMdict
+        -- headwords still take the dictionary-first path above this helper.
+        if deinflector then
+            for _, result in ipairs(deinflector.deinflect(candidate)) do
+                if result.text ~= candidate then
+                    for _, id in ipairs(result.ids or {}) do
+                        if id == "short_causative" then
+                            for _, allowed in ipairs(deinflector.conditionNames(result.conditions)) do
+                                if validates_with(chain_class_matchers[allowed], result.text) then class = nil end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    elseif units and #units >= 2 and not not_first[units[1].pos] then
         local last, before = units[#units], units[#units - 1]
         local inflects = last.pos == "動詞" or last.pos == "形容詞" or last.pos == "接尾辞"
         if inflects and names_lemma(last.lemma, last.reading, last.surface) then
@@ -1336,6 +1374,8 @@ compound_class = function(candidate)
                 and (validates_suru_compound(before.lemma .. "する")
                     or register_label(before.lemma, "honorific"))
             local honorific = honorific_compound(candidate, units)
+            local deictic = #units == 2 and suru and before.pos == "副詞" and deictic_manner[before.surface]
+                and before.found and not before.via_fallback and last.found and not last.via_fallback
             local allowed = (suru or humble) and before_suru
                 or (before.pos == "動詞" and before_a_verb) or nil
             if allowed then
@@ -1346,7 +1386,7 @@ compound_class = function(candidate)
                     end
                 end
             end
-            if allowed or honorific then
+            if allowed or honorific or deictic then
                 class = unit_class(last)
             end
         end
@@ -1605,6 +1645,8 @@ function Stemmer.getBestPlainForm(word)
                     candidates[#candidates + 1] = entry
                 elseif shared(base) > shared(entry.base) then
                     entry.base, entry.candidate = base, candidate
+                elseif base == entry.base and not entry.candidate then
+                    entry.candidate = candidate
                 end
             end
             if catalog then
@@ -1628,16 +1670,20 @@ function Stemmer.getBestPlainForm(word)
             end
             if chosen then
                 local contested = false
+                local paradigmEvidence = chosen.candidate and (#(chosen.candidate.ids or {}) > 1
+                    or deinflector.features(chosen.candidate.ids).voice ~= nil)
                 for i = 2, #readings do
                     for _, entry in ipairs(candidates) do
-                        if entry.key ~= chosen.key and analyser_supports(readings[i], entry.base) then
+                        if entry.key ~= chosen.key and not (paradigmEvidence and suru_twin(entry.base, chosen.base))
+                            and analyser_supports(readings[i], entry.base) then
                             contested = true
                         end
                     end
                 end
                 local lexicalised = false
                 for _, entry in ipairs(candidates) do
-                    if entry.key ~= chosen.key and lexicalised_form_of(entry.base, chosen.base) then
+                    if entry.key ~= chosen.key and not suru_twin(entry.base, chosen.base)
+                        and lexicalised_form_of(entry.base, chosen.base) then
                         lexicalised = true
                     end
                 end
@@ -2277,7 +2323,7 @@ function Stemmer.explainChains(word)
     for index, candidate in ipairs(collect_chains(word)) do
         local validated = nil
         for _, class in ipairs(candidate.classes) do
-            if validates_with(chain_class_matchers[class], candidate.base) then
+            if chain_class_validates(class, candidate.base) then
                 validated = class
                 break
             end

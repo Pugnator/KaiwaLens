@@ -1,6 +1,7 @@
 #pragma once
 
 #include "word_examples.hh"
+#include "metrics/sql_trace.hh"
 #include <cstdint>
 #include <string>
 #include <algorithm>
@@ -346,7 +347,8 @@ class SnippetProcessor
     class SearchHandle
     {
       public:
-        SearchHandle(Search::DictSearch *search, std::mutex &mutex) : lock_(mutex), search_(search)
+        SearchHandle(const std::unique_ptr<Search::DictSearch> &search, std::mutex &mutex)
+            : lock_(mutex), search_(search.get())
         {
         }
 
@@ -368,7 +370,7 @@ class SnippetProcessor
         }
 
       private:
-        std::unique_lock<std::mutex> lock_;
+        Kaiwa::Metrics::SqlLock lock_;
         Search::DictSearch *search_;
     };
 
@@ -379,7 +381,7 @@ class SnippetProcessor
         // render thread takes this lock (the card's kanji rows, the reading
         // strip's tokenizer); a prefetch must never make it wait long.
         searchWaiters_.fetch_add(1, std::memory_order_acq_rel);
-        SearchHandle handle(search_.get(), searchMutex_);
+        SearchHandle handle(search_, searchMutex_);
         searchWaiters_.fetch_sub(1, std::memory_order_acq_rel);
         return handle;
     }

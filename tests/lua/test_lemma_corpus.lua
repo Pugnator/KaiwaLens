@@ -253,4 +253,31 @@ function test_Voice_CausativeStack() expectLemma("走らせてしまった", {"�
 function test_Book_BareStemHanashi() expectOwnWord("話し") end
 function test_Book_BareStemYomi() expectOwnWord("読み") end
 
+-- Spec 047: known UniDic lexemes, deictic pro-verbs and paradigm twins.
+function test_UniDicOnly_Godan() expectLemma("寄り倒した", {"寄り倒す"}) end
+function test_UniDicOnly_Ichidan() expectLemma("兼ね揃えています", {"兼ね揃える"}) end
+function test_Deictic_SuruRequest() expectLemma("どうしてほしい", {"どうする"}) end
+function test_Deictic_SuruPast() expectLemma("こうした", {"こうする"}) end
+function test_Deictic_RejectsArbitraryAdverb()
+    lu.assertEquals(stemmer.compoundPos("いつもする"), "")
+end
+function test_Paradigm_SuruCompound() expectLemma("指示した", {"指示する"}) end
+function test_Paradigm_SuruVoice() expectLemma("科せられている", {"科する"}) end
+function test_Paradigm_SuruProgressive() expectLemma("達している", {"達する"}) end
+function test_Paradigm_GodanVoice() expectLemma("称される", {"称す"}) end
+function test_Paradigm_PastKeepsCompetingReading() expectLemma("没した", {"没する"}) end
+function test_UniDicOnly_CausativeKeepsUnderlyingVerb() expectLemma("蘇らせる", {"蘇る"}) end
+function test_UniDicOnly_KanaCausative() expectLemma("さびさせ", {"さびる"}) end
+function test_LexicalTransitiveKeepsDictionaryVerb() expectLemma("乾かしておきます", {"乾かす"}) end
+function test_UniDicOnly_ExplanationMatchesValidation()
+    local found = false
+    for _, chain in ipairs(stemmer.explainChains("寄り倒した").chains) do
+        if chain.base == "寄り倒す" then
+            lu.assertEquals(chain.validated, "v5")
+            found = true
+        end
+    end
+    lu.assertTrue(found)
+end
+
 os.exit(lu.LuaUnit.run())

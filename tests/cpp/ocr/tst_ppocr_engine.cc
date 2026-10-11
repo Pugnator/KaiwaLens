@@ -456,4 +456,75 @@ TEST(PPOCREngine, VerticalGlyphsKeepLongMarksAndSmallKana)
     }
 }
 
+TEST(PPOCREngine, VerticalMixedRunTurnsTogetherAndPreservesUprightCells)
+{
+    using namespace Kaiwa::OCR;
+    for (const uint8_t background : {uint8_t{255}, uint8_t{0}})
+    {
+        Raster::Image column(24, 96, 3);
+        std::fill(column.px.begin(), column.px.end(), background);
+        const uint8_t ink = 255 - background;
+        const auto rectangle = [&](int left, int top, int width, int height)
+        {
+            for (int y = top; y < top + height; ++y)
+            {
+                std::fill_n(column.row(y) + left * 3, width * 3, ink);
+            }
+        };
+        rectangle(3, 2, 18, 20);  // upright glyph
+        rectangle(4, 34, 16, 20); // tall neighbour in sideways run
+        rectangle(4, 57, 16, 10);
+        rectangle(4, 70, 16, 12);
+        rectangle(15, 88, 5, 5); // small punctuation remains upright
+        const auto mixed = reflowVerticalText(column.view());
+        const auto upright = reflowVerticalText(column.view(), false);
+        EXPECT_EQ(mixed.width, 96); // 24 + 48 contiguous run + 24
+        EXPECT_EQ(mixed.height, 24);
+        EXPECT_EQ(upright.width, 120);
+        EXPECT_EQ(mixed.row(2)[3 * 3], ink);
+        // Rotation keeps the three original gaps and all foreground pixels.
+        EXPECT_EQ(std::count(mixed.px.begin(), mixed.px.end(), ink),
+                  std::count(column.px.begin(), column.px.end(), ink));
+    }
+}
+
+TEST(PPOCREngine, VerticalMixedLatinRealPixelsAtDifferentScales)
+{
+    SKIP_IF_NO_MODELS();
+    using namespace Kaiwa::OCR;
+    const auto original = readPngAsBgr(kTestData + "/ocr/tategaki/image.png");
+    ASSERT_FALSE(original.empty());
+    PaddleOCRConfig cfg;
+    cfg.det_model_path = kDetModel;
+    cfg.rec_model_path = kRecModel;
+    cfg.dict_path = kDict;
+    PaddleOCREngine engine(cfg);
+    ASSERT_TRUE(engine.init());
+    const std::string expected = "\xe5\x9b\xbd\xe9\x9a\x9b\xe5\x8c\x96\xe6\xb4\xbb\xe5\x8b\x95W3C\xe3\x80\x82";
+    for (float scale : {1.f, 1.5f, 2.f})
+    {
+        const auto image = Raster::resizeBilinear(original.view(), static_cast<int>(original.width * scale),
+                                                  static_cast<int>(original.height * scale));
+        const auto result = engine.recognize(image.view());
+        bool found = false;
+        for (const auto &item : result.items)
+        {
+            if (item.text == expected)
+            {
+                found = true;
+                EXPECT_TRUE(item.vertical);
+                EXPECT_EQ(item.polygon.size(), 4);
+                for (const auto &point : item.polygon)
+                {
+                    EXPECT_GE(point.x, 0);
+                    EXPECT_LT(point.x, image.width);
+                    EXPECT_GE(point.y, 0);
+                    EXPECT_LT(point.y, image.height);
+                }
+            }
+        }
+        EXPECT_TRUE(found) << "scale=" << scale;
+    }
+}
+
 #endif // KAIWA_HAS_PADDLEOCR

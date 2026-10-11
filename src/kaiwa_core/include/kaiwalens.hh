@@ -13,25 +13,7 @@
 
 using ProgressCallback = std::function<void(int32_t, const char *)>;
 
-enum class SearchErrorCode
-{
-    KanjiNotFound = 99000
-};
-
-enum class WordOrder
-{
-    Tategaki,
-    Yokogaki
-};
-
-enum class Mode
-{
-    ReadingOnly,
-    JapaneseOnly,
-    CyrOnly,
-    LatOnly,
-    Any
-};
+#include "nihongo/nihongo.hh"
 
 // DictManagement lives in dicts/dict_mgmt.hh. It used to be re-declared here
 // by hand, without the KAIWA_API export markers and with duplicated default

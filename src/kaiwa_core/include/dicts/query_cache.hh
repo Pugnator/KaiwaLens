@@ -8,6 +8,7 @@
 // Both are single-threaded; guard externally if shared across threads.
 // ─────────────────────────────────────────────────────────────────────────
 
+#include "metrics/sql_trace.hh"
 #include <unordered_map>
 #include <list>
 #include <string>
@@ -31,7 +32,16 @@ class PreparedStatementCache
             it->second->clearBindings();
             return *it->second;
         }
-        auto [ins, _] = stmts_.emplace(sql, std::make_unique<SQLite::Statement>(db, sql));
+        const bool traced = Kaiwa::Metrics::sqlTraceEnabled();
+        const auto start = traced ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+        auto statement = std::make_unique<SQLite::Statement>(db, sql);
+        if (traced)
+        {
+            Kaiwa::Metrics::recordSqlPrepare(static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start)
+                    .count()));
+        }
+        auto [ins, _] = stmts_.emplace(sql, std::move(statement));
         return *ins->second;
     }
 
