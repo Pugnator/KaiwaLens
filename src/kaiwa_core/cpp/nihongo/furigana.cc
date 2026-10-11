@@ -304,4 +304,18 @@ std::vector<FuriganaSegment> readingAnnotations(const std::string &surface, cons
     return segments;
 }
 
+std::string watchGrammarMask(const std::string &text)
+{
+    RECORD_CALL();
+    LuaScripting::LuaTableFacade policy("ReadingAnnotations");
+    return policy.callFunction<std::string>("grammarMask", text);
+}
+
+std::string watchInlineMeaning(const std::string &mask, std::size_t first, std::size_t last, const std::string &gloss)
+{
+    RECORD_CALL();
+    LuaScripting::LuaTableFacade policy("ReadingAnnotations");
+    return policy.callFunction<std::string>("inlineMeaning", mask, first, last, gloss);
+}
+
 } // namespace Nihongo

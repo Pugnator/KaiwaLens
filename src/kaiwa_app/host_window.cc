@@ -196,6 +196,7 @@ void HostWindow::show()
 
 void HostWindow::hide()
 {
+    m_dragging = false;
     RECORD_CALL();
     if (m_window != nullptr && m_visible)
     {
@@ -261,6 +262,33 @@ bool HostWindow::takeCloseRequest()
     }
     glfwSetWindowShouldClose(m_window, GLFW_FALSE);
     return true;
+}
+
+void HostWindow::dragTitleBar()
+{
+    RECORD_CALL();
+    const auto &io = ImGui::GetIO();
+    const ImVec2 pos = ImGui::GetWindowPos();
+    const float titleHeight = ImGui::GetFrameHeight();
+    // Reserve the rightmost title-height square for the close button.
+    const ImVec2 end(pos.x + ImGui::GetWindowWidth() - titleHeight, pos.y + titleHeight);
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsMouseHoveringRect(pos, end, false))
+    {
+        m_dragging = true;
+        m_dragOffset = io.MousePos;
+    }
+    if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
+    {
+        m_dragging = false;
+    }
+    if (m_dragging && m_window)
+    {
+        int x, y, width, height;
+        glfwGetWindowPos(m_window, &x, &y);
+        glfwGetWindowSize(m_window, &width, &height);
+        place(x + static_cast<int>(io.MousePos.x - m_dragOffset.x),
+              y + static_cast<int>(io.MousePos.y - m_dragOffset.y), width, height);
+    }
 }
 
 float HostWindow::scale() const

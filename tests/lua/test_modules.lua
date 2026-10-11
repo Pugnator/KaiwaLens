@@ -21,7 +21,7 @@ local requiredModules = {"UtfChars", "Inflector", "IchidanInflector", "GodanInfl
                          "IAdjectiveInflector", "NaAdjectiveInflector", "AdjectiveInflector", "CopulaInflector",
                          "AdverbInflector", "Stemmer", "Deinflector", "JapaneseTransforms", "Constructions",
                          "InflectionForms", "ConjugationTables", "Lexicon", "LexiconNumerals", "LexiconParticles",
-                         "TextNormalize", "SpeechVoice"}
+                         "TextNormalize", "SpeechVoice", "ReadingAnnotations"}
 -- Removed 2026-10-01 (review of the in-house Lua): Vowels, DictManager,
 -- SearchRequest, MayBePosDeinflector and LexiconPOS - nothing required or
 -- called them.
@@ -34,6 +34,7 @@ local requiredModules = {"UtfChars", "Inflector", "IchidanInflector", "GodanInfl
 -- Entry points reached from C++ via LuaTableFacade. A rename on the Lua side
 -- otherwise only surfaces as a LuaException when a user triggers the feature.
 local entryPoints = {
+    ReadingAnnotations = {"annotation", "grammarMask", "inlineMeaning"},
     Stemmer = {"getPlainForms", "getBestPlainForm", "scanPrefix", "segment", "inflectionForms", "stemIfInflected"},
     Deinflector = {"deinflect", "candidates", "conditionNames", "features"},
     Constructions = {"find"},

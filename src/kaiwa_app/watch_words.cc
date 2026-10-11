@@ -14,6 +14,8 @@ std::vector<KaiwaUI::Strip::Token> tokenize(const std::string &text)
         return out;
     }
 
+    const auto grammar = Nihongo::watchGrammarMask(text);
+
     // The words the overlay shows for the same line (Segmenter::words).
     // Until 2026-10-01 the strip ran the tokenizer with no options at all,
     // neither the overlay's words nor the engine's shipping profile.
@@ -43,6 +45,7 @@ std::vector<KaiwaUI::Strip::Token> tokenize(const std::string &text)
             const auto kanji = search->jmdict->kanji_by_id(st.entryId);
             st.dictionaryForm = kanji.empty() ? st.reading : kanji.front();
         }
+        st.inlineMeaning = Nihongo::watchInlineMeaning(grammar, st.beginCp, st.endCp, st.meaning);
         out.push_back(std::move(st));
     }
     return out;

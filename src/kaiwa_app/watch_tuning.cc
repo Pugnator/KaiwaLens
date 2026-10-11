@@ -65,6 +65,7 @@ void frame()
             bool keep = true;
             if (ImGui::Begin(Text::label("settings.strip.tuning"), &keep, flags))
             {
+                host.dragTitleBar();
                 drawWatchReadingControls();
                 if (Kaiwa::Metrics::enabled() && ImGui::Button(Text::label("settings.strip.profile.save")))
                 {

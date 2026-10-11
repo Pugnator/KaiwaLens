@@ -77,6 +77,8 @@ class HostWindow
     /// the region follows the pointer (overlay.hh).
     void followPointer();
 
+    /// Call inside Begin: drag this native host by the ImGui title bar.
+    void dragTitleBar();
     void setTitle(const std::string &title);
     /// The close box of an ordinary window was pressed since the last call.
     bool takeCloseRequest();
@@ -113,6 +115,8 @@ class HostWindow
     GLFWcursor *m_arrow = nullptr;
     bool m_handShown = false; ///< the hand was the last cursor this window set
     bool m_visible = false;
+    bool m_dragging = false;
+    ImVec2 m_dragOffset;
     double m_lastFrame = 0.0;
     /// Button changes since the last frame, in order: a press and its release
     /// inside one frame are both seen.

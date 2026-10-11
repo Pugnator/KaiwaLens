@@ -168,20 +168,24 @@ std::size_t drawSourceMeanings(const Line &line, const std::vector<SourceLine> &
     for (const auto &word : sourceWords(line, sources))
     {
         const auto &token = line.tokens[word.token];
-        if (token.meaning.empty())
+        const auto &meaning = token.inlineMeaning ? *token.inlineMeaning : token.meaning;
+        if (meaning.empty())
         {
             continue;
         }
         const auto &anchor = word.anchor;
-        const float size =
-            std::max(8.0f, (word.vertical ? anchor.w : anchor.h) * appearance.meaningSizePercent / 100.0f);
+        float size = std::max(8.0f, (word.vertical ? anchor.w : anchor.h) * appearance.meaningSizePercent / 100.0f);
         const float wrap = word.vertical ? anchor.w * 3.0f : anchor.w;
         if (wrap <= 0)
         {
             continue;
         }
-        const ImVec2 ink = font->CalcTextSizeA(size, FLT_MAX, wrap, token.meaning.c_str());
-        const float height = std::min(ink.y, size * 2.0f);
+        const ImVec2 ink = font->CalcTextSizeA(size, FLT_MAX, 0, meaning.c_str());
+        if (ink.x > wrap)
+        {
+            size *= wrap / ink.x;
+        }
+        const float height = size;
         // Stack meanings outside readings when both helpers use the same side.
         const float readingMargin = appearance.meaningBelow == appearance.below
                                         ? (word.vertical ? anchor.w : anchor.h) * appearance.sizePercent / 100.0f + 4.0f
@@ -207,11 +211,11 @@ std::size_t drawSourceMeanings(const Line &line, const std::vector<SourceLine> &
         {
             for (const ImVec2 offset : {ImVec2(-1, 0), ImVec2(1, 0), ImVec2(0, -1), ImVec2(0, 1)})
             {
-                draw->AddText(font, size, ImVec2(pos.x + offset.x, pos.y + offset.y), outline, token.meaning.c_str(),
-                              nullptr, wrap);
+                draw->AddText(font, size, ImVec2(pos.x + offset.x, pos.y + offset.y), outline, meaning.c_str(), nullptr,
+                              0);
             }
         }
-        draw->AddText(font, size, pos, appearance.meaningColor, token.meaning.c_str(), nullptr, wrap);
+        draw->AddText(font, size, pos, appearance.meaningColor, meaning.c_str(), nullptr, 0);
         draw->PopClipRect();
         ++count;
     }

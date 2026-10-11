@@ -1960,6 +1960,94 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_GT(largeHeight, smallHeight);
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "title_drag_moves_native_host");
+    test->TestFunc = [](ImGuiTestContext *)
+    {
+        using namespace KaiwaUI;
+        HostWindow host({"Tuning drag regression", false, false});
+        IM_CHECK(host.create());
+        host.place(100, 100, 480, 400);
+        host.show();
+        const auto frame = [&](ImVec2 point, bool down)
+        {
+            host.withContext([&] { ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, down); });
+            host.frame(
+                [&]
+                {
+                    ImGui::GetIO().MousePos = point;
+                    ImGui::SetNextWindowPos(ImVec2(0, 0));
+                    ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
+                    bool keep = true;
+                    ImGui::Begin("Tuning drag regression", &keep, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
+                    host.dragTitleBar();
+                    ImGui::End();
+                },
+                ImVec4(0, 0, 0, 0));
+        };
+        frame(ImVec2(50, 10), false);
+        frame(ImVec2(50, 10), true);
+        frame(ImVec2(90, 40), true);
+        int x, y;
+        glfwGetWindowPos(host.window(), &x, &y);
+        IM_CHECK_EQ(x, 140);
+        IM_CHECK_EQ(y, 130);
+        frame(ImVec2(50, 10), false);
+        // Clicking the content or close button must not initiate a drag.
+        for (const ImVec2 point : {ImVec2(50, 100), ImVec2(475, 10)})
+        {
+            frame(point, true);
+            frame(ImVec2(point.x + 40, point.y + 30), true);
+            frame(point, false);
+        }
+        glfwGetWindowPos(host.window(), &x, &y);
+        IM_CHECK_EQ(x, 140);
+        IM_CHECK_EQ(y, 130);
+        host.destroy();
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "meanings_use_sentence_grammar_and_compact_senses");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        auto ready = std::make_shared<std::atomic<bool>>(false);
+        auto tokens = std::make_shared<std::vector<Strip::Token>>();
+        Tasks::run(
+            [tokens, ready]
+            {
+                *tokens = Watch::tokenize("\u9577\u304f\u53b3\u3057\u3044\u590f\u304c\u3088\u3046\u3084\u304f\u7d42"
+                                          "\u308f\u308a\u307e\u3057\u305f");
+                ready->store(true);
+            });
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+        while (!ready->load() && std::chrono::steady_clock::now() < deadline)
+        {
+            ctx->Yield();
+        }
+        IM_CHECK(ready->load());
+        bool particle = false, summer = false, verb = false;
+        for (const auto &token : *tokens)
+        {
+            IM_CHECK(token.inlineMeaning.has_value());
+            if (token.surface == "\u304c")
+            {
+                particle = true;
+                IM_CHECK(token.inlineMeaning->empty());
+            }
+            if (token.surface == "\u590f")
+            {
+                summer = true;
+                IM_CHECK_EQ(*token.inlineMeaning, "summer");
+            }
+            if (token.surface == "\u7d42\u308f\u308a\u307e\u3057\u305f")
+            {
+                verb = true;
+                IM_CHECK(!token.inlineMeaning->empty());
+            }
+            IM_CHECK(token.inlineMeaning->find('(') == std::string::npos);
+        }
+        IM_CHECK(particle && summer && verb);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "helpers_move_between_sides_and_offsets");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

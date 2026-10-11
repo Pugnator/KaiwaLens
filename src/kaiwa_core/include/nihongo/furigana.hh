@@ -108,4 +108,9 @@ KAIWA_API std::vector<FuriganaSegment> readingAnnotations(const std::string &sur
                                                           const std::string &reading, const std::string &mode,
                                                           const std::string &coverage = "");
 
+/// Lua policy for contextual, concise Watch meaning helpers (spec 058).
+KAIWA_API std::string watchGrammarMask(const std::string &text);
+KAIWA_API std::string watchInlineMeaning(const std::string &mask, std::size_t first, std::size_t last,
+                                         const std::string &gloss);
+
 } // namespace Nihongo
