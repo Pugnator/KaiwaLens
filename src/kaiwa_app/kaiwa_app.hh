@@ -394,6 +394,7 @@ bool takeWatchLookNow();
 /// stops being called the moment the mode changes. Does nothing when the
 /// strip never took the window.
 void releaseWatchStrip();
+void hideWatchReadingOverlay();
 
 /// @p text as the OCR popups show it: Segmenter::words joined with spaces.
 /// Dictionary-backed and therefore too slow for the render thread — call it

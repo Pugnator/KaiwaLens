@@ -267,3 +267,39 @@ TEST(FuriganaDisplay, AlwaysReconstructsTheScannedSurface)
     }
 }
 } // anonymous namespace
+
+TEST(ReadingAnnotations, WatchScriptsPreserveSurfaceAndInflectedTails)
+{
+    const std::string surface = "食べました";
+    const std::string dictionary = "食べる";
+    const std::string reading = "たべる";
+    const auto kana = Nihongo::readingAnnotations(surface, dictionary, reading, "kana");
+    EXPECT_EQ(kana, Nihongo::distributeFuriganaForDisplay(surface, dictionary, reading));
+    for (const auto &mode : {"off", "romaji", "kiriji"})
+    {
+        const auto annotated = Nihongo::readingAnnotations(surface, dictionary, reading, mode);
+        std::string joined;
+        for (const auto &segment : annotated)
+        {
+            joined += segment.text;
+        }
+        EXPECT_EQ(joined, surface);
+        ASSERT_EQ(annotated.size(), kana.size());
+        if (std::string(mode) == "off")
+        {
+            for (const auto &segment : annotated)
+            {
+                EXPECT_TRUE(segment.furigana.empty());
+            }
+        }
+        else
+        {
+            EXPECT_FALSE(annotated.front().furigana.empty());
+            EXPECT_FALSE(annotated.back().furigana.empty());
+        }
+    }
+    EXPECT_EQ(Nihongo::readingAnnotations("ねこ", "", "", "romaji").front().furigana, "neko");
+    EXPECT_EQ(Nihongo::readingAnnotations("ねこ", "", "", "kiriji").front().furigana, "нэко");
+    EXPECT_TRUE(Nihongo::readingAnnotations("謎", "", "", "romaji").front().furigana.empty());
+    EXPECT_EQ(Nihongo::readingAnnotations(surface, dictionary, reading, "unknown"), kana);
+}

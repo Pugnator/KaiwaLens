@@ -131,6 +131,12 @@ void setNoActivate(GLFWwindow *window, bool on)
     }
 }
 
+bool excludeFromCapture(GLFWwindow *window)
+{
+    // capture_macos.mm already excludes this application's floating windows.
+    return window != nullptr;
+}
+
 void setInputRegion(GLFWwindow *window, const std::vector<Rect> &rects)
 {
     NSWindow *ns = native(window);

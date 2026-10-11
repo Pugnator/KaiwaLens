@@ -91,6 +91,15 @@ LRESULT CALLBACK hitTestProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, 
     }
     return DefSubclassProc(hwnd, msg, wParam, lParam);
 }
+/// Selection takes mouse input while leaving the source application active.
+LRESULT CALLBACK noActivateProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR)
+{
+    if (msg == WM_MOUSEACTIVATE)
+    {
+        return MA_NOACTIVATE;
+    }
+    return DefSubclassProc(hwnd, msg, wParam, lParam);
+}
 } // namespace
 
 void configure(GLFWwindow *window, const Style &style)
@@ -134,6 +143,20 @@ void setNoActivate(GLFWwindow *window, bool on)
     const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     SetWindowLongPtrW(hwnd, GWL_EXSTYLE,
                       on ? (ex | WS_EX_NOACTIVATE) : (ex & ~static_cast<LONG_PTR>(WS_EX_NOACTIVATE)));
+    if (on)
+    {
+        SetWindowSubclass(hwnd, noActivateProc, 2, 0);
+    }
+    else
+    {
+        RemoveWindowSubclass(hwnd, noActivateProc, 2);
+    }
+}
+
+bool excludeFromCapture(GLFWwindow *window)
+{
+    const HWND hwnd = handle(window);
+    return hwnd != nullptr && SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != FALSE;
 }
 
 void setInputRegion(GLFWwindow *window, const std::vector<Rect> &rects)

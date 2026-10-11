@@ -32,7 +32,7 @@ settings.language.content_note = Dictionary meanings and example sentences stay 
 # == The reading strip ==
 settings.strip = Reading strip
 # Off, Watch mode shows the boxes over the video instead of the line under it.
-settings.strip.enabled = Show the words in a line under the video, not over it
+settings.strip.enabled = Show readings in Watch
 settings.strip.hint = Colours each word by how many different days you have looked it up.
 settings.strip.learning_days = Learning: days looked up
 settings.strip.known_days = Known: days looked up
@@ -151,3 +151,12 @@ settings.source.font = Noto Sans JP
 settings.licence.font = SIL Open Font License 1.1 - Google
 settings.licences.libraries = Bundled libraries (Dear ImGui, GLFW, SQLite, libcurl, libxml2, ONNX Runtime, Lua and others) and their licences are listed in THIRD-PARTY-NOTICES.md, which comes with KaiwaLens.
 settings.close = Close
+
+settings.strip.reading = Readings above the words
+settings.strip.reading.off = Off
+settings.strip.reading.kana = Kana
+settings.strip.reading.romaji = Romaji
+settings.strip.reading.kiriji = Kiriji
+settings.strip.reading.hint = Choose kana, Latin letters or Cyrillic letters for the readings in Watch.
+
+settings.strip.on_subtitles = Put readings above the original subtitles

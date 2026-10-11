@@ -825,7 +825,23 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
 
         {
             const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
-            if (mode == KaiwaMode::OCR || mode == KaiwaMode::WatchSelect)
+            if (mode != KaiwaMode::Watch)
+            {
+                hideWatchReadingOverlay();
+            }
+            static bool wasSelecting = false;
+            const bool selecting = mode == KaiwaMode::OCR || mode == KaiwaMode::WatchSelect;
+            if (wasSelecting && !selecting)
+            {
+                selection_started = false;
+                requestDismissHotkey(false);
+                if (mode != KaiwaMode::Watch)
+                {
+                    Kaiwa::Platform::Overlay::setNoActivate(overlayWindow, false);
+                }
+            }
+            wasSelecting = selecting;
+            if (selecting)
             {
                 drawOCR_UI(); // same rubber-band selection for one-shot and watch
             }
@@ -943,6 +959,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
 
     // Destroy any remaining OCR popup windows before teardown.
     destroyOcrPopups();
+    releaseWatchStrip();
     KaiwaUI::PopupHost::shutdown();
     CaptureToast::shutdown();
 

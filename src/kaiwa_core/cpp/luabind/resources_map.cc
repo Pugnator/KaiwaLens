@@ -2,6 +2,8 @@
 #define INCBIN_PREFIX lua_
 #include "incbin.h"
 
+INCBIN(ReadingAnnotations, "kaiwa_core/lua/reading_annotations.luac");
+
 INCBIN(LuaUnit, "kaiwa_core/lua/luaunit/luaunit.luac");
 
 INCBIN(UtfChars, "kaiwa_core/lua/morphology/utf_chars.luac");
@@ -58,9 +60,11 @@ const std::vector<std::string> modulesToPreload = {
     "LexiconNumerals",
     "LexiconParticles",
     "SentenceSearch",
+    "ReadingAnnotations",
 };
 
 const std::map<std::string, Resource, std::less<>> resourceMap = {
+    {"ReadingAnnotations", {reinterpret_cast<const char *>(lua_ReadingAnnotationsData), lua_ReadingAnnotationsSize}},
     {"LuaUnit", {reinterpret_cast<const char *>(lua_LuaUnitData), lua_LuaUnitSize}},
     {"UtfChars", {reinterpret_cast<const char *>(lua_UtfCharsData), lua_UtfCharsSize}},
     {"TextNormalize", {reinterpret_cast<const char *>(lua_TextNormalizeData), lua_TextNormalizeSize}},

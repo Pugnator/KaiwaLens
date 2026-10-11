@@ -3,6 +3,7 @@
 #pragma once
 
 #include <GLFW/glfw3.h>
+#include "kaiwa/platform/overlay.hh"
 
 /// Restore @p window and make sure it is shown.
 ///
@@ -28,4 +29,13 @@ inline void restoreAndShow(GLFWwindow *window)
             glfwRestoreWindow(window);
         }
     }
+}
+
+/// Receive selection drags while the source application keeps its keyboard.
+inline void showSelectionWindow(GLFWwindow *window)
+{
+    Kaiwa::Platform::Overlay::setNoActivate(window, true);
+    glfwSetWindowAttrib(window, GLFW_FOCUS_ON_SHOW, GLFW_FALSE);
+    glfwSetWindowAttrib(window, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+    Kaiwa::Platform::Overlay::show(window);
 }

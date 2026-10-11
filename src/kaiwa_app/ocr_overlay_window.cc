@@ -83,12 +83,8 @@ void drawOCR_UI()
 
     // Always disable passthrough so mouse events reach the overlay,
     // regardless of whether the window was already visible.
-    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-
-    if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
-    {
-        restoreAndShow(overlayWindow);
-    }
+    showSelectionWindow(overlayWindow);
+    requestDismissHotkey(true);
 
     const OverlayBounds bounds = overlayBounds();
 

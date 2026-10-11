@@ -6,6 +6,8 @@
 #include "nihongo/furigana.hh"
 
 #include "kana_proc.hh"
+#include "luabind/lua_facade.hh"
+#include "metrics/profiler.hh"
 #include "nihongo/unicode_convert.hh"
 
 #include <algorithm>
@@ -284,6 +286,20 @@ std::vector<FuriganaSegment> distributeFuriganaForDisplay(std::string_view scann
         return distributeFurigana(dictionarySurface, dictionaryReading);
     }
     return distributeFuriganaInflected(scannedSurface, dictionarySurface, dictionaryReading);
+}
+
+std::vector<FuriganaSegment> readingAnnotations(const std::string &surface, const std::string &dictionaryForm,
+                                                const std::string &reading, const std::string &mode)
+{
+    RECORD_CALL();
+    auto segments = dictionaryForm.empty() ? distributeFurigana(surface, reading)
+                                           : distributeFuriganaForDisplay(surface, dictionaryForm, reading);
+    LuaScripting::LuaTableFacade policy("ReadingAnnotations");
+    for (auto &segment : segments)
+    {
+        segment.furigana = policy.callFunction<std::string>("annotation", segment.text, segment.furigana, mode);
+    }
+    return segments;
 }
 
 } // namespace Nihongo

@@ -226,8 +226,8 @@ settings.language.content_note = Значения слов и примеры п�
 
 # en: Reading strip
 settings.strip = Строка чтения
-# en: Show the words in a line under the video, not over it
-settings.strip.enabled = Показывать слова строкой под видео, а не поверх него
+# en: Show readings in Watch
+settings.strip.enabled = Показывать чтения в режиме наблюдения
 # en: Colours each word by how many different days you have looked it up.
 settings.strip.hint = Окрашивает слово по тому, в сколько разных дней вы его искали.
 # en: Learning: days looked up
@@ -250,3 +250,19 @@ settings.flashcards.hint = «Сохранить в Anki» добавляет с�
 settings.flashcards.deck = Колода Anki
 # en: Note type
 settings.flashcards.note_type = Тип записи
+
+# en: Readings above the words
+settings.strip.reading = Чтения над словами
+# en: Off
+settings.strip.reading.off = Выключено
+# en: Kana
+settings.strip.reading.kana = Кана
+# en: Romaji
+settings.strip.reading.romaji = Ромадзи
+# en: Kiriji
+settings.strip.reading.kiriji = Киридзи
+# en: Choose kana, Latin letters or Cyrillic letters for the readings in Watch.
+settings.strip.reading.hint = Выберите кану, латиницу или кириллицу для чтений в режиме Watch.
+
+# en: Put readings above the original subtitles
+settings.strip.on_subtitles = Показывать чтения над субтитрами

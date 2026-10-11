@@ -2,7 +2,9 @@
 /// @brief Measuring and blitting the reading strip (spec 022, T016 + T026).
 
 #include "reading_strip_window.hh"
+#include "host_window.hh"
 #include "metrics/profiler.hh"
+#include "popup_text.hh"
 #include "kaiwa/platform/overlay.hh"
 #include <GLFW/glfw3.h>
 #include "jtext/jtext_widget.hh"
@@ -14,6 +16,7 @@
 #include "imgui.h"
 #include "nihongo/furigana.hh"
 
+#include <cfloat>
 #include <cstdint>
 #include <algorithm>
 #include <string>
@@ -36,6 +39,104 @@ void presentHost(GLFWwindow *window, const Rect &rect)
     {
         Kaiwa::Platform::Overlay::show(window);
     }
+}
+
+std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<SourceLine> &sources)
+{
+    RECORD_CALL();
+    std::vector<SourceReading> readings;
+    for (const Token &token : line.tokens)
+    {
+        if (!token.annotations)
+        {
+            continue; // the worker has not prepared this line
+        }
+        std::size_t begin = token.beginCp;
+        for (const auto &segment : *token.annotations)
+        {
+            const auto end = begin + static_cast<std::size_t>(PopupText::utf8CharCount(segment.text.c_str()));
+            if (!segment.furigana.empty())
+            {
+                for (const SourceLine &source : sources)
+                {
+                    if (source.endCp <= source.beginCp || begin < source.beginCp || end > source.endCp)
+                    {
+                        continue;
+                    }
+                    const float length = static_cast<float>(source.endCp - source.beginCp);
+                    const float from = static_cast<float>(begin - source.beginCp) / length;
+                    const float extent = static_cast<float>(end - begin) / length;
+                    Rect anchor = source.box;
+                    if (source.vertical)
+                    {
+                        anchor.y += from * source.box.h;
+                        anchor.h *= extent;
+                    }
+                    else
+                    {
+                        anchor.x += from * source.box.w;
+                        anchor.w *= extent;
+                    }
+                    readings.push_back({segment.furigana, anchor, source.vertical});
+                    break;
+                }
+            }
+            begin = end;
+        }
+    }
+    return readings;
+}
+
+std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, const std::vector<SourceLine> &sources,
+                                  const Rect &bounds)
+{
+    RECORD_CALL();
+    if (sourceReadings(line, sources).empty() || !host.create())
+    {
+        host.hide();
+        return 0;
+    }
+    host.place(static_cast<int32_t>(bounds.x), static_cast<int32_t>(bounds.y), static_cast<int32_t>(bounds.w),
+               static_cast<int32_t>(bounds.h));
+    host.setInputRegion({});
+    Kaiwa::Platform::Overlay::excludeFromCapture(host.window());
+    host.show();
+    host.followPointer();
+    std::size_t count = 0;
+    host.frame([&] { count = drawAboveSubtitles(line, sources, bounds.x, bounds.y); }, ImVec4(0, 0, 0, 0));
+    return count;
+}
+
+std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY)
+{
+    RECORD_CALL();
+    const auto readings = sourceReadings(line, sources);
+    ImDrawList *draw = ImGui::GetForegroundDrawList();
+    ImFont *font = ImGui::GetFont();
+    for (const SourceReading &reading : readings)
+    {
+        float size = std::max(8.0f, (reading.vertical ? reading.anchor.w : reading.anchor.h) * 0.5f);
+        ImVec2 ink = font->CalcTextSizeA(size, FLT_MAX, 0.0f, reading.text.c_str());
+        // A long transliteration fits its source span instead of crossing the next reading.
+        const float width = reading.vertical ? reading.anchor.w * 3.0f : reading.anchor.w;
+        if (ink.x > width && ink.x > 0.0f)
+        {
+            size *= width / ink.x;
+            ink = font->CalcTextSizeA(size, FLT_MAX, 0.0f, reading.text.c_str());
+        }
+        const ImVec2 pos = reading.vertical ? ImVec2(reading.anchor.x + reading.anchor.w + 2.0f - originX,
+                                                     reading.anchor.y + (reading.anchor.h - ink.y) * 0.5f - originY)
+                                            : ImVec2(reading.anchor.x + (reading.anchor.w - ink.x) * 0.5f - originX,
+                                                     reading.anchor.y - ink.y - 2.0f - originY);
+        // A dark outline keeps readings legible over changing video colours.
+        for (const ImVec2 offset : {ImVec2(-1, 0), ImVec2(1, 0), ImVec2(0, -1), ImVec2(0, 1)})
+        {
+            draw->AddText(font, size, ImVec2(pos.x + offset.x, pos.y + offset.y), IM_COL32(0, 0, 0, 255),
+                          reading.text.c_str());
+        }
+        draw->AddText(font, size, pos, IM_COL32(255, 255, 255, 255), reading.text.c_str());
+    }
+    return readings.size();
 }
 
 namespace
@@ -132,6 +233,10 @@ float measureAt(const std::string &text, float scale)
 /// characters. Decided in core; this only asks.
 std::vector<Nihongo::FuriganaSegment> segmentsFor(const Token &token)
 {
+    if (token.annotations)
+    {
+        return *token.annotations;
+    }
     if (token.reading.empty())
     {
         // No reading: kana already, or the dictionary does not know it.

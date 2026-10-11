@@ -195,6 +195,12 @@ void setNoActivate(GLFWwindow *window, bool on)
     }
 }
 
+bool excludeFromCapture(GLFWwindow *)
+{
+    // X11 and portal streams provide no per-window exclusion here.
+    return false;
+}
+
 void setInputRegion(GLFWwindow *window, const std::vector<Rect> &rects)
 {
     ::Display *display = X11::glfwDisplay();

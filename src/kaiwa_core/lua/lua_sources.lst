@@ -23,3 +23,4 @@ sentences/sentence_search.lua
 lexicon/main.lua
 lexicon/numerals.lua
 lexicon/particles.lua
+reading_annotations.lua

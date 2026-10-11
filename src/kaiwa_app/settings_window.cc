@@ -321,7 +321,44 @@ void drawReadingStrip()
         settings.setBool("strip.enabled", stripOn);
         KaiwaUI::Tasks::saveSettings();
     }
+    bool onSubtitles = settings.getBool("strip.on_subtitles", false);
+    if (ImGui::Checkbox(ui::label("settings.strip.on_subtitles"), &onSubtitles))
+    {
+        settings.setBool("strip.on_subtitles", onSubtitles);
+        if (onSubtitles)
+        {
+            settings.setBool("strip.enabled", true);
+        }
+        KaiwaUI::Tasks::saveSettings();
+    }
     kaiwaHint(ui::tr("settings.strip.hint"));
+    const std::array<const char *, 4> readingModes = {"off", "kana", "romaji", "kiriji"};
+    const std::array<const char *, 4> readingLabels = {
+        ui::key("settings.strip.reading.off"), ui::key("settings.strip.reading.kana"),
+        ui::key("settings.strip.reading.romaji"), ui::key("settings.strip.reading.kiriji")};
+    const std::string readingMode = settings.getString("strip.reading_mode", "kana");
+    size_t selected = 1;
+    for (size_t i = 0; i < readingModes.size(); ++i)
+    {
+        if (readingMode == readingModes[i])
+        {
+            selected = i;
+        }
+    }
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::BeginCombo(ui::label("settings.strip.reading"), ui::tr(readingLabels[selected])))
+    {
+        for (size_t i = 0; i < readingModes.size(); ++i)
+        {
+            if (ImGui::Selectable(ui::tr(readingLabels[i]), i == selected))
+            {
+                settings.setString("strip.reading_mode", readingModes[i]);
+                KaiwaUI::Tasks::saveSettings();
+            }
+        }
+        ImGui::EndCombo();
+    }
+    kaiwaHint(ui::tr("settings.strip.reading.hint"));
     ImGui::SetNextItemWidth(160.0f);
     if (ImGui::InputInt(ui::label("settings.strip.learning_days"), &learningDays))
     {

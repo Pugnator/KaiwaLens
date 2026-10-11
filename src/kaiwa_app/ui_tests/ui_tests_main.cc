@@ -18,6 +18,7 @@
  */
 
 #include "host_window.hh"
+#include <memory>
 #include "tour/tour_keys.hh"
 #include "tour/tour_window.hh"
 #include "imgui.h"
@@ -25,6 +26,7 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
+#include "window_show.hh"
 
 #include <cinttypes>
 #include <cstdint>
@@ -1791,6 +1793,194 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_EQ(width, 900);
         IM_CHECK_EQ(height, 120);
         strip.destroy();
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_capture", "selection_keeps_source_focus_and_escape_cancels");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        KaiwaUI::HostWindow selection({"Selection focus regression", true});
+        IM_CHECK(selection.create());
+        glfwSetWindowAttrib(selection.window(), GLFW_DECORATED, GLFW_FALSE);
+        const bool hostHadFocus = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
+        showSelectionWindow(selection.window());
+        ctx->Yield(3);
+        IM_CHECK(glfwGetWindowAttrib(selection.window(), GLFW_VISIBLE) == GLFW_TRUE);
+        IM_CHECK(glfwGetWindowAttrib(selection.window(), GLFW_MOUSE_PASSTHROUGH) == GLFW_FALSE);
+        IM_CHECK(!Kaiwa::Platform::Overlay::isForeground(selection.window()));
+        IM_CHECK(Kaiwa::Platform::Overlay::isForeground(overlayWindow) == hostHadFocus);
+        for (KaiwaMode mode : {KaiwaMode::OCR, KaiwaMode::WatchSelect})
+        {
+            kaiwaCurrentMode.store(mode, std::memory_order_relaxed);
+            onHotkeyPressed(HOTKEY_DISMISS);
+            IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle);
+        }
+        Kaiwa::Platform::Overlay::setNoActivate(selection.window(), false);
+        selection.destroy();
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch", "source_readings_align_and_use_a_transparent_host");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        Strip::Line line;
+        line.text = "abcdef";
+        Strip::Token first;
+        first.surface = "ab";
+        first.beginCp = 0;
+        first.annotations = std::vector<Nihongo::FuriganaSegment>{{"a", "alpha"}, {"b", ""}};
+        Strip::Token second;
+        second.surface = "ef";
+        second.beginCp = 4;
+        second.annotations = std::vector<Nihongo::FuriganaSegment>{{"ef", "echo"}};
+        line.tokens = {first, second};
+        const std::vector<Strip::SourceLine> sources = {{{100, 180, 200, 40}, 0, 2, false},
+                                                        {{340, 180, 40, 200}, 4, 6, true}};
+        const auto runs = Strip::sourceReadings(line, sources);
+        IM_CHECK_EQ(runs.size(), 2);
+        IM_CHECK_EQ(runs[0].text, "alpha");
+        IM_CHECK_EQ(runs[0].anchor.x, 100.0f);
+        IM_CHECK_EQ(runs[0].anchor.w, 100.0f);
+        IM_CHECK(runs[1].vertical);
+        IM_CHECK_EQ(runs[1].anchor.h, 200.0f);
+        IM_CHECK(Strip::sourceReadings(line, {}).empty());
+        HostWindow readings({"Source readings regression", false, true});
+        const bool hostHadFocus = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
+        const auto count = Strip::presentSourceReadings(readings, line, sources, {100, 100, 500, 300});
+        IM_CHECK_EQ(count, 2);
+        ctx->Yield(2);
+        IM_CHECK(glfwGetWindowAttrib(readings.window(), GLFW_VISIBLE) == GLFW_TRUE);
+        IM_CHECK(glfwGetWindowAttrib(readings.window(), GLFW_TRANSPARENT_FRAMEBUFFER) == GLFW_TRUE);
+        IM_CHECK(!Kaiwa::Platform::Overlay::isForeground(readings.window()));
+        IM_CHECK(Kaiwa::Platform::Overlay::isForeground(overlayWindow) == hostHadFocus);
+        int vertices = 0;
+        readings.frame(
+            [&]
+            {
+                auto *draw = ImGui::GetForegroundDrawList();
+                Strip::drawAboveSubtitles(line, sources, 100, 100);
+                vertices = draw->VtxBuffer.Size;
+            },
+            ImVec4(0, 0, 0, 0));
+        IM_CHECK_GT(vertices, 0);
+        for (auto &word : line.tokens)
+        {
+            for (auto &segment : *word.annotations)
+            {
+                segment.furigana.clear();
+            }
+        }
+        IM_CHECK_EQ(Strip::presentSourceReadings(readings, line, sources, {100, 100, 500, 300}), 0);
+        IM_CHECK(glfwGetWindowAttrib(readings.window(), GLFW_VISIBLE) == GLFW_FALSE);
+        readings.destroy();
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch", "source_overlay_does_not_enter_screen_capture");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        KaiwaUI::HostWindow background({"Capture background", true});
+        IM_CHECK(background.create());
+        background.place(200, 200, 400, 300);
+        background.show();
+        background.frame([] {}, ImVec4(0.1f, 0.7f, 0.2f, 1.0f));
+        ctx->Yield(4);
+        const Kaiwa::Platform::Rect area{250, 270, 200, 60};
+        const auto before = Kaiwa::Platform::ScreenCapture::grab(area);
+        IM_CHECK(!before.empty());
+        KaiwaUI::Strip::Line line;
+        KaiwaUI::Strip::Token token;
+        token.surface = "ab";
+        token.annotations = std::vector<Nihongo::FuriganaSegment>{{"ab", "VISIBLE READING"}};
+        line.tokens.push_back(token);
+        const std::vector<KaiwaUI::Strip::SourceLine> sources = {{{250, 300, 200, 40}, 0, 2, false}};
+        KaiwaUI::HostWindow readings({"Capture exclusion regression", false, true});
+        for (int i = 0; i < 3; ++i)
+        {
+            KaiwaUI::Strip::presentSourceReadings(readings, line, sources, {250, 250, 200, 100});
+            ctx->Yield(2);
+        }
+        if (!Kaiwa::Platform::Overlay::excludeFromCapture(readings.window()))
+        {
+            readings.hide();
+            ctx->Yield(2);
+        }
+        const auto after = Kaiwa::Platform::ScreenCapture::grab(area);
+        IM_CHECK(!after.empty());
+        const bool unchanged = before.pixels == after.pixels;
+        readings.destroy();
+        background.destroy();
+        IM_CHECK(unchanged);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch", "reading_scripts_render_the_prepared_annotations");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        const std::array<const char *, 4> modes = {"off", "kana", "romaji", "kiriji"};
+        const std::array<std::string, 4> readings = {"", "ねこ", "neko", "нэко"};
+        for (size_t i = 0; i < modes.size(); ++i)
+        {
+            KaiwaUI::Strip::Line line;
+            line.text = "猫";
+            KaiwaUI::Strip::Token token;
+            token.surface = line.text;
+            token.dictionaryForm = line.text;
+            token.reading = "ねこ";
+            line.tokens.push_back(token);
+            const auto ready = std::make_shared<std::atomic<bool>>(false);
+            KaiwaUI::Tasks::run(
+                [line, mode = std::string(modes[i]), ready]() mutable
+                {
+                    auto &word = line.tokens.front();
+                    word.annotations =
+                        Nihongo::readingAnnotations(word.surface, word.dictionaryForm, word.reading, mode);
+                    KaiwaUI::Tasks::post(
+                        [line, ready]
+                        {
+                            KaiwaUI::Strip::setLine(line);
+                            ready->store(true);
+                        });
+                });
+            kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            while (!ready->load() && std::chrono::steady_clock::now() < deadline)
+            {
+                ctx->Yield();
+            }
+            IM_CHECK(ready->load());
+            ctx->Yield(3);
+            const auto &shown = KaiwaUI::Strip::currentLine().tokens.front();
+            IM_CHECK(shown.annotations.has_value());
+            IM_CHECK_EQ(shown.annotations->front().furigana, readings[i]);
+            IM_CHECK_EQ(shown.surface, line.text);
+            IM_CHECK(ImGui::FindWindowByName("##KaiwaReadingStrip") != nullptr);
+            IM_CHECK_GT(KaiwaUI::Strip::desiredSize(900.0f).w, 0.0f);
+        }
+        KaiwaUI::Strip::clearLine();
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_settings", "watch_readings_offer_four_scripts");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(4);
+        openSettingsTab(ctx, "tab_strip");
+        ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
+        IM_CHECK(content != nullptr);
+        ctx->SetRef(content);
+        IM_CHECK(ctx->ItemInfo("###settings.strip.on_subtitles", ImGuiTestOpFlags_NoError).ID != 0);
+        ctx->ItemClick("###settings.strip.reading");
+        ctx->Yield(3);
+        for (const auto &key : {"settings.strip.reading.off", "settings.strip.reading.kana",
+                                "settings.strip.reading.romaji", "settings.strip.reading.kiriji"})
+        {
+            IM_CHECK(
+                ctx->ItemInfo((std::string("//**/") + KaiwaUI::Text::tr(key)).c_str(), ImGuiTestOpFlags_NoError).ID !=
+                0);
+        }
+        ctx->KeyPress(ImGuiKey_Escape);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
     };
 
     test = IM_REGISTER_TEST(engine, "kaiwa_watch", "locking_pauses_watch");

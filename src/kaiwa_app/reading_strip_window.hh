@@ -25,6 +25,10 @@
 #include <cstdint>
 
 struct GLFWwindow;
+namespace KaiwaUI
+{
+class HostWindow;
+}
 
 namespace KaiwaUI::Strip
 {
@@ -32,6 +36,30 @@ namespace KaiwaUI::Strip
 /// Place and show the native strip host after selection hid it, without
 /// taking focus from the video. Called after the strip has been measured.
 void presentHost(GLFWwindow *window, const Rect &rect);
+
+/// OCR line geometry in screen pixels, and its range in the joined subtitle.
+struct SourceLine
+{
+    Rect box;
+    std::size_t beginCp = 0;
+    std::size_t endCp = 0;
+    bool vertical = false;
+};
+
+/// Only the annotation ink and the original span it belongs above/beside.
+struct SourceReading
+{
+    std::string text;
+    Rect anchor;
+    bool vertical = false;
+};
+
+std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<SourceLine> &sources);
+/// Present the reading-only overlay in its own per-pixel transparent host.
+std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, const std::vector<SourceLine> &sources,
+                                  const Rect &bounds);
+/// Draw only readings: no Japanese copy or background over the source text.
+std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY);
 
 /// Hand the window the line to show. Called per OCR result and again when
 /// its words come back, never per frame (research R7).

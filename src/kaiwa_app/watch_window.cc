@@ -53,6 +53,7 @@
 #include "kaiwa_theme.hh"
 #include "reading_strip.hh"
 #include "reading_strip_window.hh"
+#include "host_window.hh"
 #include "familiarity.hh"
 
 #include "imgui.h"
@@ -255,6 +256,9 @@ struct StripState
     /// trips the change gate, and rebuilding an identical line would throw
     /// away the measurement and flicker for nothing.
     std::string lastText;
+    std::string readingMode = "kana";
+    bool onSubtitles = false;
+    std::vector<KaiwaUI::Strip::SourceLine> sourceLines;
     /// How big the last measured lines' glyphs were (spec 036): kept across
     /// an unchanged line, so the strip does not change size with pixel noise.
     float glyphSize = 0.0f;
@@ -308,6 +312,7 @@ int32_t distinctDaysOf(const std::string &surface)
 struct Recognised
 {
     std::string text;
+    std::vector<KaiwaUI::Strip::SourceLine> sourceLines;
     float glyphSize = 0.0f; ///< The median of the kept lines' glyph sizes; 0 when none was measured.
 };
 
@@ -352,7 +357,15 @@ Recognised joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
         {
             out.text += ' ';
         }
+        const auto begin = static_cast<std::size_t>(PopupText::utf8CharCount(out.text.c_str()));
         out.text += item.text;
+        const auto end = static_cast<std::size_t>(PopupText::utf8CharCount(out.text.c_str()));
+        const auto &box = boxes[index];
+        out.sourceLines.push_back(
+            {{box.x + static_cast<float>(g_watch.x), box.y + static_cast<float>(g_watch.y), box.w, box.h},
+             begin,
+             end,
+             box.vertical});
         if (item.glyph_size > 0.0f)
         {
             sizes.push_back(item.glyph_size);
@@ -428,13 +441,19 @@ void requestWords(const std::string &text)
 {
     const uint32_t asked = ++g_strip.wordsAsked;
     const KaiwaUI::FamiliarityRule rule = g_strip.rule;
+    const std::string readingMode = g_strip.readingMode;
     KaiwaUI::Tasks::run(
-        [text, rule, asked]
+        [text, rule, asked, readingMode]
         {
             // Saved to the flashcards: Anki has it, by the local record -
             // never a request to Anki per line.
-            const KaiwaUI::Strip::Line words = KaiwaUI::Strip::buildLine(
-                text, tokenizeForStrip(text), rule, distinctDaysOf, KaiwaUI::Flashcards::isSaved, {});
+            KaiwaUI::Strip::Line words = KaiwaUI::Strip::buildLine(text, tokenizeForStrip(text), rule, distinctDaysOf,
+                                                                   KaiwaUI::Flashcards::isSaved, {});
+            for (auto &token : words.tokens)
+            {
+                token.annotations =
+                    Nihongo::readingAnnotations(token.surface, token.dictionaryForm, token.reading, readingMode);
+            }
             KaiwaUI::Tasks::post(
                 [words, asked]
                 {
@@ -585,6 +604,8 @@ KaiwaUI::Strip::Rect screenAround(const KaiwaUI::Strip::Rect &region)
 /// floor low enough for one line of text. Not click-through: the window is
 /// exactly the strip, so it covers nothing of the video, and the words
 /// must be pointable (research R1).
+KaiwaUI::HostWindow g_sourceReadings({"KaiwaLens", false, true});
+
 void seizeHost()
 {
     if (g_strip.ownsHost)
@@ -671,6 +692,9 @@ void setWatchRegion(double x, double y, double w, double h)
     g_strip.rule.learningDays = settings.getInt("strip.familiarity.learning_days", 2);
     g_strip.rule.knownDays = settings.getInt("strip.familiarity.known_days", 5);
     g_strip.lastText.clear();
+    g_strip.readingMode = settings.getString("strip.reading_mode", "kana");
+    g_strip.onSubtitles = settings.getBool("strip.on_subtitles", false);
+    g_strip.sourceLines.clear();
     KaiwaUI::Strip::clearLine();
     LOG_INFO("Watch presentation: {}\n", g_strip.enabled ? "reading strip" : "popups (strip.enabled=false)");
 #endif
@@ -682,6 +706,7 @@ void setWatchRegion(double x, double y, double w, double h)
 void releaseWatchStrip()
 {
 #ifdef KAIWA_HAS_PADDLEOCR
+    g_sourceReadings.destroy();
     if (!g_strip.ownsHost)
     {
         return;
@@ -704,6 +729,14 @@ void releaseWatchStrip()
     g_strip.lastText.clear();
     g_strip.ownsHost = false;
     LOG_DEBUG("Watch strip released; overlay restored to monitor size\n");
+#endif
+}
+
+void hideWatchReadingOverlay()
+{
+    RECORD_CALL();
+#ifdef KAIWA_HAS_PADDLEOCR
+    g_sourceReadings.hide();
 #endif
 }
 
@@ -738,7 +771,18 @@ void drawKaiwa_watchWindow()
         // Dismiss and recall, mid-watch (FR-003). Toggling strip.enabled in
         // settings takes effect on the next tick; leaving Watch to change
         // how Watch looks would be a poor way to compare the two.
-        const bool wanted = Settings::SettingsManager::get().getBool("strip.enabled", true);
+        const auto &settings = Settings::SettingsManager::get();
+        const std::string readingMode = settings.getString("strip.reading_mode", "kana");
+        if (readingMode != g_strip.readingMode)
+        {
+            g_strip.readingMode = readingMode;
+            LOG_INFO("Watch readings changed to {}\n", readingMode);
+            // Refresh the current subtitle even when the video is paused.
+            ++g_strip.wordsAsked;
+            g_strip.recolour = true;
+        }
+        g_strip.onSubtitles = settings.getBool("strip.on_subtitles", false);
+        const bool wanted = settings.getBool("strip.enabled", true);
         if (wanted != g_strip.enabled)
         {
             g_strip.enabled = wanted;
@@ -762,6 +806,10 @@ void drawKaiwa_watchWindow()
         // portal waiting on its dialog, a busy machine - drops this tick.
         if (!g_watch.reading)
         {
+            if (g_sourceReadings.visible() && !Kaiwa::Platform::Overlay::excludeFromCapture(g_sourceReadings.window()))
+            {
+                g_sourceReadings.hide();
+            }
             readWatchRegion();
         }
     }
@@ -791,6 +839,7 @@ void drawKaiwa_watchWindow()
     {
         auto result = ocrMgr.popResult();
         const Recognised recognised = joinRecognised(result);
+        g_strip.sourceLines = recognised.sourceLines;
         if (recognised.glyphSize > 0.0f)
         {
             g_strip.glyphSize = recognised.glyphSize;
@@ -856,6 +905,40 @@ void drawKaiwa_watchWindow()
                                       static_cast<float>(g_watch.w), static_cast<float>(g_watch.h)};
     const KaiwaUI::Strip::Rect screen = screenAround(region);
 
+    if (g_strip.onSubtitles)
+    {
+        Kaiwa::Platform::Overlay::hide(overlayWindow);
+        if (g_watch.reading && g_sourceReadings.window() != nullptr &&
+            !Kaiwa::Platform::Overlay::excludeFromCapture(g_sourceReadings.window()))
+        {
+            g_sourceReadings.hide();
+            return;
+        }
+        const auto readings = KaiwaUI::Strip::sourceReadings(KaiwaUI::Strip::currentLine(), g_strip.sourceLines);
+        if (readings.empty())
+        {
+            g_sourceReadings.hide();
+            return;
+        }
+        float margin = 24.0f;
+        for (const auto &source : g_strip.sourceLines)
+        {
+            margin = std::max(margin, source.box.h);
+        }
+        const float top = std::max(screen.y, region.y - margin);
+        const float right = std::min(screen.x + screen.w, region.x + region.w + margin);
+        const KaiwaUI::Strip::Rect bounds{region.x, top, right - region.x, region.y + region.h - top};
+        const auto count = KaiwaUI::Strip::presentSourceReadings(g_sourceReadings, KaiwaUI::Strip::currentLine(),
+                                                                 g_strip.sourceLines, bounds);
+        if (g_strip.pendingLog)
+        {
+            LOG_INFO("Watch subtitle readings: {} runs, mode {}\n", count, g_strip.readingMode);
+            g_strip.pendingLog = false;
+        }
+        return;
+    }
+
+    g_sourceReadings.hide();
     // Measure, place, then size the host to the answer. placeStrip owns
     // every rule about where it may go; nothing here re-decides one.
     KaiwaUI::Strip::Rect desired = KaiwaUI::Strip::desiredSize(screen.w * 0.9f);

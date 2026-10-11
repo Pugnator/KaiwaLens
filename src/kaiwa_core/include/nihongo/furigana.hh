@@ -102,4 +102,9 @@ KAIWA_API std::vector<FuriganaSegment> distributeFuriganaForDisplay(std::string_
                                                                     std::string_view dictionarySurface,
                                                                     std::string_view dictionaryReading);
 
+/// Align surface readings, then ask Lua for Off/Kana/Romaji/Kiriji annotations.
+/// Call on a worker: it enters the shared Lua state.
+KAIWA_API std::vector<FuriganaSegment> readingAnnotations(const std::string &surface, const std::string &dictionaryForm,
+                                                          const std::string &reading, const std::string &mode);
+
 } // namespace Nihongo
