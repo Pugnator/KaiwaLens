@@ -266,3 +266,12 @@ settings.strip.reading.hint = Выберите кану, латиницу или
 
 # en: Put readings above the original subtitles
 settings.strip.on_subtitles = Показывать чтения над субтитрами
+
+# en: Reading color
+settings.strip.reading.color = Цвет чтений
+# en: Automatic contrast outline
+settings.strip.reading.contrast = Автоматическая контрастная обводка
+# en: Reading size (% of subtitle)
+settings.strip.reading.size = Размер чтений (% от субтитра)
+# en: For readings above the original subtitles. Long readings shrink to fit their word. The outline contrasts with the reading color.
+settings.strip.reading.appearance_hint = Для чтений над исходными субтитрами. Длинные чтения уменьшаются до ширины слова. Обводка контрастирует с цветом чтений.

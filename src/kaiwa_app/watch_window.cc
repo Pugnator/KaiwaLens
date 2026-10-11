@@ -920,16 +920,19 @@ void drawKaiwa_watchWindow()
             g_sourceReadings.hide();
             return;
         }
+        const auto appearance = KaiwaUI::Strip::sourceReadingAppearance();
         float margin = 24.0f;
         for (const auto &source : g_strip.sourceLines)
         {
-            margin = std::max(margin, source.box.h);
+            margin = std::max(margin, std::max(source.box.h, source.box.w * (source.vertical ? 1.0f : 0.0f)) *
+                                              std::max(1.0f, appearance.sizePercent / 100.0f) +
+                                          4.0f);
         }
         const float top = std::max(screen.y, region.y - margin);
         const float right = std::min(screen.x + screen.w, region.x + region.w + margin);
         const KaiwaUI::Strip::Rect bounds{region.x, top, right - region.x, region.y + region.h - top};
         const auto count = KaiwaUI::Strip::presentSourceReadings(g_sourceReadings, KaiwaUI::Strip::currentLine(),
-                                                                 g_strip.sourceLines, bounds);
+                                                                 g_strip.sourceLines, bounds, appearance);
         if (g_strip.pendingLog)
         {
             LOG_INFO("Watch subtitle readings: {} runs, mode {}\n", count, g_strip.readingMode);

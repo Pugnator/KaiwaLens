@@ -160,3 +160,8 @@ settings.strip.reading.kiriji = Kiriji
 settings.strip.reading.hint = Choose kana, Latin letters or Cyrillic letters for the readings in Watch.
 
 settings.strip.on_subtitles = Put readings above the original subtitles
+
+settings.strip.reading.color = Reading color
+settings.strip.reading.contrast = Automatic contrast outline
+settings.strip.reading.size = Reading size (% of subtitle)
+settings.strip.reading.appearance_hint = For readings above the original subtitles. Long readings shrink to fit their word. The outline contrasts with the reading color.

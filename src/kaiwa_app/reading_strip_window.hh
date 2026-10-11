@@ -54,12 +54,21 @@ struct SourceReading
     bool vertical = false;
 };
 
+struct ReadingAppearance
+{
+    std::uint32_t color = 0xffffffffu;
+    float sizePercent = 50.0f;
+    bool autoContrast = true;
+};
+ReadingAppearance sourceReadingAppearance();
+
 std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<SourceLine> &sources);
 /// Present the reading-only overlay in its own per-pixel transparent host.
 std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, const std::vector<SourceLine> &sources,
-                                  const Rect &bounds);
+                                  const Rect &bounds, const ReadingAppearance &appearance = {});
 /// Draw only readings: no Japanese copy or background over the source text.
-std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY);
+std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY,
+                               const ReadingAppearance &appearance = {});
 
 /// Hand the window the line to show. Called per OCR result and again when
 /// its words come back, never per frame (research R7).

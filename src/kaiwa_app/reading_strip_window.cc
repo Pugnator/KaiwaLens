@@ -3,6 +3,7 @@
 
 #include "reading_strip_window.hh"
 #include "host_window.hh"
+#include "settings/manager.hh"
 #include "metrics/profiler.hh"
 #include "popup_text.hh"
 #include "kaiwa/platform/overlay.hh"
@@ -39,6 +40,18 @@ void presentHost(GLFWwindow *window, const Rect &rect)
     {
         Kaiwa::Platform::Overlay::show(window);
     }
+}
+
+ReadingAppearance sourceReadingAppearance()
+{
+    RECORD_CALL();
+    const auto &settings = Settings::SettingsManager::get();
+    const auto rgb = static_cast<std::uint32_t>(settings.getInt("strip.reading_color", 0xffffff));
+    ReadingAppearance appearance;
+    appearance.color = IM_COL32((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
+    appearance.sizePercent = std::clamp(settings.getFloat("strip.reading_size_percent", 50.0f), 25.0f, 150.0f);
+    appearance.autoContrast = settings.getBool("strip.reading_auto_contrast", true);
+    return appearance;
 }
 
 std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<SourceLine> &sources)
@@ -88,7 +101,7 @@ std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<So
 }
 
 std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, const std::vector<SourceLine> &sources,
-                                  const Rect &bounds)
+                                  const Rect &bounds, const ReadingAppearance &appearance)
 {
     RECORD_CALL();
     if (sourceReadings(line, sources).empty() || !host.create())
@@ -103,19 +116,24 @@ std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, c
     host.show();
     host.followPointer();
     std::size_t count = 0;
-    host.frame([&] { count = drawAboveSubtitles(line, sources, bounds.x, bounds.y); }, ImVec4(0, 0, 0, 0));
+    host.frame([&] { count = drawAboveSubtitles(line, sources, bounds.x, bounds.y, appearance); }, ImVec4(0, 0, 0, 0));
     return count;
 }
 
-std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY)
+std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY,
+                               const ReadingAppearance &appearance)
 {
     RECORD_CALL();
     const auto readings = sourceReadings(line, sources);
     ImDrawList *draw = ImGui::GetForegroundDrawList();
     ImFont *font = ImGui::GetFont();
+    const ImVec4 rgba = ImGui::ColorConvertU32ToFloat4(appearance.color);
+    const float brightness = rgba.x * 0.299f + rgba.y * 0.587f + rgba.z * 0.114f;
+    const auto outline = brightness < 0.5f ? IM_COL32(255, 255, 255, 255) : IM_COL32(0, 0, 0, 255);
     for (const SourceReading &reading : readings)
     {
-        float size = std::max(8.0f, (reading.vertical ? reading.anchor.w : reading.anchor.h) * 0.5f);
+        float size = std::max(8.0f, (reading.vertical ? reading.anchor.w : reading.anchor.h) *
+                                        std::clamp(appearance.sizePercent, 25.0f, 150.0f) / 100.0f);
         ImVec2 ink = font->CalcTextSizeA(size, FLT_MAX, 0.0f, reading.text.c_str());
         // A long transliteration fits its source span instead of crossing the next reading.
         const float width = reading.vertical ? reading.anchor.w * 3.0f : reading.anchor.w;
@@ -128,13 +146,15 @@ std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &
                                                      reading.anchor.y + (reading.anchor.h - ink.y) * 0.5f - originY)
                                             : ImVec2(reading.anchor.x + (reading.anchor.w - ink.x) * 0.5f - originX,
                                                      reading.anchor.y - ink.y - 2.0f - originY);
-        // A dark outline keeps readings legible over changing video colours.
-        for (const ImVec2 offset : {ImVec2(-1, 0), ImVec2(1, 0), ImVec2(0, -1), ImVec2(0, 1)})
+        // Opposite outline ink preserves contrast on changing video backgrounds.
+        if (appearance.autoContrast)
         {
-            draw->AddText(font, size, ImVec2(pos.x + offset.x, pos.y + offset.y), IM_COL32(0, 0, 0, 255),
-                          reading.text.c_str());
+            for (const ImVec2 offset : {ImVec2(-1, 0), ImVec2(1, 0), ImVec2(0, -1), ImVec2(0, 1)})
+            {
+                draw->AddText(font, size, ImVec2(pos.x + offset.x, pos.y + offset.y), outline, reading.text.c_str());
+            }
         }
-        draw->AddText(font, size, pos, IM_COL32(255, 255, 255, 255), reading.text.c_str());
+        draw->AddText(font, size, pos, appearance.color, reading.text.c_str());
     }
     return readings.size();
 }

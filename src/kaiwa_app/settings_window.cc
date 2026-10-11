@@ -359,6 +359,32 @@ void drawReadingStrip()
         ImGui::EndCombo();
     }
     kaiwaHint(ui::tr("settings.strip.reading.hint"));
+    const int32_t rgb = settings.getInt("strip.reading_color", 0xffffff);
+    float color[3] = {static_cast<float>((rgb >> 16) & 255) / 255.0f, static_cast<float>((rgb >> 8) & 255) / 255.0f,
+                      static_cast<float>(rgb & 255) / 255.0f};
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::ColorEdit3(ui::label("settings.strip.reading.color"), color, ImGuiColorEditFlags_NoInputs))
+    {
+        const int32_t packed = (static_cast<int32_t>(color[0] * 255.0f + 0.5f) << 16) |
+                               (static_cast<int32_t>(color[1] * 255.0f + 0.5f) << 8) |
+                               static_cast<int32_t>(color[2] * 255.0f + 0.5f);
+        settings.setInt("strip.reading_color", packed);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    bool contrast = settings.getBool("strip.reading_auto_contrast", true);
+    if (ImGui::Checkbox(ui::label("settings.strip.reading.contrast"), &contrast))
+    {
+        settings.setBool("strip.reading_auto_contrast", contrast);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    float readingSize = settings.getFloat("strip.reading_size_percent", 50.0f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::SliderFloat(ui::label("settings.strip.reading.size"), &readingSize, 25.0f, 150.0f, "%.0f%%"))
+    {
+        settings.setFloat("strip.reading_size_percent", readingSize);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    kaiwaHint(ui::tr("settings.strip.reading.appearance_hint"));
     ImGui::SetNextItemWidth(160.0f);
     if (ImGui::InputInt(ui::label("settings.strip.learning_days"), &learningDays))
     {

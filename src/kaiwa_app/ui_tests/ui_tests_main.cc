@@ -1874,6 +1874,84 @@ void registerTests(ImGuiTestEngine *engine)
         readings.destroy();
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch", "reading_appearance_changes_ink_outline_and_size");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        Strip::Line line;
+        Strip::Token token;
+        token.surface = "a";
+        token.annotations = std::vector<Nihongo::FuriganaSegment>{{"a", "W"}};
+        line.tokens.push_back(token);
+        const std::vector<Strip::SourceLine> sources = {{{100, 180, 1000, 40}, 0, 1, false}};
+        HostWindow host({"Reading appearance regression", false, true});
+        IM_CHECK(host.create());
+        host.place(100, 100, 1000, 200);
+        host.show();
+        Strip::ReadingAppearance style;
+        style.color = IM_COL32(0, 0, 100, 255);
+        style.sizePercent = 25;
+        style.autoContrast = false;
+        float smallHeight = 0;
+        float largeHeight = 0;
+        bool smallColor = false;
+        bool darkOutline = false;
+        bool lightOutline = false;
+        int smallVertices = 0;
+        host.frame(
+            [&]
+            {
+                Strip::drawAboveSubtitles(line, sources, 100, 100, style);
+                const auto &vertices = ImGui::GetForegroundDrawList()->VtxBuffer;
+                smallVertices = vertices.Size;
+                float low = 1000, high = -1000;
+                smallColor = vertices.Size > 0;
+                for (const auto &vertex : vertices)
+                {
+                    smallColor = smallColor && vertex.col == style.color;
+                    low = std::min(low, vertex.pos.y);
+                    high = std::max(high, vertex.pos.y);
+                }
+                smallHeight = high - low;
+            },
+            ImVec4(0, 0, 0, 0));
+        style.sizePercent = 100;
+        style.autoContrast = true;
+        host.frame(
+            [&]
+            {
+                Strip::drawAboveSubtitles(line, sources, 100, 100, style);
+                const auto &vertices = ImGui::GetForegroundDrawList()->VtxBuffer;
+                float low = 1000, high = -1000;
+                for (const auto &vertex : vertices)
+                {
+                    darkOutline = darkOutline || vertex.col == IM_COL32(255, 255, 255, 255);
+                    low = std::min(low, vertex.pos.y);
+                    high = std::max(high, vertex.pos.y);
+                }
+                largeHeight = high - low;
+            },
+            ImVec4(0, 0, 0, 0));
+        style.color = IM_COL32(255, 255, 0, 255);
+        host.frame(
+            [&]
+            {
+                Strip::drawAboveSubtitles(line, sources, 100, 100, style);
+                for (const auto &vertex : ImGui::GetForegroundDrawList()->VtxBuffer)
+                {
+                    lightOutline = lightOutline || vertex.col == IM_COL32(0, 0, 0, 255);
+                }
+            },
+            ImVec4(0, 0, 0, 0));
+        ctx->Yield(2);
+        host.destroy();
+        IM_CHECK_GT(smallVertices, 0);
+        IM_CHECK(smallColor);
+        IM_CHECK(darkOutline);
+        IM_CHECK(lightOutline);
+        IM_CHECK_GT(largeHeight, smallHeight);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_watch", "source_overlay_does_not_enter_screen_capture");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
@@ -1969,6 +2047,18 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(content != nullptr);
         ctx->SetRef(content);
         IM_CHECK(ctx->ItemInfo("###settings.strip.on_subtitles", ImGuiTestOpFlags_NoError).ID != 0);
+        const ImGuiID colorGroup = content->GetID("###settings.strip.reading.color");
+        const ImGuiID colorButton = ImHashStr("##ColorButton", 0, colorGroup);
+        IM_CHECK(ctx->ItemInfo(colorButton, ImGuiTestOpFlags_NoError).ID != 0);
+        ctx->ItemClick(colorButton);
+        ctx->Yield(2);
+        IM_CHECK(ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId));
+        ctx->KeyPress(ImGuiKey_Escape);
+        ctx->Yield(2);
+        for (const auto &key : {"settings.strip.reading.contrast", "settings.strip.reading.size"})
+        {
+            IM_CHECK(ctx->ItemInfo((std::string("###") + key).c_str(), ImGuiTestOpFlags_NoError).ID != 0);
+        }
         ctx->ItemClick("###settings.strip.reading");
         ctx->Yield(3);
         for (const auto &key : {"settings.strip.reading.off", "settings.strip.reading.kana",
