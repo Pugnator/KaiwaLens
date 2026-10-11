@@ -19,6 +19,17 @@ on screen.
 
 ---
 
+## 0.80.10 ? Faster word searches and clearer vertical captures
+
+- Searching by part of a reading, Japanese spelling, or English meaning
+  is quicker.
+- Vertical captures read sideways Latin words and nearby punctuation
+  more accurately.
+- More compound verbs and expressions with several auxiliaries lead
+  to the right dictionary entry.
+- Dictionary imports prepare the search indexes automatically, and
+  searches are safer during startup.
+
 ## 0.80.9 — Quicker examples and better vertical reading
 
 - Searching example sentences is quicker, including searches for part of
