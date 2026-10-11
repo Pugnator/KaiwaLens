@@ -26,14 +26,37 @@ Kaiwa::Platform::Rect bounds(const Kaiwa::Platform::Rect &region, const Kaiwa::P
     {
         return region;
     }
-    const int x = std::min(region.x, overlay.originX);
-    const int y = std::min(region.y, overlay.originY);
+    int left = overlay.width, top = overlay.height, inkRight = -1, inkBottom = -1;
+    for (int y = 0; y < overlay.height; ++y)
+    {
+        for (int x = 0; x < overlay.width; ++x)
+        {
+            const auto pixel = static_cast<std::size_t>(y) * static_cast<std::size_t>(overlay.stride) +
+                               static_cast<std::size_t>(x) * 4;
+            if (overlay.pixels[pixel + 3] == 0)
+            {
+                continue;
+            }
+            left = std::min(left, x);
+            top = std::min(top, y);
+            inkRight = std::max(inkRight, x);
+            inkBottom = std::max(inkBottom, y);
+        }
+    }
+    if (inkRight < 0)
+    {
+        return region;
+    }
+    const int x =
+        std::min(region.x, overlay.originX + static_cast<int>(std::floor(static_cast<float>(left) / overlay.scale)));
+    const int y =
+        std::min(region.y, overlay.originY + static_cast<int>(std::floor(static_cast<float>(top) / overlay.scale)));
     const int right =
         std::max(region.x + region.width,
-                 overlay.originX + static_cast<int>(std::ceil(static_cast<float>(overlay.width) / overlay.scale)));
+                 overlay.originX + static_cast<int>(std::ceil(static_cast<float>(inkRight + 1) / overlay.scale)));
     const int bottom =
         std::max(region.y + region.height,
-                 overlay.originY + static_cast<int>(std::ceil(static_cast<float>(overlay.height) / overlay.scale)));
+                 overlay.originY + static_cast<int>(std::ceil(static_cast<float>(inkBottom + 1) / overlay.scale)));
     return {x, y, right - x, bottom - y};
 }
 

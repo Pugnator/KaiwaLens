@@ -51,6 +51,17 @@ ReadingAppearance sourceReadingAppearance()
     appearance.color = IM_COL32((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
     appearance.sizePercent = std::clamp(settings.getFloat("strip.reading_size_percent", 50.0f), 25.0f, 150.0f);
     appearance.autoContrast = settings.getBool("strip.reading_auto_contrast", true);
+    appearance.below = settings.getString("strip.reading_position", "above") == "below";
+    appearance.offsetX = settings.getFloat("strip.reading_offset_x", 0);
+    appearance.offsetY = settings.getFloat("strip.reading_offset_y", 0);
+    appearance.meanings = settings.getBool("strip.meanings", false);
+    appearance.meaningBelow = settings.getString("strip.meaning_position", "below") == "below";
+    const auto meaningRgb = static_cast<std::uint32_t>(settings.getInt("strip.meaning_color", 0xffffff));
+    appearance.meaningColor = IM_COL32((meaningRgb >> 16) & 255, (meaningRgb >> 8) & 255, meaningRgb & 255, 255);
+    appearance.meaningSizePercent = std::clamp(settings.getFloat("strip.meaning_size_percent", 35), 25.0f, 150.0f);
+    appearance.meaningOffsetX = settings.getFloat("strip.meaning_offset_x", 0);
+    appearance.meaningOffsetY = settings.getFloat("strip.meaning_offset_y", 0);
+    appearance.hover = settings.getBool("strip.hover_info", true);
     return appearance;
 }
 
@@ -101,29 +112,266 @@ std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<So
     return readings;
 }
 
+std::vector<SourceWord> sourceWords(const Line &line, const std::vector<SourceLine> &sources)
+{
+    RECORD_CALL();
+    std::vector<SourceWord> words;
+    for (std::size_t i = 0; i < line.tokens.size(); ++i)
+    {
+        const auto &token = line.tokens[i];
+        const auto end =
+            token.endCp > token.beginCp
+                ? token.endCp
+                : token.beginCp + static_cast<std::size_t>(PopupText::utf8CharCount(token.surface.c_str()));
+        for (const auto &source : sources)
+        {
+            const auto begin = std::max(token.beginCp, source.beginCp);
+            const auto stop = std::min(end, source.endCp);
+            if (stop <= begin || source.endCp <= source.beginCp)
+            {
+                continue;
+            }
+            const float length = static_cast<float>(source.endCp - source.beginCp);
+            const float offset = static_cast<float>(begin - source.beginCp) / length;
+            const float extent = static_cast<float>(stop - begin) / length;
+            Rect anchor = source.box;
+            if (source.vertical)
+            {
+                anchor.y += offset * anchor.h;
+                anchor.h *= extent;
+            }
+            else
+            {
+                anchor.x += offset * anchor.w;
+                anchor.w *= extent;
+            }
+            words.push_back({i, anchor, source.vertical});
+        }
+    }
+    return words;
+}
+
+std::size_t drawSourceMeanings(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY,
+                               const ReadingAppearance &appearance)
+{
+    RECORD_CALL();
+    if (!appearance.meanings)
+    {
+        return 0;
+    }
+    ImDrawList *draw = ImGui::GetForegroundDrawList();
+    ImFont *font = ImGui::GetFont();
+    const auto rgba = ImGui::ColorConvertU32ToFloat4(appearance.meaningColor);
+    const auto outline = rgba.x * 0.299f + rgba.y * 0.587f + rgba.z * 0.114f < 0.5f ? IM_COL32(255, 255, 255, 255)
+                                                                                    : IM_COL32(0, 0, 0, 255);
+    std::size_t count = 0;
+    for (const auto &word : sourceWords(line, sources))
+    {
+        const auto &token = line.tokens[word.token];
+        if (token.meaning.empty())
+        {
+            continue;
+        }
+        const auto &anchor = word.anchor;
+        const float size =
+            std::max(8.0f, (word.vertical ? anchor.w : anchor.h) * appearance.meaningSizePercent / 100.0f);
+        const float wrap = word.vertical ? anchor.w * 3.0f : anchor.w;
+        if (wrap <= 0)
+        {
+            continue;
+        }
+        const ImVec2 ink = font->CalcTextSizeA(size, FLT_MAX, wrap, token.meaning.c_str());
+        const float height = std::min(ink.y, size * 2.0f);
+        // Stack meanings outside readings when both helpers use the same side.
+        const float readingMargin = appearance.meaningBelow == appearance.below
+                                        ? (word.vertical ? anchor.w : anchor.h) * appearance.sizePercent / 100.0f + 4.0f
+                                        : 0;
+        ImVec2 pos;
+        if (word.vertical)
+        {
+            pos = ImVec2((appearance.meaningBelow ? anchor.x - wrap - 2.0f - readingMargin
+                                                  : anchor.x + anchor.w + 2.0f + readingMargin) -
+                             originX,
+                         anchor.y + (anchor.h - height) * 0.5f - originY);
+        }
+        else
+        {
+            pos = ImVec2(anchor.x - originX, (appearance.meaningBelow ? anchor.y + anchor.h + 2.0f + readingMargin
+                                                                      : anchor.y - height - 2.0f - readingMargin) -
+                                                 originY);
+        }
+        pos.x += appearance.meaningOffsetX;
+        pos.y += appearance.meaningOffsetY;
+        draw->PushClipRect(ImVec2(pos.x - 1, pos.y - 1), ImVec2(pos.x + wrap + 1, pos.y + height + 1), true);
+        if (appearance.autoContrast)
+        {
+            for (const ImVec2 offset : {ImVec2(-1, 0), ImVec2(1, 0), ImVec2(0, -1), ImVec2(0, 1)})
+            {
+                draw->AddText(font, size, ImVec2(pos.x + offset.x, pos.y + offset.y), outline, token.meaning.c_str(),
+                              nullptr, wrap);
+            }
+        }
+        draw->AddText(font, size, pos, appearance.meaningColor, token.meaning.c_str(), nullptr, wrap);
+        draw->PopClipRect();
+        ++count;
+    }
+    return count;
+}
+
+SourceInteraction drawSourceWordInfo(const Line &line, const std::vector<SourceLine> &sources, float originX,
+                                     float originY, const ReadingAppearance &appearance)
+{
+    RECORD_CALL();
+    static int tokenIndex = -1;
+    static std::string shownLine;
+    static double since = 0;
+    static Rect previousInfo;
+    SourceInteraction result;
+    if (!appearance.hover)
+    {
+        tokenIndex = -1;
+        previousInfo = {};
+        return result;
+    }
+    if (shownLine != line.text)
+    {
+        tokenIndex = -1;
+        previousInfo = {};
+        shownLine = line.text;
+    }
+    const auto contains = [](const Rect &rect, const ImVec2 &point)
+    {
+        return rect.w > 0 && rect.h > 0 && point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y &&
+               point.y <= rect.y + rect.h;
+    };
+    const auto words = sourceWords(line, sources);
+    const auto mouse = ImGui::GetIO().MousePos;
+    int hovered = -1;
+    Rect anchor;
+    for (const auto &word : words)
+    {
+        Rect local = word.anchor;
+        local.x -= originX;
+        local.y -= originY;
+        if (contains(local, mouse))
+        {
+            hovered = static_cast<int>(word.token);
+            anchor = local;
+            break;
+        }
+    }
+    if (hovered < 0 && contains(previousInfo, mouse))
+    {
+        hovered = tokenIndex;
+    }
+    if (hovered != tokenIndex)
+    {
+        tokenIndex = hovered;
+        since = ImGui::GetTime();
+        previousInfo = {};
+    }
+    if (tokenIndex < 0 || tokenIndex >= static_cast<int>(line.tokens.size()))
+    {
+        return result;
+    }
+    result.token = tokenIndex;
+    const double delay =
+        static_cast<double>(Settings::SettingsManager::get().getFloat("strip.hover_delay_ms", 350)) / 1000.0;
+    if (ImGui::GetTime() - since < delay)
+    {
+        return result;
+    }
+    if (anchor.w <= 0)
+    {
+        for (const auto &word : words)
+        {
+            if (static_cast<int>(word.token) == tokenIndex)
+            {
+                anchor = word.anchor;
+                anchor.x -= originX;
+                anchor.y -= originY;
+                break;
+            }
+        }
+    }
+    const auto &token = line.tokens[static_cast<std::size_t>(tokenIndex)];
+    ImGui::SetNextWindowPos(ImVec2(anchor.x, anchor.y + anchor.h + 2.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(180, 0), ImVec2(360, 240));
+    const auto flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration |
+                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+                       ImGuiWindowFlags_NoNavFocus;
+    if (ImGui::Begin("##WatchWordInfo", nullptr, flags))
+    {
+        ImGui::TextUnformatted(token.surface.c_str());
+        if (!token.dictionaryForm.empty() && token.dictionaryForm != token.surface)
+        {
+            ImGui::TextUnformatted(token.dictionaryForm.c_str());
+        }
+        if (!token.reading.empty())
+        {
+            ImGui::TextUnformatted(token.reading.c_str());
+        }
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 320.0f);
+        ImGui::TextUnformatted(token.meaning.empty() ? KaiwaUI::Text::tr("settings.strip.hover.no_meaning")
+                                                     : token.meaning.c_str());
+        ImGui::PopTextWrapPos();
+        if (ImGui::Button(KaiwaUI::Text::label("settings.strip.hover.open_card")))
+        {
+            result.openCard = true;
+        }
+        const auto buttonMin = ImGui::GetItemRectMin();
+        const auto buttonMax = ImGui::GetItemRectMax();
+        result.cardButton = {buttonMin.x, buttonMin.y, buttonMax.x - buttonMin.x, buttonMax.y - buttonMin.y};
+        const auto pos = ImGui::GetWindowPos();
+        const auto size = ImGui::GetWindowSize();
+        previousInfo = {pos.x, pos.y, size.x, size.y};
+        result.input = previousInfo;
+    }
+    ImGui::End();
+    return result;
+}
+
 std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, const std::vector<SourceLine> &sources,
                                   const Rect &bounds, const ReadingAppearance &appearance,
-                                  Kaiwa::Platform::Image *capture)
+                                  Kaiwa::Platform::Image *capture, SourceInteraction *interaction)
 {
     RECORD_CALL();
     if (capture != nullptr)
     {
         *capture = {};
     }
-    if (sourceReadings(line, sources).empty() || !host.create())
+    if (sourceWords(line, sources).empty() ||
+        (sourceReadings(line, sources).empty() && !appearance.meanings && !appearance.hover) || !host.create())
     {
         host.hide();
         return 0;
     }
     host.place(static_cast<int32_t>(bounds.x), static_cast<int32_t>(bounds.y), static_cast<int32_t>(bounds.w),
                static_cast<int32_t>(bounds.h));
-    host.setInputRegion({});
     Kaiwa::Platform::Overlay::excludeFromCapture(host.window());
     host.show();
     host.followPointer();
     std::size_t count = 0;
-    host.frame([&] { count = drawAboveSubtitles(line, sources, bounds.x, bounds.y, appearance); }, ImVec4(0, 0, 0, 0),
-               capture);
+    host.frame(
+        [&]
+        {
+            count = drawAboveSubtitles(line, sources, bounds.x, bounds.y, appearance);
+            count += drawSourceMeanings(line, sources, bounds.x, bounds.y, appearance);
+            const auto hovered = drawSourceWordInfo(line, sources, bounds.x, bounds.y, appearance);
+            if (interaction)
+            {
+                *interaction = hovered;
+            }
+            std::vector<Kaiwa::Platform::Rect> input;
+            if (hovered.input.w > 0 && hovered.input.h > 0)
+            {
+                input.push_back({static_cast<int32_t>(hovered.input.x), static_cast<int32_t>(hovered.input.y),
+                                 static_cast<int32_t>(hovered.input.w), static_cast<int32_t>(hovered.input.h)});
+            }
+            host.setInputRegion(input);
+            host.followPointer();
+        },
+        ImVec4(0, 0, 0, 0), capture);
     return count;
 }
 
@@ -158,10 +406,16 @@ std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &
     {
         const float size = sizes[reading.sourceIndex];
         const ImVec2 ink = font->CalcTextSizeA(size, FLT_MAX, 0.0f, reading.text.c_str());
-        const ImVec2 pos = reading.vertical ? ImVec2(reading.anchor.x + reading.anchor.w + 2.0f - originX,
-                                                     reading.anchor.y + (reading.anchor.h - ink.y) * 0.5f - originY)
-                                            : ImVec2(reading.anchor.x + (reading.anchor.w - ink.x) * 0.5f - originX,
-                                                     reading.anchor.y - ink.y - 2.0f - originY);
+        const ImVec2 pos =
+            reading.vertical
+                ? ImVec2((appearance.below ? reading.anchor.x - ink.x - 2.0f
+                                           : reading.anchor.x + reading.anchor.w + 2.0f) -
+                             originX + appearance.offsetX,
+                         reading.anchor.y + (reading.anchor.h - ink.y) * 0.5f - originY + appearance.offsetY)
+                : ImVec2(reading.anchor.x + (reading.anchor.w - ink.x) * 0.5f - originX + appearance.offsetX,
+                         (appearance.below ? reading.anchor.y + reading.anchor.h + 2.0f
+                                           : reading.anchor.y - ink.y - 2.0f) -
+                             originY + appearance.offsetY);
         // Opposite outline ink preserves contrast on changing video backgrounds.
         if (appearance.autoContrast)
         {

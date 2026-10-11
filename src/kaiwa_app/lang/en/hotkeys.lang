@@ -10,3 +10,5 @@ hotkeys.does.grammar = analyze grammar
 hotkeys.does.watch = turn Watch on or off
 
 hotkeys.does.watch_screenshot = save a Watch screenshot
+
+hotkeys.does.watch_tuning = open Watch tuning

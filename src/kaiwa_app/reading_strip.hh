@@ -101,6 +101,7 @@ struct Token
     std::size_t endCp = 0;
     /// Prepared on the worker; absent for tour/test lines using normal kana ruby.
     std::optional<std::vector<Nihongo::FuriganaSegment>> annotations;
+    std::string meaning; ///< First dictionary gloss, prepared on the worker.
 };
 
 /// The whole strip for one recognised line.

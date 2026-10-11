@@ -114,6 +114,7 @@ void configure(GLFWwindow *window, const Style &style)
     ex |= style.toolWindow ? WS_EX_TOOLWINDOW : 0;
     ex |= style.topmost ? WS_EX_TOPMOST : 0;
     SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
+    setNoActivate(window, style.noActivate);
 }
 
 void keepOffTaskbar(GLFWwindow *window)

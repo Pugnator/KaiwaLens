@@ -13,3 +13,6 @@ hotkeys.does.watch = включить или выключить зону наб�
 
 # en: save a Watch screenshot
 hotkeys.does.watch_screenshot = сохранить снимок области Watch
+
+# en: open Watch tuning
+hotkeys.does.watch_tuning = открыть настройку Watch

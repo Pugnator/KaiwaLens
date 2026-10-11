@@ -307,11 +307,74 @@ void drawWordCard()
 /// days a word counts as learning, and as known. Known always needs more
 /// days than learning; each is saved on change, and Watch uses them from
 /// the next line it builds.
-void drawReadingStrip()
+void watchToggle(const char *key, const char *setting, bool fallback)
 {
     auto &settings = Settings::SettingsManager::get();
-    int32_t learningDays = settings.getInt("strip.familiarity.learning_days", 2);
-    int32_t knownDays = settings.getInt("strip.familiarity.known_days", 5);
+    bool value = settings.getBool(setting, fallback);
+    if (ImGui::Checkbox(ui::label(key), &value))
+    {
+        settings.setBool(setting, value);
+        KaiwaUI::Tasks::saveSettings();
+    }
+}
+void watchSlider(const char *key, const char *setting, float fallback, float low, float high, const char *format)
+{
+    auto &settings = Settings::SettingsManager::get();
+    float value = settings.getFloat(setting, fallback);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::SliderFloat(ui::label(key), &value, low, high, format))
+    {
+        settings.setFloat(setting, value);
+    }
+    if (ImGui::IsItemDeactivatedAfterEdit())
+    {
+        KaiwaUI::Tasks::saveSettings();
+    }
+}
+void watchPosition(const char *key, const char *setting, const char *fallback)
+{
+    auto &settings = Settings::SettingsManager::get();
+    const auto position = settings.getString(setting, fallback);
+    constexpr const char *top = "above", *bottom = "below";
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::BeginCombo(ui::label(key),
+                          ui::tr(position == bottom ? "settings.strip.layer.bottom" : "settings.strip.layer.top")))
+    {
+        if (ImGui::Selectable(ui::tr("settings.strip.layer.top"), position == top))
+        {
+            settings.setString(setting, top);
+            KaiwaUI::Tasks::saveSettings();
+        }
+        if (ImGui::Selectable(ui::tr("settings.strip.layer.bottom"), position == bottom))
+        {
+            settings.setString(setting, bottom);
+            KaiwaUI::Tasks::saveSettings();
+        }
+        ImGui::EndCombo();
+    }
+}
+void watchMeaningColor()
+{
+    auto &settings = Settings::SettingsManager::get();
+    const auto rgb = settings.getInt("strip.meaning_color", 0xffffff);
+    float color[3] = {static_cast<float>((rgb >> 16) & 255) / 255.0f, static_cast<float>((rgb >> 8) & 255) / 255.0f,
+                      static_cast<float>(rgb & 255) / 255.0f};
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::ColorEdit3(ui::label("settings.strip.meaning.color"), color, ImGuiColorEditFlags_NoInputs))
+    {
+        settings.setInt("strip.meaning_color", (static_cast<int32_t>(color[0] * 255 + 0.5f) << 16) |
+                                                   (static_cast<int32_t>(color[1] * 255 + 0.5f) << 8) |
+                                                   static_cast<int32_t>(color[2] * 255 + 0.5f));
+    }
+    if (ImGui::IsItemDeactivatedAfterEdit())
+    {
+        KaiwaUI::Tasks::saveSettings();
+    }
+}
+
+void drawWatchVisuals()
+{
+    auto &settings = Settings::SettingsManager::get();
     // The switch the 0.40.32 notes sent learners here for (spec 023 FR-025,
     // #388). Watch re-reads it on its capture tick, so it takes effect
     // without leaving Watch.
@@ -403,6 +466,43 @@ void drawReadingStrip()
         KaiwaUI::Tasks::saveSettings();
     }
     kaiwaHint(ui::tr("settings.strip.reading.appearance_hint"));
+    watchPosition(ui::key("settings.strip.reading.position"), "strip.reading_position", "above");
+    watchSlider(ui::key("settings.strip.reading.offset_x"), "strip.reading_offset_x", 0, -100, 100,
+                ui::tr("settings.strip.format.pixels"));
+    watchSlider(ui::key("settings.strip.reading.offset_y"), "strip.reading_offset_y", 0, -100, 100,
+                ui::tr("settings.strip.format.pixels"));
+    ImGui::Separator();
+    watchToggle(ui::key("settings.strip.meaning.enabled"), "strip.meanings", false);
+    watchMeaningColor();
+    watchSlider(ui::key("settings.strip.meaning.size"), "strip.meaning_size_percent", 35, 25, 150, "%.0f%%");
+    watchPosition(ui::key("settings.strip.meaning.position"), "strip.meaning_position", "below");
+    watchSlider(ui::key("settings.strip.meaning.offset_x"), "strip.meaning_offset_x", 0, -100, 100,
+                ui::tr("settings.strip.format.pixels"));
+    watchSlider(ui::key("settings.strip.meaning.offset_y"), "strip.meaning_offset_y", 0, -100, 100,
+                ui::tr("settings.strip.format.pixels"));
+    kaiwaHint(ui::tr("settings.strip.meaning.hint"));
+    ImGui::Separator();
+    watchToggle(ui::key("settings.strip.hover.enabled"), "strip.hover_info", true);
+    watchSlider(ui::key("settings.strip.hover.delay"), "strip.hover_delay_ms", 350, 0, 1000,
+                ui::tr("settings.strip.format.ms"));
+    ImGui::Separator();
+    watchToggle(ui::key("settings.strip.stability.text"), "strip.stabilize_text", true);
+    watchSlider(ui::key("settings.strip.stability.hold"), "strip.text_hold_ms", 300, 0, 1200,
+                ui::tr("settings.strip.format.ms"));
+    watchSlider(ui::key("settings.strip.stability.blank"), "strip.blank_hold_ms", 600, 0, 1500,
+                ui::tr("settings.strip.format.ms"));
+    watchSlider(ui::key("settings.strip.stability.stale"), "strip.stale_ms", 2000, 500, 5000,
+                ui::tr("settings.strip.format.ms"));
+    watchSlider(ui::key("settings.strip.stability.position"), "strip.position_smoothing", 75, 0, 95, "%.0f%%");
+    kaiwaHint(ui::tr("settings.strip.stability.hint"));
+}
+
+void drawReadingStrip()
+{
+    auto &settings = Settings::SettingsManager::get();
+    int32_t learningDays = settings.getInt("strip.familiarity.learning_days", 2);
+    int32_t knownDays = settings.getInt("strip.familiarity.known_days", 5);
+    drawWatchVisuals();
     ImGui::SetNextItemWidth(160.0f);
     if (ImGui::InputInt(ui::label("settings.strip.learning_days"), &learningDays))
     {
@@ -1143,6 +1243,12 @@ void drawLicences()
     ImGui::TextWrapped("%s", ui::tr("settings.licences.libraries"));
 }
 } // namespace
+
+void drawWatchReadingControls()
+{
+    RECORD_CALL();
+    drawWatchVisuals();
+}
 
 void drawKaiwa_settingsWindow()
 {

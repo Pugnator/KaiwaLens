@@ -45,6 +45,10 @@
 #include "reading_strip_window.hh"
 #include "watch_screenshot.hh"
 #include "watch_window.hh"
+#include "watch_tuning.hh"
+#include "watch_stability.hh"
+#include "watch_words.hh"
+#include "popup_text.hh"
 #include "jtext/jtext_widget.hh"
 #include "jtext/vertical_font.hh"
 #include "ocr_popups.hh"
@@ -1871,7 +1875,9 @@ void registerTests(ImGuiTestEngine *engine)
                 segment.furigana.clear();
             }
         }
-        IM_CHECK_EQ(Strip::presentSourceReadings(readings, line, sources, {100, 100, 500, 300}), 0);
+        Strip::ReadingAppearance off;
+        off.hover = false;
+        IM_CHECK_EQ(Strip::presentSourceReadings(readings, line, sources, {100, 100, 500, 300}, off), 0);
         IM_CHECK(glfwGetWindowAttrib(readings.window(), GLFW_VISIBLE) == GLFW_FALSE);
         readings.destroy();
     };
@@ -1954,6 +1960,239 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_GT(largeHeight, smallHeight);
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "helpers_move_between_sides_and_offsets");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        Strip::Line line;
+        Strip::Token token;
+        token.surface = "word";
+        token.meaning = "meaning";
+        token.annotations = std::vector<Nihongo::FuriganaSegment>{{"word", "W"}};
+        line.tokens.push_back(token);
+        const std::vector<Strip::SourceLine> sources = {{{100, 200, 240, 40}, 0, 4, false}};
+        HostWindow host({"Helper placement regression", false, true});
+        IM_CHECK(host.create());
+        host.place(100, 100, 400, 400);
+        host.show();
+        Strip::ReadingAppearance style;
+        style.autoContrast = false;
+        style.hover = false;
+        ImVec2 above, below, shifted, meaningAbove, meaningBelow;
+        const auto measure = [&](bool meaning)
+        {
+            ImVec2 first;
+            host.frame(
+                [&]
+                {
+                    if (meaning)
+                    {
+                        Strip::drawSourceMeanings(line, sources, 100, 100, style);
+                    }
+                    else
+                    {
+                        Strip::drawAboveSubtitles(line, sources, 100, 100, style);
+                    }
+                    const auto &vertices = ImGui::GetForegroundDrawList()->VtxBuffer;
+                    if (vertices.Size > 0)
+                    {
+                        first = vertices[0].pos;
+                    }
+                },
+                ImVec4(0, 0, 0, 0));
+            return first;
+        };
+        above = measure(false);
+        style.below = true;
+        below = measure(false);
+        style.offsetX = 12;
+        style.offsetY = 18;
+        shifted = measure(false);
+        style.meanings = true;
+        style.meaningBelow = false;
+        meaningAbove = measure(true);
+        style.meaningBelow = true;
+        meaningBelow = measure(true);
+        ctx->Yield(2);
+        host.destroy();
+        IM_CHECK(below.y > above.y + 40);
+        IM_CHECK(shifted.x == below.x + 12);
+        IM_CHECK(shifted.y == below.y + 18);
+        IM_CHECK(meaningBelow.y > meaningAbove.y + 40);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "source_hover_previews_and_explicit_card_action");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        auto &settings = Settings::SettingsManager::get();
+        const float delay = settings.getFloat("strip.hover_delay_ms", 350);
+        settings.setFloat("strip.hover_delay_ms", 0);
+        Strip::Line line;
+        line.text = "word-info-regression";
+        Strip::Token token;
+        token.surface = "word";
+        token.meaning = "first dictionary meaning";
+        line.tokens.push_back(token);
+        const std::vector<Strip::SourceLine> sources = {{{100, 200, 240, 40}, 0, 4, false}};
+        HostWindow host({"Word information regression", false, true});
+        IM_CHECK(host.create());
+        host.place(100, 100, 500, 400);
+        host.show();
+        Strip::ReadingAppearance style;
+        Strip::SourceInteraction info;
+        const auto frame = [&](ImVec2 point, bool down)
+        {
+            host.withContext([&] { ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, down); });
+            host.frame(
+                [&]
+                {
+                    ImGui::GetIO().MousePos = point;
+                    ImGui::UpdateHoveredWindowAndCaptureFlags(point);
+                    info = Strip::drawSourceWordInfo(line, sources, 100, 100, style);
+                },
+                ImVec4(0, 0, 0, 0));
+        };
+        frame(ImVec2(50, 120), false);
+        frame(ImVec2(50, 120), false);
+        IM_CHECK_EQ(info.token, 0);
+        IM_CHECK_GT(info.input.w, 0.0f);
+        IM_CHECK_GT(info.cardButton.w, 0.0f);
+        const ImVec2 button(info.cardButton.x + info.cardButton.w / 2, info.cardButton.y + info.cardButton.h / 2);
+        frame(button, true);
+        frame(button, false);
+        const bool clicked = info.openCard;
+        style.hover = false;
+        frame(ImVec2(50, 120), false);
+        settings.setFloat("strip.hover_delay_ms", delay);
+        ctx->Yield(2);
+        host.destroy();
+        IM_CHECK(clicked);
+        IM_CHECK_EQ(info.token, -1);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "tuning_preserves_watch_and_remains_nonactivating");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        auto game = std::make_shared<HostWindow>(HostWindow::Options{"Borderless source regression", true});
+        auto created = std::make_shared<std::atomic<bool>>(false);
+        Tasks::post(
+            [game, created]
+            {
+                if (game->create())
+                {
+                    glfwSetWindowAttrib(game->window(), GLFW_DECORATED, GLFW_FALSE);
+                    int x = 0, y = 0, w = 640, h = 480;
+                    if (auto monitor = glfwGetPrimaryMonitor())
+                    {
+                        glfwGetMonitorWorkarea(monitor, &x, &y, &w, &h);
+                    }
+                    game->place(x, y, w, h);
+                    game->show();
+                    game->frame([] {}, ImVec4(0.1f, 0.4f, 0.2f, 1));
+                    created->store(true);
+                }
+            });
+        ctx->Yield(4);
+        IM_CHECK(created->load());
+        const bool sourceHadFocus = Kaiwa::Platform::Overlay::isForeground(game->window());
+        if (!sourceHadFocus)
+        {
+            ctx->LogWarning("Focused-game check unavailable: Windows refused foreground activation; verifying tuning "
+                            "stays nonactivating.");
+        }
+        kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+        Tasks::post([] { onHotkeyPressed(HOTKEY_WATCH_TUNING); });
+        ctx->Yield(4);
+        IM_CHECK(WatchTuning::visible());
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch);
+        IM_CHECK(!WatchTuning::foreground());
+        if (sourceHadFocus)
+        {
+            IM_CHECK(Kaiwa::Platform::Overlay::isForeground(game->window()));
+        }
+        Tasks::post([] { onHotkeyPressed(HOTKEY_DISMISS); });
+        ctx->Yield(3);
+        IM_CHECK(!WatchTuning::visible());
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch);
+        Tasks::post([game] { game->destroy(); });
+        ctx->Yield(2);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "profile_real_word_preparation_and_overlay_rendering");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        auto line = std::make_shared<Strip::Line>();
+        line->text = "長く厳しい夏がようやく終わりました";
+        auto ready = std::make_shared<std::atomic<bool>>(false);
+        auto times = std::make_shared<std::vector<double>>();
+        Kaiwa::Metrics::reset();
+        Tasks::run(
+            [line, ready, times]
+            {
+                for (int i = 0; i < 3; ++i)
+                {
+                    const auto start = std::chrono::steady_clock::now();
+                    line->tokens = Watch::tokenize(line->text);
+                    for (auto &token : line->tokens)
+                    {
+                        token.annotations = Nihongo::readingAnnotations(token.surface, token.dictionaryForm,
+                                                                        token.reading, "romaji", "all");
+                    }
+                    times->push_back(
+                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+                }
+                ready->store(true);
+            });
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+        while (!ready->load() && std::chrono::steady_clock::now() < deadline)
+        {
+            ctx->Yield();
+        }
+        IM_CHECK(ready->load());
+        IM_CHECK_GT(line->tokens.size(), 0u);
+        bool meaning = false;
+        for (const auto &token : line->tokens)
+        {
+            meaning = meaning || !token.meaning.empty();
+        }
+        IM_CHECK(meaning);
+        const std::vector<Strip::SourceLine> sources = {
+            {{100, 180, 1100, 50}, 0, static_cast<std::size_t>(PopupText::utf8CharCount(line->text.c_str())), false}};
+        HostWindow host({"Watch helper profile", false, true});
+        Strip::ReadingAppearance style;
+        style.meanings = true;
+        style.hover = false;
+        for (int i = 0; i < 5; ++i)
+        {
+            Strip::presentSourceReadings(host, *line, sources, {100, 100, 1100, 350}, style);
+        }
+        std::vector<double> frames;
+        for (int i = 0; i < 120; ++i)
+        {
+            const auto start = std::chrono::steady_clock::now();
+            Strip::presentSourceReadings(host, *line, sources, {100, 100, 1100, 350}, style);
+            frames.push_back(
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+            if (i % 20 == 0)
+            {
+                ctx->Yield();
+            }
+        }
+        std::sort(frames.begin(), frames.end());
+        std::printf("Watch helpers: %zu tokens; metadata cold %.3f ms, warm %.3f / %.3f ms; 120 rendered frames p50 "
+                    "%.3f ms, p95 %.3f ms.\n",
+                    line->tokens.size(), (*times)[0], (*times)[1], (*times)[2], frames[60], frames[114]);
+        const bool report = Kaiwa::Metrics::enabled() ? Kaiwa::Metrics::dump("../057-watch-profile") : true;
+        host.destroy();
+        ctx->Yield(2);
+        IM_CHECK(report);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_watch", "reading_runs_share_size_even_when_one_needs_shrinking");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
@@ -2010,8 +2249,9 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(!ink.empty());
         IM_CHECK(glfwGetCurrentContext() == previous);
         const auto area = WatchScreenshot::bounds({100, 180, 400, 40}, ink);
-        IM_CHECK_EQ(area.y, 100);
-        IM_CHECK_EQ(area.height, 120);
+        IM_CHECK_LT(area.y, 180);
+        IM_CHECK_LE(area.height, 120);
+        IM_CHECK_EQ(area.y + area.height, 220);
         Kaiwa::Platform::Image background;
         background.originX = area.x;
         background.originY = area.y;
@@ -2201,6 +2441,45 @@ void registerTests(ImGuiTestEngine *engine)
             IM_CHECK_GT(KaiwaUI::Strip::desiredSize(900.0f).w, 0.0f);
         }
         KaiwaUI::Strip::clearLine();
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_settings", "watch_helper_visual_controls_and_placement");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(4);
+        openSettingsTab(ctx, "tab_strip");
+        ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
+        IM_CHECK(content != nullptr);
+        ctx->SetRef(content);
+        for (const auto &key :
+             {"settings.strip.reading.position", "settings.strip.reading.offset_x", "settings.strip.reading.offset_y",
+              "settings.strip.meaning.enabled", "settings.strip.meaning.size", "settings.strip.meaning.position",
+              "settings.strip.meaning.offset_x", "settings.strip.meaning.offset_y", "settings.strip.hover.enabled",
+              "settings.strip.hover.delay", "settings.strip.stability.text", "settings.strip.stability.hold",
+              "settings.strip.stability.blank", "settings.strip.stability.stale", "settings.strip.stability.position"})
+        {
+            IM_CHECK(ctx->ItemInfo((std::string("###") + key).c_str(), ImGuiTestOpFlags_NoError).ID != 0);
+        }
+        auto &settings = Settings::SettingsManager::get();
+        const bool meaning = settings.getBool("strip.meanings", false);
+        ctx->ItemClick("###settings.strip.meaning.enabled");
+        ctx->Yield(2);
+        IM_CHECK(settings.getBool("strip.meanings", false) != meaning);
+        ctx->ItemClick("###settings.strip.meaning.enabled");
+        ctx->Yield(2);
+        IM_CHECK(settings.getBool("strip.meanings", false) == meaning);
+        ctx->ItemClick("###settings.strip.reading.position");
+        ctx->Yield(2);
+        for (const auto &key : {"settings.strip.layer.top", "settings.strip.layer.bottom"})
+        {
+            IM_CHECK(
+                ctx->ItemInfo((std::string("//**/") + KaiwaUI::Text::tr(key)).c_str(), ImGuiTestOpFlags_NoError).ID !=
+                0);
+        }
+        ctx->KeyPress(ImGuiKey_Escape);
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         ctx->Yield(2);
     };
@@ -4221,6 +4500,7 @@ int main(int32_t argc, char **argv)
         const bool pastDeadline = glfwGetTime() > deadline;
         takeFailureFrames(engine, pastDeadline); // the same buffer, for a test that just failed
 
+        KaiwaUI::WatchTuning::frame();
         finishWatchScreenshot();
         glfwSwapBuffers(overlayWindow);
         ImGuiTestEngine_PostSwap(engine);
@@ -4281,6 +4561,7 @@ int main(int32_t argc, char **argv)
 
     ImGuiTestEngine_Stop(engine);
     // The capture toast has a context of its own (spec 026 T081).
+    KaiwaUI::WatchTuning::shutdown();
     CaptureToast::shutdown();
     KaiwaUI::ScreenReads::shutdown();
     KaiwaUI::Tasks::shutdown();

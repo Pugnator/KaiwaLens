@@ -61,14 +61,40 @@ struct ReadingAppearance
     std::uint32_t color = 0xffffffffu;
     float sizePercent = 50.0f;
     bool autoContrast = true;
+    bool below = false;
+    float offsetX = 0, offsetY = 0;
+    bool meanings = false;
+    bool meaningBelow = true;
+    std::uint32_t meaningColor = 0xffffffffu;
+    float meaningSizePercent = 35;
+    float meaningOffsetX = 0, meaningOffsetY = 0;
+    bool hover = true;
 };
 ReadingAppearance sourceReadingAppearance();
+struct SourceWord
+{
+    std::size_t token = 0;
+    Rect anchor;
+    bool vertical = false;
+};
+struct SourceInteraction
+{
+    int token = -1;
+    bool openCard = false;
+    Rect input;
+    Rect cardButton;
+};
+std::vector<SourceWord> sourceWords(const Line &line, const std::vector<SourceLine> &sources);
+std::size_t drawSourceMeanings(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY,
+                               const ReadingAppearance &appearance);
+SourceInteraction drawSourceWordInfo(const Line &line, const std::vector<SourceLine> &sources, float originX,
+                                     float originY, const ReadingAppearance &appearance);
 
 std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<SourceLine> &sources);
 /// Present the reading-only overlay in its own per-pixel transparent host.
 std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, const std::vector<SourceLine> &sources,
                                   const Rect &bounds, const ReadingAppearance &appearance = {},
-                                  Kaiwa::Platform::Image *capture = nullptr);
+                                  Kaiwa::Platform::Image *capture = nullptr, SourceInteraction *interaction = nullptr);
 /// Draw only readings: no Japanese copy or background over the source text.
 std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY,
                                const ReadingAppearance &appearance = {});

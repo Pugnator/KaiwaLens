@@ -264,8 +264,8 @@ settings.strip.reading.kiriji = Киридзи
 # en: Choose kana, Latin letters or Cyrillic letters for the readings in Watch.
 settings.strip.reading.hint = Выберите кану, латиницу или кириллицу для чтений в режиме Watch.
 
-# en: Put readings above the original subtitles
-settings.strip.on_subtitles = Показывать чтения над субтитрами
+# en: Show helpers at the original text
+settings.strip.on_subtitles = Показывать подсказки у исходного текста
 
 # en: Reading color
 settings.strip.reading.color = Цвет чтений
@@ -273,7 +273,7 @@ settings.strip.reading.color = Цвет чтений
 settings.strip.reading.contrast = Автоматическая контрастная обводка
 # en: Reading size (% of subtitle)
 settings.strip.reading.size = Размер чтений (% от субтитра)
-# en: For readings above the original subtitles. Readings on each line share one size and shrink together to fit. The outline contrasts with the reading color.
+# en: For helpers around the original text. Readings on each line share one size and shrink together to fit. The outline contrasts with the reading color.
 settings.strip.reading.appearance_hint = Для чтений над исходными субтитрами. Чтения одной строки имеют общий размер и уменьшаются вместе. Обводка контрастирует с цветом чтений.
 
 # en: Reading coverage
@@ -282,3 +282,61 @@ settings.strip.reading.coverage = Где показывать чтения
 settings.strip.reading.kanji_only = Только кандзи
 # en: Kanji + kana
 settings.strip.reading.kanji_kana = Кандзи + кана
+
+# en: Watch tuning
+settings.strip.tuning = Настройка Watch
+# en: Top
+settings.strip.layer.top = Сверху
+# en: Bottom
+settings.strip.layer.bottom = Снизу
+# en: Reading placement
+settings.strip.reading.position = Положение чтений
+# en: Reading horizontal offset
+settings.strip.reading.offset_x = Сдвиг чтений по горизонтали
+# en: Reading vertical offset
+settings.strip.reading.offset_y = Сдвиг чтений по вертикали
+# en: Show first meaning
+settings.strip.meaning.enabled = Показывать первое значение
+# en: Meaning color
+settings.strip.meaning.color = Цвет значений
+# en: Meaning size (% of subtitle)
+settings.strip.meaning.size = Размер значений (% от субтитра)
+# en: Meaning placement
+settings.strip.meaning.position = Положение значений
+# en: Meaning horizontal offset
+settings.strip.meaning.offset_x = Сдвиг значений по горизонтали
+# en: Meaning vertical offset
+settings.strip.meaning.offset_y = Сдвиг значений по вертикали
+# en: First dictionary meaning; it may not match this sentence. Longer meanings show up to two lines; hover for the full text.
+settings.strip.meaning.hint = Первое словарное значение: может не подходить к предложению. До двух строк; наведите курсор для полного текста.
+# en: Show word information on hover
+settings.strip.hover.enabled = Сведения о слове при наведении
+# en: Word hover delay
+settings.strip.hover.delay = Задержка при наведении
+# en: Open word card
+settings.strip.hover.open_card = Открыть карточку слова
+# en: No dictionary meaning found. Try the word card.
+settings.strip.hover.no_meaning = Значение не найдено. Откройте карточку слова.
+# en: Confirm recognized text changes
+settings.strip.stability.text = Подтверждать изменения распознанного текста
+# en: Text change hold
+settings.strip.stability.hold = Задержка смены текста
+# en: Empty result hold
+settings.strip.stability.blank = Задержка пустого результата
+# en: Hide unconfirmed old text after
+settings.strip.stability.stale = Скрывать старый текст без подтверждения через
+# en: Position smoothing
+settings.strip.stability.position = Сглаживание положения
+# en: Higher smoothing reduces movement. Confirmation adds a short delay. For vertical text, top/bottom mean right/left.
+settings.strip.stability.hint = Сглаживание уменьшает дрожание, подтверждение добавляет задержку. Для вертикального текста: сверху/снизу означает справа/слева.
+# en: Save timing report
+settings.strip.profile.save = Сохранить отчёт о времени
+# en: Timing report saved: {path}.txt and {path}.csv
+settings.strip.profile.saved = Отчёт сохранён: {path}.txt и {path}.csv
+# en: Could not save timings. Keep Watch running and try again.
+settings.strip.profile.failed = Не удалось сохранить отчёт. Повторите попытку в Watch.
+
+# en: %.0f px
+settings.strip.format.pixels = %.0f пкс
+# en: %.0f ms
+settings.strip.format.ms = %.0f мс

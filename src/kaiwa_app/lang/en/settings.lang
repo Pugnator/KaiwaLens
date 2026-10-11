@@ -159,13 +159,43 @@ settings.strip.reading.romaji = Romaji
 settings.strip.reading.kiriji = Kiriji
 settings.strip.reading.hint = Choose kana, Latin letters or Cyrillic letters for the readings in Watch.
 
-settings.strip.on_subtitles = Put readings above the original subtitles
+settings.strip.on_subtitles = Show helpers at the original text
 
 settings.strip.reading.color = Reading color
 settings.strip.reading.contrast = Automatic contrast outline
 settings.strip.reading.size = Reading size (% of subtitle)
-settings.strip.reading.appearance_hint = For readings above the original subtitles. Readings on each line share one size and shrink together to fit. The outline contrasts with the reading color.
+settings.strip.reading.appearance_hint = For helpers around the original text. Readings on each line share one size and shrink together to fit. The outline contrasts with the reading color.
 
 settings.strip.reading.coverage = Reading coverage
 settings.strip.reading.kanji_only = Kanji only
 settings.strip.reading.kanji_kana = Kanji + kana
+
+settings.strip.tuning = Watch tuning
+settings.strip.layer.top = Top
+settings.strip.layer.bottom = Bottom
+settings.strip.reading.position = Reading placement
+settings.strip.reading.offset_x = Reading horizontal offset
+settings.strip.reading.offset_y = Reading vertical offset
+settings.strip.meaning.enabled = Show first meaning
+settings.strip.meaning.color = Meaning color
+settings.strip.meaning.size = Meaning size (% of subtitle)
+settings.strip.meaning.position = Meaning placement
+settings.strip.meaning.offset_x = Meaning horizontal offset
+settings.strip.meaning.offset_y = Meaning vertical offset
+settings.strip.meaning.hint = First dictionary meaning; it may not match this sentence. Longer meanings show up to two lines; hover for the full text.
+settings.strip.hover.enabled = Show word information on hover
+settings.strip.hover.delay = Word hover delay
+settings.strip.hover.open_card = Open word card
+settings.strip.hover.no_meaning = No dictionary meaning found. Try the word card.
+settings.strip.stability.text = Confirm recognized text changes
+settings.strip.stability.hold = Text change hold
+settings.strip.stability.blank = Empty result hold
+settings.strip.stability.stale = Hide unconfirmed old text after
+settings.strip.stability.position = Position smoothing
+settings.strip.stability.hint = Higher smoothing reduces movement. Confirmation adds a short delay. For vertical text, top/bottom mean right/left.
+settings.strip.profile.save = Save timing report
+settings.strip.profile.saved = Timing report saved: {path}.txt and {path}.csv
+settings.strip.profile.failed = Could not save timings. Keep Watch running and try again.
+
+settings.strip.format.pixels = %.0f px
+settings.strip.format.ms = %.0f ms

@@ -48,6 +48,7 @@ extern std::atomic<KaiwaMode> kaiwaLookupReturnMode;
 #define HOTKEY_WATCH 5
 #define HOTKEY_DISMISS 6
 #define HOTKEY_WATCH_SCREENSHOT 7
+#define HOTKEY_WATCH_TUNING 8
 
 extern std::atomic<bool> isAppRunning;
 extern GLFWwindow *overlayWindow;

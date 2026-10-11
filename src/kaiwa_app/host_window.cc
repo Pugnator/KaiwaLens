@@ -148,8 +148,19 @@ void HostWindow::place(int32_t x, int32_t y, int32_t width, int32_t height)
     {
         return;
     }
-    glfwSetWindowPos(m_window, x, y);
-    glfwSetWindowSize(m_window, (std::max)(1, width), (std::max)(1, height));
+    int32_t actualX = 0, actualY = 0, actualWidth = 0, actualHeight = 0;
+    glfwGetWindowPos(m_window, &actualX, &actualY);
+    glfwGetWindowSize(m_window, &actualWidth, &actualHeight);
+    if (actualX != x || actualY != y)
+    {
+        glfwSetWindowPos(m_window, x, y);
+    }
+    width = (std::max)(1, width);
+    height = (std::max)(1, height);
+    if (actualWidth != width || actualHeight != height)
+    {
+        glfwSetWindowSize(m_window, width, height);
+    }
 }
 
 void HostWindow::show()

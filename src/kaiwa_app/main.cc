@@ -50,6 +50,7 @@
 #include "app_fonts.hh"
 #include "tour/tour_window.hh"
 #include "metrics/profiler.hh"
+#include "watch_tuning.hh"
 #include "tray.hh"
 #include "menu_window.hh"
 #include "kaiwa/platform/crashdump.hh"
@@ -940,6 +941,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
+        KaiwaUI::WatchTuning::frame();
         finishWatchScreenshot();
         glfwSwapBuffers(overlayWindow);
         if (const auto due = frameStarted + frameFloor; std::chrono::steady_clock::now() < due)
@@ -989,6 +991,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     // what was asked, then joins.
     // The screen reads have a thread of their own (a portal grab can wait
     // minutes on its dialog); joined before what it reads goes away.
+    KaiwaUI::WatchTuning::shutdown();
     KaiwaUI::ScreenReads::shutdown();
     KaiwaUI::Tasks::shutdown();
 #ifdef KAIWA_HAS_PADDLEOCR

@@ -167,6 +167,7 @@ set(TESTCASE_UI
     # familiarity rule, what the translation line may claim. kaiwa_app has no
     # GUI test harness, so these ARE the strip's tests; all three modules are
     # deliberately renderer-free so they compile in here.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_watch_stability.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_reading_strip.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_familiarity.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_translation_source.cc
@@ -224,6 +225,7 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/refusals.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/kaiwa_snippet.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/speech.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/watch_stability.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/reading_strip.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/familiarity.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/translation_source.cc

@@ -39,6 +39,9 @@
 #include "ui_tasks.hh"
 #include "watch_window.hh"
 #include "watch_screenshot.hh"
+#include "watch_stability.hh"
+#include "watch_words.hh"
+#include "watch_tuning.hh"
 #include "capture_toast.hh"
 #include "ui_text.hh"
 #include "kaiwa/platform/locations.hh"
@@ -191,6 +194,7 @@ struct WatchState
 };
 
 WatchState g_watch;
+KaiwaUI::Watch::Stability g_stability;
 struct ScreenshotState
 {
     bool requested = false;
@@ -322,12 +326,7 @@ int32_t distinctDaysOf(const std::string &surface)
 /// as the popup path drops them.
 /// What the strip reads from one OCR result: the line's text, and how big
 /// its glyphs are (spec 036).
-struct Recognised
-{
-    std::string text;
-    std::vector<KaiwaUI::Strip::SourceLine> sourceLines;
-    float glyphSize = 0.0f; ///< The median of the kept lines' glyph sizes; 0 when none was measured.
-};
+using Recognised = KaiwaUI::Watch::Observation;
 
 Recognised joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
 {
@@ -400,49 +399,6 @@ Recognised joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
 /// under `lockSearch()` because DictSearch is not internally synchronized
 /// (#328). Held across the tokenize and the per-token queries. On the Local
 /// lane (requestWords): the lock can wait out a whole card being built.
-std::vector<KaiwaUI::Strip::Token> tokenizeForStrip(const std::string &text)
-{
-    std::vector<KaiwaUI::Strip::Token> out;
-    auto search = SnippetProcessor::get().lockSearch();
-    if (!search || !search->jmdict)
-    {
-        return out;
-    }
-
-    // The words the overlay shows for the same line (Segmenter::words).
-    // Until 2026-10-01 the strip ran the tokenizer with no options at all,
-    // neither the overlay's words nor the engine's shipping profile.
-    for (const Tokenizer::Token &token : Segmenter::words(text, *search))
-    {
-        if (token.text.empty())
-        {
-            continue;
-        }
-        KaiwaUI::Strip::Token st;
-        st.surface = token.text;
-        st.beginCp = token.start;
-        st.endCp = token.end;
-        if (token.dict_id.has_value())
-        {
-            st.entryId = *token.dict_id;
-            const auto readings = search->jmdict->reading_by_id(st.entryId);
-            if (!readings.empty())
-            {
-                st.reading = readings.front();
-            }
-            const auto kanji = search->jmdict->kanji_by_id(st.entryId);
-            st.dictionaryForm = kanji.empty() ? st.reading : kanji.front();
-            // A word already written in kana needs no reading above it.
-            if (st.reading == st.surface)
-            {
-                st.reading.clear();
-            }
-        }
-        out.push_back(std::move(st));
-    }
-    return out;
-}
-
 /// The words of @p text - their readings, and how well each is known - made
 /// on the Local lane and put on the strip when they come back, if the strip
 /// still shows @p text. The tokenizer (Lua, under lockSearch), the lookup
@@ -461,8 +417,8 @@ void requestWords(const std::string &text)
         {
             // Saved to the flashcards: Anki has it, by the local record -
             // never a request to Anki per line.
-            KaiwaUI::Strip::Line words = KaiwaUI::Strip::buildLine(text, tokenizeForStrip(text), rule, distinctDaysOf,
-                                                                   KaiwaUI::Flashcards::isSaved, {});
+            KaiwaUI::Strip::Line words = KaiwaUI::Strip::buildLine(text, KaiwaUI::Watch::tokenize(text), rule,
+                                                                   distinctDaysOf, KaiwaUI::Flashcards::isSaved, {});
             for (auto &token : words.tokens)
             {
                 token.annotations = Nihongo::readingAnnotations(token.surface, token.dictionaryForm, token.reading,
@@ -493,6 +449,7 @@ void requestWords(const std::string &text)
 void onWatchRead(uint32_t session, bool got, bool refused, const std::string &why, Kaiwa::OCR::Raster::Image changed)
 {
     g_watch.reading = false;
+    KaiwaUI::WatchTuning::suspendCapture(g_screenshot.busy);
     // A read for a region since re-armed, or one that lands after Watch was
     // left - a card opened from the strip, Escape: its frame belongs to
     // nobody, and submitted now it would come back as a result in whatever
@@ -539,12 +496,14 @@ void onWatchRead(uint32_t session, bool got, bool refused, const std::string &wh
 void readWatchRegion()
 {
     g_watch.reading = true;
+    KaiwaUI::WatchTuning::suspendCapture(true);
+    const bool confirm = g_stability.pending();
     const uint32_t session = g_watch.session;
     const double threshold = g_watch.diffThreshold;
     const Kaiwa::Platform::Rect area{static_cast<int32_t>(g_watch.x), static_cast<int32_t>(g_watch.y),
                                      static_cast<int32_t>(g_watch.w), static_cast<int32_t>(g_watch.h)};
     KaiwaUI::ScreenReads::run(
-        [session, threshold, area]
+        [session, threshold, area, confirm]
         {
             const Kaiwa::Platform::Image capture = Kaiwa::Platform::ScreenCapture::grab(area);
             const bool got = !capture.empty();
@@ -560,7 +519,7 @@ void readWatchRegion()
             if (got)
             {
                 Kaiwa::OCR::Raster::Image frame = Kaiwa::OCR::captureToImage(capture);
-                if (!frame.empty() && frameChanged(frame, g_readMemory.prevFrame, threshold))
+                if (!frame.empty() && (confirm || frameChanged(frame, g_readMemory.prevFrame, threshold)))
                 {
                     g_readMemory.prevFrame = frame;
                     changed = std::move(frame);
@@ -697,6 +656,7 @@ void setWatchRegion(double x, double y, double w, double h)
     // walk a locked YAML tree).
     const auto &settings = Settings::SettingsManager::get();
     g_watch.intervalSec = settings.getInt("ocr.watch.interval_ms", 400) / 1000.0;
+    g_stability.reset();
     g_watch.diffThreshold = static_cast<double>(settings.getFloat("ocr.watch.diff_threshold", 2.0f));
 
 #ifdef KAIWA_HAS_PADDLEOCR
@@ -798,6 +758,7 @@ void finishWatchScreenshot()
     const std::string displayPath(utf8.begin(), utf8.end());
     g_screenshot.requested = false;
     g_screenshot.busy = true;
+    KaiwaUI::WatchTuning::suspendCapture(true);
 #ifdef KAIWA_HAS_PADDLEOCR
     if (g_sourceReadings.visible() && !Kaiwa::Platform::Overlay::excludeFromCapture(g_sourceReadings.window()))
     {
@@ -827,6 +788,7 @@ void finishWatchScreenshot()
                 [saved, displayPath, area]
                 {
                     g_screenshot.busy = false;
+                    KaiwaUI::WatchTuning::suspendCapture(g_watch.reading);
                     const auto text =
                         saved ? KaiwaUI::Text::fill("capture.watch_screenshot.saved", {{"path", displayPath}})
                               : std::string(KaiwaUI::Text::tr("capture.watch_screenshot.failed"));
@@ -903,6 +865,7 @@ void drawKaiwa_watchWindow()
                 // not stay on screen underneath the strip.
                 destroyOcrPopups();
                 g_strip.lastText.clear();
+                g_stability.reset();
             }
         }
 
@@ -943,7 +906,25 @@ void drawKaiwa_watchWindow()
     if (ocrMgr.hasResult())
     {
         auto result = ocrMgr.popResult();
-        const Recognised recognised = joinRecognised(result);
+        auto observed = joinRecognised(result);
+        const auto &settings = Settings::SettingsManager::get();
+        KaiwaUI::Watch::StabilityPolicy policy;
+        const bool stabilize = settings.getBool("strip.stabilize_text", true);
+        policy.confirmations = stabilize ? 2 : 1;
+        policy.holdSeconds =
+            stabilize
+                ? static_cast<double>(std::clamp(settings.getFloat("strip.text_hold_ms", 300), 0.0f, 1200.0f)) / 1000.0
+                : 0;
+        policy.blankSeconds =
+            stabilize
+                ? static_cast<double>(std::clamp(settings.getFloat("strip.blank_hold_ms", 600), 0.0f, 1500.0f)) / 1000.0
+                : 0;
+        policy.smoothing = std::clamp(settings.getFloat("strip.position_smoothing", 75), 0.0f, 95.0f) / 100.0f;
+        const auto rawText = observed.text;
+        const bool changed = g_stability.observe(std::move(observed), now, policy);
+        const Recognised &recognised = g_stability.current();
+        LOG_DEBUG("Watch observation: raw='{}', accepted='{}', changed={}, pending={}, OCR={} ms\n", rawText,
+                  recognised.text, changed, g_stability.pending(), result.elapsed_ms);
         g_strip.sourceLines = recognised.sourceLines;
         if (recognised.glyphSize > 0.0f)
         {
@@ -1004,6 +985,14 @@ void drawKaiwa_watchWindow()
         return;
     }
 
+    const double lifetime =
+        static_cast<double>(Settings::SettingsManager::get().getFloat("strip.stale_ms", 2000)) / 1000.0;
+    if (g_stability.stale(now, lifetime))
+    {
+        g_sourceReadings.hide();
+        Kaiwa::Platform::Overlay::hide(overlayWindow);
+        return;
+    }
     seizeHost();
 
     const KaiwaUI::Strip::Rect region{static_cast<float>(g_watch.x), static_cast<float>(g_watch.y),
@@ -1019,26 +1008,33 @@ void drawKaiwa_watchWindow()
             g_sourceReadings.hide();
             return;
         }
-        const auto readings = KaiwaUI::Strip::sourceReadings(KaiwaUI::Strip::currentLine(), g_strip.sourceLines);
-        if (readings.empty())
-        {
-            g_sourceReadings.hide();
-            return;
-        }
+        const auto &line = KaiwaUI::Strip::currentLine();
         const auto appearance = KaiwaUI::Strip::sourceReadingAppearance();
-        float margin = 24.0f;
+        float margin = appearance.hover ? 240.0f : 24.0f;
         for (const auto &source : g_strip.sourceLines)
         {
-            margin = std::max(margin, std::max(source.box.h, source.box.w * (source.vertical ? 1.0f : 0.0f)) *
-                                              std::max(1.0f, appearance.sizePercent / 100.0f) +
-                                          4.0f);
+            const float extent = source.vertical ? source.box.w : source.box.h;
+            margin = std::max(margin,
+                              extent * 3.0f * std::max(appearance.sizePercent, appearance.meaningSizePercent) / 100.0f +
+                                  std::max({std::abs(appearance.offsetX), std::abs(appearance.offsetY),
+                                            std::abs(appearance.meaningOffsetX), std::abs(appearance.meaningOffsetY)}) +
+                                  8.0f);
         }
+        const float left = std::max(screen.x, region.x - margin);
         const float top = std::max(screen.y, region.y - margin);
         const float right = std::min(screen.x + screen.w, region.x + region.w + margin);
-        const KaiwaUI::Strip::Rect bounds{region.x, top, right - region.x, region.y + region.h - top};
+        const float bottom = std::min(screen.y + screen.h, region.y + region.h + margin);
+        const KaiwaUI::Strip::Rect bounds{left, top, right - left, bottom - top};
+        KaiwaUI::Strip::SourceInteraction interaction;
         const auto count = KaiwaUI::Strip::presentSourceReadings(
-            g_sourceReadings, KaiwaUI::Strip::currentLine(), g_strip.sourceLines, bounds, appearance,
-            g_screenshot.requested ? &g_screenshot.overlay : nullptr);
+            g_sourceReadings, line, g_strip.sourceLines, bounds, appearance,
+            g_screenshot.requested ? &g_screenshot.overlay : nullptr, &interaction);
+        if (interaction.openCard && interaction.token >= 0 && interaction.token < static_cast<int>(line.tokens.size()))
+        {
+            const auto token = line.tokens[static_cast<std::size_t>(interaction.token)];
+            g_sourceReadings.hide();
+            openCardFor(token);
+        }
         if (g_strip.pendingLog)
         {
             LOG_INFO("Watch subtitle readings: {} runs, mode {}\n", count, g_strip.readingMode);

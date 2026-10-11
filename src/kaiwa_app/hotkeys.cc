@@ -1,5 +1,6 @@
 #include "tour/tour_window.hh"
 #include "kaiwa_app.hh"
+#include "watch_tuning.hh"
 #include "ui_text.hh"
 #include "logger/log.hpp"
 #include "settings/manager.hh"
@@ -38,6 +39,7 @@ std::mutex g_failureMutex;
 std::vector<std::pair<std::string, std::string>> g_failures; ///< {combo, phrase key}
 std::atomic<bool> g_failuresPending{false};
 std::atomic<bool> g_dismissWanted{false};
+std::atomic<bool> g_tuningDismissWanted{false};
 
 struct HotkeyDef
 {
@@ -50,6 +52,7 @@ struct HotkeyDef
 };
 
 const HotkeyDef kHotkeys[] = {
+    {HOTKEY_WATCH_TUNING, "hotkeys.watch_tuning", "Ctrl+Alt+T", KaiwaUI::Text::key("hotkeys.does.watch_tuning")},
     {HOTKEY_CAPTURE_SCREEN, "hotkeys.capture", "Ctrl+Alt+X", KaiwaUI::Text::key("hotkeys.does.capture")},
     {HOTKEY_DICTIONARY, "hotkeys.dictionary", "Ctrl+Alt+D", KaiwaUI::Text::key("hotkeys.does.dictionary")},
     {HOTKEY_GRAMMAR, "hotkeys.grammar", "Ctrl+Alt+G", KaiwaUI::Text::key("hotkeys.does.grammar")},
@@ -91,7 +94,8 @@ bool listening()
 
 void applyDismiss(bool wanted)
 {
-    Platform::Hotkeys::setDismissActive(wanted, HOTKEY_DISMISS);
+    Platform::Hotkeys::setDismissActive(wanted || g_tuningDismissWanted.load(std::memory_order_acquire),
+                                        HOTKEY_DISMISS);
 }
 
 } // namespace
@@ -129,6 +133,15 @@ bool takeHotkeyFailures(std::vector<std::pair<std::string, std::string>> &out)
     out = std::move(g_failures);
     g_failures.clear();
     return !out.empty();
+}
+
+void requestWatchTuningDismissHotkey(bool enable)
+{
+    RECORD_CALL();
+    if (g_tuningDismissWanted.exchange(enable, std::memory_order_acq_rel) != enable && listening())
+    {
+        applyDismiss(g_dismissWanted.load(std::memory_order_acquire));
+    }
 }
 
 void requestDismissHotkey(bool enable)
@@ -206,6 +219,9 @@ void onHotkeyPressed(int32_t id)
         }
         kaiwaCurrentMode.store(KaiwaMode::OCR, std::memory_order_relaxed);
         break;
+    case HOTKEY_WATCH_TUNING:
+        KaiwaUI::WatchTuning::toggle();
+        break;
     case HOTKEY_WATCH_SCREENSHOT:
         requestWatchScreenshot();
         break;
@@ -219,6 +235,11 @@ void onHotkeyPressed(int32_t id)
         break;
     case HOTKEY_DISMISS:
     {
+        if (KaiwaUI::WatchTuning::visible())
+        {
+            KaiwaUI::WatchTuning::close();
+            break;
+        }
         // Global ESC while result popups are up — dismissal without ever
         // taking focus from the video (#278).
         const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
