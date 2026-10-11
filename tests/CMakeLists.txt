@@ -51,6 +51,7 @@ set(TESTCASE_DICT_SEARCH
 )
 
 set(TESTCASE_DICT_UPDATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_corpus_import.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_download_file.cc
     # Opt-in network test (#383): proves the TLS backend can reach a

@@ -1,5 +1,7 @@
 #include <cstdint>
 #include <string_view>
+#include <stdexcept>
+#include <utility>
 #include <array>
 #include <random>
 #include <chrono>
@@ -24,6 +26,45 @@ constexpr size_t DATABASE_BUSY_TIMEOUT = 10000;
 
 namespace
 {
+std::string quoteIdentifier(const std::string &name)
+{
+    RECORD_CALL();
+    std::string quoted = "\"";
+    for (const char c : name)
+    {
+        quoted += c;
+        if (c == '"')
+        {
+            quoted += c;
+        }
+    }
+    return quoted + "\"";
+}
+
+bool hasRowidIdKey(SQLite::Database &db, const std::string &table)
+{
+    RECORD_CALL();
+    SQLite::Statement shape(db, "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1,'main') "
+                                "WHERE lower(name)='id' AND upper(type)='INTEGER' AND pk=1) "
+                                "AND (SELECT COUNT(*) FROM pragma_table_info(?1,'main') WHERE pk>0)=1 "
+                                "AND NOT EXISTS(SELECT 1 FROM pragma_index_list(?1,'main') WHERE origin='pk');");
+    shape.bind(1, table);
+    return shape.executeStep() && shape.getColumn(0).getInt() != 0;
+}
+
+bool isOwnedIdIndex(SQLite::Database &db, const std::string &table, const std::string &index)
+{
+    RECORD_CALL();
+    SQLite::Statement shape(db, "SELECT EXISTS(SELECT 1 FROM pragma_index_list(?1,'main') "
+                                "WHERE name=?2 AND origin='c' AND \"unique\"=0 AND partial=0) "
+                                "AND (SELECT COUNT(*) FROM pragma_index_xinfo(?2,'main') WHERE key=1)=1 "
+                                "AND EXISTS(SELECT 1 FROM pragma_index_xinfo(?2,'main') WHERE key=1 "
+                                "AND lower(name)='id' AND coll='BINARY' AND desc=0);");
+    shape.bind(1, table);
+    shape.bind(2, index);
+    return shape.executeStep() && shape.getColumn(0).getInt() != 0;
+}
+
 void ensureTatoebaExactSentenceIndex(SQLite::Database &db)
 {
     RECORD_CALL();
@@ -252,48 +293,108 @@ bool CorpusAccessPoint::mergeDatabase(const std::string &dictFile)
         LOG_DEBUG("Database is not initialized\n");
         return false;
     }
-    bool result = true;
+    bool result = false;
+    bool attached = false;
     try
     {
+        // Check existence/readability without creating a missing import file.
         SQLite::Database external(dictFile, SQLite::OPEN_READONLY);
-        std::string attachQuery = "ATTACH DATABASE ? AS external;";
-        SQLite::Statement attachStmt(*db, attachQuery);
-        attachStmt.bind(1, dictFile);
-        attachStmt.exec();
-
-        SQLite::Statement queryList(external, "SELECT name FROM sqlite_master WHERE type='table'");
-        while (queryList.executeStep())
         {
-            std::string tableName = queryList.getColumn(0).getText();
-            if (tableName.starts_with("sqlite_") || isTatoebaDerivedTable(tableName))
-            {
-                continue; // Derived lookup is rebuilt locally after the source is replaced.
-            }
-
-            LOG_DEBUG("Merging table {}...\n", tableName);
-
-            std::string dropTableQuery = "DROP TABLE IF EXISTS main." + tableName + ";";
-            db->exec(dropTableQuery);
-
-            std::string createTableQuery =
-                "CREATE TABLE main." + tableName + " AS SELECT * FROM external." + tableName + ";";
-            db->exec(createTableQuery);
+            SQLite::Statement attachStmt(*db, "ATTACH DATABASE ? AS external;");
+            attachStmt.bind(1, dictFile);
+            attachStmt.exec();
+            attached = true;
         }
+        SQLite::Transaction transaction(*db);
+        std::vector<std::pair<std::string, std::string>> tables;
+        {
+            // Read schema and rows through the same attached snapshot. Finish
+            // schema readers before replacement DDL invalidates statements.
+            SQLite::Statement queryList(*db, "SELECT name,sql FROM external.sqlite_master "
+                                             "WHERE type='table' ORDER BY rowid;");
+            while (queryList.executeStep())
+            {
+                const auto name = queryList.getColumn(0).getString();
+                if (name.starts_with("sqlite_") || isTatoebaDerivedTable(name))
+                {
+                    continue;
+                }
+                const auto sql = queryList.getColumn(1).getString();
+                if (!sql.starts_with("CREATE TABLE "))
+                {
+                    throw std::runtime_error("Unsupported import table schema: " + name);
+                }
+                tables.emplace_back(name, sql);
+            }
+        }
+        const bool hasSequence = db->execAndGet("SELECT EXISTS(SELECT 1 FROM external.sqlite_master "
+                                                "WHERE name='sqlite_sequence' AND type='table');")
+                                     .getInt() != 0;
+        for (const auto &[name, sql] : tables)
+        {
+            LOG_DEBUG("Merging table {}...\n", name);
+            const auto quoted = quoteIdentifier(name);
+            std::string columns;
+            {
+                SQLite::Statement info(*db, "SELECT name FROM pragma_table_xinfo(?, 'external') "
+                                            "WHERE hidden=0 ORDER BY cid;");
+                info.bind(1, name);
+                while (info.executeStep())
+                {
+                    if (!columns.empty())
+                    {
+                        columns += ',';
+                    }
+                    columns += quoteIdentifier(info.getColumn(0).getString());
+                }
+            }
+            db->exec("DROP TABLE IF EXISTS main." + quoted + ";");
+            // sqlite_schema normalizes away the source schema qualifier.
+            // Replaying its single CREATE TABLE preserves keys, defaults,
+            // collations, generated columns and STRICT/WITHOUT ROWID options.
+            SQLite::Statement create(*db, sql);
+            create.exec();
+            db->exec("INSERT OR ABORT INTO main." + quoted + "(" + columns + ") SELECT " + columns + " FROM external." +
+                     quoted + ";");
+            if (hasSequence)
+            {
+                SQLite::Statement sequence(*db, "SELECT seq FROM external.sqlite_sequence WHERE name=?;");
+                sequence.bind(1, name);
+                if (sequence.executeStep())
+                {
+                    // INSERT restores max(ID), but a deleted high ID must
+                    // still remain unavailable to future AUTOINCREMENT rows.
+                    const auto high = sequence.getColumn(0).getInt64();
+                    SQLite::Statement update(*db, "UPDATE main.sqlite_sequence SET seq=MAX(seq,?) WHERE name=?;");
+                    update.bind(1, high);
+                    update.bind(2, name);
+                    update.exec();
+                    SQLite::Statement insert(*db, "INSERT INTO main.sqlite_sequence(name,seq) SELECT ?,? "
+                                                  "WHERE NOT EXISTS(SELECT 1 FROM main.sqlite_sequence WHERE name=?);");
+                    insert.bind(1, name);
+                    insert.bind(2, high);
+                    insert.bind(3, name);
+                    insert.exec();
+                }
+            }
+        }
+        transaction.commit();
+        result = true;
     }
-    catch (const SQLite::Exception &e)
+    catch (const std::exception &e)
     {
         LOG_DEBUG("Failed to merge database {}: {} {}:{}\n", dictFile, e.what(), __FUNCTION__, __LINE__);
-        result = false;
     }
-    // Detach the external database
-    std::string detachQuery = "DETACH DATABASE external;";
-    try
+    if (attached)
     {
-        db->exec(detachQuery);
-    }
-    catch (const SQLite::Exception &e)
-    {
-        LOG_DEBUG("Failed to detach the database: {} {}:{}\n", e.what(), __FUNCTION__, __LINE__);
+        try
+        {
+            db->exec("DETACH DATABASE external;");
+        }
+        catch (const SQLite::Exception &e)
+        {
+            LOG_DEBUG("Failed to detach the database: {} {}:{}\n", e.what(), __FUNCTION__, __LINE__);
+        }
     }
 
     return result;
@@ -604,6 +705,12 @@ void CorpusAccessPoint::ensureIndexes()
             db->exec(std::format("PRAGMA user_version = {};", kSchemaVersion));
         }
 
+        static constexpr std::array<std::pair<std::string_view, std::string_view>, 4> kIdIndexes = {{
+            {"idx_tatoeba_jpnexamples_id", "TatoebaJPNExamples"},
+            {"idx_tatoeba_engexamples_id", "TatoebaENGExamples"},
+            {"idx_unidic_id", "UniDic"},
+            {"idx_jlpt_id", "JLPT"},
+        }};
         SQLite::Statement present(*db, "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name=?);");
         bool created = false;
         for (const auto &ddl : kIndexDDL)
@@ -616,6 +723,26 @@ void CorpusAccessPoint::ensureIndexes()
             present.reset();
             present.bind(1, name);
             const bool existed = present.executeStep() && present.getColumn(0).getInt() != 0;
+            present.reset();
+            bool nativeKey = false;
+            for (const auto &[index, table] : kIdIndexes)
+            {
+                if (name == index && hasRowidIdKey(*db, std::string(table)))
+                {
+                    nativeKey = true;
+                    // Only the exact owned compensating index is retired.
+                    // A custom covering/unique/partial index keeps its meaning.
+                    if (existed && isOwnedIdIndex(*db, std::string(table), name))
+                    {
+                        db->exec("DROP INDEX main." + quoteIdentifier(name) + ";");
+                    }
+                    break;
+                }
+            }
+            if (nativeKey)
+            {
+                continue;
+            }
             const auto started = std::chrono::steady_clock::now();
             if (trySqlExec(*db, ddl, "ensureIndexes") && !existed)
             {
