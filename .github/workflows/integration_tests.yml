@@ -37,10 +37,10 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: |
-          db
-        key: ${{ runner.os }}-corpus-${{ hashFiles('scripts/run_integration_tests.py', 'tests/lua/**') }}
+          build/bin/db
+        key: ${{ runner.os }}-integration-complete-corpus-${{ hashFiles('scripts/run_integration_tests.py', 'tests/lua/**') }}
         restore-keys: |
-          ${{ runner.os }}-corpus-
+          ${{ runner.os }}-integration-complete-corpus-
 
     - uses: msys2/setup-msys2@v2
       with:
@@ -92,6 +92,16 @@ jobs:
       if: always()
       run: ccache -s | head -20
 
+    - name: Fetch a complete corpus for integration tests
+      run: |
+        set -euo pipefail
+        # JMdict/Tatoeba alone do not provide the engine tables or UniDic
+        # required by the CLI and corpus-backed suites. Use the same checked
+        # corpus that the application downloads, in its configured location.
+        if [[ ! -f build/bin/db/corpus.db3 ]]; then
+          ./build/bin/kaiwa_cli.exe dict fetch-corpus build/bin/db/corpus.db3
+        fi
+
     - name: Run integration tests
       run: |
         python3 scripts/run_integration_tests.py --skip-build
@@ -101,5 +111,5 @@ jobs:
       uses: actions/cache/save@v4
       with:
         path: |
-          db
-        key: ${{ runner.os }}-corpus-${{ hashFiles('scripts/run_integration_tests.py', 'tests/lua/**') }}
+          build/bin/db
+        key: ${{ runner.os }}-integration-complete-corpus-${{ hashFiles('scripts/run_integration_tests.py', 'tests/lua/**') }}
