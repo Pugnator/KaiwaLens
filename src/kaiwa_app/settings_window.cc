@@ -29,6 +29,7 @@
 #include "welcome_window.hh"
 #include "kaiwalens.hh"
 #include "settings/manager.hh"
+#include "nihongo/anki/ac_note_type.hh"
 #include "ui_tasks.hh"
 #include "ui_text.hh"
 #include "update/model_updater.hh"
@@ -361,7 +362,8 @@ void drawAnki()
     kaiwaSectionHeader(ui::tr("settings.flashcards"), kBody);
     kaiwaHint(ui::tr("settings.flashcards.hint"));
     drawTextSetting(ui::key("settings.flashcards.deck"), "anki.save.deck", "KaiwaLens", false);
-    drawTextSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", "KaiwaLens Vocab", false);
+    // A note type's name in Anki, not interface text: the one Save creates.
+    drawTextSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", Anki::kNoteTypeName, false);
 }
 
 #ifdef KAIWA_HAS_PADDLEOCR
