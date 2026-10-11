@@ -1954,6 +1954,44 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_GT(largeHeight, smallHeight);
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch", "reading_runs_share_size_even_when_one_needs_shrinking");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        Strip::Line line;
+        Strip::Token token;
+        token.surface = "abc";
+        token.annotations = std::vector<Nihongo::FuriganaSegment>{{"a", "WWWW"}, {"bc", "W"}};
+        line.tokens.push_back(token);
+        const std::vector<Strip::SourceLine> sources = {{{100, 180, 120, 40}, 0, 3, false}};
+        HostWindow host({"Uniform reading size regression", false, true});
+        IM_CHECK(host.create());
+        host.place(100, 100, 300, 120);
+        host.show();
+        Strip::ReadingAppearance style;
+        style.autoContrast = false;
+        float firstHeight = 0, secondHeight = 0;
+        int vertexCount = 0;
+        host.frame(
+            [&]
+            {
+                Strip::drawAboveSubtitles(line, sources, 100, 100, style);
+                const auto &vertices = ImGui::GetForegroundDrawList()->VtxBuffer;
+                vertexCount = vertices.Size;
+                if (vertices.Size == 20)
+                {
+                    firstHeight = vertices[2].pos.y - vertices[0].pos.y;
+                    secondHeight = vertices[18].pos.y - vertices[16].pos.y;
+                }
+            },
+            ImVec4(0, 0, 0, 0));
+        ctx->Yield(2);
+        host.destroy();
+        IM_CHECK_EQ(vertexCount, 20);
+        IM_CHECK_GT(firstHeight, 0.0f);
+        IM_CHECK(firstHeight == secondHeight);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_watch", "debug_image_contains_excluded_reading_ink");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
@@ -2189,6 +2227,16 @@ void registerTests(ImGuiTestEngine *engine)
         {
             IM_CHECK(ctx->ItemInfo((std::string("###") + key).c_str(), ImGuiTestOpFlags_NoError).ID != 0);
         }
+        ctx->ItemClick("###settings.strip.reading.coverage");
+        ctx->Yield(2);
+        for (const auto &key : {"settings.strip.reading.kanji_only", "settings.strip.reading.kanji_kana"})
+        {
+            IM_CHECK(
+                ctx->ItemInfo((std::string("//**/") + KaiwaUI::Text::tr(key)).c_str(), ImGuiTestOpFlags_NoError).ID !=
+                0);
+        }
+        ctx->KeyPress(ImGuiKey_Escape);
+        ctx->Yield(2);
         ctx->ItemClick("###settings.strip.reading");
         ctx->Yield(3);
         for (const auto &key : {"settings.strip.reading.off", "settings.strip.reading.kana",

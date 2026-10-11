@@ -359,6 +359,24 @@ void drawReadingStrip()
         ImGui::EndCombo();
     }
     kaiwaHint(ui::tr("settings.strip.reading.hint"));
+    const std::array<const char *, 2> coverageModes = {"kanji", "all"};
+    const std::array<const char *, 2> coverageLabels = {ui::key("settings.strip.reading.kanji_only"),
+                                                        ui::key("settings.strip.reading.kanji_kana")};
+    const auto coverage = settings.getString("strip.reading_coverage", "kanji");
+    const size_t selectedCoverage = coverage == "all" ? 1 : 0;
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::BeginCombo(ui::label("settings.strip.reading.coverage"), ui::tr(coverageLabels[selectedCoverage])))
+    {
+        for (size_t i = 0; i < coverageModes.size(); ++i)
+        {
+            if (ImGui::Selectable(ui::tr(coverageLabels[i]), i == selectedCoverage))
+            {
+                settings.setString("strip.reading_coverage", coverageModes[i]);
+                KaiwaUI::Tasks::saveSettings();
+            }
+        }
+        ImGui::EndCombo();
+    }
     const int32_t rgb = settings.getInt("strip.reading_color", 0xffffff);
     float color[3] = {static_cast<float>((rgb >> 16) & 255) / 255.0f, static_cast<float>((rgb >> 8) & 255) / 255.0f,
                       static_cast<float>(rgb & 255) / 255.0f};

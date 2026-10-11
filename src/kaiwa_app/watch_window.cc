@@ -269,6 +269,7 @@ struct StripState
     /// away the measurement and flicker for nothing.
     std::string lastText;
     std::string readingMode = "kana";
+    std::string readingCoverage = "kanji";
     bool onSubtitles = false;
     std::vector<KaiwaUI::Strip::SourceLine> sourceLines;
     /// How big the last measured lines' glyphs were (spec 036): kept across
@@ -454,8 +455,9 @@ void requestWords(const std::string &text)
     const uint32_t asked = ++g_strip.wordsAsked;
     const KaiwaUI::FamiliarityRule rule = g_strip.rule;
     const std::string readingMode = g_strip.readingMode;
+    const std::string readingCoverage = g_strip.readingCoverage;
     KaiwaUI::Tasks::run(
-        [text, rule, asked, readingMode]
+        [text, rule, asked, readingMode, readingCoverage]
         {
             // Saved to the flashcards: Anki has it, by the local record -
             // never a request to Anki per line.
@@ -463,8 +465,8 @@ void requestWords(const std::string &text)
                                                                    KaiwaUI::Flashcards::isSaved, {});
             for (auto &token : words.tokens)
             {
-                token.annotations =
-                    Nihongo::readingAnnotations(token.surface, token.dictionaryForm, token.reading, readingMode);
+                token.annotations = Nihongo::readingAnnotations(token.surface, token.dictionaryForm, token.reading,
+                                                                readingMode, readingCoverage);
             }
             KaiwaUI::Tasks::post(
                 [words, asked]
@@ -705,6 +707,7 @@ void setWatchRegion(double x, double y, double w, double h)
     g_strip.rule.knownDays = settings.getInt("strip.familiarity.known_days", 5);
     g_strip.lastText.clear();
     g_strip.readingMode = settings.getString("strip.reading_mode", "kana");
+    g_strip.readingCoverage = settings.getString("strip.reading_coverage", "kanji");
     g_strip.onSubtitles = settings.getBool("strip.on_subtitles", false);
     g_strip.sourceLines.clear();
     KaiwaUI::Strip::clearLine();
@@ -873,10 +876,12 @@ void drawKaiwa_watchWindow()
         // how Watch looks would be a poor way to compare the two.
         const auto &settings = Settings::SettingsManager::get();
         const std::string readingMode = settings.getString("strip.reading_mode", "kana");
-        if (readingMode != g_strip.readingMode)
+        const std::string readingCoverage = settings.getString("strip.reading_coverage", "kanji");
+        if (readingMode != g_strip.readingMode || readingCoverage != g_strip.readingCoverage)
         {
             g_strip.readingMode = readingMode;
-            LOG_INFO("Watch readings changed to {}\n", readingMode);
+            g_strip.readingCoverage = readingCoverage;
+            LOG_INFO("Watch readings changed to {}, coverage {}\n", readingMode, readingCoverage);
             // Refresh the current subtitle even when the video is paused.
             ++g_strip.wordsAsked;
             g_strip.recolour = true;

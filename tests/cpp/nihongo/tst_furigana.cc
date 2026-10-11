@@ -303,3 +303,23 @@ TEST(ReadingAnnotations, WatchScriptsPreserveSurfaceAndInflectedTails)
     EXPECT_TRUE(Nihongo::readingAnnotations("謎", "", "", "romaji").front().furigana.empty());
     EXPECT_EQ(Nihongo::readingAnnotations(surface, dictionary, reading, "unknown"), kana);
 }
+
+TEST(ReadingAnnotations, CoverageSeparatesKanjiFromKanaInEveryScript)
+{
+    const std::string surface = "食べました";
+    for (const auto &script : {"kana", "romaji", "kiriji"})
+    {
+        const auto kanji = Nihongo::readingAnnotations(surface, "食べる", "たべる", script, "kanji");
+        const auto all = Nihongo::readingAnnotations(surface, "食べる", "たべる", script, "all");
+        ASSERT_EQ(kanji.size(), all.size());
+        ASSERT_GT(kanji.size(), 1u);
+        EXPECT_FALSE(kanji.front().furigana.empty());
+        EXPECT_TRUE(kanji.back().furigana.empty());
+        EXPECT_FALSE(all.back().furigana.empty());
+        EXPECT_TRUE(Nihongo::readingAnnotations("ネコ", "", "ねこ", script, "kanji").front().furigana.empty());
+        EXPECT_EQ(kanji.front().furigana, all.front().furigana);
+        EXPECT_TRUE(Nihongo::readingAnnotations("ねこ", "", "", script, "kanji").front().furigana.empty());
+        EXPECT_FALSE(Nihongo::readingAnnotations("ねこ", "", "", script, "all").front().furigana.empty());
+        EXPECT_TRUE(Nihongo::readingAnnotations(surface, "食べる", "たべる", "off", "all").front().furigana.empty());
+    }
+}

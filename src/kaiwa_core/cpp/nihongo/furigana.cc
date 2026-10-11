@@ -289,7 +289,8 @@ std::vector<FuriganaSegment> distributeFuriganaForDisplay(std::string_view scann
 }
 
 std::vector<FuriganaSegment> readingAnnotations(const std::string &surface, const std::string &dictionaryForm,
-                                                const std::string &reading, const std::string &mode)
+                                                const std::string &reading, const std::string &mode,
+                                                const std::string &coverage)
 {
     RECORD_CALL();
     auto segments = dictionaryForm.empty() ? distributeFurigana(surface, reading)
@@ -297,7 +298,8 @@ std::vector<FuriganaSegment> readingAnnotations(const std::string &surface, cons
     LuaScripting::LuaTableFacade policy("ReadingAnnotations");
     for (auto &segment : segments)
     {
-        segment.furigana = policy.callFunction<std::string>("annotation", segment.text, segment.furigana, mode);
+        segment.furigana =
+            policy.callFunction<std::string>("annotation", segment.text, segment.furigana, mode, coverage);
     }
     return segments;
 }

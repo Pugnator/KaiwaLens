@@ -121,6 +121,7 @@ card:
 
 # The reading strip (spec 022): Watch mode's one-line presentation.
 strip:
+  reading_coverage: "kanji"
   # false puts Watch back on the popup presentation it used before the
   # strip existed. Both are built; this chooses which one Watch draws.
   enabled: true

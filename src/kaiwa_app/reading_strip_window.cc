@@ -70,8 +70,9 @@ std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<So
             const auto end = begin + static_cast<std::size_t>(PopupText::utf8CharCount(segment.text.c_str()));
             if (!segment.furigana.empty())
             {
-                for (const SourceLine &source : sources)
+                for (std::size_t index = 0; index < sources.size(); ++index)
                 {
+                    const SourceLine &source = sources[index];
                     if (source.endCp <= source.beginCp || begin < source.beginCp || end > source.endCp)
                     {
                         continue;
@@ -90,7 +91,7 @@ std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<So
                         anchor.x += from * source.box.w;
                         anchor.w *= extent;
                     }
-                    readings.push_back({segment.furigana, anchor, source.vertical});
+                    readings.push_back({segment.furigana, anchor, source.vertical, index});
                     break;
                 }
             }
@@ -136,18 +137,27 @@ std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &
     const ImVec4 rgba = ImGui::ColorConvertU32ToFloat4(appearance.color);
     const float brightness = rgba.x * 0.299f + rgba.y * 0.587f + rgba.z * 0.114f;
     const auto outline = brightness < 0.5f ? IM_COL32(255, 255, 255, 255) : IM_COL32(0, 0, 0, 255);
+    std::vector<float> sizes;
+    for (const SourceLine &source : sources)
+    {
+        sizes.push_back(std::max(8.0f, (source.vertical ? source.box.w : source.box.h) *
+                                           std::clamp(appearance.sizePercent, 25.0f, 150.0f) / 100.0f));
+    }
+    // Fit every annotation of an OCR line uniformly to its tightest span.
     for (const SourceReading &reading : readings)
     {
-        float size = std::max(8.0f, (reading.vertical ? reading.anchor.w : reading.anchor.h) *
-                                        std::clamp(appearance.sizePercent, 25.0f, 150.0f) / 100.0f);
-        ImVec2 ink = font->CalcTextSizeA(size, FLT_MAX, 0.0f, reading.text.c_str());
-        // A long transliteration fits its source span instead of crossing the next reading.
-        const float width = reading.vertical ? reading.anchor.w * 3.0f : reading.anchor.w;
-        if (ink.x > width && ink.x > 0.0f)
+        float &size = sizes[reading.sourceIndex];
+        const float inkWidth = font->CalcTextSizeA(size, FLT_MAX, 0.0f, reading.text.c_str()).x;
+        const float available = reading.vertical ? reading.anchor.w * 3.0f : reading.anchor.w;
+        if (inkWidth > available && inkWidth > 0.0f)
         {
-            size *= width / ink.x;
-            ink = font->CalcTextSizeA(size, FLT_MAX, 0.0f, reading.text.c_str());
+            size *= available / inkWidth;
         }
+    }
+    for (const SourceReading &reading : readings)
+    {
+        const float size = sizes[reading.sourceIndex];
+        const ImVec2 ink = font->CalcTextSizeA(size, FLT_MAX, 0.0f, reading.text.c_str());
         const ImVec2 pos = reading.vertical ? ImVec2(reading.anchor.x + reading.anchor.w + 2.0f - originX,
                                                      reading.anchor.y + (reading.anchor.h - ink.y) * 0.5f - originY)
                                             : ImVec2(reading.anchor.x + (reading.anchor.w - ink.x) * 0.5f - originX,

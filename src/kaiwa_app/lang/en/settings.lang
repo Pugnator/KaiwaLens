@@ -164,4 +164,8 @@ settings.strip.on_subtitles = Put readings above the original subtitles
 settings.strip.reading.color = Reading color
 settings.strip.reading.contrast = Automatic contrast outline
 settings.strip.reading.size = Reading size (% of subtitle)
-settings.strip.reading.appearance_hint = For readings above the original subtitles. Long readings shrink to fit their word. The outline contrasts with the reading color.
+settings.strip.reading.appearance_hint = For readings above the original subtitles. Readings on each line share one size and shrink together to fit. The outline contrasts with the reading color.
+
+settings.strip.reading.coverage = Reading coverage
+settings.strip.reading.kanji_only = Kanji only
+settings.strip.reading.kanji_kana = Kanji + kana

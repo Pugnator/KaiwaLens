@@ -53,6 +53,7 @@ struct SourceReading
     std::string text;
     Rect anchor;
     bool vertical = false;
+    std::size_t sourceIndex = 0;
 };
 
 struct ReadingAppearance
