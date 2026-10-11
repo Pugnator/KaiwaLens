@@ -19,7 +19,7 @@ on screen.
 
 ---
 
-## 0.80.10 ? Faster word searches and clearer vertical captures
+## 0.80.11 - Faster word searches and clearer vertical captures
 
 - Searching by part of a reading, Japanese spelling, or English meaning
   is quicker.
