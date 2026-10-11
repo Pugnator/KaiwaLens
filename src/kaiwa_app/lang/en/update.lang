@@ -71,8 +71,6 @@ update.app.release_notes = Release notes:
 update.app.starting = starting…
 # Above the progress bar, which says how far it has got.
 update.app.downloading = Downloading the update…
-# Above the "Install and restart" button, which already says what happens next.
-update.app.ready = Ready to install.
 update.app.failed = Update failed.
 # {version} is the version number, such as 0.40.34.
 update.app.up_to_date = KaiwaLens is up to date (v{version})
@@ -92,7 +90,10 @@ update.prompt.download = Download
 update.prompt.later = Not now
 # An all-users install, and this account cannot approve an update (spec 027).
 update.app.admin_needed = Only an administrator can install this update. Ask whoever looks after this computer to install it.
-update.prompt.install = Install and restart
-update.prompt.not_now = Not now
 update.prompt.try_again = Try again
 update.prompt.close = Close
+
+# Acceptance covers download and installation.
+update.prompt.update = Update
+update.app.relaunch = KaiwaLens will reopen after the update is installed.
+update.app.installing = Installing the update…

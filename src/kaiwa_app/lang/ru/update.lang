@@ -92,8 +92,6 @@ update.app.release_notes = Что нового:
 update.app.starting = запуск…
 # en: Downloading the update…
 update.app.downloading = Скачивается обновление…
-# en: Ready to install.
-update.app.ready = Готово к установке.
 # en: Update failed.
 update.app.failed = Обновление не удалось.
 # en: KaiwaLens is up to date (v{version})
@@ -120,10 +118,6 @@ update.prompt.download = Скачать
 update.prompt.later = Не сейчас
 # en: Only an administrator can install this update. Ask whoever looks after this computer to install it.
 update.app.admin_needed = Это обновление может установить только администратор. Попросите того, кто обслуживает этот компьютер, установить его.
-# en: Install and restart
-update.prompt.install = Установить и перезапустить
-# en: Not now
-update.prompt.not_now = Не сейчас
 # en: Try again
 update.prompt.try_again = Повторить
 # en: Close
@@ -137,3 +131,10 @@ update.dictionaries.required = Этой версии KaiwaLens нужны нов
 update.dictionaries.newer = Вышли новые словари.
 # en: Dictionaries installed.
 update.dictionaries.installed = Словари установлены.
+
+# en: Update
+update.prompt.update = Обновить
+# en: KaiwaLens will reopen after the update is installed.
+update.app.relaunch = KaiwaLens откроется после установки обновления.
+# en: Installing the update…
+update.app.installing = Установка обновления…

@@ -135,6 +135,9 @@ enum class AppUpdateTestState
     AdminRequired ///< the prompt, for an all-users install this account cannot update (spec 027 T028)
 };
 void appUpdateSetStateForTests(AppUpdateTestState state, const char *version);
+void appUpdateOperationForTests(bool enabled, bool installerSucceeds);
+void appUpdateCompleteDownloadForTests(bool success, bool stale = false);
+int32_t appUpdateInstallerLaunchesForTests();
 #endif
 /* ── Getting a corpus: two ways, one of them the default ──────────────
  *

@@ -4,7 +4,7 @@
  *
  * The flow (#370): check on a worker, offer,
  * download the INSTALLER ourselves with a progress bar, verify it against
- * the manifest's SHA256, ask, then hand off to a silent Inno install and
+ * the manifest's SHA256, then hand off to a silent Inno install and
  * exit. The installer waits for this process's named mutex to vanish
  * (kaiwa.iss InitializeSetup) and relaunches us with /RELAUNCH=1.
  *
@@ -557,14 +557,99 @@ void shutdownAppUpdater()
 // Launch updater and exit
 // ═══════════════════════════════════════════════════════════════════════════
 
+#ifdef KAIWA_UI_TESTS
+static std::atomic<bool> g_testUpdateOperation{false};
+static std::atomic<bool> g_testInstallerSuccess{true};
+static std::atomic<int32_t> g_testInstallerLaunches{0};
+static uint32_t g_testDownloadGeneration = 0;
+
+void appUpdateOperationForTests(bool enabled, bool installerSucceeds)
+{
+    RECORD_CALL();
+    g_testUpdateOperation.store(enabled);
+    g_testInstallerSuccess.store(installerSucceeds);
+    g_testInstallerLaunches.store(0);
+}
+
+int32_t appUpdateInstallerLaunchesForTests()
+{
+    return g_testInstallerLaunches.load();
+}
+#endif
+
+/// Publish the verified result and continue the operation the user accepted.
+static void finishInstallerDownload(const std::string &dest, const std::string &errorKey, const std::string &error,
+                                    uint32_t generation)
+{
+    RECORD_CALL();
+    {
+        std::lock_guard<std::mutex> lock(g_updateMtx);
+        if (g_shuttingDown.load() || g_cancelDownload.load() || g_manifestGeneration.load() != generation)
+        {
+            g_flow.store(UpdateFlow::Idle);
+            return;
+        }
+        g_installerPath = error.empty() ? dest : std::string();
+        g_flowErrorKey = errorKey;
+        g_flowErrorDetail = error;
+        g_flow.store(error.empty() ? UpdateFlow::Ready : UpdateFlow::Failed);
+        if (!error.empty())
+        {
+            g_showUpdatePrompt.store(true);
+        }
+    }
+    if (error.empty() && !g_launchingInstaller.exchange(true))
+    {
+        KaiwaUI::Tasks::run(
+            [generation]
+            {
+                if (!g_shuttingDown.load() && !g_cancelDownload.load() && g_manifestGeneration.load() == generation &&
+                    g_flow.load() == UpdateFlow::Ready && !adminRequired())
+                {
+                    g_showUpdatePrompt.store(true);
+                    if (launchUpdaterAndExit())
+                    {
+                        g_showUpdatePrompt.store(false);
+                    }
+                }
+                g_launchingInstaller.store(false);
+            });
+    }
+    glfwPostEmptyEvent();
+}
+
+#ifdef KAIWA_UI_TESTS
+void appUpdateCompleteDownloadForTests(bool success, bool stale)
+{
+    RECORD_CALL();
+    finishInstallerDownload("verified-test-installer.exe", ui::key("update.app.error.download"),
+                            success ? "" : ui::tr("common.error"), g_testDownloadGeneration - (stale ? 1 : 0));
+}
+#endif
+
 /// Fetch the installer named by the manifest, verified, on a worker.
 static void startInstallerDownload()
 {
     RECORD_CALL();
+    if (g_shuttingDown.load() || adminRequired())
+    {
+        return;
+    }
+#ifdef KAIWA_UI_TESTS
+    if (g_testUpdateOperation.load())
+    {
+        g_testDownloadGeneration = g_manifestGeneration.load();
+        g_cancelDownload.store(false);
+        g_flow.store(UpdateFlow::Downloading);
+        return;
+    }
+#endif
     Update::UpdateInfo info;
+    uint32_t generation;
     {
         std::lock_guard<std::mutex> lock(g_updateMtx);
         info = g_updateInfo;
+        generation = g_manifestGeneration.load();
     }
     if (info.url.empty() || info.sha256.empty())
     {
@@ -590,7 +675,6 @@ static void startInstallerDownload()
     g_flow.store(UpdateFlow::Downloading);
     g_percent.store(-1);
     g_cancelDownload.store(false);
-    const uint32_t generation = g_manifestGeneration.load();
     g_downloadThread = std::thread(
         [info, generation]
         {
@@ -604,7 +688,7 @@ static void startInstallerDownload()
                 const auto dir = updateStagingDir();
                 dest = (dir / ("KaiwaLensInstaller-" + info.version + ".exe")).string();
                 // A completed earlier download of this exact version is kept
-                // and reused — declining the install ask costs nothing.
+                // and reused when a failed operation is retried.
                 std::error_code ec;
                 if (!(std::filesystem::exists(dest, ec) && Update::verifyFileSha256(dest, info.sha256)))
                 {
@@ -659,14 +743,7 @@ static void startInstallerDownload()
                 glfwPostEmptyEvent();
                 return;
             }
-            {
-                std::lock_guard<std::mutex> lock(g_updateMtx);
-                g_installerPath = error.empty() ? dest : std::string();
-                g_flowErrorKey = errorKey;
-                g_flowErrorDetail = error;
-            }
-            g_flow.store(error.empty() ? UpdateFlow::Ready : UpdateFlow::Failed);
-            glfwPostEmptyEvent(); // the render loop may be idle-waiting
+            finishInstallerDownload(dest, errorKey, error, generation);
         });
 }
 
@@ -676,7 +753,7 @@ static void startInstallerDownload()
 ///
 /// Returns false when the installer process could not be started, with
 /// the flow set to Failed and the reason in g_flowError. The verified file
-/// stays where it is: "Try again" re-verifies it in milliseconds and offers
+/// stays where it is: "Try again" re-verifies it in milliseconds and starts
 /// the install again, rather than downloading it a second time.
 bool launchUpdaterAndExit()
 {
@@ -696,6 +773,21 @@ bool launchUpdaterAndExit()
         return false;
     }
 
+#ifdef KAIWA_UI_TESTS
+    if (g_testUpdateOperation.load())
+    {
+        g_testInstallerLaunches.fetch_add(1);
+        if (!g_testInstallerSuccess.load())
+        {
+            std::lock_guard<std::mutex> lock(g_updateMtx);
+            g_flowErrorKey = ui::key("update.app.error.start_installer");
+            g_flowErrorDetail = "5";
+            g_flow.store(UpdateFlow::Failed);
+            return false;
+        }
+        return true; // Keep the host running; production exits below.
+    }
+#endif
     const std::string log = (updateStagingDir() / "install.log").string();
     LOG_INFO("Launching installer: {} (log {})\n", setup, log);
     if (!Kaiwa::Platform::Process::launch(
@@ -1242,9 +1334,8 @@ void drawKaiwa_appUpdatePrompt()
         // three states that was a status line, not the buttons.
         const float buttonWidth = 130.0f;
 
-        // What the buttons mean depends on where the download is. The
-        // window stays open through the whole flow, so the progress is
-        // visible and the install consent is a SEPARATE yes (#370).
+        // Accepting Update covers download, verification and installation.
+        // The window shows progress; failures require an explicit retry.
         const UpdateFlow flow = g_flow.load();
         if (flow == UpdateFlow::Downloading)
         {
@@ -1257,43 +1348,7 @@ void drawKaiwa_appUpdatePrompt()
         }
         else if (flow == UpdateFlow::Ready)
         {
-            kaiwaStatusText(KaiwaStatus::Success, std::string_view(ui::tr("update.app.ready")));
-            ImGui::Spacing();
-            ImGui::PushStyleColor(ImGuiCol_Button, kaiwaTheme().accent);
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kaiwaTheme().accentHover);
-            ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().accentInk);
-            const bool launching = g_launchingInstaller.load();
-            ImGui::BeginDisabled(launching);
-            if (kaiwaButton(ui::label("update.prompt.install"), ImVec2(buttonWidth * 1.6f, 30)) &&
-                !g_launchingInstaller.exchange(true))
-            {
-                // Hidden only once the installer is running. Hiding first
-                // and then failing to start it left the error in a state
-                // nobody could see, with the app apparently having ignored
-                // the click; a failure now shows on this same window with
-                // Try again beside it. Started on the Local lane: a process
-                // is not drawn (2026-10-06), and the flags it sets are
-                // atomic or under g_updateMtx.
-                KaiwaUI::Tasks::run(
-                    []
-                    {
-                        if (launchUpdaterAndExit())
-                        {
-                            g_showUpdatePrompt.store(false);
-                        }
-                        g_launchingInstaller.store(false);
-                    });
-            }
-            ImGui::EndDisabled();
-            ImGui::PopStyleColor(3);
-            ImGui::SameLine();
-            if (kaiwaButton(ui::label("update.prompt.not_now"), ImVec2(buttonWidth, 30)))
-            {
-                // The verified installer stays: the next launch offers it
-                // again without downloading anything.
-                g_showUpdatePrompt.store(false);
-                returnOverlayToIdle();
-            }
+            kaiwaHint(ui::tr("update.app.installing"));
         }
         else if (flow == UpdateFlow::Failed)
         {
@@ -1334,10 +1389,11 @@ void drawKaiwa_appUpdatePrompt()
         }
         else
         {
+            kaiwaHint(ui::tr("update.app.relaunch"));
             ImGui::PushStyleColor(ImGuiCol_Button, kaiwaTheme().accent);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kaiwaTheme().accentHover);
             ImGui::PushStyleColor(ImGuiCol_Text, kaiwaTheme().accentInk);
-            if (kaiwaButton(ui::label("update.prompt.download"), ImVec2(buttonWidth, 30)))
+            if (kaiwaButton(ui::label("update.prompt.update"), ImVec2(buttonWidth, 30)))
             {
                 startInstallerDownload();
             }
