@@ -12,7 +12,7 @@
 ]]
 
 local lu = require('LuaUnit')
-local PartsOfSpeech = require("PartsOfSpeech")
+local PartsOfSpeech = dofile("src/kaiwa_core/lua/grammar/parts_of_speech.lua")
 
 local J = PartsOfSpeech.fromJmdict
 local U = PartsOfSpeech.fromUnidic
@@ -181,6 +181,72 @@ function test_Compare_NothingToDisagreeAbout()
     lu.assertTrue(PartsOfSpeech.compare({ "noun (common) (futsuumeishi)" }, { row("接続詞", "*", "*", "") }).agree)
     lu.assertTrue(PartsOfSpeech.compare({}, { row("名詞", "*", "*", "") }).agree)
     lu.assertTrue(PartsOfSpeech.compare({ "noun (common) (futsuumeishi)" }, {}).agree)
+end
+
+function test_CandidateCompatibility()
+    local labels = {"Ichidan verb", "Godan verb", "Irregular verb", "Noun", ""}
+    local expected = {
+        {true, false, false, false, false}, {false, true, false, false, false},
+        {false, false, true, false, false}, {true, true, true, true, false}, {true, true, true, true, false}
+    }
+    for kind = 0, 4 do
+        for i, label in ipairs(labels) do
+            lu.assertEquals(PartsOfSpeech.compatible(kind, label), expected[kind + 1][i])
+        end
+    end
+    lu.assertTrue(PartsOfSpeech.compatible(2, "suru verb - included"))
+    lu.assertTrue(PartsOfSpeech.compatible(2, "Kuru verb - special class"))
+    lu.assertEquals(PartsOfSpeech.candidateLabel(0), "Ichidan verb")
+    lu.assertEquals(PartsOfSpeech.candidateLabel(1), "Godan verb")
+    lu.assertEquals(PartsOfSpeech.candidateLabel(2), "Irregular verb")
+    lu.assertEquals(PartsOfSpeech.candidateLabel(3), "")
+end
+
+function test_JmdictCandidateScores()
+    for _, row in ipairs({
+        {0, "Ichidan verb", 260}, {1, "Godan verb", 260}, {2, "Irregular verb", 340},
+        {3, "Particle", 180}, {4, "Particle", 240}, {3, "Adverb", 160}, {4, "Adverb", 220},
+        {3, "Noun", 120}, {3, "Na-adjective", 150}, {3, "I-adjective", 150}, {3, "", 0},
+        {3, "expression", 0}, {0, "Godan verb", 140}
+    }) do
+        lu.assertEquals(PartsOfSpeech.jmdictScore(row[1], row[2]), row[3])
+    end
+    for _, row in ipairs({{"Irregular verb",6}, {"Ichidan verb",5}, {"Godan verb",5}, {"Particle",5},
+        {"Na-adjective",4}, {"Adverb",4}, {"I-adjective",3}, {"Noun",2}, {"Verb",1}, {"",0}}) do
+        lu.assertEquals(PartsOfSpeech.jmdictPriority(row[1]), row[2])
+    end
+end
+
+function test_UnidicCandidateScores()
+    for _, row in ipairs({{"助詞",260}, {"副詞",200}, {"形容詞",190}, {"形状詞",190},
+        {"動詞",90}, {"名詞",120}, {"",0}}) do
+        lu.assertEquals(PartsOfSpeech.unidicScore(3, row[1], ""), row[2])
+    end
+    lu.assertEquals(PartsOfSpeech.unidicScore(2, "動詞", "サ変"), 310)
+    lu.assertEquals(PartsOfSpeech.unidicScore(2, "動詞", "カ変"), 310)
+    lu.assertEquals(PartsOfSpeech.unidicScore(2, "動詞", "サ行変格"), 90)
+end
+
+function test_UnidicLemmaPolicy()
+    lu.assertEquals(PartsOfSpeech.unidicLemma(3, "に", "助詞", "ニ"), "に")
+    lu.assertEquals(PartsOfSpeech.unidicLemma(3, "ええ", "感動詞", "エエ"), "ええ")
+    lu.assertEquals(PartsOfSpeech.unidicLemma(3, "よく", "副詞", "良い"), "よく")
+    lu.assertEquals(PartsOfSpeech.unidicLemma(3, "食べた", "動詞", "食べる-detail"), "食べる")
+    lu.assertEquals(PartsOfSpeech.unidicLemma(3, "word", "", ""), "word")
+    lu.assertEquals(PartsOfSpeech.unidicLemma(2, "した", "動詞", "為る"), "する")
+end
+
+function test_SuruCompoundPolicy()
+    lu.assertEquals(PartsOfSpeech.suruCompoundStem("勉強する"), "勉強")
+    lu.assertEquals(PartsOfSpeech.suruCompoundStem("する"), "")
+    lu.assertEquals(PartsOfSpeech.suruCompoundStem("勉強した"), "")
+    lu.assertTrue(PartsOfSpeech.suruNoun("noun or participle which takes the aux. verb suru"))
+    lu.assertFalse(PartsOfSpeech.suruNoun("noun (common) (futsuumeishi)"))
+end
+
+function test_SuruCandidateSpellingLivesInLua()
+    lu.assertEquals(PartsOfSpeech.suruCandidate("勉強する"), "する")
+    lu.assertEquals(PartsOfSpeech.suruCandidate("食べる"), "")
 end
 
 os.exit(lu.LuaUnit.run())

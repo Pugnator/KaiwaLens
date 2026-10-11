@@ -37,6 +37,15 @@ using LuaScripting::LuaTableFacade;
 constexpr const char *kDeinflector = "Deinflector";
 constexpr const char *kStemmer = "Stemmer";
 
+TEST(LuaFacadeTest, ConvertsBooleanAndNumericPolicyAnswers)
+{
+    LuaTableFacade pos("PartsOfSpeech");
+    EXPECT_TRUE(pos.callFunction<bool>("compatible", 0, std::string("Ichidan verb")));
+    EXPECT_FALSE(pos.callFunction<bool>("compatible", 0, std::string("Godan verb")));
+    EXPECT_EQ(pos.callFunction<int64_t>("jmdictScore", 2, std::string("Irregular verb")), 340);
+    EXPECT_EQ(pos.callFunction<int64_t>("jmdictPriority", std::string("Particle")), 5);
+}
+
 TEST(LuaFacadeTest, ConvertsMatchingTypes)
 {
     LuaTableFacade deinflector(kDeinflector);

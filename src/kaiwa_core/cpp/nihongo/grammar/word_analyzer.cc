@@ -100,14 +100,12 @@ class WordAnalyzer::Impl
     int32_t scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const;
     int32_t scoreUniDicEntry(const Candidate &candidate, const Search::UniDicEntry &entry) const;
     std::string sanitizeUniDicLemma(const Candidate &candidate, const Search::UniDicEntry &entry) const;
-    bool isLikelySuruConjugation(const std::string &word) const;
     void normalizeIrregularResults(const std::string &word, WordAnalysisResult &result) const;
     int32_t jmdictPosPriority(std::string_view normalizedPos) const;
     bool isPosCompatible(CandidateType type, const std::string &pos) const;
     std::string normalizePosFromJmdict(const std::string &raw) const;
     std::string normalizePosFromUniDic(const Search::UniDicEntry &entry) const;
     bool containsJapaneseScript(const std::u32string &text) const;
-    std::string toLowerAscii(const std::string &value) const;
     int32_t scoreCandidate(const Candidate &candidate, const ValidationResult &validation, bool posCompatible) const;
     int32_t baseScoreForType(CandidateType type) const;
 
@@ -555,9 +553,10 @@ std::vector<WordAnalyzer::Impl::Candidate> WordAnalyzer::Impl::collectCandidates
     pushVector(stemmer.irregularPlainForms(), CandidateType::Irregular);
     pushVector(stemmer.allPlainForms(), CandidateType::Generic);
 
-    if (isLikelySuruConjugation(word))
+    const auto irregularCandidate = PartsOfSpeech::suruCandidate(word);
+    if (!irregularCandidate.empty())
     {
-        pushCandidate("する", CandidateType::Irregular);
+        pushCandidate(irregularCandidate, CandidateType::Irregular);
     }
 
     // Mark the stemmer's own pick (#322). Position is deliberately unchanged —
@@ -585,103 +584,14 @@ std::vector<WordAnalyzer::Impl::Candidate> WordAnalyzer::Impl::collectCandidates
     return ordered;
 }
 
-/// Worth offering する as a candidate: a form of する itself, or anything
-/// ending in it (勉強する, 愛する). A candidate only - validation and ranking
-/// decide. Lua says which (Stemmer.mayBeSuru).
-bool WordAnalyzer::Impl::isLikelySuruConjugation(const std::string &word) const
-{
-    return Grammar::BaseStemmer::mayBeSuru(word);
-}
-
 int32_t WordAnalyzer::Impl::scoreJmdictPos(const Candidate &candidate, const std::string &normalizedPos) const
 {
-    if (normalizedPos.empty())
-    {
-        return 0;
-    }
-
-    const auto lowered = toLowerAscii(normalizedPos);
-    int32_t score = 0;
-
-    if (lowered.contains("particle"))
-    {
-        score += 180;
-    }
-    else if (lowered.contains("adverb"))
-    {
-        score += 160;
-    }
-    else if (lowered.contains("verb"))
-    {
-        score += 140;
-    }
-    else if (lowered.contains("noun"))
-    {
-        score += 120;
-    }
-    else if (lowered.contains("adj"))
-    {
-        score += 150;
-    }
-
-    if (candidate.type == CandidateType::Irregular && lowered.contains("irregular"))
-    {
-        score += 200;
-    }
-
-    if (candidate.type == CandidateType::Ichidan && lowered.contains("ichidan"))
-    {
-        score += 120;
-    }
-
-    if (candidate.type == CandidateType::Godan && lowered.contains("godan"))
-    {
-        score += 120;
-    }
-
-    if (candidate.type == CandidateType::Original && (lowered.contains("particle") || lowered.contains("adverb")))
-    {
-        score += 60;
-    }
-
-    return score;
+    return PartsOfSpeech::jmdictScore(static_cast<int32_t>(candidate.type), normalizedPos);
 }
 
 int32_t WordAnalyzer::Impl::jmdictPosPriority(std::string_view normalizedPos) const
 {
-    if (normalizedPos == "Irregular verb")
-    {
-        return 6;
-    }
-    if (normalizedPos == "Godan verb" || normalizedPos == "Ichidan verb")
-    {
-        return 5;
-    }
-    if (normalizedPos == "Particle")
-    {
-        return 5;
-    }
-    if (normalizedPos == "Na-adjective")
-    {
-        return 4;
-    }
-    if (normalizedPos == "Adverb")
-    {
-        return 4;
-    }
-    if (normalizedPos == "I-adjective")
-    {
-        return 3;
-    }
-    if (normalizedPos == "Noun")
-    {
-        return 2;
-    }
-    if (normalizedPos == "Verb")
-    {
-        return 1;
-    }
-    return 0;
+    return PartsOfSpeech::jmdictPriority(std::string(normalizedPos));
 }
 
 int32_t WordAnalyzer::Impl::scoreUniDicEntry(const Candidate &candidate, const Search::UniDicEntry &entry) const
@@ -691,40 +601,8 @@ int32_t WordAnalyzer::Impl::scoreUniDicEntry(const Candidate &candidate, const S
         return 0;
     }
 
-    int32_t score = 0;
-
-    const auto &pos1 = entry.pos1;
-    auto containsPos = [&pos1](const char *needle) { return needle && pos1.contains(needle); };
-
-    if (containsPos("助詞"))
-    {
-        score += 260;
-    }
-    else if (containsPos("副詞"))
-    {
-        score += 200;
-    }
-    else if (containsPos("形容詞") || containsPos("形状詞"))
-    {
-        score += 190;
-    }
-    else if (containsPos("動詞"))
-    {
-        score += 90;
-    }
-    else if (containsPos("名詞"))
-    {
-        score += 120;
-    }
-
-    if (candidate.type == CandidateType::Irregular && containsPos("動詞"))
-    {
-        const auto &conj = entry.conjugation_type;
-        if (conj.contains("サ変") || conj.contains("カ変"))
-        {
-            score += 220;
-        }
-    }
+    int32_t score =
+        PartsOfSpeech::unidicScore(static_cast<int32_t>(candidate.type), entry.pos1, entry.conjugation_type);
 
     if (!entry.lemma.empty() && entry.lemma == candidate.form)
     {
@@ -751,32 +629,7 @@ int32_t WordAnalyzer::Impl::scoreUniDicEntry(const Candidate &candidate, const S
 
 std::string WordAnalyzer::Impl::sanitizeUniDicLemma(const Candidate &candidate, const Search::UniDicEntry &entry) const
 {
-    std::string lemma = entry.lemma;
-
-    if (lemma.empty())
-    {
-        return candidate.form;
-    }
-
-    if (const auto dashPos = lemma.find('-'); dashPos != std::string::npos && dashPos > 0)
-    {
-        lemma = lemma.substr(0, dashPos);
-    }
-
-    auto containsPos = [&entry](const char *needle) { return needle && entry.pos1.contains(needle); };
-
-    if (containsPos("助詞") || containsPos("副詞") || containsPos("感動詞"))
-    {
-        return candidate.form;
-    }
-
-    // UniDic writes する as 為る and スル (Stemmer.dictionarySpelling).
-    if (candidate.type == CandidateType::Irregular)
-    {
-        return Grammar::BaseStemmer::dictionarySpelling(lemma);
-    }
-
-    return lemma;
+    return PartsOfSpeech::unidicLemma(static_cast<int32_t>(candidate.type), candidate.form, entry.pos1, entry.lemma);
 }
 
 void WordAnalyzer::Impl::normalizeIrregularResults(const std::string &word, WordAnalysisResult &result) const
@@ -790,7 +643,7 @@ void WordAnalyzer::Impl::normalizeIrregularResults(const std::string &word, Word
     {
         LOG_DEBUG("WordAnalyzer::normalizeIrregularResults - normalizing suru irregular for '{}' (dict='{}' pos='{}')",
                   word, result.dictionary_form, result.pos);
-        result.pos = "Irregular verb";
+        result.pos = PartsOfSpeech::candidateLabel(static_cast<int32_t>(CandidateType::Irregular));
         result.dictionary_form = suru;
     }
 }
@@ -853,12 +706,11 @@ WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateViaStemmer(cons
 WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateSuruCompound(const Candidate &candidate) const
 {
     ValidationResult result;
-    constexpr std::string_view kSuru = "する";
-    if (!dictSearch_->jmdict || !candidate.form.ends_with(kSuru) || candidate.form.size() == kSuru.size())
+    const std::string stem = PartsOfSpeech::suruCompoundStem(candidate.form);
+    if (!dictSearch_->jmdict || stem.empty())
     {
         return result;
     }
-    const std::string stem = candidate.form.substr(0, candidate.form.size() - kSuru.size());
     try
     {
         std::vector<uint32_t> ids = dictSearch_->jmdict->id_by_kanji(stem);
@@ -870,12 +722,12 @@ WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateSuruCompound(co
             {
                 // JMdict's words for vs: "noun or participle which takes the
                 // aux. verb suru".
-                if (toLowerAscii(pos).contains("takes the aux. verb suru"))
+                if (PartsOfSpeech::suruNoun(pos))
                 {
                     result.found = true;
                     result.dictionary_form = candidate.form;
-                    result.pos = "Irregular verb";
-                    result.source = "JMdict (noun + する)";
+                    result.pos = PartsOfSpeech::candidateLabel(static_cast<int32_t>(CandidateType::Irregular));
+                    result.source = "JMdict (suru noun compound)";
                     result.surface = candidate.form;
                     result.lemma = candidate.form;
                     return result;
@@ -892,27 +744,7 @@ WordAnalyzer::Impl::ValidationResult WordAnalyzer::Impl::validateSuruCompound(co
 
 bool WordAnalyzer::Impl::isPosCompatible(CandidateType type, const std::string &pos) const
 {
-    if (pos.empty())
-    {
-        return false;
-    }
-
-    const auto lowered = toLowerAscii(pos);
-
-    switch (type)
-    {
-        using enum CandidateType;
-    case Ichidan:
-        return lowered.contains("ichidan");
-    case Godan:
-        return lowered.contains("godan");
-    case Irregular:
-        return lowered.contains("irregular") || lowered.contains("suru") || lowered.contains("kuru");
-    case Generic:
-    case Original:
-    default:
-        return true;
-    }
+    return PartsOfSpeech::compatible(static_cast<int32_t>(type), pos);
 }
 
 // The classes are grammar/parts_of_speech.lua's (spec 032 T049).
@@ -924,18 +756,6 @@ std::string WordAnalyzer::Impl::normalizePosFromJmdict(const std::string &raw) c
 std::string WordAnalyzer::Impl::normalizePosFromUniDic(const Search::UniDicEntry &entry) const
 {
     return Grammar::PartsOfSpeech::fromUnidic(entry.pos1, entry.conjugation_type, entry.lemma);
-}
-
-std::string WordAnalyzer::Impl::toLowerAscii(const std::string &value) const
-{
-    std::string lowered;
-    lowered.reserve(value.size());
-    for (const char raw : value)
-    {
-        const auto ch = static_cast<uint8_t>(raw);
-        lowered.push_back(static_cast<char>(std::tolower(ch)));
-    }
-    return lowered;
 }
 
 int32_t WordAnalyzer::Impl::baseScoreForType(CandidateType type) const

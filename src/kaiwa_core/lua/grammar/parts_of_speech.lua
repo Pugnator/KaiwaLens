@@ -248,4 +248,84 @@ function PartsOfSpeech.compare(jmdictTexts, morphemes)
     return { agree = agree, jmdict = first or "", unidic = unidicLabels[1] or "" }
 end
 
+-- Candidate kinds are the transport values of WordAnalyzer::CandidateType.
+-- The labels, compatibility and linguistic preferences belong here (spec 040).
+local kinds = { ichidan = 0, godan = 1, irregular = 2, generic = 3, original = 4 }
+local candidateLabels = { [0] = "Ichidan verb", [1] = "Godan verb", [2] = "Irregular verb" }
+function PartsOfSpeech.candidateLabel(kind)
+    return candidateLabels[kind] or ""
+end
+
+function PartsOfSpeech.compatible(kind, label)
+    if not label or label == "" then return false end
+    local lower = label:gsub("%u", string.lower)
+    if kind == kinds.ichidan then return containsAny(lower, {"ichidan"}) end
+    if kind == kinds.godan then return containsAny(lower, {"godan"}) end
+    if kind == kinds.irregular then return containsAny(lower, {"irregular", "suru", "kuru"}) end
+    return true
+end
+
+-- Preserve the former C++ scores, including their ordered text matching;
+-- changing a preference requires its own corpus measurement.
+function PartsOfSpeech.jmdictScore(kind, label)
+    if not label or label == "" then return 0 end
+    local lower, score = label:gsub("%u", string.lower), 0
+    for _, rule in ipairs({
+        {"particle", 180}, {"adverb", 160}, {"verb", 140}, {"noun", 120}, {"adj", 150}
+    }) do
+        if containsAny(lower, {rule[1]}) then score = rule[2]; break end
+    end
+    if kind == kinds.irregular and containsAny(lower, {"irregular"}) then score = score + 200 end
+    if kind == kinds.ichidan and containsAny(lower, {"ichidan"}) then score = score + 120 end
+    if kind == kinds.godan and containsAny(lower, {"godan"}) then score = score + 120 end
+    if kind == kinds.original and containsAny(lower, {"particle", "adverb"}) then score = score + 60 end
+    return score
+end
+
+local priorities = {
+    ["Irregular verb"] = 6, ["Godan verb"] = 5, ["Ichidan verb"] = 5, ["Particle"] = 5,
+    ["Na-adjective"] = 4, ["Adverb"] = 4, ["I-adjective"] = 3, ["Noun"] = 2, ["Verb"] = 1
+}
+function PartsOfSpeech.jmdictPriority(label)
+    return priorities[label] or 0
+end
+
+function PartsOfSpeech.unidicScore(kind, pos, conjugation)
+    pos, conjugation = pos or "", conjugation or ""
+    local score = 0
+    for _, rule in ipairs({
+        {{"助詞"}, 260}, {{"副詞"}, 200}, {{"形容詞", "形状詞"}, 190}, {{"動詞"}, 90}, {{"名詞"}, 120}
+    }) do
+        if containsAny(pos, rule[1]) then score = rule[2]; break end
+    end
+    -- Legacy score spellings are retained during the move; fromUnidic()
+    -- separately understands the corpus's full irregular-class spelling.
+    if kind == kinds.irregular and containsAny(pos, {"動詞"}) and containsAny(conjugation, {"サ変", "カ変"}) then
+        score = score + 220
+    end
+    return score
+end
+
+function PartsOfSpeech.unidicLemma(kind, surface, pos, lemma)
+    if not lemma or lemma == "" then return surface end
+    local dash = lemma:find("-", 1, true)
+    if dash and dash > 1 then lemma = lemma:sub(1, dash - 1) end
+    if containsAny(pos or "", {"助詞", "副詞", "感動詞"}) then return surface end
+    if kind == kinds.irregular then return require("Stemmer").dictionarySpelling(lemma) end
+    return lemma
+end
+
+function PartsOfSpeech.suruCandidate(surface)
+    return require("Stemmer").mayBeSuru(surface) and "する" or ""
+end
+
+function PartsOfSpeech.suruCompoundStem(surface)
+    if type(surface) ~= "string" or #surface <= #"する" or surface:sub(-#"する") ~= "する" then return "" end
+    return surface:sub(1, -#"する" - 1)
+end
+
+function PartsOfSpeech.suruNoun(pos)
+    return containsAny((pos or ""):gsub("%u", string.lower), {"takes the aux. verb suru"})
+end
+
 return PartsOfSpeech

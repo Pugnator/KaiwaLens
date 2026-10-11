@@ -5,6 +5,7 @@
 #include <chrono>
 #include <thread>
 #include "corpus_base.hh"
+#include "dicts/tatoeba_substring.hh"
 #include "dict_mgmt.hh"
 #include "util/compiler.hh"
 #include "settings/manager.hh"
@@ -20,6 +21,119 @@
 namespace Nihongo
 {
 constexpr size_t DATABASE_BUSY_TIMEOUT = 10000;
+
+namespace
+{
+void ensureTatoebaWrittenForms(SQLite::Database &db)
+{
+    RECORD_CALL();
+    SQLite::Statement source(
+        db, "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='TatoebaIndices');");
+    if (!source.executeStep() || source.getColumn(0).getInt() == 0)
+    {
+        return;
+    }
+    SQLite::Statement ready(db, TatoebaSubstring::ReadySQL);
+    if (ready.executeStep() && ready.getColumn(0).getInt() != 0)
+    {
+        return;
+    }
+    // Finish schema reads before writing the transaction's DDL.
+    source.reset();
+    ready.reset();
+    const auto start = std::chrono::steady_clock::now();
+    SQLite::Transaction transaction(db);
+    db.exec("DROP TRIGGER IF EXISTS tatoeba_written_forms_insert;"
+            "DROP TRIGGER IF EXISTS tatoeba_written_forms_update;"
+            "DROP TABLE IF EXISTS TatoebaWrittenForms;"
+            "CREATE TABLE TatoebaWrittenForms(value TEXT PRIMARY KEY) WITHOUT ROWID;"
+            "INSERT OR IGNORE INTO TatoebaWrittenForms SELECT as_written FROM TatoebaIndices "
+            "WHERE as_written IS NOT NULL GROUP BY as_written;"
+            "CREATE TRIGGER tatoeba_written_forms_insert AFTER INSERT ON TatoebaIndices "
+            "WHEN new.as_written IS NOT NULL BEGIN "
+            "INSERT INTO TatoebaWrittenForms(value) SELECT new.as_written WHERE NOT EXISTS (SELECT 1 FROM "
+            "TatoebaWrittenForms WHERE value=new.as_written); END;"
+            "CREATE TRIGGER tatoeba_written_forms_update AFTER UPDATE OF as_written ON TatoebaIndices "
+            "WHEN new.as_written IS NOT NULL BEGIN "
+            "INSERT INTO TatoebaWrittenForms(value) SELECT new.as_written WHERE NOT EXISTS (SELECT 1 FROM "
+            "TatoebaWrittenForms WHERE value=new.as_written); END;");
+    // Deleted/old spellings may remain: they only cause an empty indexed
+    // probe. Matching rows and flags always come from the live source table.
+    transaction.commit();
+    LOG_INFO("ensureIndexes: built TatoebaWrittenForms in {} ms\n",
+             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+}
+void ensureTatoebaSentenceIndex(SQLite::Database &db, bool english)
+{
+    RECORD_CALL();
+    const std::string source = english ? "TatoebaENGExamples" : "TatoebaJPNExamples";
+    const std::string name = english ? "TatoebaENGSubstrings" : "TatoebaJPNSubstrings";
+    SQLite::Statement present(db, "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?);");
+    present.bind(1, source);
+    if (!present.executeStep() || present.getColumn(0).getInt() == 0)
+    {
+        return;
+    }
+    present.reset();
+    if (TatoebaSubstring::sentenceIndexReady(db, english))
+    {
+        return;
+    }
+    if (english &&
+        db.execAndGet("SELECT EXISTS(SELECT 1 FROM TatoebaENGExamples WHERE typeof(ID)<>'integer');").getInt() != 0)
+    {
+        // The numeric link expression is redundant only for integer source
+        // IDs. A nonstandard corpus keeps the original join and scan.
+        return;
+    }
+    const auto start = std::chrono::steady_clock::now();
+    SQLite::Transaction transaction(db);
+    db.exec("CREATE TABLE IF NOT EXISTS TatoebaSubstringState(name TEXT PRIMARY KEY) WITHOUT ROWID;");
+    db.exec(std::format("DROP TABLE IF EXISTS {};", name));
+    db.exec(std::format("CREATE VIRTUAL TABLE {} USING fts5(example,content='{}',content_rowid='rowid',"
+                        "tokenize='trigram',detail=none,columnsize=0);",
+                        name, source));
+    if (english)
+    {
+        // Index only translations the consumers can return. Content comes
+        // directly from the source table, so each FTS candidate costs one
+        // rowid lookup rather than re-evaluating a filtered content view.
+        db.exec(std::format("INSERT INTO {}(rowid,example) SELECT rowid,example FROM {} "
+                            "WHERE ID IN (SELECT ENGID FROM TatoebaJPNENGLinks);",
+                            name, source));
+    }
+    else
+    {
+        db.exec(std::format("INSERT INTO {}({}) VALUES('rebuild');", name, name));
+    }
+    // Corpus tables are imported in batches. Invalidate rather than applying
+    // incremental FTS edits: this also handles REPLACE with recursive triggers
+    // disabled. Searches scan live data until the next ensureIndexes rebuild.
+    for (const std::string event : {"INSERT", "UPDATE", "DELETE"})
+    {
+        const std::string suffix = event == "INSERT" ? "insert" : event == "UPDATE" ? "update" : "delete";
+        for (int links = 0; links <= (english ? 1 : 0); ++links)
+        {
+            const std::string trigger = name + (links ? "_links_" : "_") + suffix;
+            db.exec(std::format("DROP TRIGGER IF EXISTS {}; CREATE TRIGGER {} AFTER {} ON {} "
+                                "WHEN EXISTS(SELECT 1 FROM TatoebaSubstringState WHERE name='{}') BEGIN "
+                                "DELETE FROM TatoebaSubstringState WHERE name='{}'; END;",
+                                trigger, trigger, event, links ? "TatoebaJPNENGLinks" : source, name, name));
+        }
+    }
+    db.exec(std::format("INSERT OR IGNORE INTO TatoebaSubstringState VALUES('{}');", name));
+    transaction.commit();
+    LOG_INFO("ensureIndexes: built {} in {} ms\n", name,
+             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+}
+
+bool isTatoebaDerivedTable(const std::string &name)
+{
+    RECORD_CALL();
+    return name == "TatoebaWrittenForms" || name == "TatoebaSubstringState" ||
+           name.starts_with("TatoebaJPNSubstrings") || name.starts_with("TatoebaENGSubstrings");
+}
+} // namespace
 
 CorpusAccessPoint::CorpusAccessPoint(const std::string &dictFile)
 {
@@ -62,7 +176,7 @@ void CorpusAccessPoint::dropAll()
 
             LOG_DEBUG("Dropping table {}...\n", tableName);
 
-            std::string dropQuery = "DROP TABLE " + tableName + ";";
+            std::string dropQuery = "DROP TABLE IF EXISTS " + tableName + ";";
             dropTableQuery += dropQuery;
         }
         queryList.reset();
@@ -117,9 +231,9 @@ bool CorpusAccessPoint::mergeDatabase(const std::string &dictFile)
         while (queryList.executeStep())
         {
             std::string tableName = queryList.getColumn(0).getText();
-            if (tableName == "sqlite_sequence")
+            if (tableName.starts_with("sqlite_") || isTatoebaDerivedTable(tableName))
             {
-                continue;
+                continue; // Derived lookup is rebuilt locally after the source is replaced.
             }
 
             LOG_DEBUG("Merging table {}...\n", tableName);
@@ -301,7 +415,7 @@ void CorpusAccessPoint::ensureIndexes()
     // NOTE: columns store Japanese text in default BINARY collation so
     // indexes must NOT specify COLLATE NOCASE or the query planner will
     // refuse to use them for equality lookups (collation mismatch).
-    static constexpr std::array<const char *, 47> kIndexDDL = {
+    static constexpr std::array<const char *, 48> kIndexDDL = {
         // ── JMdict ──────────────────────────────────────────────────────
         "CREATE INDEX IF NOT EXISTS idx_gloss_lang_gloss ON GLOSS(g_lang, gloss);",
         // (entry_id, ID): gloss_by_id orders by ID to get sense order, and
@@ -339,6 +453,8 @@ void CorpusAccessPoint::ensureIndexes()
         // kRetiredIndexes below.
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_jpnid ON TatoebaJPNENGLinks(JPNID);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_engid ON TatoebaJPNENGLinks(ENGID);",
+        "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_engid_numeric ON "
+        "TatoebaJPNENGLinks(CAST(ENGID AS NUMERIC));",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_jpnid ON TatoebaJPNRUSLinks(JPNID);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnruslinks_rusid ON TatoebaJPNRUSLinks(RUSID);",
         "CREATE INDEX IF NOT EXISTS idx_tatoeba_transcriptions_id ON TatoebaTranscriptions(TatoebaID);",
@@ -488,6 +604,31 @@ void CorpusAccessPoint::ensureIndexes()
         if (created || !haveStats)
         {
             trySqlExec(*db, "ANALYZE;");
+        }
+
+        // Release sqlite_master readers before a stale catalogue is dropped.
+        present.reset();
+        stats.reset();
+        // Optional derived lookup; failure leaves substring scans available.
+        try
+        {
+            ensureTatoebaWrittenForms(*db);
+        }
+        catch (const SQLite::Exception &e)
+        {
+            LOG_DEBUG("ensureIndexes: TatoebaWrittenForms unavailable: {}\n", e.what());
+        }
+
+        for (const bool english : {false, true})
+        {
+            try
+            {
+                ensureTatoebaSentenceIndex(*db, english);
+            }
+            catch (const SQLite::Exception &e)
+            {
+                LOG_DEBUG("ensureIndexes: sentence substring index unavailable: {}\n", e.what());
+            }
         }
 
         LOG_DEBUG("ensureIndexes: done, all DDL processed\n");

@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,19 @@ KAIWA_API std::string fromJmdict(const std::string &posText);
 /// A UniDic morpheme's 品詞, 活用型 and lemma to the same labels; the 品詞
 /// itself when no rule names it.
 KAIWA_API std::string fromUnidic(const std::string &pos1, const std::string &conjugationType, const std::string &lemma);
+
+/// Candidate kinds are transported as WordAnalyzer's enum values; Lua
+/// owns every class label, compatibility rule and linguistic score.
+KAIWA_API std::string candidateLabel(int32_t kind);
+KAIWA_API bool compatible(int32_t kind, const std::string &label);
+KAIWA_API int32_t jmdictScore(int32_t kind, const std::string &label);
+KAIWA_API int32_t jmdictPriority(const std::string &label);
+KAIWA_API int32_t unidicScore(int32_t kind, const std::string &pos, const std::string &conjugation);
+KAIWA_API std::string unidicLemma(int32_t kind, const std::string &surface, const std::string &pos,
+                                  const std::string &lemma);
+KAIWA_API std::string suruCandidate(const std::string &surface);
+KAIWA_API std::string suruCompoundStem(const std::string &surface);
+KAIWA_API bool suruNoun(const std::string &pos);
 
 /// Whether the two dictionaries agree on what an entry is.
 struct Comparison

@@ -448,6 +448,8 @@ set(SQLITECPP_INTERNAL_SQLITE ON)
 set(SQLITECPP_RUN_CPPCHECK OFF CACHE BOOL "" FORCE)
 set(SQLITECPP_RUN_CPPLINT OFF CACHE BOOL "" FORCE)
 add_subdirectory(externals/SQLiteCpp)
+# Optional sentence substring indexes use SQLite's built-in trigram tokenizer.
+target_compile_definitions(sqlite3 PRIVATE SQLITE_ENABLE_FTS5)
 
 add_subdirectory(externals/rapidcsv)
 

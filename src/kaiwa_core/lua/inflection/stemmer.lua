@@ -1279,6 +1279,42 @@ end
 --- noun of. Cached: the chains offer a few guesses a word.
 local before_a_verb = {["動詞"] = true, ["名詞"] = true, ["接頭辞"] = true, ["接尾辞"] = true, ["形状詞"] = true}
 local before_suru = {["動詞"] = true, ["名詞"] = true, ["接頭辞"] = true, ["接尾辞"] = true, ["形状詞"] = true}
+-- Dictionary register labels validate humble noun + verb compounds; a
+-- generic noun followed by an ordinary verb remains insufficient evidence.
+local function register_label(word, label)
+    for _, id in ipairs(jmdict_ids_for(word) or {}) do
+        local ok, misc = pcall(jmdict_function("miscByID"), id)
+        if ok and type(misc) == "table" then
+            for _, value in ipairs(misc) do
+                if type(value) == "string" and value:find(label, 1, true) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function honorific_compound(candidate, units)
+    -- お + verb stem + に + なる (the existing honorific rule, S1 §152–159).
+    -- Require both prefix and final verb to carry dictionary register evidence.
+    if not (#units == 4 and units[1].pos == "接頭辞"
+        and units[2].pos == "動詞" and (units[2].conj_form or ""):find("連用形", 1, true)
+        and units[3].pos == "助詞" and units[3].surface == "に"
+        and register_label(units[1].lemma, "honorific")
+        and register_label(units[4].lemma, "honorific")) then
+        return false
+    end
+    -- Reuse the rule catalogue's shape; register evidence alone must not
+    -- license every respectful verb after an internal particle.
+    for _, chain in ipairs(collect_chains(candidate) or {}) do
+        for _, id in ipairs(chain.ids or {}) do
+            if id == "honorific" then return true end
+        end
+    end
+    return false
+end
+
 local compound_cache = {}
 compound_class = function(candidate)
     local cached = compound_cache[candidate]
@@ -1296,7 +1332,12 @@ compound_class = function(candidate)
         if inflects and names_lemma(last.lemma, last.reading, last.surface) then
             local suru = last.pos == "動詞" and (names_lemma(last.lemma, last.reading, "する")
                 or names_lemma(last.lemma, last.reading, "できる"))
-            local allowed = suru and before_suru or (before.pos == "動詞" and before_a_verb) or nil
+            local humble = before.pos == "名詞" and register_label(last.lemma, "humble")
+                and (validates_suru_compound(before.lemma .. "する")
+                    or register_label(before.lemma, "honorific"))
+            local honorific = honorific_compound(candidate, units)
+            local allowed = (suru or humble) and before_suru
+                or (before.pos == "動詞" and before_a_verb) or nil
             if allowed then
                 for k = 1, #units - 1 do
                     if not allowed[units[k].pos] then
@@ -1305,7 +1346,7 @@ compound_class = function(candidate)
                     end
                 end
             end
-            if allowed then
+            if allowed or honorific then
                 class = unit_class(last)
             end
         end
@@ -1615,8 +1656,17 @@ function Stemmer.getBestPlainForm(word)
     -- 行われた 行う's, 知らせない 知る's. For the voice forms only - passive,
     -- causative, potential - where the books and UD GSDLUW agree; 出てきた
     -- is 出てくる's unless the analyser reads it otherwise above.
-    if catalog and catalog ~= word and deinflector then
-        local book = book_reading(catalog, collect_chains(catalog))
+    local voiceHead = catalog
+    if not voiceHead then
+        for _, entry in ipairs(ranked_chains(results.chains)) do
+            if chain_validates(entry.candidate) then
+                voiceHead = entry.candidate.base
+                break
+            end
+        end
+    end
+    if voiceHead and voiceHead ~= word and deinflector then
+        local book = book_reading(voiceHead, collect_chains(voiceHead))
         if book and deinflector.features(book.ids).voice ~= nil then
             for _, candidate in ipairs(results.chains or {}) do
                 if candidate.base == book.base and not only_masu_stem(candidate) and chain_validates(candidate) then

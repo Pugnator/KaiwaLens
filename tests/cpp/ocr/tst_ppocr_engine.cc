@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <iostream>
 #include "ocr/png_read.hh"
+#include "ocr/preprocess.hh"
 
 #include "ocr/paddleocr_engine.hh"
 
@@ -380,6 +381,79 @@ TEST(PPOCREngine, VerticalTextRecognised)
         }
     }
     EXPECT_TRUE(has_text) << "At least one result should have non-empty text";
+}
+
+TEST(PPOCREngine, VerticalReflowPreservesGlyphsAndTurnsSlenderStrokes)
+{
+    using namespace Kaiwa::OCR;
+    for (const uint8_t background : {uint8_t{255}, uint8_t{0}})
+    {
+        Raster::Image column(16, 40, 3);
+        std::fill(column.px.begin(), column.px.end(), background);
+        const uint8_t ink = 255 - background;
+        for (int y = 2; y < 10; ++y)
+        {
+            for (int x = 4; x < 12; ++x)
+            {
+                std::fill_n(column.row(y) + x * 3, 3, ink);
+            }
+        }
+        for (int y = 20; y < 32; ++y)
+        {
+            std::fill_n(column.row(y) + 7 * 3, 3, ink);
+        }
+        const auto line = reflowVerticalText(column.view());
+        ASSERT_EQ(line.width, 32);
+        ASSERT_EQ(line.height, 16);
+        EXPECT_EQ(line.row(4)[4 * 3], ink);
+        EXPECT_EQ(line.row(7)[18 * 3], ink);
+        EXPECT_EQ(line.row(6)[18 * 3], background);
+        EXPECT_EQ(line.row(0)[0], background);
+    }
+}
+
+TEST(PPOCREngine, VerticalReflowFallsBackForTouchingRuns)
+{
+    using namespace Kaiwa::OCR;
+    Raster::Image column(8, 32, 3);
+    std::fill(column.px.begin(), column.px.end(), 255);
+    for (int y = 1; y < 30; ++y)
+    {
+        std::fill_n(column.row(y) + 3 * 3, 3, 0);
+    }
+    const auto line = reflowVerticalText(column.view());
+    const auto rotated = Raster::rotateQuarterCounterClockwise(column.view());
+    EXPECT_EQ(line.width, rotated.width);
+    EXPECT_EQ(line.height, rotated.height);
+    EXPECT_EQ(line.px, rotated.px);
+}
+
+TEST(PPOCREngine, VerticalGlyphsKeepLongMarksAndSmallKana)
+{
+    SKIP_IF_NO_MODELS();
+    const auto imagePath = kTestData + "/ocr/tategaki/image.png";
+    ASSERT_TRUE(fs::exists(imagePath));
+    const auto image = Kaiwa::OCR::readPngAsBgr(imagePath);
+    Kaiwa::OCR::PaddleOCRConfig cfg;
+    cfg.det_model_path = kDetModel;
+    cfg.rec_model_path = kRecModel;
+    cfg.dict_path = kDict;
+    Kaiwa::OCR::PaddleOCREngine engine(cfg);
+    ASSERT_TRUE(engine.init());
+    const auto result = engine.recognize(image.view());
+    for (const auto &expected : {"\xe3\x83\xaf\xe3\x83\xbc\xe3\x83\xab\xe3\x83\x89\xe3\x83\xbb\xe3\x83\xaf\xe3\x82\xa4"
+                                 "\xe3\x83\x89\xe3\x83\xbb",
+                                 "\xe3\x82\xa6\xe3\x82\xa7\xe3\x83\x83\xe3\x83\x96\xe3\x82\x92\xe4\xb8\x96\xe7\x95\x8c"
+                                 "\xe4\xb8\xad\xe3\x81\xab\xe5\xba\x83\xe3\x81\x92",
+                                 "\xe3\x81\xbe\xe3\x81\x97\xe3\x82\x87\xe3\x81\x86\xe3\x80\x82"})
+    {
+        bool found = false;
+        for (const auto &item : result.items)
+        {
+            found = found || item.text == expected;
+        }
+        EXPECT_TRUE(found) << "Missing corrected vertical line: " << expected;
+    }
 }
 
 #endif // KAIWA_HAS_PADDLEOCR

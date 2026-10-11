@@ -298,27 +298,31 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
                 continue;
             }
 
-            // Vertical text: a column is turned a quarter turn counter-clockwise
-            // and read as one line - PaddleOCR's own convention (its
-            // get_rotate_crop_image rotates crops 1.5x taller than wide with
-            // np.rot90), and what PP-OCRv5 was trained on. The column used to be
-            // cut into squares laid side by side: the glyphs stayed in their
-            // vertical forms, so the vertical bar of ー read as リ or nothing and
-            // the top-right small ょ as a full よ, and the blind cuts split
-            // characters - ワールド became ワリルド, ましょう ましよ. Measured on
-            // tests/data/ocr/tategaki (kaiwa_bench): 35.3% character error with
-            // the squares, 20.6% turned counter-clockwise, 97.1% clockwise; every
-            // other case unchanged (#399).
-            bool verticalRotated = false;
-            if (isVerticalTextCrop(cropped.height, cropped.width))
+            // Keep the source glyph measurement separate from the recognition
+            // image. Adaptive reflow centres each separated glyph, preserves
+            // small glyph sizes and turns slender column strokes horizontally.
+            // Touching columns retain the model's quarter-turn convention.
+            const bool verticalRotated = isVerticalTextCrop(cropped.height, cropped.width);
+            float glyphSize = 0.f;
+            if (verticalRotated)
             {
-                cropped = Raster::rotateQuarterCounterClockwise(cropped.view());
-                verticalRotated = true;
+                // The last punctuation can touch the detector's end edge.
+                // Recover its source pixels before reflow; padding an already
+                // clipped crop cannot restore them. A stroke-gap-sized margin
+                // is measured on the vertical fixtures (spec 040).
+                auto expanded = cropTextRegion(image, box.polygon, static_cast<float>(cropped.width) / 8.f);
+                if (!expanded.empty())
+                {
+                    cropped = std::move(expanded);
+                }
+                const auto turned = Raster::rotateQuarterCounterClockwise(cropped.view());
+                glyphSize = measureGlyphSize(turned.view());
+                cropped = reflowVerticalText(cropped.view());
             }
-
-            // How big the glyphs are, across the line (a column is turned by
-            // now): what KaiwaLens draws at the source's size uses it (spec 036).
-            const float glyphSize = measureGlyphSize(cropped.view());
+            else
+            {
+                glyphSize = measureGlyphSize(cropped.view());
+            }
 
             // Preprocess for recognition
             auto rec_pre = recPreprocess(cropped.view(), config_.rec_height, config_.rec_width);

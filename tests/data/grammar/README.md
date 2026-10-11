@@ -538,6 +538,25 @@ lexicalised ている or てくる headword where the card leads with the headwo
 with the stemmer before and after: 8.26, 8.53, 6.73 ms a line before, 8.30,
 8.43, 6.47 after (0.99x).
 
+2026-10-11 (spec 040): dictionary register labels extend compound validation
+for humble noun + verb forms and guarded お + stem + に + honorific verb
+forms. Voice readings also carry through the first validated chain of an
+auxiliary stack, rather than only through a generated catalog answer.
+No failing training/development surface was added; the 82-case golden lemma
+corpus includes positive register/voice cases and the existing fabricated-word
+guards. Owner decision: isolated bare stems keep dictionary-first behavior.
+
+| Current lemma result | correct | book-policy differences | wrong |
+|---|---:|---:|---:|
+| training, 5172 | 4884 | 126 | 162 |
+| development, 541 | 508 | 17 | 16 |
+| held-out test, 625 | 585 | 24 | 16 |
+
+The held-out floor is now 585. The 24 book differences are 15 potentials and
+9 ～ずる spellings. Remaining failures include ambiguous verbs (行く/行う),
+lexicalised auxiliaries, competing ～す/～する headwords and unsupported
+compounds; `third_party/results/ud-lemmas-test.txt` records all 16.
+
 Boundaries: a run of Latin letters is one word (`char_classes.lua`, ALPHA
 `whole`): SMBC and GCI were cut a letter at a time, 16 of the 102 cuts GSD's
 test text disputed.

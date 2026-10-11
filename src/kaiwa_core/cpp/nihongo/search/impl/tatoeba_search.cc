@@ -6,11 +6,92 @@
 #include <cstddef>
 
 #include "utils.hh"
+#include "dicts/tatoeba_substring.hh"
 #include "nihongo/tatoeba_search.hh"
 #include "nihongo/nihongo.hh"
+#include "nihongo/unicode_convert.hh"
 #include <SQLiteCpp/SQLiteCpp.h>
 #include "logger/log.hpp"
 #include "metrics/profiler.hh"
+
+namespace Nihongo::TatoebaSubstring
+{
+std::vector<uint32_t> writtenFormIds(SQLite::Database &db, const std::string &pattern, bool onlyGood)
+{
+    RECORD_CALL();
+    static constexpr const char Scan[] = "SELECT TatoebaID FROM TatoebaIndices WHERE as_written LIKE ? "
+                                         "AND good_example IN (?,?) ORDER BY TatoebaID ASC;";
+    static constexpr const char Indexed[] =
+        "SELECT TatoebaID FROM TatoebaIndices INDEXED BY idx_tatoeba_indices_as_written WHERE as_written IN "
+        "(SELECT value FROM TatoebaWrittenForms WHERE value LIKE ?) "
+        "AND good_example IN (?,?) ORDER BY TatoebaID ASC;";
+    bool indexed = false;
+    if (pattern.find_first_not_of("%_") != std::string::npos)
+    {
+        SQLite::Statement ready(db, ReadySQL);
+        indexed = ready.executeStep() && ready.getColumn(0).getInt() != 0;
+    }
+    SQLite::Statement query(db, indexed ? Indexed : Scan);
+    query.bind(1, pattern);
+    query.bind(2, onlyGood ? 1 : 0);
+    query.bind(3, 1);
+    std::vector<uint32_t> result;
+    while (query.executeStep())
+    {
+        result.push_back(query.getColumn(0).getUInt());
+    }
+    return result;
+}
+bool sentenceIndexReady(SQLite::Database &db, bool english)
+{
+    RECORD_CALL();
+    const std::string name = english ? "TatoebaENGSubstrings" : "TatoebaJPNSubstrings";
+    const std::string source = english ? "TatoebaENGExamples" : "TatoebaJPNExamples";
+    std::string sql = std::format(
+        "SELECT COUNT(*) FROM sqlite_master WHERE (type='table' AND name IN ('{}','TatoebaSubstringState')) "
+        "OR (type='trigger' AND tbl_name='{}' AND name IN ('{}_insert','{}_update','{}_delete'))",
+        name, source, name, name, name);
+    if (english)
+    {
+        sql += " OR "
+               "(type='trigger' AND tbl_name='TatoebaJPNENGLinks' AND name IN "
+               "('TatoebaENGSubstrings_links_insert','TatoebaENGSubstrings_links_update',"
+               "'TatoebaENGSubstrings_links_delete'))";
+    }
+    if (db.execAndGet(sql).getInt() != (english ? 8 : 5))
+    {
+        return false;
+    }
+    SQLite::Statement state(db, "SELECT EXISTS(SELECT 1 FROM TatoebaSubstringState WHERE name=?);");
+    state.bind(1, name);
+    return state.executeStep() && state.getColumn(0).getInt() != 0;
+}
+
+std::string sentenceConstraint(SQLite::Database &db, bool english, const std::string &pattern, const std::string &rowid,
+                               int parameter)
+{
+    RECORD_CALL();
+    bool valid = false;
+    const auto characters = UnicodeConvert::detail::utf8ToUtf32(pattern, &valid);
+    if (!valid || pattern.find('\0') != std::string::npos)
+    {
+        return {};
+    }
+    int run = 0;
+    bool trigram = false;
+    for (const auto cp : characters)
+    {
+        run = cp == U'%' || cp == U'_' ? 0 : run + 1;
+        trigram = trigram || run >= 3;
+    }
+    if (!trigram || !sentenceIndexReady(db, english))
+    {
+        return {};
+    }
+    return std::format(" AND {} IN (SELECT rowid FROM {} WHERE example LIKE ?{}) ", rowid,
+                       english ? "TatoebaENGSubstrings" : "TatoebaJPNSubstrings", parameter);
+}
+} // namespace Nihongo::TatoebaSubstring
 
 namespace TatoebaSearchStrategies
 {
@@ -95,28 +176,8 @@ std::vector<uint32_t> InflectionStrategy::search(const Search::SearchRequest &re
     std::vector<uint32_t> result;
     try
     {
-        SQLite::Statement entryIDs(*db->getDatabase(), "SELECT TatoebaID FROM TatoebaIndices WHERE as_written LIKE ? "
-                                                       "AND good_example in (?, ?) ORDER BY TatoebaID ASC;");
-
-        LOG_DEBUG("Is there an example sentence with a translation containing '{}'?\n", request.getStringToSearch());
-        std::string searchString = "%" + request.getStringToSearch() + "%";
-        entryIDs.bind(1, searchString);
-        if (request.shouldSearchOnlyGoodExamples())
-        {
-            entryIDs.bind(2, 1);
-            entryIDs.bind(3, 1);
-        }
-        else
-        {
-            entryIDs.bind(2, 0);
-            entryIDs.bind(3, 1);
-        }
-        LOG_DEBUG("SQL: {}\n", entryIDs.getExpandedSQL());
-        while (entryIDs.executeStep())
-        {
-            uint32_t posid = entryIDs.getColumn("TatoebaID").getUInt();
-            result.emplace_back(posid);
-        }
+        return Nihongo::TatoebaSubstring::writtenFormIds(*db->getDatabase(), "%" + request.getStringToSearch() + "%",
+                                                         request.shouldSearchOnlyGoodExamples());
     }
     catch (const SQLite::Exception &e)
     {
@@ -133,17 +194,19 @@ std::vector<uint32_t> TranslationStrategy::search(const Search::SearchRequest &r
     std::vector<uint32_t> result;
     try
     {
-        SQLite::Statement entryIDs(*db->getDatabase(),
-                                   "SELECT "
-                                   "TatoebaJPNExamples.ID "
-                                   "FROM "
-                                   "TatoebaJPNExamples "
-                                   "JOIN "
-                                   "TatoebaJPNENGLinks ON TatoebaJPNExamples.ID = TatoebaJPNENGLinks.JPNID "
-                                   "JOIN "
-                                   "TatoebaENGExamples ON TatoebaJPNENGLinks.ENGID = TatoebaENGExamples.ID "
-                                   "WHERE "
-                                   "TatoebaENGExamples.example LIKE ?;");
+        const std::string candidates = Nihongo::TatoebaSubstring::sentenceConstraint(
+            *db->getDatabase(), true, "%" + request.getStringToSearch() + "%", "TatoebaENGExamples.rowid", 1);
+        const std::string english = candidates.empty() ? "TatoebaENGExamples" : "TatoebaENGExamples NOT INDEXED";
+        SQLite::Statement entryIDs(
+            *db->getDatabase(),
+            "SELECT TatoebaJPNExamples.ID FROM TatoebaJPNExamples "
+            "JOIN TatoebaJPNENGLinks ON TatoebaJPNExamples.ID = TatoebaJPNENGLinks.JPNID "
+            "JOIN " +
+                english +
+                " ON TatoebaJPNENGLinks.ENGID = TatoebaENGExamples.ID "
+                "WHERE TatoebaENGExamples.example LIKE ?1 " +
+                candidates +
+                (candidates.empty() ? "" : " AND CAST(TatoebaJPNENGLinks.ENGID AS NUMERIC)=TatoebaENGExamples.ID"));
 
         LOG_DEBUG("Is there an example sentence with a translation containing '{}'?\n", request.getStringToSearch());
         std::string searchString = "%" + request.getStringToSearch() + "%";
@@ -447,15 +510,18 @@ std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form(const std::st
     try
     {
         std::vector<uint32_t> result;
-        SQLite::Statement requestStmt(*base_->getDatabase(), "SELECT TatoebaID "
-                                                             "FROM TatoebaIndices "
-                                                             "WHERE as_written = ? "
+        SQLite::Statement requestStmt(*base_->getDatabase(),
+                                      "SELECT TatoebaID "
+                                      "FROM TatoebaIndices "
+                                      "WHERE as_written = ? "
 
-                                                             "UNION "
+                                      "UNION "
 
-                                                             "SELECT ID "
-                                                             "FROM TatoebaJPNExamples "
-                                                             "WHERE example LIKE ?;");
+                                      "SELECT ID "
+                                      "FROM TatoebaJPNExamples "
+                                      "WHERE example LIKE ?2 " +
+                                          Nihongo::TatoebaSubstring::sentenceConstraint(
+                                              *base_->getDatabase(), false, "%" + inflected + "%", "rowid", 2));
         requestStmt.bind(1, inflected);
         requestStmt.bind(2, "%" + inflected + "%");
         while (requestStmt.executeStep())
@@ -477,17 +543,20 @@ std::vector<uint32_t> TatoebaSearch::example_ids_by_inflected_form_with_audio(co
     try
     {
         std::vector<uint32_t> result;
-        SQLite::Statement requestStmt(*base_->getDatabase(), "SELECT TatoebaID "
-                                                             "FROM TatoebaIndices "
-                                                             "WHERE as_written = ? "
-                                                             "AND TatoebaID IN (SELECT ID FROM TatoebaAudio) "
+        SQLite::Statement requestStmt(
+            *base_->getDatabase(), "SELECT TatoebaID "
+                                   "FROM TatoebaIndices "
+                                   "WHERE as_written = ? "
+                                   "AND TatoebaID IN (SELECT ID FROM TatoebaAudio) "
 
-                                                             "UNION "
+                                   "UNION "
 
-                                                             "SELECT ID "
-                                                             "FROM TatoebaJPNExamples "
-                                                             "WHERE example LIKE ? "
-                                                             "AND ID IN (SELECT ID FROM TatoebaAudio);"
+                                   "SELECT ID "
+                                   "FROM TatoebaJPNExamples "
+                                   "WHERE example LIKE ? "
+                                   "AND ID IN (SELECT ID FROM TatoebaAudio) " +
+                                       Nihongo::TatoebaSubstring::sentenceConstraint(*base_->getDatabase(), false,
+                                                                                     "%" + inflected + "%", "rowid", 2)
 
         );
         requestStmt.bind(1, inflected);
@@ -542,15 +611,15 @@ std::vector<uint32_t> TatoebaSearch::examples_containing(const std::string &text
     }
     try
     {
-        // Full-table LIKE scan; a per-round call on a worker thread (#353),
-        // never a hover path. Translated-only up front so callers never draw
-        // an id just to discard it, random order so repeated rounds on the
-        // same pattern see different sentences.
-        static constexpr const char SQL[] =
-            "SELECT ID FROM TatoebaJPNExamples WHERE example LIKE '%' || ? || '%' "
-            "AND ID IN (SELECT JPNID FROM TatoebaJPNENGLinks) ORDER BY RANDOM() LIMIT ?;";
-        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
-        stmt.bind(1, text);
+        // Sample translated sentences randomly, after the optional index has
+        // narrowed candidates. The original LIKE remains authoritative.
+        const std::string pattern = "%" + text + "%";
+        const std::string sql =
+            "SELECT ID FROM TatoebaJPNExamples WHERE example LIKE ?1 " +
+            Nihongo::TatoebaSubstring::sentenceConstraint(*base_->getDatabase(), false, pattern, "rowid", 1) +
+            "AND ID IN (SELECT JPNID FROM TatoebaJPNENGLinks) ORDER BY RANDOM() LIMIT ?2;";
+        SQLite::Statement stmt(*base_->getDatabase(), sql);
+        stmt.bind(1, pattern);
         stmt.bind(2, static_cast<int64_t>(limit));
 
         std::vector<uint32_t> result;
@@ -720,11 +789,16 @@ std::vector<uint32_t> TatoebaSearch::examples_by_english_text(const std::string 
     {
         // Search for English translations that contain the search text (case-insensitive)
         // Then get the corresponding Japanese example IDs
-        std::string query = "SELECT DISTINCT TatoebaJPNENGLinks.JPNID "
-                            "FROM TatoebaENGExamples "
-                            "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
-                            "WHERE TatoebaENGExamples.example LIKE ? COLLATE NOCASE "
-                            "ORDER BY TatoebaJPNENGLinks.JPNID ASC";
+        const std::string candidates = Nihongo::TatoebaSubstring::sentenceConstraint(
+            *base_->getDatabase(), true, "%" + english_text + "%", "TatoebaENGExamples.rowid", 1);
+        std::string query =
+            "SELECT DISTINCT TatoebaJPNENGLinks.JPNID FROM TatoebaENGExamples " +
+            std::string(candidates.empty() ? "" : "NOT INDEXED ") +
+            "JOIN TatoebaJPNENGLinks ON TatoebaENGExamples.ID = TatoebaJPNENGLinks.ENGID "
+            "WHERE TatoebaENGExamples.example LIKE ?1 COLLATE NOCASE " +
+            candidates +
+            (candidates.empty() ? "" : " AND CAST(TatoebaJPNENGLinks.ENGID AS NUMERIC)=TatoebaENGExamples.ID ") +
+            "ORDER BY TatoebaJPNENGLinks.JPNID ASC";
 
         if (limit > 0)
         {

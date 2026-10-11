@@ -38,13 +38,13 @@ and an engine that drops them is worse at Japanese, not tidier.
 | `article_dense` | six wrapped lines of body text, 305 characters | the opposite end — small glyphs, many lines, and the case where per-line costs multiply |
 | `large_text` | a four-line logo lockup, the largest glyphs in the corpus | where the overlay is drawn ON the source, so misalignment is visible to the pixel; also mixed Latin and kana at the same size |
 | `large_text2` | one word at flash-card size, 250px tall, over a small `N5` badge | past the size DB was trained on: the probability map goes hollow and the headline shatters into stroke specks unless detection re-runs at a coarser scale (#386). The badge is in the expected text because it is on the screen — it is also what proves the rescue did not cost the small print |
-| `tategaki` | four columns of vertical text, 34 characters, off a page about writing modes | the writing direction the popups lay out one glyph per line. Reading order runs right to left, column by column, which is what `PopupText::readingOrder` (and this bench's join) must get right; and the engine reads columns far worse than rows — CER 94% when the case was added on 2026-09-25, 35.3% on 2026-09-26 before the column was turned instead of cut into squares, 20.6% after (#399; what remains: ー dropped in ワールド, small ェ read full-size, the sideways W3C。) |
+| `tategaki` | four columns of vertical text, 34 characters, off a page about writing modes | the writing direction the popups lay out one glyph per line. Reading order runs right to left, column by column, which is what `PopupText::readingOrder` (and this bench's join) must get right; and the engine reads columns far worse than rows — CER 94% when the case was added on 2026-09-25, 35.3% on 2026-09-26 before the column was turned instead of cut into squares, 20.6% after (#399; what remains: ー dropped in ワールド, small ェ read full-size, the sideways W3C。); 8.8% on 2026-10-11 after adaptive glyph reflow and recovering clipped column-end punctuation (spec 040). The long mark, small ェ and terminal punctuation now read correctly; the mixed sideways W3C still contributes three errors |
 
 ## Linux and Windows
 
 The same engine, models and pre-processing on both, so the same screenshot
 should read the same (spec 026, SC-003: every case within half a point of
-CER). The Linux job checks it on every push against `windows_bench.json` -
+CER). The Linux model check compares it against `windows_bench.json` -
 `kaiwa_bench`'s own output on Windows - and keeps its run as an artifact.
 After a change that moves Windows' numbers, refresh the reference from a
 Windows build:
@@ -81,3 +81,11 @@ and something genuinely small.
 A case whose expected text leaves out something the screen plainly shows
 scores a correct read as an error, so every legible character goes in —
 including the badges and furniture around the text the case is named for.
+
+Measured 2026-10-11 on Windows with PP-OCRv5 mobile, four threads and three
+iterations: tategaki CER is 8.8% (3/34), OCR p50 579.8 ms. The four horizontal
+CERs remain 0%, 4%, 0%, 0%; `windows_bench.json` is refreshed. The table above
+is the historical Windows/Linux pair; a new Linux comparison remains pending.
+Timings from differently loaded runs are not a speedup claim. Pixel regression
+cases cover light/dark backgrounds, slender strokes and touching-run fallback;
+the real model case pins the three corrected Japanese columns.

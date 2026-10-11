@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <gtest/gtest.h>
 #include "nihongo/grammar/word_analyzer.hh"
+#include "nihongo/grammar/parts_of_speech.hh"
 #include "nihongo/grammar/adjective.hh"
 #include "dicts/dict_mgmt.hh"
 
@@ -55,6 +56,23 @@ class WordAnalyzerTest : public ::testing::Test
 
     std::unique_ptr<WordAnalyzer> analyzer;
 };
+
+// Exercise the real Lua facade: a missing/wrongly typed export must not
+// silently reject all dictionary classes after the language-boundary move.
+TEST_F(WordAnalyzerTest, LuaPosPolicyCrossesTheBridge)
+{
+    namespace Pos = Grammar::PartsOfSpeech;
+    EXPECT_TRUE(Pos::compatible(0, "Ichidan verb"));
+    EXPECT_FALSE(Pos::compatible(0, "Godan verb"));
+    EXPECT_EQ(Pos::jmdictScore(2, "Irregular verb"), 340);
+    EXPECT_EQ(Pos::jmdictPriority("Particle"), 5);
+    EXPECT_EQ(Pos::candidateLabel(2), "Irregular verb");
+    EXPECT_EQ(Pos::suruCandidate("食べる"), "");
+    EXPECT_EQ(Pos::suruCandidate("した"), "する");
+    EXPECT_TRUE(Pos::suruNoun("noun or participle which takes the aux. verb suru"));
+    EXPECT_FALSE(Pos::suruNoun("noun (common) (futsuumeishi)"));
+    EXPECT_EQ(Pos::unidicLemma(3, "word", "", "lemma-detail"), "lemma");
+}
 
 void trimInPlace(std::string &value)
 {

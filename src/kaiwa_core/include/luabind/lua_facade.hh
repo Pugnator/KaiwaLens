@@ -272,6 +272,11 @@ class LuaTableFacade
             int32_t ref = luaL_ref(L_, LUA_REGISTRYINDEX);
             return static_cast<T>(ref);
         }
+        // bool is integral in C++, but Lua booleans are not integers.
+        else if constexpr (std::is_same_v<T, bool>)
+        {
+            return lua_toboolean(L_, index) != 0;
+        }
         else if constexpr (std::is_integral_v<T>)
         {
             return static_cast<T>(lua_tointeger(L_, index));
@@ -279,10 +284,6 @@ class LuaTableFacade
         else if constexpr (std::is_floating_point_v<T>)
         {
             return static_cast<T>(lua_tonumber(L_, index));
-        }
-        else if constexpr (std::is_same_v<T, bool>)
-        {
-            return static_cast<T>(lua_toboolean(L_, index));
         }
         else
         {

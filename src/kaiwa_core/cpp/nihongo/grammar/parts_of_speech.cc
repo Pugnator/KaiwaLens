@@ -33,6 +33,23 @@ template <typename... Args> std::string callForString(const char *function, cons
     return fallback;
 }
 
+template <typename Ret, typename... Args> Ret callForScalar(const char *function, Ret fallback, Args &&...args)
+{
+    try
+    {
+        LuaScripting::LuaTableFacade facade(kModule);
+        // TableReference aliases int32_t in the legacy facade. Use a wider
+        // numeric return so a score cannot become a Lua registry reference.
+        using LuaReturn = std::conditional_t<std::is_same_v<Ret, int32_t>, int64_t, Ret>;
+        return static_cast<Ret>(facade.callFunction<LuaReturn>(function, std::forward<Args>(args)...));
+    }
+    catch (const LuaScripting::LuaException &e)
+    {
+        LOG_DEBUG("PartsOfSpeech.{}: {}\n", function, e.what());
+    }
+    return fallback;
+}
+
 std::string fieldString(lua_State *L, int32_t index, const char *field)
 {
     std::string result;
@@ -58,6 +75,60 @@ std::string fromUnidic(const std::string &pos1, const std::string &conjugationTy
 {
     RECORD_CALL();
     return callForString("fromUnidic", pos1, pos1, conjugationType, lemma);
+}
+
+std::string candidateLabel(int32_t kind)
+{
+    RECORD_CALL();
+    return callForString("candidateLabel", "", kind);
+}
+
+bool compatible(int32_t kind, const std::string &label)
+{
+    RECORD_CALL();
+    return callForScalar("compatible", false, kind, label);
+}
+
+int32_t jmdictScore(int32_t kind, const std::string &label)
+{
+    RECORD_CALL();
+    return callForScalar("jmdictScore", int32_t{0}, kind, label);
+}
+
+int32_t jmdictPriority(const std::string &label)
+{
+    RECORD_CALL();
+    return callForScalar("jmdictPriority", int32_t{0}, label);
+}
+
+int32_t unidicScore(int32_t kind, const std::string &pos, const std::string &conjugation)
+{
+    RECORD_CALL();
+    return callForScalar("unidicScore", int32_t{0}, kind, pos, conjugation);
+}
+
+std::string unidicLemma(int32_t kind, const std::string &surface, const std::string &pos, const std::string &lemma)
+{
+    RECORD_CALL();
+    return callForString("unidicLemma", surface, kind, surface, pos, lemma);
+}
+
+std::string suruCandidate(const std::string &surface)
+{
+    RECORD_CALL();
+    return callForString("suruCandidate", "", surface);
+}
+
+std::string suruCompoundStem(const std::string &surface)
+{
+    RECORD_CALL();
+    return callForString("suruCompoundStem", "", surface);
+}
+
+bool suruNoun(const std::string &pos)
+{
+    RECORD_CALL();
+    return callForScalar("suruNoun", false, pos);
 }
 
 Comparison compare(const std::vector<std::string> &jmdictTexts, const std::vector<Morpheme> &morphemes)

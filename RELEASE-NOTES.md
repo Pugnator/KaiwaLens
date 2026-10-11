@@ -19,6 +19,17 @@ on screen.
 
 ---
 
+## 0.80.9 — Quicker examples and better vertical reading
+
+- Searching example sentences is quicker, including searches for part of
+  a Japanese sentence or its English translation.
+- Vertical Japanese captures read more accurately, including small kana
+  and characters at the ends of columns.
+- More polite and humble expressions, and words with several auxiliaries,
+  lead to the right dictionary entry.
+- The first start after this update takes longer once, while KaiwaLens
+  prepares the dictionaries for quicker sentence searches.
+
 ## 0.80.8 — A plainer examples page
 
 - The examples page shows the sentences and nothing else: the switch

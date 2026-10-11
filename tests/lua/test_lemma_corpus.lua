@@ -240,4 +240,17 @@ function test_Book_ShortCausative_Matasu()   expectBook("待たす", "待つ") e
 function test_Book_ShortCausative_Arukasu()  expectBook("歩かす", "歩く") end
 function test_Book_ShortCausative_NotShimashita() expectOwnWord("しました") end
 
+-- Spec 040: register-validated compounds and voice through auxiliary stacks.
+function test_Humble_NounCompound() expectLemma("応援いただきます", {"応援いただく"}) end
+function test_Humble_SuruNoun() expectLemma("邁進致します", {"邁進致す"}) end
+function test_Humble_Potential() expectLemma("ご覧頂けます", {"ご覧頂く"}) end
+function test_Honorific_Stack() expectLemma("お取りになられました", {"お取りになる"}) end
+function test_Honorific_RequiresCataloguedShape()
+    lu.assertEquals(stemmer.compoundPos("お取りに下さる"), "")
+end
+function test_Voice_PassiveStack() expectLemma("されており", {"する"}) end
+function test_Voice_CausativeStack() expectLemma("走らせてしまった", {"走る"}) end
+function test_Book_BareStemHanashi() expectOwnWord("話し") end
+function test_Book_BareStemYomi() expectOwnWord("読み") end
+
 os.exit(lu.LuaUnit.run())

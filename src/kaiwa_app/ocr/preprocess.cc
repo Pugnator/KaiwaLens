@@ -123,7 +123,124 @@ RecPreResult recPreprocess(const Raster::ImageView &src, int32_t rec_height, int
     return res;
 }
 
-Raster::Image cropTextRegion(const Raster::ImageView &src, const std::vector<Geom::PointF> &polygon)
+Raster::Image reflowVerticalText(const Raster::ImageView &column)
+{
+    const auto fallback = [&]() { return Raster::rotateQuarterCounterClockwise(column); };
+    if (column.empty() || column.channels != 3)
+    {
+        return fallback();
+    }
+    const auto gray = Raster::toGray(column);
+    const auto threshold = Raster::otsuThreshold(gray);
+    std::size_t dark = 0;
+    for (const auto pixel : gray.px)
+    {
+        dark += pixel <= threshold;
+    }
+    // Support light text on dark backgrounds as well as black on white.
+    const bool darkInk = dark <= gray.px.size() / 2;
+    const auto ink = [&](int32_t x, int32_t y)
+    {
+        const bool below = gray.px[static_cast<std::size_t>(y) * static_cast<std::size_t>(column.width) +
+                                   static_cast<std::size_t>(x)] <= threshold;
+        return below == darkInk;
+    };
+    struct Span
+    {
+        int32_t top;
+        int32_t bottom;
+    };
+    std::vector<Span> spans;
+    for (int32_t y = 0; y < column.height;)
+    {
+        const auto hasInk = [&](int32_t row)
+        {
+            for (int32_t x = 0; x < column.width; ++x)
+            {
+                if (ink(x, row))
+                {
+                    return true;
+                }
+            }
+            return false;
+        };
+        if (!hasInk(y))
+        {
+            ++y;
+            continue;
+        }
+        const int32_t top = y++;
+        while (y < column.height && hasInk(y))
+        {
+            ++y;
+        }
+        // Rejoin disconnected strokes of one glyph, not two full glyphs.
+        // Measured on the model's column crops: gaps up to one eighth of
+        // the column width split strokes, but their joined height fits a cell.
+        if (!spans.empty() && top - spans.back().bottom <= std::max(1, column.width / 8) &&
+            y - spans.back().top <= column.width)
+        {
+            spans.back().bottom = y;
+        }
+        else
+        {
+            spans.push_back({top, y});
+        }
+    }
+    if (spans.size() < 2)
+    {
+        return fallback();
+    }
+    for (const auto &span : spans)
+    {
+        if (span.bottom - span.top > column.width)
+        {
+            return fallback(); // touching text cannot be cut safely into cells
+        }
+    }
+    const int32_t cell = column.width;
+    Raster::Image line(cell * static_cast<int32_t>(spans.size()), cell, 3);
+    // The background tone is the majority side of the measured threshold.
+    std::fill(line.px.begin(), line.px.end(), darkInk ? uint8_t{255} : uint8_t{0});
+    for (std::size_t i = 0; i < spans.size(); ++i)
+    {
+        const auto &span = spans[i];
+        int32_t left = cell, right = -1;
+        for (int32_t y = span.top; y < span.bottom; ++y)
+        {
+            for (int32_t x = 0; x < cell; ++x)
+            {
+                if (ink(x, y))
+                {
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                }
+            }
+        }
+        const int32_t width = right - left + 1;
+        const int32_t height = span.bottom - span.top;
+        Raster::Image glyph(width, height, 3);
+        for (int32_t y = 0; y < height; ++y)
+        {
+            std::copy_n(column.row(span.top + y) + left * 3, width * 3, glyph.row(y));
+        }
+        // A slender full-height stroke has the column's orientation; turn
+        // its pixels into the line's orientation. No character is named.
+        if (width * 5 < height && height * 2 > cell)
+        {
+            glyph = Raster::rotateQuarterCounterClockwise(glyph.view());
+        }
+        const int32_t dx = static_cast<int32_t>(i) * cell + (cell - glyph.width) / 2;
+        const int32_t dy = (cell - glyph.height) / 2;
+        for (int32_t y = 0; y < glyph.height; ++y)
+        {
+            std::copy_n(glyph.row(y), glyph.width * 3, line.row(dy + y) + dx * 3);
+        }
+    }
+    return line;
+}
+
+Raster::Image cropTextRegion(const Raster::ImageView &src, const std::vector<Geom::PointF> &polygon, float end_margin)
 {
     if (polygon.size() != 4 || src.empty())
     {
@@ -131,10 +248,26 @@ Raster::Image cropTextRegion(const Raster::ImageView &src, const std::vector<Geo
     }
 
     // Order: top-left, top-right, bottom-right, bottom-left
-    const auto &tl = polygon[0];
-    const auto &tr = polygon[1];
-    const auto &br = polygon[2];
-    const auto &bl = polygon[3];
+    auto tl = polygon[0], tr = polygon[1], br = polygon[2], bl = polygon[3];
+    if (end_margin > 0.f)
+    {
+        const auto extend = [end_margin](Geom::PointF &top, Geom::PointF &bottom)
+        {
+            const float length = std::hypot(bottom.x - top.x, bottom.y - top.y);
+            if (length <= 0.f)
+            {
+                return;
+            }
+            const float dx = (bottom.x - top.x) * end_margin / length;
+            const float dy = (bottom.y - top.y) * end_margin / length;
+            top.x -= dx;
+            top.y -= dy;
+            bottom.x += dx;
+            bottom.y += dy;
+        };
+        extend(tl, bl);
+        extend(tr, br);
+    }
 
     // std::pow(float, int) is double; the sides are kept as float.
     float top_w = static_cast<float>(std::sqrt(std::pow(tr.x - tl.x, 2) + std::pow(tr.y - tl.y, 2)));

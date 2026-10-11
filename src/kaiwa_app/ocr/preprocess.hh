@@ -52,9 +52,15 @@ struct RecPreResult
 
 RecPreResult recPreprocess(const Raster::ImageView &src, int32_t rec_height = 48, int32_t max_width = 1280);
 
+/// Reflow separated glyphs in an upright column into a horizontal line.
+/// Uses foreground geometry only; touching/oversized glyph runs fall back
+/// to the model's quarter-turn column convention. Keeps small glyphs small.
+Raster::Image reflowVerticalText(const Raster::ImageView &column);
+
 /// Crop a text region from a full image given its 4-point polygon
 /// and apply perspective transform to get an axis-aligned rectangle.
-Raster::Image cropTextRegion(const Raster::ImageView &src, const std::vector<Geom::PointF> &polygon);
+Raster::Image cropTextRegion(const Raster::ImageView &src, const std::vector<Geom::PointF> &polygon,
+                             float end_margin = 0.f);
 
 } // namespace Kaiwa::OCR
 
