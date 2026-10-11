@@ -17,6 +17,7 @@
  * under $2M turnover; see src/kaiwa_app/imgui_test_engine/LICENSE.txt.
  */
 
+#include "host_window.hh"
 #include "tour/tour_keys.hh"
 #include "tour/tour_window.hh"
 #include "imgui.h"
@@ -1769,6 +1770,29 @@ void registerTests(ImGuiTestEngine *engine)
     // Spec 032 T020 (FR-008): a locked session holds Watch, and unlocking it
     // lets Watch look again at once; the same on every system. The event
     // loop calls onSessionLock for SessionLocked/Unlocked; so does this test.
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch", "a_hidden_watch_strip_becomes_visible_without_taking_focus");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        KaiwaUI::HostWindow strip({"Watch visibility regression"});
+        IM_CHECK(strip.create());
+        Kaiwa::Platform::Overlay::hide(strip.window());
+        IM_CHECK(glfwGetWindowAttrib(strip.window(), GLFW_VISIBLE) == GLFW_FALSE);
+        const bool hostHadFocus = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
+        KaiwaUI::Strip::presentHost(strip.window(), {100.0f, 100.0f, 900.0f, 120.0f});
+        ctx->Yield(3);
+        IM_CHECK(glfwGetWindowAttrib(strip.window(), GLFW_VISIBLE) == GLFW_TRUE);
+        IM_CHECK(!Kaiwa::Platform::Overlay::isForeground(strip.window()));
+        IM_CHECK(Kaiwa::Platform::Overlay::isForeground(overlayWindow) == hostHadFocus);
+        int32_t x = 0, y = 0, width = 0, height = 0;
+        glfwGetWindowPos(strip.window(), &x, &y);
+        glfwGetWindowSize(strip.window(), &width, &height);
+        IM_CHECK_EQ(x, 100);
+        IM_CHECK_EQ(y, 100);
+        IM_CHECK_EQ(width, 900);
+        IM_CHECK_EQ(height, 120);
+        strip.destroy();
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_watch", "locking_pauses_watch");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

@@ -24,8 +24,14 @@
 #include "reading_strip.hh"
 #include <cstdint>
 
+struct GLFWwindow;
+
 namespace KaiwaUI::Strip
 {
+
+/// Place and show the native strip host after selection hid it, without
+/// taking focus from the video. Called after the strip has been measured.
+void presentHost(GLFWwindow *window, const Rect &rect);
 
 /// Hand the window the line to show. Called per OCR result and again when
 /// its words come back, never per frame (research R7).

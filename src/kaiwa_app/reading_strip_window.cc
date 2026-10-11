@@ -2,6 +2,9 @@
 /// @brief Measuring and blitting the reading strip (spec 022, T016 + T026).
 
 #include "reading_strip_window.hh"
+#include "metrics/profiler.hh"
+#include "kaiwa/platform/overlay.hh"
+#include <GLFW/glfw3.h>
 #include "jtext/jtext_widget.hh"
 
 #include "furigana_layout.hh"
@@ -18,6 +21,22 @@
 
 namespace KaiwaUI::Strip
 {
+
+void presentHost(GLFWwindow *window, const Rect &rect)
+{
+    RECORD_CALL();
+    Kaiwa::Platform::Overlay::setNoActivate(window, true);
+    glfwSetWindowAttrib(window, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
+    glfwSetWindowPos(window, static_cast<int32_t>(rect.x), static_cast<int32_t>(rect.y));
+    glfwSetWindowSize(window, std::max(1, static_cast<int32_t>(rect.w)), std::max(1, static_cast<int32_t>(rect.h)));
+    glfwSetWindowOpacity(window, 0.96f);
+    // Selection hides the native window; opacity alone cannot show it.
+    // Place it first so the full-screen capture surface never flashes.
+    if (glfwGetWindowAttrib(window, GLFW_VISIBLE) == GLFW_FALSE)
+    {
+        Kaiwa::Platform::Overlay::show(window);
+    }
+}
 
 namespace
 {

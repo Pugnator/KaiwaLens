@@ -864,11 +864,7 @@ void drawKaiwa_watchWindow()
 
     const bool stripHadFocus = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
 
-    glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_FALSE);
-    glfwSetWindowPos(overlayWindow, static_cast<int32_t>(placement.rect.x), static_cast<int32_t>(placement.rect.y));
-    glfwSetWindowSize(overlayWindow, std::max(1, static_cast<int32_t>(placement.rect.w)),
-                      std::max(1, static_cast<int32_t>(placement.rect.h)));
-    glfwSetWindowOpacity(overlayWindow, 0.96f);
+    KaiwaUI::Strip::presentHost(overlayWindow, placement.rect);
 
     if (g_strip.pendingLog)
     {
