@@ -116,6 +116,7 @@ set(CPPSRC
   capture_toast.cc
   reading_strip.cc
   reading_strip_window.cc
+  watch_screenshot.cc
   speech.cc
   speech_system.cc
   familiarity.cc
@@ -137,6 +138,8 @@ set(CPPSRC
 )
 
 add_executable(KAIWA_APP ${CPPSRC})
+find_package(ZLIB REQUIRED)
+target_link_libraries(KAIWA_APP PRIVATE ZLIB::ZLIB)
 kaiwa_embed_languages(KAIWA_APP)
 # The window icon on Linux; Windows has it from the .rc (spec 026 T029).
 kaiwa_embed_icon(KAIWA_APP "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" kaiwa)
@@ -250,6 +253,8 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   popup_text.cc
   # The reading strip's drawing half (spec 022).
   reading_strip_window.cc
+  watch_screenshot.cc
+  watch_window.cc
   reading_strip.cc
   familiarity.cc
   translation_source.cc
@@ -292,4 +297,5 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   tray.cc
   menu_window.cc
 )
+target_link_libraries(KAIWA_UI_TESTS PRIVATE ZLIB::ZLIB)
 kaiwa_embed_tour_mock(KAIWA_UI_TESTS)

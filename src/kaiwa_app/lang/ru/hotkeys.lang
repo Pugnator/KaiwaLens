@@ -10,3 +10,6 @@ hotkeys.does.dictionary = искать в словаре
 hotkeys.does.grammar = разобрать грамматику
 # en: turn Watch on or off
 hotkeys.does.watch = включить или выключить зону наблюдения
+
+# en: save a Watch screenshot
+hotkeys.does.watch_screenshot = сохранить снимок области Watch

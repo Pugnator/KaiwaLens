@@ -301,8 +301,12 @@ void HostWindow::withContext(const std::function<void()> &fn)
     ImGui::SetCurrentContext(previousContext);
 }
 
-void HostWindow::frame(const std::function<void()> &draw, const ImVec4 &clear)
+void HostWindow::frame(const std::function<void()> &draw, const ImVec4 &clear, Kaiwa::Platform::Image *capture)
 {
+    if (capture != nullptr)
+    {
+        *capture = {};
+    }
     RECORD_CALL();
     if (!visible() || m_context == nullptr)
     {
@@ -371,6 +375,32 @@ void HostWindow::frame(const std::function<void()> &draw, const ImVec4 &clear)
     glClearColor(clear.x, clear.y, clear.z, clear.w);
     glClear(GL_COLOR_BUFFER_BIT);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    if (capture != nullptr)
+    {
+        capture->width = w;
+        capture->height = h;
+        capture->stride = w * 4;
+        capture->originX = wx;
+        capture->originY = wy;
+        capture->scale = winW > 0 ? static_cast<float>(w) / static_cast<float>(winW) : 1.0f;
+        std::vector<std::uint8_t> bottomUp(static_cast<std::size_t>(capture->stride) * static_cast<std::size_t>(h));
+        GLint packAlignment = 0, readBuffer = 0;
+        glGetIntegerv(GL_PACK_ALIGNMENT, &packAlignment);
+        glGetIntegerv(GL_READ_BUFFER, &readBuffer);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadBuffer(GL_BACK);
+        glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_BYTE, bottomUp.data());
+        glReadBuffer(static_cast<GLenum>(readBuffer));
+        glPixelStorei(GL_PACK_ALIGNMENT, packAlignment);
+        capture->pixels.resize(bottomUp.size());
+        for (int32_t row = 0; row < h; ++row)
+        {
+            std::copy_n(
+                bottomUp.data() + static_cast<std::size_t>(h - row - 1) * static_cast<std::size_t>(capture->stride),
+                capture->stride,
+                capture->pixels.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(capture->stride));
+        }
+    }
     glfwSwapBuffers(m_window);
     // The cursor only while the pointer is over this window's own content, and
     // the arrow back once when it leaves. macOS has one cursor for the whole

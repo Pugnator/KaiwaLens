@@ -101,9 +101,14 @@ std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<So
 }
 
 std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, const std::vector<SourceLine> &sources,
-                                  const Rect &bounds, const ReadingAppearance &appearance)
+                                  const Rect &bounds, const ReadingAppearance &appearance,
+                                  Kaiwa::Platform::Image *capture)
 {
     RECORD_CALL();
+    if (capture != nullptr)
+    {
+        *capture = {};
+    }
     if (sourceReadings(line, sources).empty() || !host.create())
     {
         host.hide();
@@ -116,7 +121,8 @@ std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, c
     host.show();
     host.followPointer();
     std::size_t count = 0;
-    host.frame([&] { count = drawAboveSubtitles(line, sources, bounds.x, bounds.y, appearance); }, ImVec4(0, 0, 0, 0));
+    host.frame([&] { count = drawAboveSubtitles(line, sources, bounds.x, bounds.y, appearance); }, ImVec4(0, 0, 0, 0),
+               capture);
     return count;
 }
 

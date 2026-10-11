@@ -940,6 +940,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
+        finishWatchScreenshot();
         glfwSwapBuffers(overlayWindow);
         if (const auto due = frameStarted + frameFloor; std::chrono::steady_clock::now() < due)
         {

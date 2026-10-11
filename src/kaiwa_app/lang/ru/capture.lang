@@ -29,3 +29,10 @@ capture.permission.title = KaiwaLens нужно видеть экран
 capture.permission.explain = KaiwaLens нужно разрешение «Запись экрана», чтобы читать текст в нарисованной вами рамке; больше ничего KaiwaLens не видит. Включите KaiwaLens в Системных настройках: «Конфиденциальность и безопасность», «Запись экрана», затем запустите KaiwaLens снова.
 # en: To capture the screen, turn on KaiwaLens in System Settings, Privacy & Security, Screen Recording, then start KaiwaLens again.
 capture.permission.missing = Чтобы читать экран, включите KaiwaLens в Системных настройках: «Конфиденциальность и безопасность», «Запись экрана», затем запустите KaiwaLens снова.
+
+# en: Start Watch with {shortcut} and select an area before saving a screenshot.
+capture.watch_screenshot.start_watch = Включите Watch клавишами {shortcut} и выделите область перед сохранением снимка.
+# en: Screenshot saved: {path}
+capture.watch_screenshot.saved = Снимок сохранён: {path}
+# en: Could not save the screenshot. Try again; details are in the log.
+capture.watch_screenshot.failed = Не удалось сохранить снимок. Попробуйте снова; подробности в журнале.

@@ -93,8 +93,9 @@ class HostWindow
 
     /// One frame: cleared to @p clear, @p draw called between NewFrame and
     /// Render with this window's contexts current. The caller's ImGui and
-    /// GL contexts are restored. Nothing happens while hidden.
-    void frame(const std::function<void()> &draw, const ImVec4 &clear);
+    /// GL contexts are restored. Nothing happens while hidden. Optional capture
+    /// receives this frame before swap as top-down premultiplied BGRA.
+    void frame(const std::function<void()> &draw, const ImVec4 &clear, Kaiwa::Platform::Image *capture = nullptr);
 
     /// At exit, before GLFW goes.
     void destroy();

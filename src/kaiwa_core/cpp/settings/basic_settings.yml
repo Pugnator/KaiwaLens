@@ -90,7 +90,8 @@ hotkeys:
   # Rebindable global shortcuts. Format: modifiers + key, e.g. "Ctrl+Alt+X",
   # "Shift+F5". Modifiers: Ctrl, Alt, Shift, Win.
   capture: "Ctrl+Alt+X"
-  dictionary: "Ctrl+Alt+S"
+  dictionary: "Ctrl+Alt+D"
+  watch_screenshot: "Ctrl+Alt+S"
   grammar: "Ctrl+Alt+G"
   watch: "Ctrl+Alt+W"
 

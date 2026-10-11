@@ -22,7 +22,7 @@
  *
  * Combinations come from settings (hotkeys.*), so they are rebindable by
  * editing config.yml; the settings window displays the active ones. Defaults:
- *   Ctrl+Alt+X screen capture OCR   Ctrl+Alt+S dictionary
+ *   Ctrl+Alt+X screen capture OCR   Ctrl+Alt+D dictionary, Ctrl+Alt+S Watch screenshot
  *   Ctrl+Alt+G grammar analysis     Ctrl+Alt+W watch zone toggle
  *
  * Each combination registers independently — one conflict must not disable
@@ -51,10 +51,25 @@ struct HotkeyDef
 
 const HotkeyDef kHotkeys[] = {
     {HOTKEY_CAPTURE_SCREEN, "hotkeys.capture", "Ctrl+Alt+X", KaiwaUI::Text::key("hotkeys.does.capture")},
-    {HOTKEY_DICTIONARY, "hotkeys.dictionary", "Ctrl+Alt+S", KaiwaUI::Text::key("hotkeys.does.dictionary")},
+    {HOTKEY_DICTIONARY, "hotkeys.dictionary", "Ctrl+Alt+D", KaiwaUI::Text::key("hotkeys.does.dictionary")},
     {HOTKEY_GRAMMAR, "hotkeys.grammar", "Ctrl+Alt+G", KaiwaUI::Text::key("hotkeys.does.grammar")},
     {HOTKEY_WATCH, "hotkeys.watch", "Ctrl+Alt+W", KaiwaUI::Text::key("hotkeys.does.watch")},
+    {HOTKEY_WATCH_SCREENSHOT, "hotkeys.watch_screenshot", "Ctrl+Alt+S",
+     KaiwaUI::Text::key("hotkeys.does.watch_screenshot")},
 };
+
+std::string hotkeyCombo(const HotkeyDef &hotkey)
+{
+    const std::string configured = Settings::SettingsManager::get().getString(hotkey.settingsKey, hotkey.defaultCombo);
+    const auto parsed = Platform::parseCombo(configured);
+    // The old default may still be stored explicitly in an existing config.
+    if (hotkey.id == HOTKEY_DICTIONARY && parsed && parsed->modifiers == (Platform::ModCtrl | Platform::ModAlt) &&
+        parsed->key == static_cast<Platform::Key>('S'))
+    {
+        return "Ctrl+Alt+D";
+    }
+    return configured;
+}
 
 void recordFailure(const std::string &combo, const char *description)
 {
@@ -85,11 +100,9 @@ std::vector<std::pair<std::string, std::string>> activeHotkeys()
 {
     RECORD_CALL();
     std::vector<std::pair<std::string, std::string>> result;
-    const auto &settings = Settings::SettingsManager::get();
     for (const auto &hotkey : kHotkeys)
     {
-        result.emplace_back(shownShortcut(settings.getString(hotkey.settingsKey, hotkey.defaultCombo)),
-                            hotkey.description);
+        result.emplace_back(shownShortcut(hotkeyCombo(hotkey)), hotkey.description);
     }
     return result;
 }
@@ -139,11 +152,10 @@ void startHotkeys()
     RECORD_CALL();
     Platform::Hotkeys::start();
 
-    const auto &settings = Settings::SettingsManager::get();
     int32_t registered = 0;
     for (const auto &hotkey : kHotkeys)
     {
-        const std::string combo = settings.getString(hotkey.settingsKey, hotkey.defaultCombo);
+        const std::string combo = hotkeyCombo(hotkey);
         const auto parsed = Platform::parseCombo(combo);
         if (!parsed)
         {
@@ -193,6 +205,9 @@ void onHotkeyPressed(int32_t id)
             break; // macOS: explained, or told where to allow it
         }
         kaiwaCurrentMode.store(KaiwaMode::OCR, std::memory_order_relaxed);
+        break;
+    case HOTKEY_WATCH_SCREENSHOT:
+        requestWatchScreenshot();
         break;
     case HOTKEY_DICTIONARY:
         LOG_DEBUG("Dictionary lookup requested\n");

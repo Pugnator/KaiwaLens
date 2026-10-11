@@ -38,6 +38,11 @@
 #include "translation_worker.hh"
 #include "ui_tasks.hh"
 #include "watch_window.hh"
+#include "watch_screenshot.hh"
+#include "capture_toast.hh"
+#include "ui_text.hh"
+#include "kaiwa/platform/locations.hh"
+#include <chrono>
 // LOG_WARN/LOG_ERROR are defined here, not by the project logger. This must be
 // unconditional: the no-PaddleOCR branch below logs a warning, and pulling the
 // macro in only under KAIWA_HAS_PADDLEOCR meant that branch never compiled.
@@ -186,6 +191,13 @@ struct WatchState
 };
 
 WatchState g_watch;
+struct ScreenshotState
+{
+    bool requested = false;
+    bool busy = false;
+    Kaiwa::Platform::Image overlay;
+};
+ScreenshotState g_screenshot;
 
 #ifdef KAIWA_HAS_PADDLEOCR
 /// The screen-reading thread's own memory: the frame the last change was
@@ -732,6 +744,94 @@ void releaseWatchStrip()
 #endif
 }
 
+void requestWatchScreenshot()
+{
+    RECORD_CALL();
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Watch || g_watch.w < 1 || g_watch.h < 1)
+    {
+        CaptureToast::show(KaiwaUI::Text::fill("capture.watch_screenshot.start_watch",
+                                               {{"shortcut", shownShortcut(Settings::SettingsManager::get().getString(
+                                                                 "hotkeys.watch", "Ctrl+Alt+W"))}}),
+                           true, 24, 24);
+        return;
+    }
+    if (!g_screenshot.busy)
+    {
+        g_screenshot.requested = true;
+        g_screenshot.overlay = {};
+    }
+}
+
+void finishWatchScreenshot()
+{
+    RECORD_CALL();
+    if (!g_screenshot.requested)
+    {
+        return;
+    }
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Watch)
+    {
+        g_screenshot.requested = false;
+        g_screenshot.overlay = {};
+        return;
+    }
+#ifdef KAIWA_HAS_PADDLEOCR
+    if (g_strip.onSubtitles && g_watch.reading && g_sourceReadings.window() != nullptr &&
+        !Kaiwa::Platform::Overlay::excludeFromCapture(g_sourceReadings.window()))
+    {
+        return;
+    }
+#endif
+    const Kaiwa::Platform::Rect region{static_cast<int32_t>(g_watch.x), static_cast<int32_t>(g_watch.y),
+                                       static_cast<int32_t>(g_watch.w), static_cast<int32_t>(g_watch.h)};
+    auto overlay = std::move(g_screenshot.overlay);
+    const auto area = KaiwaUI::WatchScreenshot::bounds(region, overlay);
+    const auto ticks =
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch())
+            .count();
+    const auto file = Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::State) / "screenshots" /
+                      ("watch-" + std::to_string(ticks) + ".png");
+    const auto utf8 = file.u8string();
+    const std::string displayPath(utf8.begin(), utf8.end());
+    g_screenshot.requested = false;
+    g_screenshot.busy = true;
+#ifdef KAIWA_HAS_PADDLEOCR
+    if (g_sourceReadings.visible() && !Kaiwa::Platform::Overlay::excludeFromCapture(g_sourceReadings.window()))
+    {
+        g_sourceReadings.hide();
+    }
+#endif
+    KaiwaUI::ScreenReads::run(
+        [area, overlay = std::move(overlay), file, displayPath]
+        {
+            bool saved = false;
+            try
+            {
+                auto image = Kaiwa::Platform::ScreenCapture::grab(area);
+                if (!image.empty())
+                {
+                    KaiwaUI::WatchScreenshot::composite(image, overlay);
+                    saved = KaiwaUI::WatchScreenshot::writePng(file, image);
+                }
+            }
+            catch (const std::exception &error)
+            {
+                LOG_ERROR("Watch screenshot: {}\n", error.what());
+            }
+            LOG_INFO("Watch screenshot {}: {} ({}x{})\n", saved ? "saved" : "failed", displayPath, area.width,
+                     area.height);
+            KaiwaUI::Tasks::post(
+                [saved, displayPath, area]
+                {
+                    g_screenshot.busy = false;
+                    const auto text =
+                        saved ? KaiwaUI::Text::fill("capture.watch_screenshot.saved", {{"path", displayPath}})
+                              : std::string(KaiwaUI::Text::tr("capture.watch_screenshot.failed"));
+                    CaptureToast::show(text, !saved, area.x, area.y);
+                });
+        });
+}
+
 void hideWatchReadingOverlay()
 {
     RECORD_CALL();
@@ -908,7 +1008,7 @@ void drawKaiwa_watchWindow()
     if (g_strip.onSubtitles)
     {
         Kaiwa::Platform::Overlay::hide(overlayWindow);
-        if (g_watch.reading && g_sourceReadings.window() != nullptr &&
+        if ((g_watch.reading || g_screenshot.busy) && g_sourceReadings.window() != nullptr &&
             !Kaiwa::Platform::Overlay::excludeFromCapture(g_sourceReadings.window()))
         {
             g_sourceReadings.hide();
@@ -931,8 +1031,9 @@ void drawKaiwa_watchWindow()
         const float top = std::max(screen.y, region.y - margin);
         const float right = std::min(screen.x + screen.w, region.x + region.w + margin);
         const KaiwaUI::Strip::Rect bounds{region.x, top, right - region.x, region.y + region.h - top};
-        const auto count = KaiwaUI::Strip::presentSourceReadings(g_sourceReadings, KaiwaUI::Strip::currentLine(),
-                                                                 g_strip.sourceLines, bounds, appearance);
+        const auto count = KaiwaUI::Strip::presentSourceReadings(
+            g_sourceReadings, KaiwaUI::Strip::currentLine(), g_strip.sourceLines, bounds, appearance,
+            g_screenshot.requested ? &g_screenshot.overlay : nullptr);
         if (g_strip.pendingLog)
         {
             LOG_INFO("Watch subtitle readings: {} runs, mode {}\n", count, g_strip.readingMode);

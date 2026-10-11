@@ -22,6 +22,7 @@
 #pragma once
 
 #include "reading_strip.hh"
+#include "kaiwa/platform/capture.hh"
 #include <cstdint>
 
 struct GLFWwindow;
@@ -65,7 +66,8 @@ ReadingAppearance sourceReadingAppearance();
 std::vector<SourceReading> sourceReadings(const Line &line, const std::vector<SourceLine> &sources);
 /// Present the reading-only overlay in its own per-pixel transparent host.
 std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, const std::vector<SourceLine> &sources,
-                                  const Rect &bounds, const ReadingAppearance &appearance = {});
+                                  const Rect &bounds, const ReadingAppearance &appearance = {},
+                                  Kaiwa::Platform::Image *capture = nullptr);
 /// Draw only readings: no Japanese copy or background over the source text.
 std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY,
                                const ReadingAppearance &appearance = {});

@@ -14,7 +14,8 @@ const std::vector<KnownKey> &knownKeys()
     // settings file has lost the key altogether.
     static const std::vector<KnownKey> keys = {
         {"hotkeys.capture", "Ctrl+Alt+X"},
-        {"hotkeys.dictionary", "Ctrl+Alt+S"},
+        {"hotkeys.dictionary", "Ctrl+Alt+D"},
+        {"hotkeys.watch_screenshot", "Ctrl+Alt+S"},
         {"hotkeys.grammar", "Ctrl+Alt+G"},
         {"hotkeys.watch", "Ctrl+Alt+W"},
     };

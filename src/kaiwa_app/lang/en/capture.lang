@@ -25,3 +25,7 @@ capture.permission.title = KaiwaLens needs to see the screen
 capture.permission.explain = KaiwaLens needs the Screen Recording permission to capture the box you draw, and sees nothing else. Turn on KaiwaLens in System Settings, Privacy & Security, Screen Recording, then start KaiwaLens again.
 # At a capture when the permission is still missing; names where to turn it on.
 capture.permission.missing = To capture the screen, turn on KaiwaLens in System Settings, Privacy & Security, Screen Recording, then start KaiwaLens again.
+
+capture.watch_screenshot.start_watch = Start Watch with {shortcut} and select an area before saving a screenshot.
+capture.watch_screenshot.saved = Screenshot saved: {path}
+capture.watch_screenshot.failed = Could not save the screenshot. Try again; details are in the log.

@@ -47,6 +47,7 @@ extern std::atomic<KaiwaMode> kaiwaLookupReturnMode;
 #define HOTKEY_GRAMMAR 4
 #define HOTKEY_WATCH 5
 #define HOTKEY_DISMISS 6
+#define HOTKEY_WATCH_SCREENSHOT 7
 
 extern std::atomic<bool> isAppRunning;
 extern GLFWwindow *overlayWindow;
@@ -395,6 +396,8 @@ bool takeWatchLookNow();
 /// strip never took the window.
 void releaseWatchStrip();
 void hideWatchReadingOverlay();
+void requestWatchScreenshot();
+void finishWatchScreenshot();
 
 /// @p text as the OCR popups show it: Segmenter::words joined with spaces.
 /// Dictionary-backed and therefore too slow for the render thread — call it

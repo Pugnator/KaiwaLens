@@ -43,6 +43,8 @@
 #include "kaiwa_runtime.hh"
 #include "kaiwa_snippet.hh"
 #include "reading_strip_window.hh"
+#include "watch_screenshot.hh"
+#include "watch_window.hh"
 #include "jtext/jtext_widget.hh"
 #include "jtext/vertical_font.hh"
 #include "ocr_popups.hh"
@@ -1950,6 +1952,134 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(darkOutline);
         IM_CHECK(lightOutline);
         IM_CHECK_GT(largeHeight, smallHeight);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch", "debug_image_contains_excluded_reading_ink");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        Strip::Line line;
+        Strip::Token token;
+        token.surface = "a";
+        token.annotations = std::vector<Nihongo::FuriganaSegment>{{"a", "W"}};
+        line.tokens.push_back(token);
+        const std::vector<Strip::SourceLine> sources = {{{100, 180, 400, 40}, 0, 1, false}};
+        HostWindow host({"Debug reading capture", false, true});
+        Kaiwa::Platform::Image ink;
+        const auto previous = glfwGetCurrentContext();
+        const auto count = Strip::presentSourceReadings(host, line, sources, {100, 100, 400, 100}, {}, &ink);
+        IM_CHECK_EQ(count, 1);
+        IM_CHECK(!ink.empty());
+        IM_CHECK(glfwGetCurrentContext() == previous);
+        const auto area = WatchScreenshot::bounds({100, 180, 400, 40}, ink);
+        IM_CHECK_EQ(area.y, 100);
+        IM_CHECK_EQ(area.height, 120);
+        Kaiwa::Platform::Image background;
+        background.originX = area.x;
+        background.originY = area.y;
+        background.width = area.width;
+        background.height = area.height;
+        background.stride = area.width * 4;
+        background.pixels.resize(static_cast<std::size_t>(background.stride) *
+                                 static_cast<std::size_t>(background.height));
+        for (std::size_t i = 0; i < background.pixels.size(); i += 4)
+        {
+            background.pixels[i] = 20;
+            background.pixels[i + 1] = 30;
+            background.pixels[i + 2] = 40;
+            background.pixels[i + 3] = 255;
+        }
+        WatchScreenshot::composite(background, ink);
+        bool visibleInk = false;
+        for (std::size_t i = 0; i < background.pixels.size(); i += 4)
+        {
+            visibleInk = visibleInk || background.pixels[i] != 20 || background.pixels[i + 1] != 30 ||
+                         background.pixels[i + 2] != 40;
+        }
+        const auto file = Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::State) / "screenshots" /
+                          "reading-composite-regression.png";
+        const bool saved = WatchScreenshot::writePng(file, background);
+        ctx->Yield(2);
+        host.destroy();
+        IM_CHECK(visibleInk);
+        IM_CHECK(saved);
+        IM_CHECK_GT(std::filesystem::file_size(file), 40);
+        // A one-pixel alpha edge must blend premultiplied ink exactly once.
+        Kaiwa::Platform::Image base{1, 1, 4, {100, 100, 100, 255}, -20, -30, 1};
+        Kaiwa::Platform::Image edge{1, 1, 4, {0, 0, 128, 128}, -20, -30, 1};
+        WatchScreenshot::composite(base, edge);
+        IM_CHECK_EQ(base.pixels[0], 50);
+        IM_CHECK_EQ(base.pixels[2], 178);
+        IM_CHECK(!WatchScreenshot::writePng(file.parent_path() / "invalid.png", {}));
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch", "debug_shortcut_replaces_legacy_dictionary_and_preserves_watch");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const auto saved = settings.getString("hotkeys.dictionary", "Ctrl+Alt+D");
+        settings.setString("hotkeys.dictionary", "Alt+Ctrl+S");
+        bool migrated = false, screenshotBinding = false;
+        for (const auto &[combo, action] : activeHotkeys())
+        {
+            if (action == "hotkeys.does.dictionary")
+            {
+                migrated = combo == shownShortcut("Ctrl+Alt+D");
+            }
+            if (action == "hotkeys.does.watch_screenshot")
+            {
+                screenshotBinding = combo == shownShortcut("Ctrl+Alt+S");
+            }
+        }
+        settings.setString("hotkeys.dictionary", saved);
+        IM_CHECK(migrated);
+        IM_CHECK(screenshotBinding);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        KaiwaUI::Tasks::post([] { onHotkeyPressed(HOTKEY_WATCH_SCREENSHOT); });
+        ctx->Yield(2);
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle);
+        IM_CHECK(CaptureToast::visible());
+        KaiwaUI::Tasks::post([] { CaptureToast::hide(); });
+        ctx->Yield(2);
+        const auto folder = Kaiwa::Platform::Locations::get(Kaiwa::Platform::LocationRole::State) / "screenshots";
+        std::vector<std::filesystem::path> existing;
+        if (std::filesystem::exists(folder))
+        {
+            for (const auto &entry : std::filesystem::directory_iterator(folder))
+            {
+                existing.push_back(entry.path());
+            }
+        }
+        setWatchRegion(100, 100, 40, 30);
+        kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+        const bool hadFocus = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
+        KaiwaUI::Tasks::post([] { onHotkeyPressed(HOTKEY_WATCH_SCREENSHOT); });
+        ctx->Yield(2);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        std::filesystem::path picture;
+        while ((picture.empty() || !CaptureToast::visible()) && std::chrono::steady_clock::now() < deadline)
+        {
+            ctx->Yield();
+            if (std::filesystem::exists(folder))
+            {
+                for (const auto &entry : std::filesystem::directory_iterator(folder))
+                {
+                    if (std::find(existing.begin(), existing.end(), entry.path()) == existing.end() &&
+                        std::filesystem::file_size(entry.path()) > 40)
+                    {
+                        picture = entry.path();
+                    }
+                }
+            }
+        }
+        IM_CHECK(!picture.empty());
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch);
+        IM_CHECK(Kaiwa::Platform::Overlay::isForeground(overlayWindow) == hadFocus);
+        IM_CHECK_GT(std::filesystem::file_size(picture), 40);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        KaiwaUI::Tasks::post([] { CaptureToast::hide(); });
+        ctx->Yield(2);
+        ctx->Yield(2);
     };
 
     test = IM_REGISTER_TEST(engine, "kaiwa_watch", "source_overlay_does_not_enter_screen_capture");
@@ -4043,6 +4173,7 @@ int main(int32_t argc, char **argv)
         const bool pastDeadline = glfwGetTime() > deadline;
         takeFailureFrames(engine, pastDeadline); // the same buffer, for a test that just failed
 
+        finishWatchScreenshot();
         glfwSwapBuffers(overlayWindow);
         ImGuiTestEngine_PostSwap(engine);
         // The capture toast is an ImGui window of its own (spec 026 T081),
@@ -4103,6 +4234,7 @@ int main(int32_t argc, char **argv)
     ImGuiTestEngine_Stop(engine);
     // The capture toast has a context of its own (spec 026 T081).
     CaptureToast::shutdown();
+    KaiwaUI::ScreenReads::shutdown();
     KaiwaUI::Tasks::shutdown();
     if (SnippetProcessor::exists())
     {
