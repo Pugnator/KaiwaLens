@@ -26,6 +26,10 @@ inline constexpr const char ReadySQL[] =
 KAIWA_API std::vector<uint32_t> writtenFormIds(SQLite::Database &db, const std::string &pattern, bool onlyGood);
 /// Derived sentence indexes are invalidated by source edits and rebuilt on open.
 KAIWA_API bool sentenceIndexReady(SQLite::Database &db, bool english);
+/// Optional exact lookup is valid only for integer-affinity, integer-valued IDs.
+KAIWA_API bool exactSentenceIndexReady(SQLite::Database &db);
+/// Original membership SQL when optional indexes/schema validation are absent.
+KAIWA_API const char *exactSentenceSQL(SQLite::Database &db);
 /// Optional SQL candidate filter, using the same bound LIKE pattern. Short or
 /// invalid patterns and absent/stale indexes return an empty clause (scan).
 KAIWA_API std::string sentenceConstraint(SQLite::Database &db, bool english, const std::string &pattern,

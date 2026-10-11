@@ -47,6 +47,164 @@ TEST(CorpusIndexes, TatoebaWordsBySentenceIsIndexed)
     EXPECT_NE(details.find("idx_tatoeba_indices_tatoebaid"), std::string::npos) << details;
 }
 
+TEST(CorpusIndexes, TatoebaExactSentencePreservesMatchingAndLifecycle)
+{
+    Nihongo::CorpusAccessPoint corpus(":memory:");
+    auto db = corpus.getDatabase();
+    db->exec("PRAGMA user_version=2;"
+             "CREATE TABLE TatoebaJPNExamples(ID INTEGER,example TEXT);"
+             "CREATE TABLE TatoebaJPNENGLinks(JPNID TEXT,ENGID TEXT);"
+             "INSERT INTO TatoebaJPNExamples VALUES(1,'same'),(2,'same'),(3,'same'),(4,'same'),(5,'same'),"
+             "(6,'unlinked'),(7,'AbC_50%'),(8,'abc_50%'),(9,''),(10,NULL),(1,'same');"
+             "INSERT INTO TatoebaJPNENGLinks VALUES('01','11'),('1e0','12'),('+2','13'),(' 3 ','14'),"
+             "('4.0','15'),('5x','16'),('5','17'),('5','17'),('7','18'),('8','19'),('9','20'),(NULL,'21');");
+    Search::DictSearch::TATOEBA consumer(&corpus);
+    auto parity = [&]()
+    {
+        for (const std::string text : {"same", "unlinked", "missing", "AbC_50%", "abc_50%", "changed", "bad"})
+        {
+            SQLite::Statement old(*db, "SELECT ID FROM TatoebaJPNExamples WHERE example=? "
+                                       "AND ID IN (SELECT JPNID FROM TatoebaJPNENGLinks) ORDER BY ID;");
+            old.bind(1, text);
+            std::vector<uint32_t> expected;
+            while (old.executeStep())
+            {
+                expected.push_back(old.getColumn(0).getUInt());
+            }
+            EXPECT_EQ(consumer.translated_examples_exactly(text), expected) << text;
+        }
+        EXPECT_TRUE(consumer.translated_examples_exactly("").empty());
+    };
+    parity();
+    corpus.ensureIndexes();
+    ASSERT_TRUE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    EXPECT_EQ(consumer.translated_examples_exactly("same"), (std::vector<uint32_t>{1, 1, 2, 3, 4, 5}));
+    parity();
+    // Text/link edits and deletes update ordinary B-trees immediately.
+    for (const auto &sql :
+         {"UPDATE TatoebaJPNExamples SET example='changed' WHERE ID=1;",
+          "DELETE FROM TatoebaJPNENGLinks WHERE JPNID='5';", "INSERT INTO TatoebaJPNENGLinks VALUES('5','22');",
+          "INSERT INTO TatoebaJPNExamples VALUES(11,'same');", "INSERT INTO TatoebaJPNENGLinks VALUES('11','23');",
+          "DELETE FROM TatoebaJPNExamples WHERE ID=11;"})
+    {
+        db->exec(sql);
+        EXPECT_TRUE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+        parity();
+    }
+    db->exec("BEGIN; UPDATE TatoebaJPNExamples SET ID='bad-id',example='bad' WHERE rowid=1;"
+             "INSERT INTO TatoebaJPNENGLinks VALUES('bad-id','24');");
+    EXPECT_FALSE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    parity();
+    db->exec("ROLLBACK;");
+    EXPECT_TRUE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    parity();
+    db->exec("INSERT OR REPLACE INTO TatoebaJPNExamples(rowid,ID,example) VALUES(1,'bad-id','bad');"
+             "INSERT INTO TatoebaJPNENGLinks VALUES('bad-id','24');");
+    EXPECT_FALSE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    corpus.ensureIndexes();
+    EXPECT_FALSE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    parity();
+    db->exec("DELETE FROM TatoebaJPNExamples WHERE ID='bad-id';");
+    corpus.ensureIndexes();
+    EXPECT_TRUE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    for (const auto &sql :
+         {"DROP INDEX idx_tatoeba_jpnexamples_exact;", "DROP INDEX idx_tatoeba_jpnenglinks_jpnid_numeric;",
+          "DROP TRIGGER TatoebaJPNExact_update;"})
+    {
+        db->exec(sql);
+        EXPECT_FALSE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+        parity();
+        corpus.ensureIndexes();
+        EXPECT_TRUE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    }
+    db->exec("DROP TABLE TatoebaSubstringState; CREATE TABLE TatoebaSubstringState(incompatible TEXT);");
+    EXPECT_FALSE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    parity(); // Incompatible optional metadata must not hide valid matches.
+    db->exec("DROP TABLE TatoebaSubstringState;");
+    corpus.ensureIndexes();
+    EXPECT_TRUE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    db->exec("DROP TABLE TatoebaJPNExamples; CREATE TABLE TatoebaJPNExamples(ID TEXT,example TEXT);"
+             "INSERT INTO TatoebaJPNExamples VALUES('01','same'),('1','same'),('1e0','same');");
+    corpus.ensureIndexes();
+    EXPECT_FALSE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    parity();
+    db->exec("PRAGMA user_version=1000;");
+    corpus.ensureIndexes();
+    EXPECT_FALSE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    parity();
+}
+
+TEST(CorpusIndexes, TatoebaExactSentenceRealCorpusParityAndTiming)
+{
+    KAIWA_SKIP_WITHOUT_DICTS(KaiwaTest::Dict::Tatoeba);
+    Nihongo::CorpusAccessPoint corpus;
+    const auto start = std::chrono::steady_clock::now();
+    corpus.ensureIndexes();
+    std::cout << "[EXACT] ensureIndexes ms="
+              << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() << "\n";
+    auto db = corpus.getDatabase();
+    Search::DictSearch::TATOEBA consumer(&corpus);
+    ASSERT_TRUE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
+    std::vector<std::string> texts{"audit-no-such-sentence"};
+    SQLite::Statement sample(*db, "SELECT example FROM TatoebaJPNExamples "
+                                  "WHERE ID IN (SELECT JPNID FROM TatoebaJPNENGLinks) LIMIT 4 OFFSET 10000;");
+    while (sample.executeStep())
+    {
+        texts.push_back(sample.getColumn(0).getString());
+    }
+    ASSERT_EQ(texts.size(), 5U);
+    for (const auto &text : texts)
+    {
+        SQLite::Statement old(*db, "SELECT ID FROM TatoebaJPNExamples INDEXED BY idx_tatoeba_jpnexamples_id "
+                                   "WHERE example=? AND ID IN (SELECT JPNID FROM TatoebaJPNENGLinks) ORDER BY ID;");
+        std::vector<double> before, after;
+        std::vector<uint32_t> expected;
+        for (int round = 0; round < 7; ++round)
+        {
+            for (int position = 0; position < 2; ++position)
+            {
+                const bool fast = (round + position) % 2 == 1;
+                const auto started = std::chrono::steady_clock::now();
+                std::vector<uint32_t> rows;
+                if (fast)
+                {
+                    rows = consumer.translated_examples_exactly(text);
+                }
+                else
+                {
+                    old.reset();
+                    old.bind(1, text);
+                    while (old.executeStep())
+                    {
+                        rows.push_back(old.getColumn(0).getUInt());
+                    }
+                }
+                (fast ? after : before)
+                    .push_back(
+                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+                if (round == 0 && position == 0)
+                {
+                    expected = rows;
+                }
+                ASSERT_EQ(expected, rows);
+            }
+        }
+        std::sort(before.begin(), before.end());
+        std::sort(after.begin(), after.end());
+        std::cout << "[EXACT] rows=" << expected.size() << " scan p50/p95=" << before[3] << "/" << before[6]
+                  << " consumer p50/p95=" << after[3] << "/" << after[6] << "\n";
+    }
+    SQLite::Statement plan(*db, std::string("EXPLAIN QUERY PLAN ") + Nihongo::TatoebaSubstring::exactSentenceSQL(*db));
+    plan.bind(1, texts.back());
+    std::string details;
+    while (plan.executeStep())
+    {
+        details += plan.getColumn(3).getString() + "\n";
+    }
+    EXPECT_NE(details.find("idx_tatoeba_jpnexamples_exact"), std::string::npos) << details;
+    EXPECT_NE(details.find("idx_tatoeba_jpnenglinks_jpnid_numeric"), std::string::npos) << details;
+}
+
 namespace
 {
 std::vector<uint32_t> scanWrittenForms(SQLite::Database &db, const std::string &pattern, bool onlyGood)
@@ -255,10 +413,13 @@ TEST(CorpusIndexes, TatoebaSubstringRebuildsAfterImport)
              "INSERT INTO TatoebaENGExamples VALUES(64,'old translation');"
              "INSERT INTO TatoebaJPNENGLinks VALUES(1,'44','64');");
     target.ensureIndexes();
+    ASSERT_TRUE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
     ASSERT_TRUE(target.mergeDatabase(file.string()));
+    EXPECT_FALSE(Nihongo::TatoebaSubstring::exactSentenceIndexReady(*db));
     EXPECT_FALSE(Nihongo::TatoebaSubstring::sentenceIndexReady(*db, false));
     EXPECT_FALSE(Nihongo::TatoebaSubstring::sentenceIndexReady(*db, true));
     Search::DictSearch::TATOEBA consumer(&target);
+    EXPECT_EQ(consumer.translated_examples_exactly("new sentence"), (std::vector<uint32_t>{55}));
     EXPECT_EQ(consumer.examples_by_english_text("new"), (std::vector<uint32_t>{55}));
     EXPECT_EQ(db->execAndGet("SELECT value FROM TatoebaWrittenForms;").getString(), "old");
     EXPECT_EQ(Nihongo::TatoebaSubstring::writtenFormIds(*db, "%new%", false), (std::vector<uint32_t>{55}));
@@ -266,6 +427,7 @@ TEST(CorpusIndexes, TatoebaSubstringRebuildsAfterImport)
     EXPECT_EQ(db->execAndGet("SELECT value FROM TatoebaWrittenForms;").getString(), "new");
     EXPECT_TRUE(Nihongo::TatoebaSubstring::sentenceIndexReady(*db, false));
     EXPECT_TRUE(Nihongo::TatoebaSubstring::sentenceIndexReady(*db, true));
+    EXPECT_EQ(consumer.translated_examples_exactly("new sentence"), (std::vector<uint32_t>{55}));
     EXPECT_EQ(consumer.examples_by_english_text("new"), (std::vector<uint32_t>{55}));
     EXPECT_EQ(Nihongo::TatoebaSubstring::writtenFormIds(*db, "%new%", false), (std::vector<uint32_t>{55}));
 }

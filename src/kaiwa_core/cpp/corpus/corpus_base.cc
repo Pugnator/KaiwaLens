@@ -24,6 +24,40 @@ constexpr size_t DATABASE_BUSY_TIMEOUT = 10000;
 
 namespace
 {
+void ensureTatoebaExactSentenceIndex(SQLite::Database &db)
+{
+    RECORD_CALL();
+    if (TatoebaSubstring::exactSentenceIndexReady(db))
+    {
+        return;
+    }
+    if (db.execAndGet("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND "
+                      "name IN ('TatoebaJPNExamples','TatoebaJPNENGLinks');")
+                .getInt() != 2 ||
+        db.execAndGet("SELECT EXISTS(SELECT 1 FROM pragma_table_info('TatoebaJPNExamples') "
+                      "WHERE lower(name)='id' AND upper(type) LIKE '%INT%');")
+                .getInt() == 0 ||
+        db.execAndGet("SELECT EXISTS(SELECT 1 FROM TatoebaJPNExamples WHERE typeof(ID)<>'integer');").getInt() != 0)
+    {
+        return; // Numeric access is redundant only for this validated ID shape.
+    }
+    const auto start = std::chrono::steady_clock::now();
+    SQLite::Transaction transaction(db);
+    db.exec("CREATE TABLE IF NOT EXISTS TatoebaSubstringState(name TEXT PRIMARY KEY) WITHOUT ROWID;"
+            "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnexamples_exact ON TatoebaJPNExamples(example,ID);"
+            "CREATE INDEX IF NOT EXISTS idx_tatoeba_jpnenglinks_jpnid_numeric "
+            "ON TatoebaJPNENGLinks(CAST(JPNID AS NUMERIC));"
+            "DROP TRIGGER IF EXISTS TatoebaJPNExact_insert;"
+            "DROP TRIGGER IF EXISTS TatoebaJPNExact_update;"
+            "CREATE TRIGGER TatoebaJPNExact_insert AFTER INSERT ON TatoebaJPNExamples "
+            "WHEN typeof(new.ID)<>'integer' BEGIN DELETE FROM TatoebaSubstringState WHERE name='TatoebaJPNExact'; END;"
+            "CREATE TRIGGER TatoebaJPNExact_update AFTER UPDATE OF ID ON TatoebaJPNExamples "
+            "WHEN typeof(new.ID)<>'integer' BEGIN DELETE FROM TatoebaSubstringState WHERE name='TatoebaJPNExact'; END;"
+            "INSERT OR IGNORE INTO TatoebaSubstringState VALUES('TatoebaJPNExact');");
+    transaction.commit();
+    LOG_INFO("ensureIndexes: prepared exact Tatoeba lookup in {} ms\n",
+             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+}
 void ensureTatoebaWrittenForms(SQLite::Database &db)
 {
     RECORD_CALL();
@@ -610,6 +644,14 @@ void CorpusAccessPoint::ensureIndexes()
         present.reset();
         stats.reset();
         // Optional derived lookup; failure leaves substring scans available.
+        try
+        {
+            ensureTatoebaExactSentenceIndex(*db);
+        }
+        catch (const SQLite::Exception &e)
+        {
+            LOG_DEBUG("ensureIndexes: exact Tatoeba lookup unavailable: {}\n", e.what());
+        }
         try
         {
             ensureTatoebaWrittenForms(*db);

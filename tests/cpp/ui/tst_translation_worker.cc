@@ -16,6 +16,7 @@
 #include "../dict_requirements.hh"
 
 #include "translation_worker.hh"
+#include "kaiwa_snippet.hh"
 
 #include <cinttypes>
 #include <cstdint>
@@ -61,6 +62,62 @@ TEST_F(ExactSentence, ASentenceInTheCorpusFindsItsTranslation)
     const auto found = search->example->translated_examples_exactly(sentence);
     EXPECT_NE(std::find(found.begin(), found.end(), ids.front()), found.end()) << sentence;
     EXPECT_FALSE(search->example->tatoeba_translation_eng(ids.front()).empty());
+}
+
+TEST_F(ExactSentence, WorkerReturnsTheExactCorpusTranslation)
+{
+    std::string sentence, english;
+    for (const auto id : search->example->random_translated_examples(32))
+    {
+        const auto text = search->example->tatoeba_example(id);
+        const auto translations = search->example->tatoeba_translation_eng(id);
+        if (!text.empty() && asSentence(text) == text && !translations.empty() && !translations.front().empty())
+        {
+            sentence = text;
+            english = translations.front();
+            break;
+        }
+    }
+    ASSERT_FALSE(sentence.empty());
+    // Duplicate sentence text may have several IDs: the worker uses the first
+    // nonempty English translation in the exact lookup's ordered result.
+    for (const auto id : search->example->translated_examples_exactly(sentence))
+    {
+        const auto translations = search->example->tatoeba_translation_eng(id);
+        if (!translations.empty() && !translations.front().empty())
+        {
+            english = translations.front();
+            break;
+        }
+    }
+    shutdown();
+    while (takeResult().has_value())
+    {
+    }
+    bool ready = false;
+    const auto startupUntil = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (std::chrono::steady_clock::now() < startupUntil && !ready)
+    {
+        {
+            auto handle = SnippetProcessor::get().lockSearch();
+            ready = static_cast<bool>(handle);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    ASSERT_TRUE(ready) << "The application initializes its search connection asynchronously.";
+    request(sentence);
+    std::optional<Result> result;
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (std::chrono::steady_clock::now() < until && !result.has_value())
+    {
+        result = takeResult();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    shutdown();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result->recognised, sentence);
+    EXPECT_EQ(result->line.source, KaiwaUI::TranslationSourceKind::Corpus);
+    EXPECT_EQ(result->line.text, english);
 }
 
 TEST_F(ExactSentence, ANearMissFindsNothing)

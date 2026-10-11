@@ -16,6 +16,40 @@
 
 namespace Nihongo::TatoebaSubstring
 {
+bool exactSentenceIndexReady(SQLite::Database &db)
+{
+    RECORD_CALL();
+    try
+    {
+        if (db.execAndGet(
+                  "SELECT COUNT(*) FROM sqlite_master WHERE "
+                  "(type='table' AND name='TatoebaSubstringState') OR "
+                  "(type='index' AND tbl_name='TatoebaJPNExamples' AND name='idx_tatoeba_jpnexamples_exact') OR "
+                  "(type='index' AND tbl_name='TatoebaJPNENGLinks' AND name='idx_tatoeba_jpnenglinks_jpnid_numeric') "
+                  "OR "
+                  "(type='trigger' AND tbl_name='TatoebaJPNExamples' AND name IN "
+                  "('TatoebaJPNExact_insert','TatoebaJPNExact_update'));")
+                .getInt() != 5)
+        {
+            return false;
+        }
+        return db.execAndGet("SELECT EXISTS(SELECT 1 FROM TatoebaSubstringState WHERE name='TatoebaJPNExact');")
+                   .getInt() != 0;
+    }
+    catch (const SQLite::Exception &)
+    {
+        return false; // Optional state may belong to an incompatible schema.
+    }
+}
+const char *exactSentenceSQL(SQLite::Database &db)
+{
+    RECORD_CALL();
+    return exactSentenceIndexReady(db)
+               ? "SELECT ID FROM TatoebaJPNExamples WHERE example=? AND EXISTS(SELECT 1 FROM TatoebaJPNENGLinks "
+                 "WHERE CAST(JPNID AS NUMERIC)=TatoebaJPNExamples.ID AND JPNID=TatoebaJPNExamples.ID) ORDER BY ID;"
+               : "SELECT ID FROM TatoebaJPNExamples WHERE example=? "
+                 "AND ID IN (SELECT JPNID FROM TatoebaJPNENGLinks) ORDER BY ID;";
+}
 std::vector<uint32_t> writtenFormIds(SQLite::Database &db, const std::string &pattern, bool onlyGood)
 {
     RECORD_CALL();
@@ -647,11 +681,10 @@ std::vector<uint32_t> TatoebaSearch::translated_examples_exactly(const std::stri
     }
     try
     {
-        // No index on the text: a scan, measured at about 25 ms on the
-        // full corpus. Once per subtitle line, on the strip's worker.
-        static constexpr const char SQL[] = "SELECT ID FROM TatoebaJPNExamples WHERE example = ? "
-                                            "AND ID IN (SELECT JPNID FROM TatoebaJPNENGLinks) ORDER BY ID;";
-        auto &stmt = stmtCache_.get(*base_->getDatabase(), SQL);
+        // Select text first, then indexed membership. Invalid/custom schemas
+        // retain the original SQL; the cache is keyed by the chosen SQL.
+        auto &stmt =
+            stmtCache_.get(*base_->getDatabase(), Nihongo::TatoebaSubstring::exactSentenceSQL(*base_->getDatabase()));
         stmt.bind(1, sentence);
         while (stmt.executeStep())
         {
