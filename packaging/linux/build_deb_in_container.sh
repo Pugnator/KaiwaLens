@@ -27,6 +27,22 @@ base=$(head -1 /work/src/src/kaiwa_core/VERSION.txt | tr -d '[:space:]')
 version="${base}.${build_number}"
 deb="kaiwalens_${version}_amd64.deb"
 
+# A fresh build volume has no OCR models, and this container cannot fetch
+# them: they are release assets of a private repository, and it has no gh
+# login. They come from a Windows build tree of the same checkout instead,
+# when there is one; configure checks them against models.sha256 either way.
+models=/work/build/models/ppocr
+if [[ ! -f "$models/models.sha256" ]]; then
+  for tree in /src/build/models/ppocr /src/build-msvc-full/models/ppocr /src/build-msvc-full/bin/models/ppocr; do
+    if [[ -f "$tree/models.sha256" ]]; then
+      mkdir -p "$models"
+      cp -a "$tree/." "$models/"
+      echo "models: seeded from ${tree#/src/}"
+      break
+    fi
+  done
+fi
+
 export CCACHE_DIR=/ccache
 cd /work
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \

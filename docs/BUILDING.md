@@ -192,22 +192,26 @@ The supported system is Ubuntu 26.04 LTS, and packages are built on it: in the
 Other distributions are best effort. On Ubuntu 26.04:
 
 ```shell
-sudo apt install gcc g++ make cmake ninja-build ccache python3 python3-pip \
-  libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev \
-  pkg-config libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
-  libgl-dev libwayland-dev libxkbcommon-dev wayland-protocols curl \
-  file xvfb xauth libgl1-mesa-dri libglx-mesa0 libxtst-dev libdbus-1-dev dbus \
-  libpipewire-0.3-dev dpkg-dev lintian
+sudo apt install git ca-certificates
 git clone --recursive https://github.com/Pugnator/KaiwaLens.git
 cd KaiwaLens
+packaging/linux/install_deps.sh       # the build, the tests and the .deb
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DKAIWA_WERROR=ON
 cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KAIWA_UI_TESTS platform_linux_tests
 cmake --build build --target kaiwa_deb      # build/kaiwalens_<version>_amd64.deb
 ```
 
+The packages are listed once, in `packaging/linux/ubuntu-26.04.packages`, in
+groups: `base`, `gcc`, `clang`, `libs`, `test`, `package`, `cppcheck`.
+`install_deps.sh` installs the groups it is given (with none, everything above
+needs), and `install_deps.sh --list <groups>` prints them. CI and the release
+container install through it too, so a package added there is added everywhere.
+CMake only finds these; it never installs anything.
+
 The package is built exactly as a release builds it with
-`packaging/linux/build_deb_in_container.sh`, and checked on a clean system with
-`packaging/linux/smoke_deb.sh` (install, start, quit, remove).
+`packaging/linux/build_deb_in_container.sh`, in the image
+`packaging/linux/Dockerfile` makes from the same list, and checked on a clean
+system with `packaging/linux/smoke_deb.sh` (install, start, quit, remove).
 
 The tests that need a display or a session bus run only on ones the run owns
 (constitution, automation safety):

@@ -203,12 +203,26 @@ if errorlevel 1 goto :fail
 if "%WITH_DEB%"=="1" (
     echo.
     echo ==^> Building the Linux package at !VERSION! ^(Docker, Ubuntu 26.04; a few minutes^)
-    docker image inspect %DEB_IMAGE% >nul 2>&1
+    docker info >nul 2>&1
     if errorlevel 1 (
         echo.
-        echo The container image %DEB_IMAGE% is not here, or Docker is not running.
-        echo Start Docker, or release the Windows installer alone with nodeb.
+        echo Docker is not running. Start Docker, or release the Windows
+        echo installer alone with nodeb.
         goto :fail
+    )
+    REM  The image is code now (packaging/linux/Dockerfile, from the one
+    REM  package list): a missing one is built, not a reason to stop. The
+    REM  context is that folder alone, a few kilobytes.
+    docker image inspect %DEB_IMAGE% >nul 2>&1
+    if errorlevel 1 (
+        echo     The image %DEB_IMAGE% is not here: building it from packaging\linux\Dockerfile
+        docker build -t %DEB_IMAGE% "%~dp0packaging\linux" >"%BUILD_DIR%\release_image.log" 2>&1
+        if errorlevel 1 (
+            echo.
+            echo The Linux build image did not build. Full log: %BUILD_DIR%\release_image.log
+            powershell -NoProfile -Command "Get-Content '%BUILD_DIR%\release_image.log' -Tail 25"
+            goto :fail
+        )
     )
     if not exist "%DEB_DIR%" mkdir "%DEB_DIR%"
     REM  %~dp0 ends in a backslash, which Docker reads as escaping the colon.

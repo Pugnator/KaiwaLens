@@ -28,19 +28,20 @@ jobs:
 
     steps:
     # git before checkout, or actions/checkout falls back to the REST API
-    # and fetches no submodules.
-    - name: Install cppcheck and the build's own dependencies
+    # and fetches no submodules. The rest comes after it, from the one
+    # package list (packaging/linux/ubuntu-26.04.packages).
+    - name: Install git
       run: |
         apt-get update -y
         apt-get install -y --no-install-recommends ca-certificates git
-        apt-get install -y --no-install-recommends \
-          cppcheck gcc g++ make cmake ninja-build python3 pkg-config \
-          libssl-dev zlib1g-dev libbz2-dev libarchive-dev nlohmann-json3-dev
 
     - uses: actions/checkout@v4
       with:
         fetch-depth: 1
         submodules: 'recursive'
+
+    - name: Install cppcheck and the build's own dependencies
+      run: bash packaging/linux/install_deps.sh base gcc libs cppcheck
 
     - name: Configure CMake
       run: |

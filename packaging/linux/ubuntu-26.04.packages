@@ -1,0 +1,88 @@
+# The Ubuntu 26.04 packages KaiwaLens is built, tested and packaged with:
+# the one list. install_deps.sh installs from it, and the CI jobs
+# (.github/workflows/linux.yml and cppcheck.yml), the release container
+# (Dockerfile here) and docs/BUILDING.md all go through that script, so no
+# second copy can drift.
+# (Before 2026-10-12 there were three copies, and they had: the docs lacked
+# libxfixes-dev, appstream and desktop-file-utils, and the container's rsync
+# was in none of them.)
+#
+# CMake only finds these (find_package, pkg_check_modules); it never installs
+# anything. What is not here is vendored under externals/ or downloaded and
+# checksummed at configure time (ONNX Runtime, the PP-OCR models).
+#
+# Format: [group] starts a group; then one package per line; # to the end of
+# a line is a comment. A package may sit in more than one group.
+
+# What every build needs: the build tools, and git and curl for the
+# submodules and the verified downloads.
+[base]
+ca-certificates
+git
+curl
+file
+make
+cmake
+ninja-build
+ccache
+pkg-config
+python3
+python3-pip
+
+# The release compiler on Linux.
+[gcc]
+gcc
+g++
+
+# The strict job's compiler and clang-tidy.
+[clang]
+clang
+clang-tidy
+lld
+
+# Development headers of the system libraries the program links. These come
+# from the distribution, not from vcpkg: the .deb links the system's OpenSSL,
+# X11 and PipeWire, so they take the distribution's security updates.
+[libs]
+libssl-dev
+zlib1g-dev
+libbz2-dev
+libarchive-dev
+nlohmann-json3-dev
+libx11-dev
+libxrandr-dev
+libxinerama-dev
+libxcursor-dev
+libxi-dev
+libxext-dev
+libxtst-dev               # simulated input for the platform tests
+libxfixes-dev             # the X11 input region
+libgl-dev
+libwayland-dev
+libxkbcommon-dev
+wayland-protocols
+libdbus-1-dev             # tray, portal, notifications
+libpipewire-0.3-dev       # Wayland screen capture through the portal
+
+# What the tests need to run without the machine's own display or session:
+# a virtual X server with software GL, and a session bus.
+[test]
+xvfb
+xauth
+libgl1-mesa-dri
+libglx-mesa0
+dbus
+
+# Building and checking the .deb: dpkg-shlibdeps computes its Depends,
+# lintian and appstreamcli check it; rsync mirrors the sources in the release
+# container (build_deb_in_container.sh).
+[package]
+dpkg-dev
+lintian
+appstream
+desktop-file-utils
+rsync
+
+# The static analysis job (.github/workflows/cppcheck.yml).
+[cppcheck]
+cppcheck
