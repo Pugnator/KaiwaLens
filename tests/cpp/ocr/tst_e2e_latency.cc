@@ -22,6 +22,7 @@
 #include <gtest/gtest.h>
 
 #include "ocr/png_read.hh"
+#include "metrics/profiler.hh"
 
 #include "ocr/paddleocr_engine.hh"
 #include "dict_search.hh"
@@ -37,6 +38,8 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <thread>
+#include <utility>
 
 namespace
 {
@@ -176,4 +179,60 @@ TEST(E2ELatency, HotkeyPathBudget)
     EXPECT_LT(tokStats.p95, 100.0) << "Tokenization regressed";
     EXPECT_LT(anaStats.p95, 250.0) << "Word analysis regressed";
 }
+
+TEST(E2ELatency, DISABLED_WatchRuntimeTuning)
+{
+    if (!std::ifstream(kDetModel).good() || !std::ifstream(kTestImage).good())
+    {
+        GTEST_SKIP() << "Models or test image unavailable";
+    }
+    const auto image = Kaiwa::OCR::readPngAsBgr(kTestImage);
+    ASSERT_FALSE(image.empty());
+    std::vector<std::string> expected;
+    for (const auto &[threads, spinning] :
+         {std::pair{4, true}, std::pair{4, false}, std::pair{2, false}, std::pair{1, false}, std::pair{8, false}})
+    {
+        Kaiwa::OCR::PaddleOCRConfig cfg;
+        cfg.det_model_path = kDetModel;
+        cfg.rec_model_path = kRecModel;
+        cfg.dict_path = kDict;
+        cfg.cpu_threads = threads;
+        cfg.allow_spinning = spinning;
+        Kaiwa::OCR::PaddleOCREngine engine(cfg);
+        ASSERT_TRUE(engine.init());
+        (void)engine.recognize(image.view());
+        Kaiwa::Metrics::reset();
+        printf("[watch-profile] START threads=%d spinning=%d\n", threads, spinning);
+        fflush(stdout);
+        std::vector<double> samples;
+        for (int i = 0; i < 12; ++i)
+        {
+            const auto started = std::chrono::steady_clock::now();
+            const auto result = engine.recognize(image.view());
+            const auto finished = std::chrono::steady_clock::now();
+            samples.push_back(std::chrono::duration<double, std::milli>(finished - started).count());
+            std::vector<std::string> texts;
+            for (const auto &item : result.items)
+            {
+                texts.push_back(item.text);
+            }
+            if (expected.empty())
+            {
+                expected = texts;
+            }
+            ASSERT_FALSE(texts.empty());
+            ASSERT_EQ(texts, expected) << "Tuning changed recognized text";
+            std::this_thread::sleep_until(started + std::chrono::milliseconds(400));
+        }
+        const auto timing = stats(samples);
+        if (Kaiwa::Metrics::enabled())
+        {
+            ASSERT_TRUE(Kaiwa::Metrics::dump("../059-ocr-" + std::to_string(threads) + "-" + std::to_string(spinning)));
+        }
+        printf("[watch-profile] END threads=%d spinning=%d p50_ms=%.3f p95_ms=%.3f mean_ms=%.3f\n", threads, spinning,
+               timing.p50, timing.p95, timing.mean);
+        fflush(stdout);
+    }
+}
+
 } // anonymous namespace

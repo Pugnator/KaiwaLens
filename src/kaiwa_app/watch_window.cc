@@ -41,6 +41,7 @@
 #include "watch_screenshot.hh"
 #include "watch_stability.hh"
 #include "watch_words.hh"
+#include "watch_frames.hh"
 #include "watch_tuning.hh"
 #include "capture_toast.hh"
 #include "ui_text.hh"
@@ -75,6 +76,7 @@
 #include "popup_text.hh"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <vector>
@@ -214,39 +216,6 @@ struct ReadMemory
 };
 
 ReadMemory g_readMemory;
-
-/// Mean absolute per-pixel difference against the previous capture.
-/// Cheap on a subtitle-strip-sized region; the threshold absorbs
-/// compression/dithering noise so a static frame never reaches OCR.
-bool frameChanged(const Kaiwa::OCR::Raster::Image &frame, const Kaiwa::OCR::Raster::Image &previous, double threshold)
-{
-    if (previous.empty() || frame.width != previous.width || frame.height != previous.height ||
-        frame.channels != previous.channels)
-    {
-        return true;
-    }
-
-    // Spec 019: absdiff followed by mean, written out. One pass instead
-    // of two and no temporary the size of the frame, which on a subtitle
-    // strip re-read every 400 ms is the difference between allocating
-    // nothing and allocating constantly.
-    const int32_t channels = frame.channels;
-    double total = 0.0;
-    std::size_t count = 0;
-    for (int32_t y = 0; y < frame.height; ++y)
-    {
-        const uint8_t *a = frame.row(y);
-        const uint8_t *b = previous.row(y);
-        const int32_t n = frame.width * channels;
-        for (int32_t i = 0; i < n; ++i)
-        {
-            total += std::abs(static_cast<int32_t>(a[i]) - static_cast<int32_t>(b[i]));
-        }
-        count += static_cast<std::size_t>(n);
-    }
-    const double score = count != 0 ? total / static_cast<double>(count) : 0.0;
-    return score > threshold;
-}
 
 /* ── The strip ──────────────────────────────────────────────────────── */
 
@@ -502,8 +471,15 @@ void readWatchRegion()
     const double threshold = g_watch.diffThreshold;
     const Kaiwa::Platform::Rect area{static_cast<int32_t>(g_watch.x), static_cast<int32_t>(g_watch.y),
                                      static_cast<int32_t>(g_watch.w), static_cast<int32_t>(g_watch.h)};
+    std::vector<Kaiwa::Platform::Rect> textAreas;
+    for (const auto &line : g_strip.sourceLines)
+    {
+        textAreas.push_back({static_cast<int32_t>(static_cast<double>(line.box.x) - g_watch.x),
+                             static_cast<int32_t>(static_cast<double>(line.box.y) - g_watch.y),
+                             static_cast<int32_t>(std::ceil(line.box.w)), static_cast<int32_t>(std::ceil(line.box.h))});
+    }
     KaiwaUI::ScreenReads::run(
-        [session, threshold, area, confirm]
+        [session, threshold, area, confirm, textAreas = std::move(textAreas)]
         {
             const Kaiwa::Platform::Image capture = Kaiwa::Platform::ScreenCapture::grab(area);
             const bool got = !capture.empty();
@@ -519,7 +495,8 @@ void readWatchRegion()
             if (got)
             {
                 Kaiwa::OCR::Raster::Image frame = Kaiwa::OCR::captureToImage(capture);
-                if (!frame.empty() && (confirm || frameChanged(frame, g_readMemory.prevFrame, threshold)))
+                if (!frame.empty() &&
+                    (confirm || KaiwaUI::Watch::frameChanged(frame, g_readMemory.prevFrame, threshold, textAreas)))
                 {
                     g_readMemory.prevFrame = frame;
                     changed = std::move(frame);
@@ -987,7 +964,7 @@ void drawKaiwa_watchWindow()
 
     const double lifetime =
         static_cast<double>(Settings::SettingsManager::get().getFloat("strip.stale_ms", 2000)) / 1000.0;
-    if (g_stability.stale(now, lifetime))
+    if (g_stability.missing() || g_stability.stale(now, lifetime))
     {
         g_sourceReadings.hide();
         Kaiwa::Platform::Overlay::hide(overlayWindow);

@@ -9,6 +9,10 @@ namespace KaiwaUI::Watch
 bool Stability::observe(Observation next, double now, const StabilityPolicy &policy)
 {
     RECORD_CALL();
+    if (next.text.empty())
+    {
+        missing_ = true;
+    }
     if (!initialized_)
     {
         initialized_ = true;
@@ -17,6 +21,7 @@ bool Stability::observe(Observation next, double now, const StabilityPolicy &pol
     if (next.text != accepted_.text && policy.confirmations <= 1 && policy.holdSeconds <= 0)
     {
         accepted_ = std::move(next);
+        missing_ = accepted_.text.empty();
         initialized_ = true;
         confirmations_ = 0;
         unconfirmedSince_ = now;
@@ -24,6 +29,7 @@ bool Stability::observe(Observation next, double now, const StabilityPolicy &pol
     }
     if (next.text == accepted_.text)
     {
+        missing_ = next.text.empty();
         confirmations_ = 0;
         unconfirmedSince_ = now;
         if (next.sourceLines.size() == accepted_.sourceLines.size())
@@ -73,12 +79,18 @@ bool Stability::observe(Observation next, double now, const StabilityPolicy &pol
     if (confirmations_ >= std::max(1, policy.confirmations) && now - candidateSince_ >= hold)
     {
         accepted_ = std::move(candidate_);
+        missing_ = accepted_.text.empty();
         confirmations_ = 0;
         unconfirmedSince_ = now;
         return true;
     }
     return false;
 }
+bool Stability::missing() const
+{
+    return missing_;
+}
+
 bool Stability::pending() const
 {
     return confirmations_ > 0;

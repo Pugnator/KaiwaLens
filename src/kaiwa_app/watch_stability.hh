@@ -25,6 +25,8 @@ class Stability
   public:
     bool observe(Observation next, double now, const StabilityPolicy &policy);
     bool pending() const;
+    /// Last observation was blank; retain text for recovery but hide helpers.
+    bool missing() const;
     bool stale(double now, double lifetime) const;
     const Observation &current() const;
     void reset();
@@ -33,6 +35,7 @@ class Stability
     Observation accepted_;
     Observation candidate_;
     bool initialized_ = false;
+    bool missing_ = false;
     int confirmations_ = 0;
     double candidateSince_ = 0;
     double unconfirmedSince_ = 0;

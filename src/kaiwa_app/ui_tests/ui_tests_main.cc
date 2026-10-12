@@ -48,6 +48,7 @@
 #include "watch_tuning.hh"
 #include "watch_stability.hh"
 #include "watch_words.hh"
+#include "watch_frames.hh"
 #include "popup_text.hh"
 #include "jtext/jtext_widget.hh"
 #include "jtext/vertical_font.hh"
@@ -1960,6 +1961,73 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_GT(largeHeight, smallHeight);
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch_performance", "owned_capture_and_unchanged_frame_gate");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        HostWindow host({"Owned Watch capture profile", false, true});
+        IM_CHECK(host.create());
+        host.place(100, 100, 1500, 150);
+        host.show();
+        Kaiwa::Platform::Image capture;
+        std::vector<double> reads, conversions, differences;
+        Kaiwa::OCR::Raster::Image previous;
+        for (int i = 0; i < 65; ++i)
+        {
+            const auto start = std::chrono::steady_clock::now();
+            host.frame(
+                [&]
+                {
+                    ImGui::GetForegroundDrawList()->AddText(ImVec2(30, 50), IM_COL32_WHITE,
+                                                            "\u9577\u304f\u53b3\u3057\u3044\u590f\u304c\u3088\u3046"
+                                                            "\u3084\u304f\u7d42\u308f\u308a\u307e\u3057\u305f");
+                },
+                ImVec4(0.1f, 0.1f, 0.1f, 1), &capture);
+            const auto captured = std::chrono::steady_clock::now();
+            const auto frame = Kaiwa::OCR::Raster::toThreeChannel(
+                {capture.pixels.data(), capture.width, capture.height, 4, capture.stride});
+            const auto converted = std::chrono::steady_clock::now();
+            const bool changed = Watch::frameChanged(frame, previous, 2.0);
+            const auto compared = std::chrono::steady_clock::now();
+            if (i >= 5)
+            {
+                IM_CHECK(!changed);
+                reads.push_back(std::chrono::duration<double, std::milli>(captured - start).count());
+                conversions.push_back(std::chrono::duration<double, std::milli>(converted - captured).count());
+                differences.push_back(std::chrono::duration<double, std::milli>(compared - converted).count());
+            }
+            previous = frame;
+            if (i % 10 == 0)
+            {
+                ctx->Yield();
+            }
+        }
+        for (auto *samples : {&reads, &conversions, &differences})
+        {
+            std::sort(samples->begin(), samples->end());
+        }
+        std::printf("Watch owned 1500x150 framebuffer: read p50 %.3f / p95 %.3f ms; BGRA conversion %.3f / %.3f ms; "
+                    "production diff %.3f / %.3f ms; unchanged frames bypass recognition.\n",
+                    reads[30], reads[57], conversions[30], conversions[57], differences[30], differences[57]);
+        IM_CHECK(!previous.empty());
+        previous.px.assign(previous.px.size(), 255);
+        const auto black = Kaiwa::OCR::Raster::Image(previous.width, previous.height, 3);
+        IM_CHECK(Watch::frameChanged(black, previous, 2.0));
+        previous.px.assign(previous.px.size(), 2);
+        IM_CHECK(!Watch::frameChanged(black, previous, 2.0));
+        previous.px.assign(previous.px.size(), 3);
+        IM_CHECK(Watch::frameChanged(black, previous, 2.0));
+        IM_CHECK(Watch::frameChanged(black, {}, 2.0));
+        auto sparse = black;
+        sparse.row(70)[200 * 3] = 255;
+        IM_CHECK(!Watch::frameChanged(black, sparse, 2.0));
+        IM_CHECK(Watch::frameChanged(black, sparse, 2.0, {{198, 68, 4, 4}}));
+        IM_CHECK(!Watch::frameChanged(black, sparse, 2.0, {{-10, -10, 2, 2}}));
+        const bool report = Kaiwa::Metrics::enabled() ? Kaiwa::Metrics::dump("../059-watch-capture-profile") : true;
+        IM_CHECK(report);
+        host.destroy();
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "title_drag_moves_native_host");
     test->TestFunc = [](ImGuiTestContext *)
     {
@@ -2275,6 +2343,27 @@ void registerTests(ImGuiTestEngine *engine)
         std::printf("Watch helpers: %zu tokens; metadata cold %.3f ms, warm %.3f / %.3f ms; 120 rendered frames p50 "
                     "%.3f ms, p95 %.3f ms.\n",
                     line->tokens.size(), (*times)[0], (*times)[1], (*times)[2], frames[60], frames[114]);
+        // The production source host also reserves space for hover information.
+        style.hover = true;
+        for (int i = 0; i < 5; ++i)
+        {
+            Strip::presentSourceReadings(host, *line, sources, {100, 100, 1580, 630}, style);
+        }
+        frames.clear();
+        for (int i = 0; i < 120; ++i)
+        {
+            const auto start = std::chrono::steady_clock::now();
+            Strip::presentSourceReadings(host, *line, sources, {100, 100, 1580, 630}, style);
+            frames.push_back(
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+            if (i % 20 == 0)
+            {
+                ctx->Yield();
+            }
+        }
+        std::sort(frames.begin(), frames.end());
+        std::printf("Watch default hover canvas: 1580x630, 120 frames p50 %.3f ms, p95 %.3f ms.\n", frames[60],
+                    frames[114]);
         const bool report = Kaiwa::Metrics::enabled() ? Kaiwa::Metrics::dump("../057-watch-profile") : true;
         host.destroy();
         ctx->Yield(2);
@@ -3749,7 +3838,8 @@ void registerTests(ImGuiTestEngine *engine)
     test = IM_REGISTER_TEST(engine, "kaiwa_popups", "the_capture_toast_shows_and_goes");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
-        CaptureToast::show(KaiwaUI::Text::tr("capture.status.recognizing"), false, 100, 100);
+        KaiwaUI::Tasks::post([]
+                             { CaptureToast::show(KaiwaUI::Text::tr("capture.status.recognizing"), false, 100, 100); });
         ctx->Yield(2);
         const CaptureToast::Snapshot shortOne = CaptureToast::snapshot();
         IM_CHECK(shortOne.shown);
@@ -3758,14 +3848,15 @@ void registerTests(ImGuiTestEngine *engine)
 
         // A long message widens it rather than being cut off (spec 024,
         // FR-009): the dictionary note is the longest the toast says.
-        CaptureToast::show(KaiwaUI::Text::tr("capture.status.no_dictionary"), true, 100, 100);
+        KaiwaUI::Tasks::post(
+            [] { CaptureToast::show(KaiwaUI::Text::tr("capture.status.no_dictionary"), true, 100, 100); });
         ctx->Yield(2);
         const CaptureToast::Snapshot longOne = CaptureToast::snapshot();
         IM_CHECK(longOne.shown);
         IM_CHECK(longOne.width > shortOne.width);
         IM_CHECK(!longOne.tookFocus);
 
-        CaptureToast::hide();
+        KaiwaUI::Tasks::post([] { CaptureToast::hide(); });
         ctx->Yield(2);
         IM_CHECK(!CaptureToast::snapshot().shown);
     };
@@ -4379,11 +4470,16 @@ int main(int32_t argc, char **argv)
     // come from the embedded defaults instead, and the user database starts
     // empty. Cleared at start rather than at exit: the host ends in
     // std::_Exit, and on Windows SQLite may still hold the file then.
-    const std::filesystem::path scratch = std::filesystem::temp_directory_path() / "kaiwa-ui-tests";
+    const auto ticks = std::chrono::steady_clock::now().time_since_epoch().count();
+    const std::filesystem::path scratch = std::filesystem::current_path() / "ui-test-state" / std::to_string(ticks);
     {
         std::error_code ec;
-        std::filesystem::remove_all(scratch, ec);
         std::filesystem::create_directories(scratch, ec);
+        if (ec)
+        {
+            std::fprintf(stderr, "Cannot create isolated UI test state: %s\n", ec.message().c_str());
+            return 1;
+        }
     }
     KaiwaCoreConfig config;
     config.configPath = (scratch / "config.yml").string();

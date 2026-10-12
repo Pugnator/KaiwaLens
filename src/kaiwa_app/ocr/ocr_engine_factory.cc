@@ -53,13 +53,15 @@ std::unique_ptr<IOCREngine> createEngine(const std::string &engineName, const Se
         const uint32_t logical = std::max(1u, std::thread::hardware_concurrency());
         const int32_t physicalGuess = static_cast<int32_t>(std::max(1u, logical / 2u));
         cfg.cpu_threads = settings.getInt("ocr.paddleocr.cpu_threads", physicalGuess);
+        cfg.allow_spinning = settings.getBool("ocr.paddleocr.allow_spinning", false);
         cfg.precision = settings.getString("ocr.paddleocr.precision", "fp32");
         cfg.det_thresh = settings.getFloat("ocr.det_threshold", 0.3f);
         cfg.rec_thresh = settings.getFloat("ocr.rec_threshold", 0.3f);
         cfg.max_side = settings.getInt("ocr.paddleocr.max_side", 960);
 
         auto engine = std::make_unique<PaddleOCREngine>(cfg);
-        LOG_INFO("Created PaddleOCR engine (ONNX Runtime)\n");
+        LOG_INFO("Created PaddleOCR engine (ONNX Runtime, {} threads, spinning {})\n", cfg.cpu_threads,
+                 cfg.allow_spinning);
         return engine;
 #else
         // There used to be a fall-through to an HTTP engine here. It was

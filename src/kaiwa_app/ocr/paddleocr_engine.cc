@@ -11,6 +11,7 @@
 #include <chrono>
 #include <filesystem>
 #include "ocr/ocr_log.hh"
+#include "metrics/profiler.hh"
 
 namespace Kaiwa::OCR
 {
@@ -28,6 +29,7 @@ PaddleOCREngine::~PaddleOCREngine() = default;
 
 bool PaddleOCREngine::init()
 {
+    RECORD_CALL();
     return loadModels();
 }
 
@@ -47,6 +49,7 @@ bool PaddleOCREngine::reinitialize(const PaddleOCRConfig &config)
 
 bool PaddleOCREngine::loadModels()
 {
+    RECORD_CALL();
     if (init_attempted_)
     {
         return ready_;
@@ -85,10 +88,12 @@ bool PaddleOCREngine::loadModels()
         // Session options
         Ort::SessionOptions det_opts;
         det_opts.SetIntraOpNumThreads(config_.cpu_threads);
+        det_opts.AddConfigEntry("session.intra_op.allow_spinning", config_.allow_spinning ? "1" : "0");
         det_opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
 
         Ort::SessionOptions rec_opts;
         rec_opts.SetIntraOpNumThreads(config_.cpu_threads);
+        rec_opts.AddConfigEntry("session.intra_op.allow_spinning", config_.allow_spinning ? "1" : "0");
         rec_opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
 
         // Create sessions (ORT takes wchar_t paths on Windows)
@@ -174,6 +179,7 @@ bool PaddleOCREngine::loadModels()
 std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView &image, int32_t max_side,
                                                         float det_thresh)
 {
+    RECORD_CALL();
     auto det_pre = detPreprocess(image, max_side);
     if (det_pre.tensor.empty())
     {
@@ -209,6 +215,7 @@ std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView 
 
 std::vector<DetectedBox> PaddleOCREngine::detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh)
 {
+    RECORD_CALL();
     // Many fragments is the signature of glyphs too large for the detector:
     // one headline shatters into dozens of stroke specks. A handful of them
     // is ordinary noise in any screenshot, so the bar is set well clear of it.
@@ -239,6 +246,7 @@ std::vector<DetectedBox> PaddleOCREngine::detectText(const Raster::ImageView &im
 
 OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
 {
+    RECORD_CALL();
     OCREngineResult result;
 
     if (!ready_ && !loadModels())

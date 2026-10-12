@@ -74,6 +74,28 @@ TEST(WatchStability, BlankHoldAndStaleFailuresDoNotLeaveGhosts)
     EXPECT_FALSE(filter.pending());
     EXPECT_TRUE(filter.current().text.empty());
 }
+TEST(WatchStability, BlankHidesImmediatelyAndRecoversWithoutLosingStability)
+{
+    Stability filter;
+    seed(filter);
+    EXPECT_FALSE(filter.missing());
+    EXPECT_FALSE(filter.observe(sample(""), 0.8, {}));
+    EXPECT_TRUE(filter.missing());
+    EXPECT_EQ(filter.current().text, "good");
+    EXPECT_TRUE(filter.pending());
+    EXPECT_FALSE(filter.observe(sample("good", 101), 1.2, {}));
+    EXPECT_FALSE(filter.missing());
+    EXPECT_FLOAT_EQ(filter.current().sourceLines[0].box.x, 100);
+    filter.observe(sample(""), 1.6, {});
+    filter.observe(sample("next"), 2.0, {});
+    EXPECT_TRUE(filter.missing()); // no old labels while a replacement is unconfirmed
+    EXPECT_TRUE(filter.observe(sample("next"), 2.4, {}));
+    EXPECT_FALSE(filter.missing());
+    EXPECT_EQ(filter.current().text, "next");
+    filter.reset();
+    EXPECT_FALSE(filter.missing());
+}
+
 TEST(WatchStability, DisabledFilteringIsImmediate)
 {
     Stability filter;

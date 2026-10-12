@@ -24,6 +24,7 @@ struct PaddleOCRConfig
     std::string dict_path;      ///< Path to japan_dict.txt
     bool use_gpu = false;
     int32_t cpu_threads = 4;
+    bool allow_spinning = true;     ///< Worker spin policy; benchmark before changing.
     std::string precision = "fp32"; ///< "fp32" | "fp16"
     float det_thresh = 0.3f;
     float rec_thresh = 0.3f;

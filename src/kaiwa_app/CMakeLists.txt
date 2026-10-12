@@ -116,6 +116,7 @@ set(CPPSRC
   capture_toast.cc
   reading_strip.cc
   reading_strip_window.cc
+  watch_frames.cc
   watch_words.cc
   watch_stability.cc
   watch_tuning.cc
@@ -227,6 +228,7 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   ICON "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" ICON_NAME kaiwa
   SOURCES
   ui_tests/ui_tests_main.cc
+  ocr/raster.cc
   # The word card and what it draws with.
   word_info_window.cc
   word_card_model.cc
@@ -256,6 +258,7 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   popup_text.cc
   # The reading strip's drawing half (spec 022).
   reading_strip_window.cc
+  watch_frames.cc
   watch_words.cc
   watch_stability.cc
   watch_tuning.cc
