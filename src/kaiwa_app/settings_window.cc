@@ -482,6 +482,8 @@ void drawWatchVisuals()
                 ui::tr("settings.strip.format.pixels"));
     kaiwaHint(ui::tr("settings.strip.meaning.hint"));
     ImGui::Separator();
+    watchToggle(ui::key("settings.strip.recording.enabled"), "strip.record_helpers", false);
+    kaiwaHint(ui::tr("settings.strip.recording.hint"));
     watchToggle(ui::key("settings.strip.hover.enabled"), "strip.hover_info", true);
     watchSlider(ui::key("settings.strip.hover.delay"), "strip.hover_delay_ms", 350, 0, 1000,
                 ui::tr("settings.strip.format.ms"));

@@ -131,7 +131,7 @@ void setNoActivate(GLFWwindow *window, bool on)
     }
 }
 
-bool excludeFromCapture(GLFWwindow *window)
+bool excludeFromCapture(GLFWwindow *window, bool)
 {
     // capture_macos.mm already excludes this application's floating windows.
     return window != nullptr;

@@ -199,3 +199,6 @@ settings.strip.profile.failed = Could not save timings. Keep Watch running and t
 
 settings.strip.format.pixels = %.0f px
 settings.strip.format.ms = %.0f ms
+
+settings.strip.recording.enabled = Include helpers in screen recordings
+settings.strip.recording.hint = For OBS, use Display Capture to record the video and helpers together. Helpers briefly hide during subtitle capture so they are not read as text.

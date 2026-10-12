@@ -704,7 +704,7 @@ void finishWatchScreenshot()
     }
 #ifdef KAIWA_HAS_PADDLEOCR
     if (g_strip.onSubtitles && g_watch.reading && g_sourceReadings.window() != nullptr &&
-        !Kaiwa::Platform::Overlay::excludeFromCapture(g_sourceReadings.window()))
+        !KaiwaUI::Strip::sourceReadingsExcludedFromCapture(g_sourceReadings.window()))
     {
         return;
     }
@@ -724,7 +724,7 @@ void finishWatchScreenshot()
     g_screenshot.busy = true;
     KaiwaUI::WatchTuning::suspendCapture(true);
 #ifdef KAIWA_HAS_PADDLEOCR
-    if (g_sourceReadings.visible() && !Kaiwa::Platform::Overlay::excludeFromCapture(g_sourceReadings.window()))
+    if (g_sourceReadings.visible() && !KaiwaUI::Strip::sourceReadingsExcludedFromCapture(g_sourceReadings.window()))
     {
         g_sourceReadings.hide();
     }
@@ -838,7 +838,8 @@ void drawKaiwa_watchWindow()
         // portal waiting on its dialog, a busy machine - drops this tick.
         if (!g_watch.reading)
         {
-            if (g_sourceReadings.visible() && !Kaiwa::Platform::Overlay::excludeFromCapture(g_sourceReadings.window()))
+            if (g_sourceReadings.visible() &&
+                !KaiwaUI::Strip::sourceReadingsExcludedFromCapture(g_sourceReadings.window()))
             {
                 g_sourceReadings.hide();
             }
@@ -967,7 +968,7 @@ void drawKaiwa_watchWindow()
     {
         Kaiwa::Platform::Overlay::hide(overlayWindow);
         if ((g_watch.reading || g_screenshot.busy) && g_sourceReadings.window() != nullptr &&
-            !Kaiwa::Platform::Overlay::excludeFromCapture(g_sourceReadings.window()))
+            !KaiwaUI::Strip::sourceReadingsExcludedFromCapture(g_sourceReadings.window()))
         {
             g_sourceReadings.hide();
             return;

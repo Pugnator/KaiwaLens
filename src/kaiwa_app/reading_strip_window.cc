@@ -42,6 +42,14 @@ void presentHost(GLFWwindow *window, const Rect &rect)
     }
 }
 
+bool sourceReadingsExcludedFromCapture(GLFWwindow *window)
+{
+    RECORD_CALL();
+    const bool excluded = !Settings::SettingsManager::get().getBool("strip.record_helpers", false);
+    const bool applied = Kaiwa::Platform::Overlay::excludeFromCapture(window, excluded);
+    return excluded && applied;
+}
+
 ReadingAppearance sourceReadingAppearance()
 {
     RECORD_CALL();
@@ -352,7 +360,7 @@ std::size_t presentSourceReadings(KaiwaUI::HostWindow &host, const Line &line, c
     }
     host.place(static_cast<int32_t>(bounds.x), static_cast<int32_t>(bounds.y), static_cast<int32_t>(bounds.w),
                static_cast<int32_t>(bounds.h));
-    Kaiwa::Platform::Overlay::excludeFromCapture(host.window());
+    sourceReadingsExcludedFromCapture(host.window());
     host.show();
     host.followPointer();
     std::size_t count = 0;

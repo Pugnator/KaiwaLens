@@ -340,3 +340,6 @@ settings.strip.profile.failed = Не удалось сохранить отчё�
 settings.strip.format.pixels = %.0f пкс
 # en: %.0f ms
 settings.strip.format.ms = %.0f мс
+
+settings.strip.recording.enabled = Показывать подсказки в записи экрана
+settings.strip.recording.hint = В OBS выберите захват экрана для записи видео и подсказок. Подсказки ненадолго скрываются при чтении субтитров, чтобы не попасть в распознанный текст.

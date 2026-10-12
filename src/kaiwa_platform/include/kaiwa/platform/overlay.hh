@@ -32,8 +32,9 @@ void keepOffTaskbar(GLFWwindow *window);
 /// Turn "never takes focus" on or off for a window already shown.
 void setNoActivate(GLFWwindow *window, bool on);
 
-/// Keep this overlay out of screen capture. False: hide it while grabbing.
-bool excludeFromCapture(GLFWwindow *window);
+/// Configure capture exclusion; false restores normal recording visibility.
+/// Returns whether the requested policy was applied. If exclusion fails, hide while grabbing.
+bool excludeFromCapture(GLFWwindow *window, bool exclude = true);
 
 /// Clicks inside @p rects (window pixels) reach @p window; everywhere else
 /// they pass through to what is below. Empty: all of it passes through.

@@ -2580,9 +2580,42 @@ void registerTests(ImGuiTestEngine *engine)
         const auto after = Kaiwa::Platform::ScreenCapture::grab(area);
         IM_CHECK(!after.empty());
         const bool unchanged = before.pixels == after.pixels;
+        auto &settings = Settings::SettingsManager::get();
+        const bool previous = settings.getBool("strip.record_helpers", false);
+        settings.setBool("strip.record_helpers", true);
+        IM_CHECK(!KaiwaUI::Strip::sourceReadingsExcludedFromCapture(readings.window()));
+        for (int i = 0; i < 3; ++i)
+        {
+            KaiwaUI::Strip::presentSourceReadings(readings, line, sources, {250, 250, 200, 100});
+            ctx->Yield(2);
+        }
+        const auto recorded = Kaiwa::Platform::ScreenCapture::grab(area);
+        const bool visibleInk = !recorded.empty() && before.pixels != recorded.pixels;
+        // Watch uses the same policy guard to hide only for its own capture.
+        readings.hide();
+        ctx->Yield(2);
+        const auto clean = Kaiwa::Platform::ScreenCapture::grab(area);
+        const bool cleanCapture = before.pixels == clean.pixels;
+        settings.setBool("strip.record_helpers", false);
+        for (int i = 0; i < 3; ++i)
+        {
+            KaiwaUI::Strip::presentSourceReadings(readings, line, sources, {250, 250, 200, 100});
+            ctx->Yield(2);
+        }
+        if (!KaiwaUI::Strip::sourceReadingsExcludedFromCapture(readings.window()))
+        {
+            readings.hide();
+            ctx->Yield(2);
+        }
+        const auto excludedAgain = Kaiwa::Platform::ScreenCapture::grab(area);
+        const bool restored = before.pixels == excludedAgain.pixels;
+        settings.setBool("strip.record_helpers", previous);
         readings.destroy();
         background.destroy();
         IM_CHECK(unchanged);
+        IM_CHECK(visibleInk);
+        IM_CHECK(cleanCapture);
+        IM_CHECK(restored);
     };
 
     test = IM_REGISTER_TEST(engine, "kaiwa_watch", "reading_scripts_render_the_prepared_annotations");
@@ -2646,12 +2679,20 @@ void registerTests(ImGuiTestEngine *engine)
              {"settings.strip.reading.position", "settings.strip.reading.offset_x", "settings.strip.reading.offset_y",
               "settings.strip.meaning.enabled", "settings.strip.meaning.size", "settings.strip.meaning.position",
               "settings.strip.meaning.offset_x", "settings.strip.meaning.offset_y", "settings.strip.hover.enabled",
-              "settings.strip.hover.delay", "settings.strip.stability.text", "settings.strip.stability.hold",
-              "settings.strip.stability.blank", "settings.strip.stability.stale", "settings.strip.stability.position"})
+              "settings.strip.hover.delay", "settings.strip.recording.enabled", "settings.strip.stability.text",
+              "settings.strip.stability.hold", "settings.strip.stability.blank", "settings.strip.stability.stale",
+              "settings.strip.stability.position"})
         {
             IM_CHECK(ctx->ItemInfo((std::string("###") + key).c_str(), ImGuiTestOpFlags_NoError).ID != 0);
         }
         auto &settings = Settings::SettingsManager::get();
+        const bool recording = settings.getBool("strip.record_helpers", false);
+        ctx->ItemClick("###settings.strip.recording.enabled");
+        ctx->Yield(2);
+        IM_CHECK(settings.getBool("strip.record_helpers", false) != recording);
+        ctx->ItemClick("###settings.strip.recording.enabled");
+        ctx->Yield(2);
+        IM_CHECK(settings.getBool("strip.record_helpers", false) == recording);
         const bool meaning = settings.getBool("strip.meanings", false);
         ctx->ItemClick("###settings.strip.meaning.enabled");
         ctx->Yield(2);

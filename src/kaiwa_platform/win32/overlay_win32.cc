@@ -154,10 +154,10 @@ void setNoActivate(GLFWwindow *window, bool on)
     }
 }
 
-bool excludeFromCapture(GLFWwindow *window)
+bool excludeFromCapture(GLFWwindow *window, bool exclude)
 {
     const HWND hwnd = handle(window);
-    return hwnd != nullptr && SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != FALSE;
+    return hwnd != nullptr && SetWindowDisplayAffinity(hwnd, exclude ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE) != FALSE;
 }
 
 void setInputRegion(GLFWwindow *window, const std::vector<Rect> &rects)

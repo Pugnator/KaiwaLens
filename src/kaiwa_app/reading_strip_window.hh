@@ -75,6 +75,8 @@ struct ReadingAppearance
     bool hover = true;
 };
 ReadingAppearance sourceReadingAppearance();
+/// Apply the recording preference; false means hide helpers during our own capture.
+bool sourceReadingsExcludedFromCapture(GLFWwindow *window);
 struct SourceWord
 {
     std::size_t token = 0;
