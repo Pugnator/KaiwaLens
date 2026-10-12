@@ -22,8 +22,12 @@
 #pragma once
 
 #include "reading_strip.hh"
-#include "kaiwa/platform/capture.hh"
 #include <cstdint>
+
+namespace Kaiwa::Platform
+{
+struct Image;
+}
 
 struct GLFWwindow;
 namespace KaiwaUI

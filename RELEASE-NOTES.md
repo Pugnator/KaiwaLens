@@ -19,6 +19,23 @@ on screen.
 
 ---
 
+## 0.90.0 - Watch subtitles with reading helpers
+
+- Watch a selected area continuously while a video or game is playing.
+  Reading helpers appear beside the original text without taking focus.
+- Choose kana, Latin letters, or Cyrillic letters, for kanji alone or
+  kanji and kana. Optional meanings show one concise sense per word,
+  leaving grammatical particles out.
+- Helpers stay steady when text detection shifts, skip isolated text
+  mistakes, and disappear when the next reading finds no subtitle.
+- Hover a word for its reading and meaning, then open its dictionary card.
+- Press Ctrl+Alt+T to tune helper sizes, colours, and positions while
+  watching. Drag the tuning window by its title bar.
+- Press Ctrl+Alt+S to save the watched area with its helpers for debugging.
+  Dictionary lookup is now Ctrl+Alt+D.
+- Watching uses less CPU between text readings. Choosing an application
+  update now downloads and installs it in one operation.
+
 ## 0.80.11 - Faster word searches and clearer vertical captures
 
 - Searching by part of a reading, Japanese spelling, or English meaning
