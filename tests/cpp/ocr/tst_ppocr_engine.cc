@@ -503,8 +503,9 @@ TEST(PPOCREngine, VerticalMixedLatinRealPixelsAtDifferentScales)
     const std::string expected = "\xe5\x9b\xbd\xe9\x9a\x9b\xe5\x8c\x96\xe6\xb4\xbb\xe5\x8b\x95W3C\xe3\x80\x82";
     for (float scale : {1.f, 1.5f, 2.f})
     {
-        const auto image = Raster::resizeBilinear(original.view(), static_cast<int>(original.width * scale),
-                                                  static_cast<int>(original.height * scale));
+        const auto image =
+            Raster::resizeBilinear(original.view(), static_cast<int>(static_cast<float>(original.width) * scale),
+                                   static_cast<int>(static_cast<float>(original.height) * scale));
         const auto result = engine.recognize(image.view());
         bool found = false;
         for (const auto &item : result.items)

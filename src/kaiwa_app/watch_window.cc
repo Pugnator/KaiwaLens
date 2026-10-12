@@ -209,13 +209,7 @@ ScreenshotState g_screenshot;
 /// The screen-reading thread's own memory: the frame the last change was
 /// measured against, and the watch it belongs to. No other thread touches
 /// it, so it needs no lock; a re-armed region is noticed by its session.
-struct ReadMemory
-{
-    Kaiwa::OCR::Raster::Image prevFrame;
-    uint32_t session = 0;
-};
-
-ReadMemory g_readMemory;
+KaiwaUI::Watch::FrameMemory g_readMemory;
 
 /* ── The strip ──────────────────────────────────────────────────────── */
 
@@ -486,19 +480,12 @@ void readWatchRegion()
             const bool refused =
                 !got && Kaiwa::Platform::ScreenCapture::state() == Kaiwa::Platform::ServiceState::Refused;
             const std::string why = refused ? Kaiwa::Platform::ScreenCapture::lastError() : std::string();
-            if (g_readMemory.session != session)
-            {
-                g_readMemory.prevFrame = {};
-                g_readMemory.session = session;
-            }
             Kaiwa::OCR::Raster::Image changed;
             if (got)
             {
                 Kaiwa::OCR::Raster::Image frame = Kaiwa::OCR::captureToImage(capture);
-                if (!frame.empty() &&
-                    (confirm || KaiwaUI::Watch::frameChanged(frame, g_readMemory.prevFrame, threshold, textAreas)))
+                if (!frame.empty() && g_readMemory.needsRecognition(frame, session, textAreas, confirm, threshold))
                 {
-                    g_readMemory.prevFrame = frame;
                     changed = std::move(frame);
                 }
             }
@@ -900,8 +887,8 @@ void drawKaiwa_watchWindow()
         const auto rawText = observed.text;
         const bool changed = g_stability.observe(std::move(observed), now, policy);
         const Recognised &recognised = g_stability.current();
-        LOG_DEBUG("Watch observation: raw='{}', accepted='{}', changed={}, pending={}, OCR={} ms\n", rawText,
-                  recognised.text, changed, g_stability.pending(), result.elapsed_ms);
+        LOG_DEBUG("Watch observation: raw='{}', accepted='{}', changed={}, pending={}, missing={}, OCR={} ms\n",
+                  rawText, recognised.text, changed, g_stability.pending(), g_stability.missing(), result.elapsed_ms);
         g_strip.sourceLines = recognised.sourceLines;
         if (recognised.glyphSize > 0.0f)
         {

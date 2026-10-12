@@ -1,4 +1,5 @@
 #include "watch_screenshot.hh"
+#include "zlib_length.hh"
 #include "metrics/profiler.hh"
 #include <algorithm>
 #include <cmath>
@@ -144,9 +145,10 @@ bool writePng(const std::filesystem::path &file, const Kaiwa::Platform::Image &i
             raw[dst + 2] = image.pixels[src];
         }
     }
-    uLongf size = compressBound(static_cast<uLong>(raw.size()));
+    uLongf size = compressBound(Kaiwa::Compression::length<uLong>(raw.size()));
     std::vector<std::uint8_t> compressed(size);
-    if (compress2(compressed.data(), &size, raw.data(), static_cast<uLong>(raw.size()), Z_BEST_SPEED) != Z_OK)
+    if (compress2(compressed.data(), &size, raw.data(), Kaiwa::Compression::length<uLong>(raw.size()), Z_BEST_SPEED) !=
+        Z_OK)
     {
         return false;
     }

@@ -74,4 +74,28 @@ bool frameChanged(const Kaiwa::OCR::Raster::Image &frame, const Kaiwa::OCR::Rast
     }
     return false;
 }
+bool FrameMemory::needsRecognition(const Kaiwa::OCR::Raster::Image &frame, std::uint32_t session,
+                                   const std::vector<Kaiwa::Platform::Rect> &textAreas, bool confirm, double threshold)
+{
+    RECORD_CALL();
+    if (session_ != session)
+    {
+        previous_ = {};
+        textAreas_.clear();
+        session_ = session;
+    }
+    if (!textAreas.empty())
+    {
+        textAreas_ = textAreas;
+    }
+    // Before any text has been located, a whole-frame mean can miss its
+    // first appearance. Keep probing at the existing Watch cadence until
+    // there is a trusted text span; stable known spans then skip inference.
+    if (confirm || textAreas_.empty() || frameChanged(frame, previous_, threshold, textAreas_))
+    {
+        previous_ = frame;
+        return true;
+    }
+    return false;
+}
 } // namespace KaiwaUI::Watch

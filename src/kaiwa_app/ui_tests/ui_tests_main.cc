@@ -2023,6 +2023,17 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(!Watch::frameChanged(black, sparse, 2.0));
         IM_CHECK(Watch::frameChanged(black, sparse, 2.0, {{198, 68, 4, 4}}));
         IM_CHECK(!Watch::frameChanged(black, sparse, 2.0, {{-10, -10, 2, 2}}));
+        Watch::FrameMemory memory;
+        IM_CHECK(memory.needsRecognition(sparse, 1, {{198, 68, 4, 4}}, false, 2.0));
+        IM_CHECK(memory.needsRecognition(black, 1, {}, false, 2.0));                // disappearance
+        IM_CHECK(!memory.needsRecognition(black, 1, {}, false, 2.0));               // static gap skips recognition
+        IM_CHECK(memory.needsRecognition(sparse, 1, {}, false, 2.0));               // remembered span detects return
+        IM_CHECK(memory.needsRecognition(black, 2, {{300, 68, 4, 4}}, false, 2.0)); // new region discards old spans
+        IM_CHECK(!memory.needsRecognition(sparse, 2, {}, false, 2.0));
+        IM_CHECK(memory.needsRecognition(sparse, 2, {}, true, 2.0)); // confirmation still forces recognition
+        Watch::FrameMemory unlocated;
+        IM_CHECK(unlocated.needsRecognition(black, 1, {}, false, 2.0));
+        IM_CHECK(unlocated.needsRecognition(sparse, 1, {}, false, 2.0)); // first sparse caption is not missed
         const bool report = Kaiwa::Metrics::enabled() ? Kaiwa::Metrics::dump("../059-watch-capture-profile") : true;
         IM_CHECK(report);
         host.destroy();

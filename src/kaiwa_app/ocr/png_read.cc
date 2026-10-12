@@ -3,6 +3,7 @@
 /// bench's fixtures, after cv::imread.
 
 #include "png_read.hh"
+#include "zlib_length.hh"
 
 #include "path_utils.hh"
 
@@ -128,8 +129,9 @@ Raster::Image readPngAsBgr(const std::string &path, std::string *why)
     // One filter byte, then the row.
     const std::size_t rowBytes = static_cast<std::size_t>(width) * static_cast<std::size_t>(channels);
     std::vector<uint8_t> raw(static_cast<std::size_t>(height) * (rowBytes + 1));
-    uLongf rawSize = static_cast<uLongf>(raw.size());
-    if (uncompress(raw.data(), &rawSize, compressed.data(), static_cast<uLong>(compressed.size())) != Z_OK ||
+    uLongf rawSize = Kaiwa::Compression::length<uLongf>(raw.size());
+    if (uncompress(raw.data(), &rawSize, compressed.data(), Kaiwa::Compression::length<uLong>(compressed.size())) !=
+            Z_OK ||
         rawSize != raw.size())
     {
         return refuse(why, path + ": the image data does not inflate to its size");
