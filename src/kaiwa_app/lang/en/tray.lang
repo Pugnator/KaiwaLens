@@ -46,3 +46,5 @@ tray.update_failed.body = You are still on {version}; the next check offers the 
 # A Wayland desktop binds the shortcuts itself and may decline (spec 026 US4); {command} still starts a capture.
 tray.hotkey_portal.title = KaiwaLens: the keyboard shortcuts were not set
 tray.hotkey_portal.body = The desktop declined them: {reason}. Start a capture with “{command}” or from the tray menu.
+
+tray.updates_store = Updates are managed by Microsoft Store

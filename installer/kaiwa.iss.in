@@ -50,7 +50,7 @@ ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 #endif
 LicenseFile="..\LICENSE"
-OutputDir="..\build\bin"
+OutputDir="@KAIWA_INSTALLER_BINARY_DIR@\bin"
 OutputBaseFilename="KaiwaLensInstaller-{#MyAppVersion}"
 SetupIconFile=".\kaiwa.ico"
 UninstallDisplayIcon={app}\kaiwa.ico
@@ -98,20 +98,20 @@ russian.DeleteDataThisAccount=Удаляются только данные эт�
 ; "asn1 encoding routines::illegal padding". This comment used to
 ; say no bundle was needed; while it said so, the shipped apps
 ; could not make a single https request.
-Source: "..\build\bin\ca-bundle.crt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\ca-bundle.crt"; DestDir: "{app}"; Flags: ignoreversion
 ; Executables
-Source: "..\build\bin\kaiwa_app.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\build\bin\kaiwa_cli.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\kaiwa_app.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\kaiwa_cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; Runtime DLLs
-Source: "..\build\bin\*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; OCR / ML models.
 ; NOTE: no skipifsourcedoesntexist — an installer built without models yields
 ; an app that silently cannot OCR. Missing models must fail the build (#294).
-Source: "..\build\bin\models\*"; DestDir: "{app}\models"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\models\*"; DestDir: "{app}\models"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Config & data
-Source: "..\build\basic_settings.yml"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\build\dicts\*"; DestDir: "{app}\dicts"; Excludes: "cmake_install.cmake"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\build\fonts\*"; DestDir: "{app}\fonts"; Excludes: "cmake_install.cmake"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\basic_settings.yml"; DestDir: "{app}"; Flags: ignoreversion
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\dicts\*"; DestDir: "{app}\dicts"; Excludes: "cmake_install.cmake"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\fonts\*"; DestDir: "{app}\fonts"; Excludes: "cmake_install.cmake"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "kaiwa.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Licences — the dictionary data is CC BY-SA / CC BY and requires
 ; attribution; bundled libraries carry their own terms (#292).

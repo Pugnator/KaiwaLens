@@ -87,6 +87,7 @@ function(kaiwa_embed_languages target)
   # MSVC has no inline assembler for INCTXT; the existing generator defines
   # the symbols there (cmake/embedded_assets.cmake).
   if(MSVC)
-    kaiwa_add_embedded_assets(${target} "${KAIWA_LANG_CATALOG}")
+    # Extra INCBIN sources share one generated definition file per target.
+    kaiwa_add_embedded_assets(${target} "${KAIWA_LANG_CATALOG}" ${ARGN})
   endif()
 endfunction()

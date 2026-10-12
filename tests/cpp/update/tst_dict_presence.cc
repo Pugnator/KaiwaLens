@@ -35,16 +35,18 @@ class DictPresenceTest : public ::testing::Test
 {
   protected:
     std::filesystem::path dir_;
+    std::string previousCorpus_;
 
     void SetUp() override
     {
+        previousCorpus_ = Settings::getMainDatabasePath();
         dir_ = std::filesystem::temp_directory_path() / "kaiwa_dict_presence";
         std::filesystem::create_directories(dir_);
     }
 
     void TearDown() override
     {
-        Settings::setDatabasePathOverrides("", "");
+        Settings::setDatabasePathOverrides(previousCorpus_, "");
         std::error_code ec;
         std::filesystem::remove_all(dir_, ec);
     }

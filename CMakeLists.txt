@@ -159,6 +159,7 @@ include(cmake/macos/bundle.cmake)
 include(cmake/strict_warnings.cmake)
 include(cmake/imgui_test_engine.cmake)
 include(cmake/windows_manifest.cmake)
+include(cmake/msix.cmake)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
@@ -643,6 +644,7 @@ if(KAIWA_LENS_WITH_TESTS)
 endif()
 
 if(KAIWA_LENS_WITH_INSTALLER)
+  file(TO_NATIVE_PATH "${CMAKE_BINARY_DIR}" KAIWA_INSTALLER_BINARY_DIR)
   # Stamp the Inno Setup script with the current version
   set(KAIWA_ISS_VERSION "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}")
   configure_file(
@@ -940,7 +942,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
 
     target_compile_definitions(ocr_smoke_tests PRIVATE
       KAIWA_HAS_PADDLEOCR
-      PPOCR_MODEL_DIR="${CMAKE_BINARY_DIR}/models/ppocr"
+      PPOCR_MODEL_DIR="${PPOCR_MODELS_DIR}"
       OCR_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data"
     )
 
@@ -996,7 +998,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
 
     target_compile_definitions(kaiwa_bench PRIVATE
       KAIWA_HAS_PADDLEOCR
-      KAIWA_BENCH_MODEL_DIR="${CMAKE_BINARY_DIR}/models/ppocr"
+      KAIWA_BENCH_MODEL_DIR="${PPOCR_MODELS_DIR}"
       KAIWA_BENCH_CASES_DIR="${CMAKE_SOURCE_DIR}/tests/data/ocr"
     )
 

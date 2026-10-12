@@ -54,3 +54,5 @@ tray.update_failed.body = У вас по-прежнему версия {version}
 tray.hotkey_portal.title = KaiwaLens: сочетания клавиш не назначены
 # en: The desktop declined them: {reason}. Start a capture with “{command}” or from the tray menu.
 tray.hotkey_portal.body = Рабочий стол их отклонил: {reason}. Прочитать текст можно командой «{command}» или из меню значка в области уведомлений.
+
+tray.updates_store = Обновления через Microsoft Store

@@ -57,6 +57,7 @@ struct SessionProfile
     /// Portal interfaces present and their versions: "ScreenCast" -> 5,
     /// "GlobalShortcuts" -> 1, "Registry" -> 1. Absent means not offered.
     std::map<std::string, int32_t> portals;
+    bool packaged = false;      ///< Windows package identity (MSIX): updates belong to the package manager.
     bool appRegistered = false; ///< the desktop knows the app ID (FR-019)
     bool trayHost = true;       ///< a tray to put an icon in
     std::vector<MonitorInfo> monitors;

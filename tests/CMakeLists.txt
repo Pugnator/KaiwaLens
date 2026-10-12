@@ -354,7 +354,9 @@ add_executable(KaiwaCPP_tests main.cc ${ALL_TESTS} ${ANKI_INTERNAL_SRCS} ${NIHON
 # The applications' manifest, UTF-8 code page included, so the tests run
 # under the code page the applications do (spec 027 T001).
 kaiwa_windows_manifest(KaiwaCPP_tests)
-kaiwa_embed_languages(KaiwaCPP_tests)
+kaiwa_embed_languages(KaiwaCPP_tests
+  "${CMAKE_SOURCE_DIR}/src/kaiwa_app/release_notes.cc"
+  "${CMAKE_SOURCE_DIR}/src/kaiwa_app/tour/tour_mock.cc")
 kaiwa_embed_release_notes(KaiwaCPP_tests)
 kaiwa_embed_tour_mock(KaiwaCPP_tests)
 add_dependencies(KaiwaCPP_tests ac_c_contract)

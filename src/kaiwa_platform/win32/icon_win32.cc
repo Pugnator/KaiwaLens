@@ -31,11 +31,11 @@ void apply(GLFWwindow *window)
         SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(big));
         SetClassLongPtrW(hwnd, GCLP_HICON, reinterpret_cast<LONG_PTR>(big));
     }
-    if (auto small = static_cast<HICON>(
+    if (auto smallIcon = static_cast<HICON>(
             LoadImageW(instance, MAKEINTRESOURCEW(Win32::kAppIconResource), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR)))
     {
-        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(small));
-        SetClassLongPtrW(hwnd, GCLP_HICONSM, reinterpret_cast<LONG_PTR>(small));
+        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(smallIcon));
+        SetClassLongPtrW(hwnd, GCLP_HICONSM, reinterpret_cast<LONG_PTR>(smallIcon));
     }
 }
 

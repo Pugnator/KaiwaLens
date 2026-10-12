@@ -18,19 +18,20 @@ How the code is arranged, and the rules that keep the core free of UI, is in
 | `kaiwa_ui_tests` | Windows, Linux | The interface tests: the application's windows hosted by imgui_test_engine. |
 | `kaiwa_deb` | Linux | The `.deb` for Ubuntu 26.04 (spec 026 T106): `cmake/deb.cmake`. |
 | `BuildInstaller` | Windows | The Inno Setup installer. |
+| `BuildMSIX` | Windows | Unsigned SDK-validated package candidate; see [MSIX.md](MSIX.md). |
 | `KaiwaLens.app` | macOS | The signed developer bundle (spec 028), built with `kaiwa_app`. |
 
 ## Prerequisites
 
 - CMake **3.21** or newer.
 - A current C++ toolchain. MSYS2 `ucrt64` GCC is the shipping toolchain and
-  builds everything. MSVC 2022 builds the engine, the CLI and the test suite;
-  the ImGui shells, OCR and the installers have not been attempted there. See
+  builds everything. The `msvc-full` preset builds the complete Windows app with OCR and
+  packaging targets. Verification is recorded in spec 063. See
   [MSVC-BUILD.md](MSVC-BUILD.md).
 - Ninja, or another generator CMake supports.
 - Git, Python 3.8+, and curl or wget if you are behind a proxy.
 
-On Windows the repository expects the MSYS2 runtime DLLs on `PATH`. Linux and
+The GCC Windows build uses MSYS2; native MSVC uses vcpkg. Linux and
 macOS are in their own sections below.
 
 ## Configure and build

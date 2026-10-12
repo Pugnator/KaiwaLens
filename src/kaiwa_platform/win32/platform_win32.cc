@@ -16,6 +16,7 @@
 #include "kaiwa/platform/speech.hh"
 #include "kaiwa/platform/tray.hh"
 #include "win32_internal.hh"
+#include <appmodel.h>
 
 #include <cstdint>
 #include <wtsapi32.h>
@@ -101,6 +102,8 @@ InitResult init(const Options &options)
     g_profile.system = System::Windows;
     g_profile.session = SessionType::Windows;
     g_profile.speech = SpeechEngine::Sapi;
+    UINT32 packageNameLength = 0;
+    g_profile.packaged = GetCurrentPackageFullName(&packageNameLength, nullptr) == ERROR_INSUFFICIENT_BUFFER;
     g_profile.appRegistered = true; // Windows knows an application by its executable
 
     const wchar_t *className = L"HiddenTrayWindowClass";

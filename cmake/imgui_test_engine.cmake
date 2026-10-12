@@ -43,7 +43,8 @@ function(kaiwa_ui_test_host target)
     ${app}/glad/glad.c)
 
   add_executable(${target} ${imgui} ${engine} ${ARG_SOURCES})
-  kaiwa_embed_languages(${target})
+  kaiwa_embed_languages(${target}
+    "${app}/app_fonts.cc" "${app}/release_notes.cc" "${app}/tour/tour_mock.cc")
   kaiwa_embed_icon(${target} "${ARG_ICON}" ${ARG_ICON_NAME})
   kaiwa_embed_release_notes(${target})
   kaiwa_embed_fonts(${target})

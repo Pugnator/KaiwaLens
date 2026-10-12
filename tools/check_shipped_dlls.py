@@ -21,6 +21,8 @@ Exit 1 if anything is missing, so it can gate a release.
 from __future__ import annotations
 
 import re
+import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -44,9 +46,6 @@ SYSTEM_PATTERNS = [
         r"wininet|winhttp|cryptui|authz|sspicli|combase|coredll|shcore)\.dll$",
         re.I,
     ),
-    # Visual C++ redistributable — shipped beside the app by the ONNX Runtime
-    # step, and present on essentially every Windows machine besides.
-    re.compile(r"^(msvcp140|vcruntime140|vcruntime140_1|concrt140)\.dll$", re.I),
 ]
 
 
@@ -55,20 +54,22 @@ def is_system(name: str) -> bool:
 
 
 def imports_of(path: Path) -> list[str]:
-    """DLL names imported by a PE file, via objdump."""
-    try:
-        out = subprocess.run(
-            ["objdump", "-p", str(path)],
-            capture_output=True, text=True, check=False, timeout=120,
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        print(f"  ! could not read {path.name}: {exc}", file=sys.stderr)
-        return []
-    return [m.group(1) for m in re.finditer(r"DLL Name:\s*(\S+)", out)]
+    """DLL names from a PE file; supports GCC and native MSVC environments."""
+    if shutil.which("objdump"):
+        out = subprocess.check_output(["objdump", "-p", str(path)], text=True, errors="replace")
+        return re.findall(r"DLL Name:\s*(\S+)", out)
+    if shutil.which("dumpbin"):
+        out = subprocess.check_output(["dumpbin", "/nologo", "/dependents", str(path)], text=True, errors="replace")
+        return re.findall(r"^\s+(\S+\.dll)\s*$", out, flags=re.I | re.M)
+    raise RuntimeError("DLL verification requires objdump or MSVC dumpbin on PATH")
 
 
 def main() -> int:
-    build = Path(sys.argv[1] if len(sys.argv) > 1 else "build")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("build_dir", nargs="?", default="build")
+    parser.add_argument("--product-only", action="store_true", help="Check the app, CLI and packaged DLLs; exclude test and installer programs")
+    args = parser.parse_args()
+    build = Path(args.build_dir)
     bindir = build / "bin"
     if not bindir.is_dir():
         print(f"no such directory: {bindir}", file=sys.stderr)
@@ -76,6 +77,8 @@ def main() -> int:
 
     present = {p.name.lower(): p for p in bindir.glob("*.dll")}
     roots = sorted(bindir.glob("*.exe")) + sorted(bindir.glob("*.dll"))
+    if args.product_only:
+        roots = [p for p in roots if p.suffix.lower() == ".dll" or p.name.lower() in ("kaiwa_app.exe", "kaiwa_cli.exe")]
     if not roots:
         print(f"nothing to check in {bindir}", file=sys.stderr)
         return 2
@@ -110,7 +113,7 @@ def main() -> int:
         importers = ", ".join(sorted(missing[dep]))
         print(f"  {dep}\n      imported by: {importers}")
     print(
-        "\nAdd them to UCRT64_RUNTIME_DLLS in CMakeLists.txt. They resolve on a\n"
+        "\nBundle these runtime dependencies in CMakeLists.txt or the toolchain packaging step. They resolve on a\n"
         "developer machine only because MSYS2's bin is on PATH; a user has no\n"
         "such directory and the application will not start."
     )

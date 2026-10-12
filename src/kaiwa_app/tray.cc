@@ -73,6 +73,11 @@ Kaiwa::Platform::TrayMenu buildMenu()
     {
         item(kCheckUpdates, KaiwaUI::Text::key("tray.check_updates"));
     }
+    else if (Kaiwa::Platform::session().packaged)
+    {
+        item(kCheckUpdates, KaiwaUI::Text::key("tray.updates_store"));
+        menu.items.back().enabled = false;
+    }
     else if (Kaiwa::Platform::session().system == Kaiwa::Platform::System::Linux)
     {
         // A package is updated by installing the new one (appUpdatesOffered).

@@ -56,6 +56,18 @@
       }
     },
     {
+      "name": "msvc-full",
+      "inherits": "msvc",
+      "displayName": "MSVC 2022 x64 full KaiwaLens app",
+      "description": "Full native app with required OCR, CLI, tests and Windows installer; run in x64 Developer PowerShell with VCPKG_ROOT set.",
+      "cacheVariables": {
+        "KAIWA_WITH_PADDLEOCR": "ON",
+        "KAIWA_REQUIRE_OCR": "ON",
+        "KAIWA_LENS_WITH_APP": "ON",
+        "KAIWA_LENS_WITH_INSTALLER": "ON"
+      }
+    },
+    {
       "name": "macos",
       "inherits": "base",
       "displayName": "macOS, Apple clang (developer build, spec 028)",
@@ -100,6 +112,11 @@
     }
   ],
   "buildPresets": [
+    {
+      "name": "msvc-full",
+      "configurePreset": "msvc-full",
+      "targets": ["KAIWA_APP", "KAIWA_CLI"]
+    },
     {
       "name": "ucrt64",
       "configurePreset": "ucrt64"

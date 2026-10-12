@@ -96,6 +96,7 @@ TEST(AppUpdates, OfferedOnlyOnWindows)
 {
     using Kaiwa::Platform::System;
     EXPECT_TRUE(KaiwaUI::appUpdatesOfferedOn(System::Windows));
+    EXPECT_FALSE(KaiwaUI::appUpdatesOfferedOn(System::Windows, true));
     EXPECT_FALSE(KaiwaUI::appUpdatesOfferedOn(System::Linux));
     EXPECT_FALSE(KaiwaUI::appUpdatesOfferedOn(System::MacOS));
 }

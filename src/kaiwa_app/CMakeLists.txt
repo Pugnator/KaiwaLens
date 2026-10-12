@@ -144,7 +144,10 @@ set(CPPSRC
 add_executable(KAIWA_APP ${CPPSRC})
 find_package(ZLIB REQUIRED)
 target_link_libraries(KAIWA_APP PRIVATE ZLIB::ZLIB)
-kaiwa_embed_languages(KAIWA_APP)
+kaiwa_embed_languages(KAIWA_APP
+  "${CMAKE_CURRENT_SOURCE_DIR}/app_fonts.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/release_notes.cc"
+  "${CMAKE_CURRENT_SOURCE_DIR}/tour/tour_mock.cc")
 # The window icon on Linux; Windows has it from the .rc (spec 026 T029).
 kaiwa_embed_icon(KAIWA_APP "${CMAKE_SOURCE_DIR}/installer/kaiwa.ico" kaiwa)
 kaiwa_embed_release_notes(KAIWA_APP)
@@ -161,6 +164,7 @@ kaiwa_windows_manifest(KAIWA_APP)
 add_dependencies(KAIWA_APP Fonts)
 
 set_target_properties(KAIWA_APP PROPERTIES OUTPUT_NAME "kaiwa_app")
+kaiwa_add_msix(KAIWA_APP)
 
 # Tray application: build for the windowed subsystem so launching it does not
 # open a console window behind the tray icon.

@@ -415,7 +415,7 @@ bool takeFailedInstallNote()
 
 bool appUpdatesOffered()
 {
-    return KaiwaUI::appUpdatesOfferedOn(Kaiwa::Platform::session().system);
+    return KaiwaUI::appUpdatesOfferedOn(Kaiwa::Platform::session().system, Kaiwa::Platform::session().packaged);
 }
 
 void startBackgroundUpdateCheck()
@@ -427,6 +427,11 @@ void startBackgroundUpdateCheck()
         // 2026-09-30 only macOS was excluded, and a Linux copy read the
         // Windows manifest and would have downloaded and started the Windows
         // installer (sweep 2026-09-30, F02).
+        if (Kaiwa::Platform::session().packaged)
+        {
+            LOG_INFO("Update: not checked; this Windows package is updated by its package manager\n");
+            return;
+        }
         LOG_INFO("Update: not checked; {}\n", Kaiwa::Platform::session().system == Kaiwa::Platform::System::MacOS
                                                   ? "the macOS developer build is offered no updates"
                                                   : "a Linux copy is updated by installing its new package");

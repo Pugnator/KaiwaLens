@@ -21,6 +21,9 @@
 # purpose — never from System32, which is the running system's copy.
 
 set(_VCRT_NAMES MSVCP140.dll VCRUNTIME140.dll VCRUNTIME140_1.dll)
+if(MSVC)
+  list(APPEND _VCRT_NAMES MSVCP140_1.dll MSVCP140_2.dll MSVCP140_atomic_wait.dll concrt140.dll)
+endif()
 
 function(kaiwa_bundle_vcruntime)
     if(NOT WIN32)

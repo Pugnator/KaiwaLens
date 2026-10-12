@@ -6,12 +6,10 @@
     "logger) or fetched by CMake (Lua, ONNX Runtime, the OCR models),",
     "so this list is deliberately short and should stay that way.",
     "",
-    "No builtin-baseline: the vcpkg checkout is shallow, and pinning a commit",
-    "it does not have would fail at configure. Pin one here when the MSVC",
-    "build is green and reproducibility starts to matter more than setup cost."
+    "Native dependencies are pinned to the verified vcpkg baseline (spec 063)."
   ],
   "name": "kaiwalens",
-  "version-string": "0.70",
+  "version-string": "0.90",
   "description": "Read the Japanese on your screen - MSVC dependency manifest",
   "homepage": "https://github.com/Pugnator/KaiwaLens",
   "dependencies": [
@@ -24,6 +22,8 @@
         "bzip2"
       ]
     },
-    "nlohmann-json"
-  ]
+    "nlohmann-json",
+    "zlib"
+  ],
+  "builtin-baseline": "e456309491fd875487bf02b8a0dca76c1b1b00cc"
 }

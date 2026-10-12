@@ -13,9 +13,9 @@
 namespace KaiwaUI
 {
 
-inline bool appUpdatesOfferedOn(Kaiwa::Platform::System system)
+inline bool appUpdatesOfferedOn(Kaiwa::Platform::System system, bool packaged = false)
 {
-    return system == Kaiwa::Platform::System::Windows;
+    return system == Kaiwa::Platform::System::Windows && !packaged;
 }
 
 } // namespace KaiwaUI
