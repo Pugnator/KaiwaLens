@@ -179,16 +179,21 @@ void drawKaiwa_grammarWindow()
     }
 
     kaiwaClearToGround();
-    ImGui::SetNextWindowSize(ImVec2(620, 480), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
 
-    const ImGuiWindowFlags kInnerFlags =
-        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
+    const ImGuiWindowFlags kInnerFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+                                         ImGuiWindowFlags_NoSavedSettings;
 
     ImGui::Begin(ui::label("grammar.title", "KaiwaLensGrammar"), nullptr, kInnerFlags);
 
+    ImGui::SetWindowFontScale(0.5f);
+    const float bodySize = ImGui::GetFont()->LegacySize * 0.5f;
     if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None, ImGuiWindowFlags_None))
     {
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::PushFont(ImGui::GetFont(), bodySize);
         if (ImGui::BeginTabBar("GrammarTabs"))
         {
             // ─── Tab: Analyze ─────────────────────────────────
@@ -212,9 +217,7 @@ void drawKaiwa_grammarWindow()
                 ImGui::SetNextItemWidth(inputWidth);
                 bool submitted = ImGui::InputText("##grammarInput", s_state.inputBuf, sizeof(s_state.inputBuf), flags);
                 ImGui::SameLine();
-                ImGui::SetWindowFontScale(0.5f);
                 bool clicked = ImGui::Button(ui::label("grammar.analyze"), btnSize);
-                ImGui::SetWindowFontScale(1.0f);
 
                 if (submitted || clicked)
                 {
@@ -251,6 +254,15 @@ void drawKaiwa_grammarWindow()
                     ImGui::Separator();
                     ImGui::Spacing();
 
+                    float labelWidth = 0;
+                    for (const char *key :
+                         {"grammar.field.input", "grammar.field.pos", "grammar.field.dictionary_form",
+                          "grammar.field.note", "grammar.field.confidence", "grammar.field.tense",
+                          "grammar.field.polarity", "grammar.field.formality", "grammar.field.form_type"})
+                    {
+                        labelWidth = std::max(labelWidth, ImGui::CalcTextSize(ui::tr(key)).x);
+                    }
+
                     // ── Summary section ────────────────────────────
                     auto drawField = [&](const char *key, const std::string &value)
                     {
@@ -258,8 +270,11 @@ void drawKaiwa_grammarWindow()
                         {
                             return;
                         }
+                        ImGui::TableNextRow();
+                        ImGui::TableSetColumnIndex(0);
+                        ImGui::AlignTextToFramePadding();
                         ImGui::TextUnformatted(ui::tr(key));
-                        ImGui::SameLine();
+                        ImGui::TableSetColumnIndex(1);
 
                         const ImGuiStyle &st = ImGui::GetStyle();
                         ImVec2 textSize = ImGui::CalcTextSize(value.c_str(), value.c_str() + value.size());
@@ -276,23 +291,30 @@ void drawKaiwa_grammarWindow()
                                          value.size() + 1, ImGuiInputTextFlags_ReadOnly);
                     };
 
-                    drawField(ui::key("grammar.field.input"), r.input);
-                    drawField(ui::key("grammar.field.pos"), ui::term("grammar.term.", r.pos));
-                    drawField(ui::key("grammar.field.dictionary_form"), r.dictionary_form);
-
-                    if (!r.note.empty())
+                    if (ImGui::BeginTable("GrammarSummary", 2, ImGuiTableFlags_SizingFixedFit))
                     {
-                        // The analyzer's own diagnostic, in English: shown as it
-                        // came, as detail (research R17 F11).
-                        drawField(ui::key("grammar.field.note"), r.note);
-                    }
+                        ImGui::TableSetupColumn("##label", ImGuiTableColumnFlags_WidthFixed, labelWidth);
+                        ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
+                        drawField(ui::key("grammar.field.input"), r.input);
+                        drawField(ui::key("grammar.field.pos"), ui::term("grammar.term.", r.pos));
+                        drawField(ui::key("grammar.field.dictionary_form"), r.dictionary_form);
 
-                    if (r.confidence.has_value())
-                    {
-                        const std::string confStr =
-                            ui::fill("common.percent",
-                                     {{"value", ui::number(static_cast<int64_t>(r.confidence.value() * 100))}});
-                        drawField(ui::key("grammar.field.confidence"), confStr);
+                        if (!r.note.empty())
+                        {
+                            // The analyzer's own diagnostic, in English: shown as it
+                            // came, as detail (research R17 F11).
+                            drawField(ui::key("grammar.field.note"), r.note);
+                        }
+
+                        if (r.confidence.has_value())
+                        {
+                            const std::string confStr =
+                                ui::fill("common.percent",
+                                         {{"value", ui::number(static_cast<int64_t>(r.confidence.value() * 100))}});
+                            drawField(ui::key("grammar.field.confidence"), confStr);
+                        }
+
+                        ImGui::EndTable();
                     }
 
                     // ── Conjugation details ────────────────────────
@@ -301,15 +323,19 @@ void drawKaiwa_grammarWindow()
                         ImGui::Spacing();
                         ImGui::Separator();
                         ImGui::TextUnformatted(ui::tr("grammar.details"));
-                        ImGui::Indent();
+                        if (ImGui::BeginTable("GrammarDetails", 2, ImGuiTableFlags_SizingFixedFit))
+                        {
+                            ImGui::TableSetupColumn("##label", ImGuiTableColumnFlags_WidthFixed, labelWidth);
+                            ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
 
-                        const auto &conj = r.conjugation.value();
-                        drawField(ui::key("grammar.field.tense"), ui::term("grammar.term.", conj.tense));
-                        drawField(ui::key("grammar.field.polarity"), ui::term("grammar.term.", conj.polarity));
-                        drawField(ui::key("grammar.field.formality"), ui::term("grammar.term.", conj.formality));
-                        drawField(ui::key("grammar.field.form_type"), ui::term("grammar.term.", conj.form_type));
+                            const auto &conj = r.conjugation.value();
+                            drawField(ui::key("grammar.field.tense"), ui::term("grammar.term.", conj.tense));
+                            drawField(ui::key("grammar.field.polarity"), ui::term("grammar.term.", conj.polarity));
+                            drawField(ui::key("grammar.field.formality"), ui::term("grammar.term.", conj.formality));
+                            drawField(ui::key("grammar.field.form_type"), ui::term("grammar.term.", conj.form_type));
 
-                        ImGui::Unindent();
+                            ImGui::EndTable();
+                        }
                     }
                 }
 
@@ -374,6 +400,7 @@ void drawKaiwa_grammarWindow()
 
             ImGui::EndTabBar();
         }
+        ImGui::PopFont();
     }
     ImGui::EndChild();
 

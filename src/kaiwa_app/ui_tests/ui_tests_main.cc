@@ -653,6 +653,108 @@ std::filesystem::path strokeHashFile()
 void registerTests(ImGuiTestEngine *engine)
 {
     ImGuiTest *test = nullptr;
+    test = IM_REGISTER_TEST(engine, "kaiwa_ui_polish", "settings_match_oracle_and_show_inventory");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        const auto shortcuts = activeHotkeys();
+        const std::array<const char *, 6> expected = {"hotkeys.does.capture",      "hotkeys.does.watch",
+                                                      "hotkeys.does.dictionary",   "hotkeys.does.grammar",
+                                                      "hotkeys.does.watch_tuning", "hotkeys.does.watch_screenshot"};
+        IM_CHECK_EQ(shortcuts.size(), expected.size());
+        for (std::size_t i = 0; i < expected.size(); ++i)
+        {
+            IM_CHECK_EQ(shortcuts[i].second, expected[i]);
+        }
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(4);
+        KaiwaUI::Tasks::post([] { glfwSetWindowSize(overlayWindow, 900, 700); });
+        ctx->Yield(4);
+        openSettingsTab(ctx, "tab_general");
+        (void)captureHostWindow(ctx, "en", "oracle_settings_general");
+        openSettingsTab(ctx, "tab_card");
+        auto *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
+        IM_CHECK(content != nullptr);
+        ctx->SetRef(content);
+        const ImGuiID transliterationId =
+            ImHashStr("###settings.romanization", 0, content->GetID("TransliterationFields"));
+        ctx->ItemClick(transliterationId);
+        ctx->Yield(3);
+        ImGuiWindow *popup = nullptr;
+        for (auto *window : ImGui::GetCurrentContext()->Windows)
+        {
+            if ((window->Flags & ImGuiWindowFlags_Popup) && window->Active)
+            {
+                popup = window;
+                break;
+            }
+        }
+        IM_CHECK(popup != nullptr);
+        if (popup)
+        {
+            const float controlText =
+                ctx->ItemInfo(transliterationId).RectFull.GetHeight() - ImGui::GetStyle().FramePadding.y * 2.0f;
+            IM_CHECK(std::abs(popup->FontRefSize - controlText) < 0.5f);
+        }
+        (void)captureHostWindow(ctx, "en", "oracle_settings_transliteration");
+        ctx->KeyPress(ImGuiKey_Escape);
+        openSettingsTab(ctx, "tab_dictionaries");
+        ctx->Yield(8);
+        content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
+        IM_CHECK(ImGui::TableFindByID(content->GetID("InstalledDictionaries")) != nullptr);
+        (void)captureHostWindow(ctx, "en", "oracle_settings_inventory");
+        for (const auto &[tab, picture] :
+             std::array<std::pair<const char *, const char *>, 3>{{{"tab_strip", "oracle_settings_reading"},
+                                                                   {"tab_recognition", "oracle_settings_recognition"},
+                                                                   {"tab_help", "oracle_settings_help"}}})
+        {
+            openSettingsTab(ctx, tab);
+            (void)captureHostWindow(ctx, "en", picture);
+        }
+        const auto previousTheme = kaiwaThemeMode();
+        KaiwaUI::Tasks::post([] { setKaiwaTheme(KaiwaThemeMode::Dark); });
+        ctx->Yield(3);
+        openSettingsTab(ctx, "tab_general");
+        (void)captureHostWindow(ctx, "en", "oracle_settings_dark");
+        KaiwaUI::Tasks::post([previousTheme] { setKaiwaTheme(previousTheme); });
+        ctx->Yield(3);
+        KaiwaUI::Tasks::post([] { glfwSetWindowSize(overlayWindow, 660, 480); });
+        ctx->Yield(4);
+        openSettingsTab(ctx, "tab_general");
+        (void)captureHostWindow(ctx, "en", "oracle_settings_narrow");
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+    test = IM_REGISTER_TEST(engine, "kaiwa_ui_polish", "grammar_fills_resized_host_and_aligns_results");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        kaiwaCurrentMode.store(KaiwaMode::GrammarAnalysis, std::memory_order_relaxed);
+        ctx->Yield(6);
+        KaiwaUI::Tasks::post([] { glfwSetWindowSize(overlayWindow, 1200, 700); });
+        ctx->Yield(4);
+        auto *root = ctx->WindowInfo("//###KaiwaLensGrammar").Window;
+        IM_CHECK(root != nullptr);
+        IM_CHECK(std::abs(root->Size.x - ImGui::GetIO().DisplaySize.x) < 1.0f);
+        IM_CHECK(std::abs(root->Size.y - ImGui::GetIO().DisplaySize.y) < 1.0f);
+        ctx->SetRef(root);
+        ctx->ItemInputValue("**/##grammarInput", "\xe6\x9d\xa5\xe3\x81\x9f");
+        ctx->ItemClick("**/###grammar.analyze");
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (ctx->ItemInfo("**/##grammar.field.dictionary_form", ImGuiTestOpFlags_NoError).ID == 0 &&
+               std::chrono::steady_clock::now() < deadline)
+        {
+            ctx->Yield();
+        }
+        IM_CHECK(ctx->ItemInfo("**/##grammar.field.dictionary_form", ImGuiTestOpFlags_NoError).ID != 0);
+        const auto dictionaryField = ctx->ItemInfo("**/##grammar.field.dictionary_form");
+        const auto tenseField = ctx->ItemInfo("**/##grammar.field.tense");
+        IM_CHECK(std::abs(dictionaryField.RectFull.Min.x - tenseField.RectFull.Min.x) < 0.5f);
+        (void)captureHostWindow(ctx, "en", "oracle_grammar_resized");
+        ctx->ItemClick("**/###grammar.tab.table");
+        ctx->Yield(3);
+        (void)captureHostWindow(ctx, "en", "oracle_grammar_table");
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
 
     /* ── The greeting: the tour, and what's new ──────────────────────
      *

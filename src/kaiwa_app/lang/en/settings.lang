@@ -47,7 +47,7 @@ settings.flashcards = Anki
 settings.flashcards.hint = “Save to Anki” adds words to this deck, as this note type, and creates the deck if it is missing.
 settings.flashcards.deck = Anki deck
 settings.flashcards.note_type = Note type
-settings.romanization = Romanization
+settings.romanization = Transliteration
 settings.dictionaries.name.jmdict = Words (JMdict)
 settings.dictionaries.name.kanjidict = Kanji (KANJIDIC2)
 settings.dictionaries.name.tatoeba = Example sentences (Tatoeba)
@@ -202,3 +202,10 @@ settings.strip.format.ms = %.0f ms
 
 settings.strip.recording.enabled = Include helpers in screen recordings
 settings.strip.recording.hint = For OBS, use Display Capture to record the video and helpers together. Helpers briefly hide during subtitle capture so they are not read as text.
+
+settings.dictionaries.inventory = Dictionary inventory
+settings.dictionaries.status = Status
+settings.dictionaries.date = Updated
+settings.dictionaries.present = Installed
+settings.dictionaries.missing = Not installed
+settings.dictionaries.bundle_date = Bundle {date}

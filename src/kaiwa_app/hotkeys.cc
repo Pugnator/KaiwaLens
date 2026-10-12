@@ -52,11 +52,11 @@ struct HotkeyDef
 };
 
 const HotkeyDef kHotkeys[] = {
-    {HOTKEY_WATCH_TUNING, "hotkeys.watch_tuning", "Ctrl+Alt+T", KaiwaUI::Text::key("hotkeys.does.watch_tuning")},
     {HOTKEY_CAPTURE_SCREEN, "hotkeys.capture", "Ctrl+Alt+X", KaiwaUI::Text::key("hotkeys.does.capture")},
+    {HOTKEY_WATCH, "hotkeys.watch", "Ctrl+Alt+W", KaiwaUI::Text::key("hotkeys.does.watch")},
     {HOTKEY_DICTIONARY, "hotkeys.dictionary", "Ctrl+Alt+D", KaiwaUI::Text::key("hotkeys.does.dictionary")},
     {HOTKEY_GRAMMAR, "hotkeys.grammar", "Ctrl+Alt+G", KaiwaUI::Text::key("hotkeys.does.grammar")},
-    {HOTKEY_WATCH, "hotkeys.watch", "Ctrl+Alt+W", KaiwaUI::Text::key("hotkeys.does.watch")},
+    {HOTKEY_WATCH_TUNING, "hotkeys.watch_tuning", "Ctrl+Alt+T", KaiwaUI::Text::key("hotkeys.does.watch_tuning")},
     {HOTKEY_WATCH_SCREENSHOT, "hotkeys.watch_screenshot", "Ctrl+Alt+S",
      KaiwaUI::Text::key("hotkeys.does.watch_screenshot")},
 };

@@ -29,6 +29,7 @@
 #include "welcome_window.hh"
 #include "kaiwalens.hh"
 #include "settings/manager.hh"
+#include "dicts/dict_mgmt.hh"
 #include "nihongo/anki/ac_note_type.hh"
 #include "ui_tasks.hh"
 #include "ui_text.hh"
@@ -58,6 +59,7 @@ struct DictionaryDisplayEntry
     std::string name;
     bool enabled;
     time_t lastUpdate;
+    std::optional<bool> installed;
 };
 
 /// A dictionary as the learner knows it: "Words (JMdict)", not JMDICT. The
@@ -137,7 +139,8 @@ void drawLanguageList()
     {
         widest = (std::max)(widest, ImGui::CalcTextSize(shownName(info).c_str()).x);
     }
-    ImGui::SetNextItemWidth(widest + ImGui::GetStyle().FramePadding.x * 2.0f + ImGui::GetFrameHeight());
+    ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x,
+                                     widest + ImGui::GetStyle().FramePadding.x * 2.0f + ImGui::GetFrameHeight()));
     if (ImGui::BeginCombo("##kaiwa_language", preview.c_str()))
     {
         const std::string automatic = std::string(ui::tr("settings.language.automatic")) + "###lang_auto";
@@ -163,7 +166,8 @@ void drawLanguageList()
 /// keystroke: a half-typed deck name or address is not a setting.
 /// @p allowEmpty: empty is a value (it switches the translator off);
 /// otherwise an emptied field keeps what was saved.
-void drawTextSetting(const char *labelKey, const char *key, const char *fallback, bool allowEmpty)
+void drawTextSetting(const char *labelKey, const char *key, const char *fallback, bool allowEmpty,
+                     bool inlineLabel = true)
 {
     RECORD_CALL();
     auto &settings = Settings::SettingsManager::get();
@@ -174,8 +178,9 @@ void drawTextSetting(const char *labelKey, const char *key, const char *fallback
     {
         it->second = settings.getString(key, fallback);
     }
-    ImGui::SetNextItemWidth(220.0f);
-    ImGui::InputText(ui::label(labelKey), &it->second);
+    ImGui::SetNextItemWidth(std::min(220.0f, ImGui::GetContentRegionAvail().x));
+    const std::string id = "###" + std::string(labelKey);
+    ImGui::InputText(inlineLabel ? ui::label(labelKey) : id.c_str(), &it->second);
     if (ImGui::IsItemDeactivatedAfterEdit() && (allowEmpty || !it->second.empty()))
     {
         settings.setString(key, it->second);
@@ -245,6 +250,17 @@ void drawDetails(const std::string &detail, const char *id)
 /// The reading in latin or cyrillic letters under the card's kana: off,
 /// Hepburn or Polivanov. Off until chosen; the system the interface's
 /// language reads in is offered first (Polivanov for Russian).
+float wordCardLabelWidth()
+{
+    RECORD_CALL();
+    float width = 0;
+    for (const char *key : {"settings.romanization", "settings.flashcards.deck", "settings.flashcards.note_type"})
+    {
+        width = std::max(width, ImGui::CalcTextSize(ui::tr(key)).x);
+    }
+    return width;
+}
+
 void drawRomanizationChoice()
 {
     auto &sm = Settings::SettingsManager::get();
@@ -257,41 +273,64 @@ void drawRomanizationChoice()
     const auto labelOf = [](const std::string &mode)
     { return std::string(ui::tr(ui::keyFor("settings.romanization.", mode))); };
     const std::string shown = std::ranges::find(modes, current) != modes.end() ? current : "off";
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
-    if (ImGui::BeginCombo(ui::label("settings.romanization"), labelOf(shown).c_str()))
+    if (ImGui::BeginTable("TransliterationFields", 2, ImGuiTableFlags_SizingFixedFit))
     {
-        for (const auto &mode : modes)
+        ImGui::TableSetupColumn("##label", ImGuiTableColumnFlags_WidthFixed, wordCardLabelWidth());
+        ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(ui::tr("settings.romanization"));
+        ImGui::TableSetColumnIndex(1);
+        ImGui::SetNextItemWidth(std::min(ImGui::GetFontSize() * 14.0f, ImGui::GetContentRegionAvail().x));
+        if (ImGui::BeginCombo("###settings.romanization", labelOf(shown).c_str()))
         {
-            if (ImGui::Selectable(labelOf(mode).c_str(), mode == shown))
+            for (const auto &mode : modes)
             {
-                sm.setString("card.romanization", mode);
-                KaiwaUI::Tasks::saveSettings();
+                if (ImGui::Selectable(labelOf(mode).c_str(), mode == shown))
+                {
+                    sm.setString("card.romanization", mode);
+                    KaiwaUI::Tasks::saveSettings();
+                }
             }
+            ImGui::EndCombo();
         }
-        ImGui::EndCombo();
+        ImGui::EndTable();
     }
     kaiwaHint(ui::tr("settings.romanization.hint"));
 }
 
 void drawAppearance()
 {
-    kaiwaSectionHeader(ui::tr("settings.appearance"), kBody);
+    kaiwaSectionHeader(ui::tr("settings.appearance"), 1.0f);
     // Applied on the spot rather than on restart: a theme you cannot see
     // until next launch is a theme nobody picks correctly first time.
     // applyKaiwaTheme only rewrites ImGuiStyle, which is safe between frames.
     int32_t current = (kaiwaThemeMode() == KaiwaThemeMode::Dark) ? 1 : 0;
-    ImGui::TextUnformatted(ui::tr("settings.theme"));
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(180.0f);
-    const char *themes[] = {ui::tr("settings.theme.light"), ui::tr("settings.theme.dark")};
-    if (ImGui::Combo("##kaiwa_theme", &current, themes, 2))
+    if (ImGui::BeginTable("AppearanceFields", 2, ImGuiTableFlags_SizingFixedFit))
     {
-        setKaiwaTheme(current == 1 ? KaiwaThemeMode::Dark : KaiwaThemeMode::Light);
-    }
+        ImGui::TableSetupColumn("##label", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(ui::tr("settings.theme"));
+        ImGui::TableSetColumnIndex(1);
+        ImGui::SetNextItemWidth(std::min(180.0f, ImGui::GetContentRegionAvail().x));
+        const char *themes[] = {ui::tr("settings.theme.light"), ui::tr("settings.theme.dark")};
+        if (ImGui::Combo("##kaiwa_theme", &current, themes, 2))
+        {
+            setKaiwaTheme(current == 1 ? KaiwaThemeMode::Dark : KaiwaThemeMode::Light);
+        }
 
-    ImGui::TextUnformatted(ui::tr("settings.language"));
-    ImGui::SameLine();
-    drawLanguageList();
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(ui::tr("settings.language"));
+        ImGui::TableSetColumnIndex(1);
+        drawLanguageList();
+        ImGui::EndTable();
+    }
     if (ui::currentCode() != "en")
     {
         kaiwaHint(ui::tr("settings.language.content_note"));
@@ -542,11 +581,26 @@ void drawReadingStrip()
 /// missing, and a note type that must exist.
 void drawAnki()
 {
-    kaiwaSectionHeader(ui::tr("settings.flashcards"), kBody);
+    kaiwaSectionHeader(ui::tr("settings.flashcards"), 1.0f);
     kaiwaHint(ui::tr("settings.flashcards.hint"));
-    drawTextSetting(ui::key("settings.flashcards.deck"), "anki.save.deck", "KaiwaLens", false);
-    // A note type's name in Anki, not interface text: the one Save creates.
-    drawTextSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", Anki::kNoteTypeName, false);
+    if (ImGui::BeginTable("AnkiFields", 2, ImGuiTableFlags_SizingFixedFit))
+    {
+        ImGui::TableSetupColumn("##label", ImGuiTableColumnFlags_WidthFixed, wordCardLabelWidth());
+        ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(ui::tr("settings.flashcards.deck"));
+        ImGui::TableSetColumnIndex(1);
+        drawTextSetting(ui::key("settings.flashcards.deck"), "anki.save.deck", "KaiwaLens", false, false);
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(ui::tr("settings.flashcards.note_type"));
+        ImGui::TableSetColumnIndex(1);
+        drawTextSetting(ui::key("settings.flashcards.note_type"), "anki.save.model", Anki::kNoteTypeName, false, false);
+        ImGui::EndTable();
+    }
 }
 
 #ifdef KAIWA_HAS_PADDLEOCR
@@ -1019,12 +1073,49 @@ void drawSourceBuild(const DictionaryUpdateView &build, bool corpusRunning,
     }
 }
 
+void drawDictionaryInventory(const std::vector<DictionaryDisplayEntry> &dictionaries)
+{
+    RECORD_CALL();
+    kaiwaSectionHeader(ui::tr("settings.dictionaries.inventory"), 1.0f);
+    const auto offer = getCorpusOfferView();
+    if (ImGui::BeginTable("InstalledDictionaries", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+    {
+        ImGui::TableSetupColumn(ui::tr("settings.dictionaries.name"), ImGuiTableColumnFlags_WidthStretch, 2.0f);
+        ImGui::TableSetupColumn(ui::tr("settings.dictionaries.status"), ImGuiTableColumnFlags_WidthFixed,
+                                ImGui::CalcTextSize(ui::tr("settings.dictionaries.missing")).x +
+                                    ImGui::GetStyle().CellPadding.x * 2.0f);
+        ImGui::TableSetupColumn(ui::tr("settings.dictionaries.date"), ImGuiTableColumnFlags_WidthStretch, 1.5f);
+        ImGui::TableHeadersRow();
+        for (const auto &entry : dictionaries)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::TextWrapped("%s", dictionaryLabel(entry.name).c_str());
+            ImGui::TableSetColumnIndex(1);
+            const char *status = !entry.installed   ? "setup.checking"
+                                 : *entry.installed ? "settings.dictionaries.present"
+                                                    : "settings.dictionaries.missing";
+            ImGui::TextWrapped("%s", ui::tr(status));
+            ImGui::TableSetColumnIndex(2);
+            const bool present = entry.installed.value_or(false);
+            const std::string date = !present                   ? ui::tr("settings.dictionaries.unknown")
+                                     : entry.lastUpdate         ? formatTimestamp(entry.lastUpdate)
+                                     : !offer.installed.empty() ? ui::fill("settings.dictionaries.bundle_date",
+                                                                           {{"date", versionDate(offer.installed)}})
+                                                                : ui::tr("settings.dictionaries.unknown");
+            ImGui::TextWrapped("%s", date.c_str());
+        }
+        ImGui::EndTable();
+    }
+}
+
 void drawDictionaries(std::vector<DictionaryDisplayEntry> &dictionaries)
 {
     const PublishedCorpusView corpus = getPublishedCorpusView();
     const DictionaryUpdateView build = getDictionaryUpdateView();
     drawCorpusBlock(corpus, build.running);
     drawOptionalDownloads(corpus.running || build.running);
+    drawDictionaryInventory(dictionaries);
 
     if (ImGui::TreeNodeEx(ui::label("settings.advanced", "dict_advanced")))
     {
@@ -1122,14 +1213,20 @@ void drawFolders()
 
 void drawHotkeys()
 {
-    kaiwaSectionHeader(ui::tr("settings.hotkeys"), kBody);
+    kaiwaSectionHeader(ui::tr("settings.hotkeys"), 1.0f);
     // A table, not "%-14s" padding: that only lined up in a fixed-width
     // font, in English (spec 024, research R17 F14).
     if (ImGui::BeginTable("##hotkeys", 2, ImGuiTableFlags_SizingFixedFit))
     {
+        ImGui::TableSetupColumn("##shortcut", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("##action", ImGuiTableColumnFlags_WidthStretch);
         for (const auto &[combo, description] : activeHotkeys())
         {
-            kaiwaLabelValue(combo.c_str(), ui::tr(description));
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::TextUnformatted(combo.c_str());
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextWrapped("%s", ui::tr(description));
         }
         ImGui::EndTable();
     }
@@ -1268,9 +1365,51 @@ void drawKaiwa_settingsWindow()
         {
             refreshed.push_back(DictionaryDisplayEntry{.name = name,
                                                        .enabled = Settings::isDictionaryEnabled(name),
-                                                       .lastUpdate = Settings::getDictionaryLastUpdate(name)});
+                                                       .lastUpdate = Settings::getDictionaryLastUpdate(name),
+                                                       .installed = std::nullopt});
         }
-        cachedDictionaries = std::move(refreshed);
+        cachedDictionaries = refreshed;
+        KaiwaUI::Tasks::run(
+            [entries = std::move(refreshed)]() mutable
+            {
+                using Probe = bool (*)();
+                const std::pair<const char *, Probe> probes[] = {
+                    {"jmdict", DictManagement::isJmDictEmpty},
+                    {"kanjidict", DictManagement::isKanjiEmpty},
+                    {"kanji_vg", DictManagement::isKanjiVGEmpty},
+                    {"tatoeba", DictManagement::isTatoebaDictEmpty},
+                    {"tatoeba_audio", DictManagement::isTatoebaAudioEmpty},
+                    {"unidic", DictManagement::isUniDicEmpty},
+                    {"jlpt", DictManagement::isJLPTdictEmpty},
+                    {"wordnet_syn", DictManagement::isWordNetSynonymsEmpty},
+                    {"conjugations", DictManagement::isConjugationsEmpty}};
+                for (auto &entry : entries)
+                {
+                    for (const auto &[name, empty] : probes)
+                    {
+                        if (ui::slug(entry.name) == name)
+                        {
+                            entry.installed = !empty();
+                            break;
+                        }
+                    }
+                }
+                KaiwaUI::Tasks::post(
+                    [entries = std::move(entries)]
+                    {
+                        for (auto &entry : cachedDictionaries)
+                        {
+                            for (const auto &updated : entries)
+                            {
+                                if (entry.name == updated.name)
+                                {
+                                    entry.installed = updated.installed;
+                                    break;
+                                }
+                            }
+                        }
+                    });
+            });
     };
 
     if (!initialized)
@@ -1401,14 +1540,17 @@ void drawKaiwa_settingsWindow()
             const bool changed = shownTab != tab.id;
             shownTab = tab.id;
             const ImVec2 size(0.0f, std::max(ImGui::GetFontSize() * 4.0f, ImGui::GetContentRegionAvail().y - closeRow));
+            const float bodySize = ImGui::GetFont()->LegacySize * 0.5f;
             if (ImGui::BeginChild(contentId, size, ImGuiChildFlags_None, ImGuiWindowFlags_None))
             {
-                ImGui::SetWindowFontScale(kBody);
+                ImGui::SetWindowFontScale(1.0f);
+                ImGui::PushFont(ImGui::GetFont(), bodySize);
                 if (changed)
                 {
                     ImGui::SetScrollY(0.0f);
                 }
                 tab.draw(cachedDictionaries);
+                ImGui::PopFont();
             }
             ImGui::EndChild();
             ImGui::EndTabItem();

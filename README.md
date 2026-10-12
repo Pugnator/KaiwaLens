@@ -1,27 +1,37 @@
 # KaiwaLens
 
-**Read the Japanese on your screen.**
+**Read Japanese while you watch, play, and explore.**
 
-Press a shortcut, drag a box around some Japanese, and KaiwaLens reads it,
-splits it into words, and shows you the reading and meaning of each one, right
-where the text is. It works on anything you can see: a game, a manga page, a
-PDF, a video's subtitles, a website that will not let you select text.
+KaiwaLens adds **augmented furigana** to Japanese on your screen: readings
+above the original text, with optional word meanings below it. Choose kana,
+Latin letters, or Cyrillic letters, and keep watching your video or playing
+your game.
 
-It runs on your computer. No account, no subscription, nothing sent anywhere.
+![Augmented furigana over Japanese video subtitles](docs/images/augmented-furigana-demo.jpg)
 
-![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-blue)
-![Ubuntu 26.04](https://img.shields.io/badge/Ubuntu-26.04-orange)
-![Works offline](https://img.shields.io/badge/works-offline-brightgreen)
-![MIT licence](https://img.shields.io/badge/licence-MIT-lightgrey)
+[Download for Windows](https://kaiwalens.org/) |
+[Latest release](https://github.com/Pugnator/KaiwaLens/releases/latest) |
+[Report a problem](https://github.com/Pugnator/KaiwaLens/issues)
 
----
+Text recognition and dictionary lookups run on your computer. No account or
+subscription is needed. Once the dictionaries are downloaded, you can read
+offline; an online translator is optional.
+
+## Try it in three steps
+
+1. Install KaiwaLens and let it download its dictionaries.
+2. Press **Ctrl + Alt + W** and select the Japanese subtitles you want to follow.
+3. In **Settings → Reading strip**, choose **Show helpers at the original text**.
+   Press **Ctrl + Alt + T** to adjust readings, meanings, colors, and placement.
+
+For a single image, manga panel, or page, use **Ctrl + Alt + X** instead.
 
 ## Get it
 
 | | Where | What you get |
 |---|---|---|
 | **Windows 10 and 11** | [kaiwalens.org](https://kaiwalens.org/) | An installer. It asks whether to install for you only, which needs no administrator, or for everyone on the computer. |
-| **Ubuntu 26.04** | [kaiwalens.org](https://kaiwalens.org/) | A `.deb` package. Open it in App Center, or run `sudo apt install ./kaiwalens_<version>_amd64.deb`. Other Linux systems are not tested. |
+| **Linux** | [Development notes](docs/LINUX.md) | In development; no supported release is available yet. |
 | **Mac** | [Build it from the source](docs/BUILDING.md#macos-a-developer-build) | KaiwaLens runs on a Mac, but there is no download yet: you build it yourself, and it does not update itself. |
 
 **Windows may warn you.** The installer is not signed yet, so Windows can
@@ -67,23 +77,29 @@ Click a word to keep its card open, then press **Space** and
 **Shift + Space** to walk through the words. **Esc** closes the card, and
 **Esc** again clears the screen.
 
-### Follow along with a video
+### Follow videos and games with augmented furigana
 
-Press **Ctrl + Alt + W** and drag a box around the subtitles.
+Press **Ctrl + Alt + W** and select the area containing Japanese text.
+KaiwaLens watches it continuously and updates the readings as the text changes.
 
-KaiwaLens reads that box again whenever it changes and shows one line under
-it: the sentence word by word, with the reading over each word. The words are
-coloured by how often you have looked them up, so the ones you keep
-forgetting stand out. Under the line is the sentence's translation, when it is
-one of the example sentences. Your video keeps playing and keeps the keyboard.
+In **Settings → Reading strip**, choose **Show helpers at the original text**
+to put readings directly above or below the subtitles. You can also use a
+separate reading strip.
 
-If you would rather have the boxes over the video than the line under it,
-switch in **Settings → Reading strip**. The same page lets you name a
-translator of your own for the lines that have no translation.
+- Choose **kana**, **romaji**, or **kiriji** readings.
+- Annotate **kanji only** or **kanji and kana**.
+- Show a short dictionary meaning beneath each word.
+- Hover over a word for more information and open its dictionary card.
+- Press **Ctrl + Alt + T** for live font, color, and position adjustments.
+- Press **Ctrl + Alt + S** to save the watched area with its helpers.
+
+Press **Ctrl + Alt + W** again to stop. For games, use windowed or borderless
+mode so the helpers can appear above the game. Dictionary meanings are word
+hints; they may not match the sentence's intended meaning.
 
 ### Look a word up, or take a sentence apart
 
-Press **Ctrl + Alt + S** to search the dictionary by word, by reading or by
+Press **Ctrl + Alt + D** to search the dictionary by word, by reading or by
 meaning.
 
 Press **Ctrl + Alt + G** to type in any form of a word and see what it is: its
@@ -116,8 +132,10 @@ add-on.
 | ----- | ----------- |
 | `Ctrl + Alt + X` | Read a part of the screen |
 | `Ctrl + Alt + W` | Watch a part of the screen and follow it |
-| `Ctrl + Alt + S` | Search the dictionary |
+| `Ctrl + Alt + D` | Search the dictionary |
 | `Ctrl + Alt + G` | Take a word apart |
+| `Ctrl + Alt + T` | Tune augmented furigana while Watch is running |
+| `Ctrl + Alt + S` | Save a Watch screenshot, including helpers |
 | `Space`, `Shift + Space` | The next word, the previous word, with the card open |
 | `Esc` | Close what is on screen |
 
@@ -127,27 +145,18 @@ To change them, edit the `hotkeys:` lines of `config.yml` (Settings shows
 where it is) and start KaiwaLens again. If a shortcut is already used by
 another program, KaiwaLens tells you so when it starts.
 
-## On Linux
+## Other platforms
 
-- **Ubuntu's own desktop (GNOME on Wayland)** is where KaiwaLens is tested.
-  The first time you capture, the desktop asks once whether KaiwaLens may
-  share the screen, and once whether it may have its shortcuts. It remembers
-  your answers.
-- **No tray icon?** Ubuntu's desktop shows one. On a desktop that shows
-  none, KaiwaLens opens its menu as a small window instead, and says so
-  once.
-- **Hear it** speaks through speech-dispatcher with a Japanese voice; the
-  card says which packages to install when there is none.
-- **New versions** are installed from [kaiwalens.org](https://kaiwalens.org/)
-  with `apt`, like the first one. KaiwaLens on Linux does not update itself.
-- What each desktop allows, the Japanese voices, and what to send with a bug
-  report: [docs/LINUX.md](docs/LINUX.md).
+Linux and macOS builds are available to developers. Windows is the supported
+release today. See [Linux notes](docs/LINUX.md) and
+[building on macOS](docs/BUILDING.md#macos-a-developer-build) if you want to help
+test those platforms.
 
 ## Your data stays yours
 
-Everything runs on your computer: the dictionaries, the text recognition, the
-word history. Nothing is uploaded, there is no account, and there is no
-tracking of any kind.
+Text recognition, dictionary lookup, and word history stay on your computer.
+There is no account or tracking. If you configure an online translator, the
+subtitle text is sent to that service.
 
 KaiwaLens goes online for three things, each of them something you asked for:
 the dictionary download, the check for a new version, and a translator, only

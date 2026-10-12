@@ -39,7 +39,7 @@ settings.theme.light = Светлая
 # en: Dark
 settings.theme.dark = Тёмная
 # en: Romanization
-settings.romanization = Запись латиницей
+settings.romanization = Транслитерация
 # en: Words (JMdict)
 settings.dictionaries.name.jmdict = Слова (JMdict)
 # en: Kanji (KANJIDIC2)
@@ -343,3 +343,10 @@ settings.strip.format.ms = %.0f мс
 
 settings.strip.recording.enabled = Показывать подсказки в записи экрана
 settings.strip.recording.hint = В OBS выберите захват экрана для записи видео и подсказок. Подсказки ненадолго скрываются при чтении субтитров, чтобы не попасть в распознанный текст.
+
+settings.dictionaries.inventory = Словари
+settings.dictionaries.status = Статус
+settings.dictionaries.date = Обновлено
+settings.dictionaries.present = Установлен
+settings.dictionaries.missing = Не установлен
+settings.dictionaries.bundle_date = Пакет {date}
