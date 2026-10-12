@@ -18,15 +18,15 @@ REM  claims to be a published version and is not. 99999 is above anything CI
 REM  will reach, so a custom build always outranks the release it was built
 REM  from and the updater never offers to "upgrade" it backwards.
 REM
-REM  The build directory must be called `build`: installer/kaiwa.iss.in refers
-REM  to ..\build\bin literally, and Inno resolves those against the generated
-REM  script's own directory. A differently named build tree produces an
-REM  installer that silently ships the wrong files, or none.
+REM  It builds with MSVC, the Windows release toolchain, in the msvc-full
+REM  preset's tree, build-msvc-full (docs/windows_build_decisions.md, 004).
+REM  installer/kaiwa.iss.in takes its payload from the configured binary
+REM  directory, so the installer ships this tree's files and no other's.
 REM ---------------------------------------------------------------------
 setlocal EnableDelayedExpansion
 
 set "ROOT=%~dp0"
-set "BUILD_DIR=%ROOT%build"
+set "BUILD_DIR=%ROOT%build-msvc-full"
 set "BUILD_LOG=%BUILD_DIR%\installers.log"
 set "INNO=%ProgramFiles(x86)%\Inno Setup 6"
 
@@ -35,6 +35,9 @@ if /I "%~1"=="-h" goto :usage
 
 set "BUILD_NUMBER=99999"
 if not "%~1"=="" set "BUILD_NUMBER=%~1"
+
+call "%ROOT%tools\msvc_env.cmd"
+if errorlevel 1 exit /b 1
 
 REM  Inno Setup is invoked by the CMake targets as a bare `ISCC.exe`, so it
 REM  has to be on PATH. Adding the default location is friendlier than
@@ -63,14 +66,22 @@ if "%~1"=="" echo     ^(custom build; pass a number to override^)
 
 if not exist "%BUILD_DIR%" mkdir "%BUILD_DIR%"
 
-REM  -G only on a fresh tree: CMake refuses a generator that disagrees with
-REM  the cache, so passing it unconditionally breaks every existing build
-REM  directory that was configured any other way.
-set "GEN="
-if not exist "%BUILD_DIR%\CMakeCache.txt" set "GEN=-G Ninja"
+REM  A fresh tree takes the preset: its toolchain file, vcpkg triplet and
+REM  options are what make it the MSVC build. After that a plain configure
+REM  keeps them and changes only the build number.
+if not exist "%BUILD_DIR%\CMakeCache.txt" (
+    echo ==^> Configuring the msvc-full preset
+    cmake --preset msvc-full >"%BUILD_LOG%" 2>&1
+    if errorlevel 1 (
+        echo.
+        echo CMake configure failed. Full log: %BUILD_LOG%
+        powershell -NoProfile -Command "Get-Content '%BUILD_LOG%' -Tail 25"
+        goto :fail
+    )
+)
 
 echo ==^> Configuring
-cmake -S "%ROOT%." -B "%BUILD_DIR%" !GEN! -DCMAKE_BUILD_TYPE=Release -DKAIWA_BUILD_NUMBER=!BUILD_NUMBER! >"%BUILD_LOG%" 2>&1
+cmake -S "%ROOT%." -B "%BUILD_DIR%" -DKAIWA_BUILD_NUMBER=!BUILD_NUMBER! >>"%BUILD_LOG%" 2>&1
 if errorlevel 1 (
     echo.
     echo CMake configure failed. Full log: %BUILD_LOG%
@@ -105,7 +116,7 @@ if errorlevel 1 (
 
 REM  Same DLL check the release script gates on. A local installer that
 REM  that is missing a runtime DLL behaves exactly like the released one did:
-REM  fine here, dead on any machine without MSYS2 on PATH.
+REM  fine here, dead on any machine without the same DLLs installed.
 echo ==^> Checking the shipped DLL set
 python "%ROOT%tools\check_shipped_dlls.py" "%BUILD_DIR%"
 if errorlevel 1 (

@@ -1,5 +1,10 @@
 # Building with MSVC
 
+MSVC is the default Windows toolchain, for developer builds and releases
+([windows_build_decisions.md](windows_build_decisions.md), 004):
+`win_build.bat`, `build_installers.cmd` and `release_upload.cmd` all build
+`build-msvc-full`, and enter the developer environment themselves.
+
 The `msvc-full` preset builds the complete KaiwaLens Windows app with required
 PaddleOCR, the CLI and Windows packaging targets. The older `msvc` preset
 remains available for an engine-only build. Full-build verification is tracked

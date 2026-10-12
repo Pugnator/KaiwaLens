@@ -18,8 +18,8 @@
     {
       "name": "ucrt64",
       "inherits": "base",
-      "displayName": "MSYS2 UCRT64 GCC (the shipping toolchain)",
-      "description": "What releases are built with. Requires an MSYS2 UCRT64 environment on PATH.",
+      "displayName": "MSYS2 UCRT64 GCC (the alternative toolchain)",
+      "description": "GCC, what releases were built with until MSVC took over (docs/windows_build_decisions.md, 004); the CI workflows still build it. Requires an MSYS2 UCRT64 environment on PATH.",
       "binaryDir": "${sourceDir}/build"
     },
     {
@@ -35,7 +35,7 @@
     {
       "name": "msvc",
       "inherits": "base",
-      "displayName": "MSVC 2022 x64 (in progress, #381)",
+      "displayName": "MSVC 2022 x64, engine only (no app, OCR or installer)",
       "description": "Run from a Developer PowerShell, or with the toolset otherwise on PATH. Needs VCPKG_ROOT set; see docs/MSVC-BUILD.md.",
       "architecture": {
         "value": "x64",
@@ -58,8 +58,8 @@
     {
       "name": "msvc-full",
       "inherits": "msvc",
-      "displayName": "MSVC 2022 x64 full KaiwaLens app",
-      "description": "Full native app with required OCR, CLI, tests and Windows installer; run in x64 Developer PowerShell with VCPKG_ROOT set.",
+      "displayName": "MSVC 2022 x64 full KaiwaLens app (the shipping toolchain)",
+      "description": "What developer builds and releases use (docs/windows_build_decisions.md, 004): the full native app with required OCR, CLI, tests and Windows installer. tools/msvc_build.ps1, win_build.bat, build_installers.cmd and release_upload.cmd enter the x64 developer environment themselves; by hand, run in an x64 Developer PowerShell with VCPKG_ROOT set.",
       "cacheVariables": {
         "KAIWA_WITH_PADDLEOCR": "ON",
         "KAIWA_REQUIRE_OCR": "ON",

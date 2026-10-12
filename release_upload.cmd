@@ -50,7 +50,11 @@ setlocal EnableDelayedExpansion
 set "DEPLOY_HOST=phelectronics"
 set "DOWNLOAD_ROOT=/var/www/kaiwalens.org/downloads"
 set "CORPUS_ROOT=/var/www/kaiwalens.org/corpus"
-set "BUILD_DIR=%~dp0build"
+REM  MSVC is the Windows release toolchain (docs/windows_build_decisions.md,
+REM  004): the msvc-full preset's tree, built inside the developer
+REM  environment tools\msvc_env.cmd enters below. GCC remains the ucrt64
+REM  preset's `build` tree, and nothing here reads it.
+set "BUILD_DIR=%~dp0build-msvc-full"
 set "CLI=%BUILD_DIR%\bin\kaiwa_cli.exe"
 set "WITH_READER_CORPUS=1"
 if /I "%~2"=="nocorpus" set "WITH_READER_CORPUS=0"
@@ -70,9 +74,15 @@ REM  The tests run here, before the number is taken, and nowhere else: not on co
 REM  not on pushes (constitution 1.2.0, "Tests run before a version, not
 REM  before a commit"). release_check.py brings the build up to date, runs
 REM  the C++, OCR and Lua suites and the release checks, and a failure stops
-REM  the release before it spends a number. Its Python is the Windows one
-REM  when the py launcher exists: the MSYS2 python that PATH finds first here
-REM  has no fontTools, and check_lang needs it.
+REM  the release before it spends a number. It builds, so the MSVC
+REM  environment comes first; that also takes MSYS2 off PATH. Its Python is
+REM  the Windows one when the py launcher exists: MSYS2's python has no
+REM  fontTools, and check_lang needs it.
+call "%~dp0tools\msvc_env.cmd"
+if errorlevel 1 (
+    echo Not releasing: the MSVC build environment is not available.
+    exit /b 1
+)
 where py >nul 2>&1
 if errorlevel 1 (set "PY=python") else (set "PY=py -3")
 set "CHECK_BUILD=%~1"
@@ -120,7 +130,18 @@ REM  build printed only stray warnings and "FAILED", with the actual error
 REM  discarded. Quiet on success, and on failure say where to look and
 REM  show the end of it.
 set "BUILD_LOG=%BUILD_DIR%\release_build.log"
-cmake -S "%~dp0." -B "%BUILD_DIR%" -DKAIWA_BUILD_NUMBER=!BUILD_NUMBER! >"%BUILD_LOG%" 2>&1
+REM  A tree that was never configured takes the preset first: its toolchain
+REM  file, vcpkg triplet and options are what make it the MSVC build.
+if not exist "%BUILD_DIR%\CMakeCache.txt" (
+    cmake --preset msvc-full >"%BUILD_LOG%" 2>&1
+    if errorlevel 1 (
+        echo.
+        echo CMake configure failed. Full log: %BUILD_LOG%
+        powershell -NoProfile -Command "Get-Content '%BUILD_LOG%' -Tail 25"
+        goto :fail
+    )
+)
+cmake -S "%~dp0." -B "%BUILD_DIR%" -DKAIWA_BUILD_NUMBER=!BUILD_NUMBER! >>"%BUILD_LOG%" 2>&1
 if errorlevel 1 (
     echo.
     echo CMake configure failed. Full log: %BUILD_LOG%
@@ -141,7 +162,7 @@ if not exist "%BUILD_DIR%\bin\%APPSETUP%" (
     exit /b 1
 )
 
-REM  Refuse to publish a build whose DLLs are not all in build\bin.
+REM  Refuse to publish a build whose DLLs are not all in the tree's bin.
 REM
 REM  0.40.24 shipped a game that would not start: libcurl imports
 REM  libbrotlidec and three more, none of which were being copied. It got
@@ -150,15 +171,17 @@ REM  binaries resolved locally and even a launch test passed. The installer
 REM  packages build\bin\*.dll, so what is missing there is missing for the
 REM  user and the application does not start at all.
 REM
-REM  The checker walks the import graph against build\bin alone and never
-REM  consults PATH, which is the only way to see this from a dev machine.
+REM  The checker walks the import graph against the tree's bin alone and
+REM  never consults PATH, which is the only way to see this from a dev
+REM  machine. Under MSVC it reads imports with dumpbin.
 echo ==^> Checking the shipped DLL set
 python "%~dp0tools\check_shipped_dlls.py" "%BUILD_DIR%"
 if errorlevel 1 (
     echo.
-    echo Refusing to publish: the list above is missing from build\bin and
-    echo the installer would ship an application that cannot start.
-    echo Add them to UCRT64_RUNTIME_DLLS in CMakeLists.txt.
+    echo Refusing to publish: the list above is missing from %BUILD_DIR%\bin
+    echo and the installer would ship an application that cannot start.
+    echo The Visual C++ runtime comes from cmake/vcruntime.cmake; a vcpkg
+    echo library is copied by vcpkg's app-local step for the target using it.
     goto :fail
 )
 
