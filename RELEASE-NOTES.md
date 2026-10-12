@@ -19,6 +19,17 @@ on screen.
 
 ---
 
+## 0.90.1 - Helpers in screen recordings
+
+- Reading helpers can now appear in screen recordings: turn on Include
+  helpers in screen recordings in Settings. In OBS, use Display Capture
+  to record the video and its helpers together.
+- Settings lists each dictionary with whether it is installed and when
+  it was updated. Romanization is now called Transliteration.
+- The grammar window no longer cuts off its explanations.
+- KaiwaLens is now built with Microsoft's own compiler. If anything
+  behaves differently from 0.90.0, please tell us.
+
 ## 0.90.0 - Watch subtitles with reading helpers
 
 - Watch a selected area continuously while a video or game is playing.
