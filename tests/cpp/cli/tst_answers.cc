@@ -16,7 +16,8 @@ using KaiwaCli::Json;
 TEST(Answers, EnvelopeShape)
 {
     // An answer with an id and a licence.
-    const Json ok = KaiwaCli::answer(Json{{"lemma", "\xE6\x9D\xA5\xE3\x82\x8B"}}, Json(7), &KaiwaCli::kJmdictLicence);
+    const Json ok = KaiwaCli::answer(Json{{"lemma", "\xE6\x9D\xA5\xE3\x82\x8B"}}, std::optional<Json>{std::in_place, 7},
+                                     &KaiwaCli::kJmdictLicence);
     const std::string okLine = KaiwaCli::toLine(ok);
     EXPECT_EQ(okLine.find("{\"v\":1,\"id\":7,\"ok\":true,\"result\":{\"lemma\":\"\xE6\x9D\xA5\xE3\x82\x8B\"},"), 0u)
         << okLine;

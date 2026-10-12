@@ -1843,7 +1843,7 @@ void registerTests(ImGuiTestEngine *engine)
         const std::vector<Strip::SourceLine> sources = {{{100, 180, 200, 40}, 0, 2, false},
                                                         {{340, 180, 40, 200}, 4, 6, true}};
         const auto runs = Strip::sourceReadings(line, sources);
-        IM_CHECK_EQ(runs.size(), 2);
+        IM_CHECK_EQ(runs.size(), 2u);
         IM_CHECK_EQ(runs[0].text, "alpha");
         IM_CHECK_EQ(runs[0].anchor.x, 100.0f);
         IM_CHECK_EQ(runs[0].anchor.w, 100.0f);
@@ -1853,7 +1853,7 @@ void registerTests(ImGuiTestEngine *engine)
         HostWindow readings({"Source readings regression", false, true});
         const bool hostHadFocus = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
         const auto count = Strip::presentSourceReadings(readings, line, sources, {100, 100, 500, 300});
-        IM_CHECK_EQ(count, 2);
+        IM_CHECK_EQ(count, 2u);
         ctx->Yield(2);
         IM_CHECK(glfwGetWindowAttrib(readings.window(), GLFW_VISIBLE) == GLFW_TRUE);
         IM_CHECK(glfwGetWindowAttrib(readings.window(), GLFW_TRANSPARENT_FRAMEBUFFER) == GLFW_TRUE);
@@ -1878,7 +1878,7 @@ void registerTests(ImGuiTestEngine *engine)
         }
         Strip::ReadingAppearance off;
         off.hover = false;
-        IM_CHECK_EQ(Strip::presentSourceReadings(readings, line, sources, {100, 100, 500, 300}, off), 0);
+        IM_CHECK_EQ(Strip::presentSourceReadings(readings, line, sources, {100, 100, 500, 300}, off), 0u);
         IM_CHECK(glfwGetWindowAttrib(readings.window(), GLFW_VISIBLE) == GLFW_FALSE);
         readings.destroy();
     };
@@ -2433,7 +2433,7 @@ void registerTests(ImGuiTestEngine *engine)
         Kaiwa::Platform::Image ink;
         const auto previous = glfwGetCurrentContext();
         const auto count = Strip::presentSourceReadings(host, line, sources, {100, 100, 400, 100}, {}, &ink);
-        IM_CHECK_EQ(count, 1);
+        IM_CHECK_EQ(count, 1u);
         IM_CHECK(!ink.empty());
         IM_CHECK(glfwGetCurrentContext() == previous);
         const auto area = WatchScreenshot::bounds({100, 180, 400, 40}, ink);
@@ -2469,7 +2469,7 @@ void registerTests(ImGuiTestEngine *engine)
         host.destroy();
         IM_CHECK(visibleInk);
         IM_CHECK(saved);
-        IM_CHECK_GT(std::filesystem::file_size(file), 40);
+        IM_CHECK_GT(std::filesystem::file_size(file), 40u);
         // A one-pixel alpha edge must blend premultiplied ink exactly once.
         Kaiwa::Platform::Image base{1, 1, 4, {100, 100, 100, 255}, -20, -30, 1};
         Kaiwa::Platform::Image edge{1, 1, 4, {0, 0, 128, 128}, -20, -30, 1};
@@ -2541,7 +2541,7 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(!picture.empty());
         IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch);
         IM_CHECK(Kaiwa::Platform::Overlay::isForeground(overlayWindow) == hadFocus);
-        IM_CHECK_GT(std::filesystem::file_size(picture), 40);
+        IM_CHECK_GT(std::filesystem::file_size(picture), 40u);
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         KaiwaUI::Tasks::post([] { CaptureToast::hide(); });
         ctx->Yield(2);
