@@ -4,15 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KaiwaLens</title>
-<meta name="description" content="Read the Japanese on your screen. KaiwaLens reads the Japanese in any part of your screen and shows the reading and meaning of each word. Free, offline, for Windows and Ubuntu.">
+<meta name="description" content="Read the Japanese on your screen. KaiwaLens reads the Japanese in any part of your screen and shows the reading and meaning of each word. Free, offline, for Windows, Ubuntu and macOS.">
 <!--
   kaiwalens.org's home page. Source: site/index.html in the KaiwaLens
   repository; deployed as /var/www/kaiwalens.org/index.html.
 
-  The download button is filled from /downloads/kaiwa_latest.json, the
-  manifest the application itself reads for updates, so a release updates
-  this page with no step of its own. Without it (no script, or the fetch
-  fails) the button still leads to the /downloads/ listing.
+  Each platform's download is filled from its manifest in /downloads/, so a
+  release updates this page with no step of its own:
+    Windows  kaiwa_latest.json                   (release_upload.cmd; the app reads it too)
+    Ubuntu   kaiwa_latest-linux-x86_64-deb.json  (release_upload.cmd)
+    macOS    kaiwa_latest-macos-dmg.json         (tools/publish_macos_dmg.ps1)
+  Without a manifest (no script, or the fetch fails) a link still leads to
+  the /downloads/ listing; the macOS tile says "Coming soon" until its
+  manifest exists. The visitor's own system gets the filled button.
 -->
 <style>
   :root {
@@ -44,7 +48,7 @@
     color: var(--ink);
     font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans JP", sans-serif;
   }
-  main { max-width: 720px; margin: 0 auto; padding: 48px 16px 64px; }
+  main { max-width: 820px; margin: 0 auto; padding: 48px 16px 64px; }
   .banner { display: flex; align-items: center; justify-content: center; gap: 18px; }
   .tile {
     width: 62px; height: 62px; border-radius: 8px;
@@ -58,23 +62,38 @@
   .tagline { text-align: center; color: var(--ink-soft); font-size: 0.8rem; letter-spacing: 0.35em; margin: 0 0 32px; }
   .lead { font-size: 1.2rem; text-align: center; margin: 0 0 8px; }
   .intro { text-align: center; color: var(--ink-soft); margin: 0 auto 32px; max-width: 34em; }
-  .card {
+  .platforms {
+    display: grid; gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  }
+  .platform {
     background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-    padding: 24px; text-align: center; box-shadow: 0 4px 16px var(--shadow);
+    padding: 22px 20px; text-align: center; box-shadow: 0 4px 16px var(--shadow);
+    display: flex; flex-direction: column; align-items: center; min-width: 0;
   }
+  .platform.mine { border-color: var(--accent); }
+  .platform h2 { margin: 0 0 4px; font-size: 1.15rem; }
+  .needs { color: var(--ink-soft); font-size: 0.9rem; margin: 0 0 16px; }
   .button {
-    display: inline-block; padding: 14px 28px; border-radius: 10px;
-    background: var(--accent); color: var(--accent-ink);
-    font-weight: 650; font-size: 1.1rem; text-decoration: none;
+    display: inline-block; padding: 12px 22px; border-radius: 10px;
+    border: 2px solid var(--accent); color: var(--accent); background: transparent;
+    font-weight: 650; font-size: 1rem; text-decoration: none; margin-top: auto;
   }
+  .platform.mine .button { background: var(--accent); color: var(--accent-ink); }
   .button:hover, .button:focus-visible { filter: brightness(1.08); }
   .button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-  .meta { color: var(--ink-soft); font-size: 0.9rem; margin: 14px 0 0; }
-  .sha { font: 0.75rem/1.4 ui-monospace, Consolas, monospace; color: var(--ink-soft); overflow-wrap: anywhere; margin: 6px 0 0; }
-  h2 { font-size: 1.1rem; margin: 40px 0 8px; }
+  .button[aria-disabled="true"] {
+    border-color: var(--line); color: var(--ink-soft); background: transparent; pointer-events: none;
+  }
+  .meta { color: var(--ink-soft); font-size: 0.85rem; margin: 12px 0 0; }
+  .sha { font: 0.7rem/1.4 ui-monospace, Consolas, monospace; color: var(--ink-soft); overflow-wrap: anywhere; margin: 6px 0 0; }
+  .free { text-align: center; color: var(--ink-soft); font-size: 0.9rem; margin: 14px 0 0; }
+  h3 { font-size: 1.1rem; margin: 40px 0 8px; }
+  h4 { font-size: 1rem; margin: 20px 0 6px; }
   ol, ul { padding-left: 1.3em; margin: 0; }
   li { margin: 4px 0; }
   a { color: var(--accent); }
+  code { font: 0.9em ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
   footer { color: var(--ink-soft); font-size: 0.85rem; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
 </style>
 </head>
@@ -99,32 +118,65 @@
     will not let you select text. It runs on your computer. No account, no
     subscription, nothing sent anywhere.</p>
 
-  <section class="card" aria-labelledby="download-title">
-    <h2 id="download-title" style="margin-top: 0">Download for Windows and Ubuntu</h2>
-    <a id="download" class="button" href="/downloads/">Download KaiwaLens</a>
-    <p id="details" class="meta">Windows 10 and 11, 64-bit. Free.</p>
-    <p id="sha" class="sha" hidden></p>
-    <p id="linux" class="meta">Linux: <a id="linux-download" href="/downloads/">the package for
-      Ubuntu 26.04</a> (.deb, 64-bit). Install it with
-      <code>sudo apt install ./kaiwalens_&lt;version&gt;_amd64.deb</code>.</p>
-    <p id="linux-sha" class="sha" hidden></p>
+  <section class="platforms" aria-label="Download">
+    <div class="platform" id="windows">
+      <h2>Windows</h2>
+      <p class="needs">Windows 10 and 11, 64-bit</p>
+      <a class="button" href="/downloads/">Download</a>
+      <p class="meta"></p>
+      <p class="sha" hidden></p>
+    </div>
+    <div class="platform" id="linux">
+      <h2>Ubuntu</h2>
+      <p class="needs">Ubuntu 26.04, 64-bit (.deb)</p>
+      <a class="button" href="/downloads/">Download</a>
+      <p class="meta"></p>
+      <p class="sha" hidden></p>
+    </div>
+    <div class="platform" id="macos">
+      <h2>macOS</h2>
+      <p class="needs">macOS 15 or later, Apple silicon and Intel</p>
+      <a class="button" href="/downloads/" aria-disabled="true">Coming soon</a>
+      <p class="meta"></p>
+      <p class="sha" hidden></p>
+    </div>
   </section>
+  <p class="free">Free. No account.</p>
 
-  <h2>Install</h2>
+  <h3>Install</h3>
+  <p>On its first start KaiwaLens downloads its dictionaries, about
+    280&nbsp;MB, once. After that it works offline.</p>
+
+  <h4>Windows</h4>
   <ol>
     <li>Run the installer. It asks whether to install for you only, which
-      needs no administrator, or for everyone on the computer. The installer
-      is not signed yet, so Windows may say &ldquo;Windows protected your
-      PC&rdquo;: choose <em>More info</em>, then <em>Run anyway</em>.</li>
-    <li>On its first start KaiwaLens downloads its dictionaries, about
-      280&nbsp;MB, once.</li>
-    <li>After that it works offline. On Windows it updates itself; on
-      Ubuntu, install the new package from this page.</li>
+      needs no administrator, or for everyone on the computer.</li>
+    <li>The installer is not signed yet, so Windows may say &ldquo;Windows
+      protected your PC&rdquo;: choose <em>More info</em>, then <em>Run
+      anyway</em>.</li>
+    <li>KaiwaLens updates itself.</li>
   </ol>
 
-  <h2>Other files</h2>
+  <h4>Ubuntu</h4>
+  <ol>
+    <li>Install the package: <code>sudo apt install ./kaiwalens_&lt;version&gt;_amd64.deb</code></li>
+    <li>To update, install the new package from this page.</li>
+  </ol>
+
+  <h4>macOS</h4>
+  <ol>
+    <li>Open the disk image and drag KaiwaLens to Applications.</li>
+    <li>The app is not notarized yet, so macOS will not open it the first
+      time. Open <em>System Settings &rsaquo; Privacy &amp; Security</em> and
+      choose <em>Open Anyway</em>.</li>
+    <li>Allow <em>Screen Recording</em> when KaiwaLens asks: it needs it to
+      read your screen.</li>
+    <li>To update, install the new disk image from this page.</li>
+  </ol>
+
+  <h3>Other files</h3>
   <ul>
-    <li><a href="/downloads/">Every installer</a></li>
+    <li><a href="/downloads/">Every download</a></li>
     <li><a href="/corpus/">The dictionary corpus</a>, published under
       CC&nbsp;BY-SA&nbsp;4.0 (<a href="/corpus/LICENSE.txt">its licence and
       sources</a>)</li>
@@ -134,40 +186,40 @@
   <footer>KaiwaLens is free software under the MIT licence.</footer>
 </main>
 <script>
-  // The current release, from the manifest the application reads itself.
-  fetch("/downloads/kaiwa_latest.json", { cache: "no-cache" })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(function (m) {
-      if (!m.url || !m.version) return;
-      var a = document.getElementById("download");
-      a.href = m.url;
-      a.textContent = "Download KaiwaLens " + m.version;
-      var parts = ["Windows 10 and 11, 64-bit. Free."];
-      if (m.size_bytes) parts.push(Math.round(m.size_bytes / 1048576) + " MB");
-      if (m.released) parts.push("released " + String(m.released).slice(0, 10));
-      document.getElementById("details").textContent = parts.join(" · ");
-      if (m.sha256) {
-        var s = document.getElementById("sha");
-        s.textContent = "SHA-256 " + m.sha256;
-        s.hidden = false;
-      }
-    })
-    .catch(function () { /* the button still leads to the listing */ });
-  // The Linux package, from its own manifest (the same shape, with platform).
-  fetch("/downloads/kaiwa_latest-linux-x86_64-deb.json", { cache: "no-cache" })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(function (m) {
-      if (!m.url || !m.version) return;
-      var a = document.getElementById("linux-download");
-      a.href = m.url;
-      a.textContent = "KaiwaLens " + m.version + " for Ubuntu 26.04";
-      if (m.sha256) {
-        var s = document.getElementById("linux-sha");
-        s.textContent = "SHA-256 " + m.sha256;
-        s.hidden = false;
-      }
-    })
-    .catch(function () { /* the link still leads to the listing */ });
+  // The visitor's own system gets the filled button.
+  (function () {
+    var ua = navigator.userAgentData && navigator.userAgentData.platform
+      ? navigator.userAgentData.platform : (navigator.platform || navigator.userAgent || "");
+    var mine = /win/i.test(ua) ? "windows" : /mac/i.test(ua) ? "macos" : /linux|x11/i.test(ua) ? "linux" : "";
+    if (mine) document.getElementById(mine).classList.add("mine");
+  })();
+
+  // Each platform's current release, from its manifest.
+  function fill(id, manifest, label) {
+    fetch("/downloads/" + manifest, { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (m) {
+        if (!m.url || !m.version) return;
+        var tile = document.getElementById(id);
+        var a = tile.querySelector(".button");
+        a.href = m.url;
+        a.removeAttribute("aria-disabled");
+        a.textContent = "Download " + m.version;
+        var parts = [label];
+        if (m.size_bytes) parts.push(Math.round(m.size_bytes / 1048576) + " MB");
+        if (m.released) parts.push(String(m.released).slice(0, 10));
+        tile.querySelector(".meta").textContent = parts.join(" · ");
+        if (m.sha256) {
+          var s = tile.querySelector(".sha");
+          s.textContent = "SHA-256 " + m.sha256;
+          s.hidden = false;
+        }
+      })
+      .catch(function () { /* the link still leads to the listing */ });
+  }
+  fill("windows", "kaiwa_latest.json", "Installer");
+  fill("linux", "kaiwa_latest-linux-x86_64-deb.json", "Package");
+  fill("macos", "kaiwa_latest-macos-dmg.json", "Disk image");
 </script>
 </body>
 </html>
