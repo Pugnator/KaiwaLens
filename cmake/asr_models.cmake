@@ -19,19 +19,17 @@ set(_asr_release "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-mo
 set(_asr_vad_name "silero_vad.onnx")
 set(_asr_vad_sha256 "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6")
 
-# Each model: archive name (without .tar.bz2), archive SHA-256, files to take.
-set(_asr_reazonspeech_k2_v2_archive "sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01")
-set(_asr_reazonspeech_k2_v2_sha256 "e0981d0d5d7b446d41010831b59091ebf57d2aa7b79980f67ca37af460b5842d")
-set(_asr_reazonspeech_k2_v2_files
-    encoder-epoch-99-avg-1.int8.onnx decoder-epoch-99-avg-1.int8.onnx joiner-epoch-99-avg-1.int8.onnx tokens.txt)
+# Each model's archive, pin and files live in cmake/asr_models/<name>.cmake, so a model
+# is one added file (the child branches of spec 065 each add one).
 
 function(kaiwa_fetch_asr_model NAME DEST CACHE)
-  string(REPLACE "-" "_" _id "${NAME}")
-  if(NOT DEFINED _asr_${_id}_archive)
+  set(_model_file "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/asr_models/${NAME}.cmake")
+  if(NOT EXISTS "${_model_file}")
     message(FATAL_ERROR "asr_models: no model named '${NAME}'")
   endif()
-  set(_archive "${_asr_${_id}_archive}")
-  set(_sha256 "${_asr_${_id}_sha256}")
+  include("${_model_file}") # sets _asr_archive, _asr_sha256, _asr_files
+  set(_archive "${_asr_archive}")
+  set(_sha256 "${_asr_sha256}")
   set(_out "${DEST}/${NAME}")
   file(MAKE_DIRECTORY "${_out}" "${CACHE}")
 
@@ -51,13 +49,13 @@ function(kaiwa_fetch_asr_model NAME DEST CACHE)
   _asr_download("${_asr_release}/${_asr_vad_name}" "${CACHE}/${_asr_vad_name}" "${_asr_vad_sha256}")
 
   set(_patterns "")
-  foreach(_file IN LISTS _asr_${_id}_files)
+  foreach(_file IN LISTS _asr_files)
     list(APPEND _patterns "${_archive}/${_file}")
   endforeach()
   set(_scratch "${CACHE}/unpacked-${_archive}")
   file(REMOVE_RECURSE "${_scratch}")
   file(ARCHIVE_EXTRACT INPUT "${CACHE}/${_archive}.tar.bz2" DESTINATION "${_scratch}" PATTERNS ${_patterns})
-  foreach(_file IN LISTS _asr_${_id}_files)
+  foreach(_file IN LISTS _asr_files)
     file(COPY "${_scratch}/${_archive}/${_file}" DESTINATION "${_out}")
   endforeach()
   file(REMOVE_RECURSE "${_scratch}")
