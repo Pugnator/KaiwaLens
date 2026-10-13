@@ -101,14 +101,16 @@ if(KAIWA_LENS_WITH_APP)
         win32/overlay_win32.cc
         win32/display_win32.cc
         win32/speech_sapi.cc
-        common/hearing_unsupported.cc
+        win32/hearing_win32.cc
         win32/instance_win32.cc
         win32/prompt_win32.cc
         win32/icon_win32.cc
         win32/crashdump_win32.cc
         common/session_report.cc
     )
-    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi dbghelp)
+    # dwmapi: hearing tells a window on another virtual desktop by DWMWA_CLOAKED;
+    # mmdevapi: its ActivateAudioInterfaceAsync (process loopback).
+    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi dbghelp dwmapi mmdevapi)
   elseif(UNIX AND NOT APPLE AND NOT ANDROID)
     # X11 (US3): key grabs, XShm capture, XShape click-through, the
     # pointer. Wayland (US4): the ScreenCast and GlobalShortcuts portals
@@ -196,5 +198,9 @@ if(KAIWA_LENS_WITH_APP)
       target_include_directories(kaiwa_platform SYSTEM PRIVATE ${PIPEWIRE_INCLUDE_DIRS})
     endif()
     kaiwa_strict_warnings(kaiwa_platform)
+    # The hearing probe (spec 065 T032): built only when asked for,
+    # `cmake --build <tree> --target hearing_probe`.
+    add_executable(hearing_probe EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tools/hearing_probe.cc)
+    target_link_libraries(hearing_probe PRIVATE kaiwa_platform tinyLog)
   endif()
 endif()
