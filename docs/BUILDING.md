@@ -70,6 +70,7 @@ All cache variables.
 | `KAIWA_WERROR` | `OFF` | Warnings in in-house code are errors. CI and the release builds set it. |
 | `KAIWA_BUILD_NUMBER` | the highest tag `v<major>.<minor>.<n>`, else 99999 | The third part of the version; `release_upload.cmd` passes the number it tags. |
 | `KAIWA_CODESIGN_IDENTITY` | ad hoc | macOS: the signing identity for `KaiwaLens.app`. |
+| `KAIWA_WITH_ASR` | `OFF` | Build `kaiwa_asr`, the speech helper (spec 065). See "Speech helper" below. |
 
 "Desktop" is Windows, Linux and macOS. With `KAIWA_WITH_PADDLEOCR=ON` the build
 downloads ONNX Runtime and the PP-OCR models, once per build directory. The
@@ -313,6 +314,34 @@ macOS refuses a copy downloaded from the site until it is allowed in System
 Settings > Privacy & Security > Open Anyway. That needs a paid Apple
 Developer membership: a Developer ID signature with the hardened runtime,
 then notarization and stapling.
+
+## Speech helper (spec 065, not released)
+
+`kaiwa_asr` turns audio into subtitle lines for Watch's hearing. It is a
+program of its own because it links sherpa-onnx and the ONNX Runtime that
+comes with it (1.28.2), which the application, on 1.17.3 for OCR, must never
+load. Off by default.
+
+```text
+cmake --preset macos-asr                 # or -DKAIWA_WITH_ASR=ON on any preset (msvc-asr on Windows)
+cmake --build build --target kaiwa_asr
+cmake -DKAIWA_ASR_MODEL=reazonspeech-k2-v2 -DKAIWA_ASR_DEST=build/models/asr -P cmake/asr_models.cmake
+```
+
+sherpa-onnx's prebuilt shared library is downloaded per platform and pinned by
+SHA-256 (`cmake/sherpa_onnx.cmake`); models are fetched from their upstream
+release, pinned in `cmake/asr_models/<name>.cmake` and in each model's
+`src/kaiwa_asr/models/<name>/model.json`, and are never bundled. Four are
+defined: `reazonspeech-k2-v2`, `sensevoice-small` (and `-noitn`),
+`parakeet-tdt-ctc-ja`, `nemotron-3.5-streaming`. `kaiwa_asr` can also be built
+alone: `cmake -S src/kaiwa_asr -B build-asr -G Ninja -DCMAKE_PREFIX_PATH=/opt/homebrew`.
+
+The bench that measures them is `tools/asr_bench/` (its README); the contract
+is `specs/065-speech-subtitles/contracts/kaiwa-asr.md`. Hearing is switched on
+in Settings > Text recognition (`asr.enabled`, `asr.model`, `asr.strip_source`)
+and, until there is an installer for it, the helper is found beside the
+application or at `asr.helper`. Hearing is built for macOS only; Windows and
+Linux say it is not available.
 
 ## Windows, cross-compiled from macOS or Linux
 

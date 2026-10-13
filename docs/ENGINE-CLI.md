@@ -132,6 +132,15 @@ engine.close()
 
 On a thousand Tatoeba sentences, a request takes 2.89 to 3.65 ms in the median on the owner's PC (tests/data/grammar/README.md, Spec 038).
 
+## Another program that speaks this envelope: kaiwa_asr
+
+The speech helper of spec 065 (`kaiwa_asr`, not part of this engine) writes
+the same envelope, one JSON object a line: `{"v":1,"ok":true,"result":{...}}`
+or `{"v":1,"ok":false,"error":{"code","message"}}`, fields absent rather than
+null. Its events are `ready`, `line`, `file` and `dropped`; see
+`specs/065-speech-subtitles/contracts/kaiwa-asr.md`. Text it recognises can be
+sent to `serve` as any other text.
+
 ## The answers
 
 Schema version 1. A field is absent, never null, when there is nothing to say. Fields are added within version 1 and never renamed or removed; a removal or a change of meaning is version 2, and this page will say what changed. Offsets count codepoints, not bytes, and an end is exclusive.
