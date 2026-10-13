@@ -893,7 +893,8 @@ void drawKaiwa_watchWindow()
         // The look itself is off this thread (readWatchRegion); its answer
         // comes back in a later frame. The previous one still out - a
         // portal waiting on its dialog, a busy machine - drops this tick.
-        if (!g_watch.reading)
+        // With the strip showing what is said, the screen is not read at all.
+        if (!g_watch.reading && g_watch.source != KaiwaUI::WatchHearing::StripSource::Speech)
         {
             if (g_sourceReadings.visible() &&
                 !KaiwaUI::Strip::sourceReadingsExcludedFromCapture(g_sourceReadings.window()))
