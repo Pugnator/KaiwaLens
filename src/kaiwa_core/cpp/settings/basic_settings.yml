@@ -188,7 +188,8 @@ ocr:
 # program's sound only, never the whole machine's.
 asr:
   # A folder under models/asr/ holding a speech model (cmake/asr_models.cmake).
-  model: ""
+  # ReazonSpeech k2 v2, the owner's choice of 2026-10-14 (docs/asr_design_decisions.md 001).
+  model: "reazonspeech-k2-v2"
   threads: 2
   # The speech helper's path; empty means kaiwa_asr beside the application.
   helper: ""
