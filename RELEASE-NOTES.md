@@ -19,6 +19,14 @@ on screen.
 
 ---
 
+## 0.90.2 - Watch stays on
+
+- Watch stays on until you press Ctrl+Alt+W again. Escape, closing a
+  word card, or closing Settings or the dictionary no longer stops it.
+- While Watch is on, the screen capture shortcut does nothing.
+- Meanings under words keep the size you chose. A long meaning continues
+  on a second line instead of shrinking.
+
 ## 0.90.1 - Helpers in screen recordings
 
 - Reading helpers can now appear in screen recordings: turn on Include
