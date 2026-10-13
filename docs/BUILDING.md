@@ -340,8 +340,19 @@ The bench that measures them is `tools/asr_bench/` (its README); the contract
 is `specs/065-speech-subtitles/contracts/kaiwa-asr.md`. Hearing is switched on
 in Settings > Text recognition (`asr.enabled`, `asr.model`, `asr.strip_source`)
 and, until there is an installer for it, the helper is found beside the
-application or at `asr.helper`. Hearing is built for macOS only; Windows and
-Linux say it is not available.
+application (on Windows in `asr\` beside it: its `onnxruntime.dll` and the
+application's share a name, so each has its own folder) or at `asr.helper`.
+
+Hearing, per system (`specs/065-speech-subtitles/results/hearing.md`):
+
+- macOS: ScreenCaptureKit, filtered to the one application; needs Screen
+  Recording.
+- Windows: WASAPI process loopback (Windows 10 2004 or later), the found
+  process and its children; no permission. On Windows the helper builds
+  with `msvc-asr` (`build-msvc-asr`).
+- Linux: not available. PipeWire could hear one application, but under the
+  default Wayland session nothing turns the watched window into a process;
+  hearing says `hearing.unsupported` and Watch reads the screen alone.
 
 ## Windows, cross-compiled from macOS or Linux
 
