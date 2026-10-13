@@ -1,5 +1,6 @@
 #include "recognizer.hh"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -14,6 +15,12 @@ namespace
 // An offline model is not asked for more than this at once (SenseVoice and
 // the transducers are trained on clips of about this length).
 constexpr double kWholeLimitSeconds = 30.0;
+
+// A segment the voice detector cut is padded with this much silence on each
+// side before it is decoded. Handed over cropped to the speech, the models
+// mis-hear it ("彼女は先生です" came back as "はい"): they are trained on
+// utterances with silence around them. [H] length.
+constexpr double kSegmentPaddingSeconds = 0.3;
 
 // Silence appended to a streaming model's input when it ends: long enough for
 // its widest chunk and look-ahead.
@@ -167,7 +174,10 @@ class OfflineRecognizer final : public Recognizer
             const SherpaOnnxSpeechSegment *segment = SherpaOnnxVoiceActivityDetectorFront(vad_);
             const std::size_t count = static_cast<std::size_t>(segment->n);
             const double t0 = static_cast<double>(base_ + static_cast<std::size_t>(segment->start)) / kSampleRate;
-            const std::string text = decode(segment->samples, count);
+            const std::size_t pad = static_cast<std::size_t>(kSegmentPaddingSeconds * kSampleRate);
+            std::vector<float> padded(pad + count + pad, 0.0f);
+            std::copy(segment->samples, segment->samples + count, padded.begin() + static_cast<std::ptrdiff_t>(pad));
+            const std::string text = decode(padded.data(), padded.size());
             SherpaOnnxDestroySpeechSegment(segment);
             SherpaOnnxVoiceActivityDetectorPop(vad_);
             if (!text.empty())
