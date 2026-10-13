@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 #include <sherpa-onnx/c-api/c-api.h>
@@ -13,6 +14,10 @@ namespace
 // An offline model is not asked for more than this at once (SenseVoice and
 // the transducers are trained on clips of about this length).
 constexpr double kWholeLimitSeconds = 30.0;
+
+// Silence appended to a streaming model's input when it ends: long enough for
+// its widest chunk and look-ahead.
+constexpr double kTailPaddingSeconds = 1.0;
 
 std::string textOf(const char *json)
 {
@@ -227,6 +232,13 @@ class OnlineRecognizer final : public Recognizer
 
     void flush() override
     {
+        // A streaming model decodes a chunk only once it has the audio after
+        // it too (chunk plus look-ahead), so the end of the input is padded
+        // with silence; without it the last words of every utterance, and
+        // all of a short one, were never decoded (CER 32% on short Tatoeba
+        // sentences, against 4% for the offline models). [H] length.
+        const std::vector<float> tail(static_cast<std::size_t>(kTailPaddingSeconds * kSampleRate), 0.0f);
+        SherpaOnnxOnlineStreamAcceptWaveform(stream_, kSampleRate, tail.data(), static_cast<int32_t>(tail.size()));
         SherpaOnnxOnlineStreamInputFinished(stream_);
         pump();
         finishUtterance();
