@@ -177,6 +177,8 @@ set(TESTCASE_UI
     # Spec 022 US4: the translation line's two sources - the exact sentence
     # in the corpus, and a configured translator, including one not there.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_translation_worker.cc
+    # Spec 065: hearing in Watch - the worker against a fake helper and fake sound.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_watch_hearing.cc
     # Spec 022 US5: which voice speaks Japanese. The COM half needs a sound
     # card and a language pack; the CHOICE does not, and that is where a
     # wrong answer would be silent - an English voice reading kana sounds
@@ -245,6 +247,7 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/word_relationships.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/flashcard_save.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/translation_worker.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/watch_hearing.cc
 )
 
 # Spec 026: the platform boundary's portable rules - the event queue,

@@ -22,6 +22,7 @@
 #include "known_words.hh"
 #include "card_details.hh"
 #include "ui_tasks.hh"
+#include "watch_hearing.hh"
 #include "watch_window.hh"
 #include "nihongo/kanji_similarity.hh"
 #include "nihongo/grammar/constructions.hh"
@@ -932,6 +933,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             // Watch may have left the overlay one line tall (spec 022).
             // Idle is the one place every exit from Watch passes through.
             releaseWatchStrip();
+            KaiwaUI::WatchHearing::end(); // hearing goes with Watch (spec 065)
             // Not while the update prompt or the up-to-date notice is up:
             // both are drawn above, mode-independent, and this reset used to
             // make them invisible in the same frame they had raised the
@@ -972,6 +974,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     // Destroy any remaining OCR popup windows before teardown.
     destroyOcrPopups();
     releaseWatchStrip();
+    KaiwaUI::WatchHearing::shutdown();
     KaiwaUI::PopupHost::shutdown();
     CaptureToast::shutdown();
 

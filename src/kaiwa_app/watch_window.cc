@@ -42,6 +42,7 @@
 #include "watch_stability.hh"
 #include "watch_words.hh"
 #include "watch_frames.hh"
+#include "watch_hearing.hh"
 #include "watch_tuning.hh"
 #include "capture_toast.hh"
 #include "ui_text.hh"
@@ -193,6 +194,11 @@ struct WatchState
     bool reading = false;
     /// A refused share has been said, once (spec 032 T021).
     bool toldRefused = false;
+    /// What the strip shows for this Watch (asr.strip_source), read when it
+    /// begins; hearing runs only for the sources that need it (spec 065).
+    KaiwaUI::WatchHearing::StripSource source = KaiwaUI::WatchHearing::StripSource::Screen;
+    /// The hearing status already said on screen, so each change is said once.
+    std::string toldHearing;
 };
 
 WatchState g_watch;
@@ -441,6 +447,10 @@ void onWatchRead(uint32_t session, bool got, bool refused, const std::string &wh
     {
         g_watch.toldRefused = false;
     }
+    if (!changed.empty() && g_watch.source == KaiwaUI::WatchHearing::StripSource::Speech)
+    {
+        return; // the strip shows what is said: reading the screen would be work for nothing
+    }
     if (!changed.empty())
     {
         // Watch mode refreshes continuously; a per-frame toast would be noise.
@@ -600,6 +610,33 @@ void openCardFor(const KaiwaUI::Strip::Token &token)
     LOG_DEBUG("Strip: card for '{}'\n", token.surface);
 }
 
+/// What hearing could not do, said where Watch is, once for each change: a
+/// strip that waits for speech which is not coming would otherwise look
+/// broken, and silence is the one answer that tells nobody what to do
+/// (constitution IV). The detail is the application, the model or the
+/// system's own words.
+void sayHearingStatus()
+{
+    const KaiwaUI::WatchHearing::Status status = KaiwaUI::WatchHearing::status();
+    if (status.key == g_watch.toldHearing)
+    {
+        return;
+    }
+    g_watch.toldHearing = status.key;
+    const bool problem = status.key == KaiwaUI::Text::key("watch.hearing.no_application") ||
+                         status.key == KaiwaUI::Text::key("watch.hearing.permission") ||
+                         status.key == KaiwaUI::Text::key("watch.hearing.unsupported") ||
+                         status.key == KaiwaUI::Text::key("watch.hearing.failed") ||
+                         status.key == KaiwaUI::Text::key("watch.hearing.no_model") ||
+                         status.key == KaiwaUI::Text::key("watch.hearing.no_helper");
+    LOG_INFO("Hearing: {} {}\n", status.key, status.detail);
+    if (problem)
+    {
+        CaptureToast::show(KaiwaUI::Text::fill(status.key, {{"detail", status.detail}}), /*error=*/true,
+                           static_cast<int32_t>(g_watch.x), static_cast<int32_t>(g_watch.y));
+    }
+}
+
 #endif
 } // namespace
 
@@ -625,6 +662,12 @@ void setWatchRegion(double x, double y, double w, double h)
     g_watch.w = w;
     g_watch.h = h;
     g_watch.lastCaptureTime = 0.0; // capture immediately on the first tick
+    g_watch.source = KaiwaUI::WatchHearing::stripSource();
+    g_watch.toldHearing.clear();
+    // Hearing starts with Watch, by the learner's hotkey, and with nothing
+    // else (spec 065); it returns at once, its start-up is on its own thread.
+    KaiwaUI::WatchHearing::begin(
+        {static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h)});
     // A new watch: the reader forgets the last frame it compared against
     // (it owns that frame; this is how it hears), and a read still out
     // for the old region is dropped when it lands.
@@ -882,6 +925,11 @@ void drawKaiwa_watchWindow()
         rebuild = g_strip.lastText;
     }
     g_strip.recolour = false;
+    const bool wantRead = g_watch.source != KaiwaUI::WatchHearing::StripSource::Speech;
+    if (ocrMgr.hasResult() && !wantRead)
+    {
+        ocrMgr.popResult(); // a read from before the strip was switched to speech
+    }
     if (ocrMgr.hasResult())
     {
         auto result = ocrMgr.popResult();
@@ -914,6 +962,24 @@ void drawKaiwa_watchWindow()
             rebuild = recognised.text;
             fresh = true;
         }
+    }
+    // What was heard (spec 065): a final line is one event, not a flickering
+    // read, so it skips the stability debounce. With both sources, the newest
+    // line is the one shown.
+    std::optional<std::string> heardLine;
+    if (g_watch.source != KaiwaUI::WatchHearing::StripSource::Screen)
+    {
+        for (auto &line : KaiwaUI::WatchHearing::takeLines())
+        {
+            heardLine = std::move(line);
+        }
+        sayHearingStatus();
+    }
+    if (heardLine)
+    {
+        rebuild = *heardLine;
+        fresh = true;
+        g_strip.sourceLines.clear(); // heard text has no place on the screen to draw readings over
     }
     if (rebuild)
     {

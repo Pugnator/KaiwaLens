@@ -33,6 +33,7 @@
 #include "nihongo/anki/ac_note_type.hh"
 #include "ui_tasks.hh"
 #include "ui_text.hh"
+#include "watch_hearing.hh"
 #include "update/model_updater.hh"
 #include "metrics/profiler.hh"
 
@@ -723,6 +724,65 @@ void drawModelSet(Settings::SettingsManager &sm)
     }
 }
 #endif
+
+/// Hearing (spec 065): the sound of the program being watched, written out as
+/// subtitles. Read when Watch starts, so a change takes effect with the next
+/// Watch; the status line says where it stands, in the learner's words.
+void drawHearing()
+{
+    auto &settings = Settings::SettingsManager::get();
+    kaiwaSectionHeader(ui::tr("settings.hearing"), 1.0f);
+    bool enabled = settings.getBool("asr.enabled", false);
+    if (ImGui::Checkbox(ui::label("settings.hearing.enable"), &enabled))
+    {
+        settings.setBool("asr.enabled", enabled);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    kaiwaHint(ui::tr("settings.hearing.enable.hint"));
+    if (!enabled)
+    {
+        return;
+    }
+    const std::array<const char *, 3> sources = {"screen", "speech", "both"};
+    const std::array<const char *, 3> labels = {ui::key("settings.hearing.source.screen"),
+                                                ui::key("settings.hearing.source.speech"),
+                                                ui::key("settings.hearing.source.both")};
+    const std::string source = settings.getString("asr.strip_source", "screen");
+    size_t selected = 0;
+    for (size_t i = 0; i < sources.size(); ++i)
+    {
+        if (source == sources[i])
+        {
+            selected = i;
+        }
+    }
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::BeginCombo(ui::label("settings.hearing.source"), ui::tr(labels[selected])))
+    {
+        for (size_t i = 0; i < sources.size(); ++i)
+        {
+            if (ImGui::Selectable(ui::tr(labels[i]), i == selected))
+            {
+                settings.setString("asr.strip_source", sources[i]);
+                KaiwaUI::Tasks::saveSettings();
+            }
+        }
+        ImGui::EndCombo();
+    }
+    drawTextSetting(ui::key("settings.hearing.model"), "asr.model", "", true);
+    kaiwaHint(ui::tr("settings.hearing.model.hint"));
+    // Where hearing is: what it is listening to while it works, and why not
+    // when it does not.
+    const KaiwaUI::WatchHearing::Status status = KaiwaUI::WatchHearing::status();
+    if (status.active || status.key == ui::key("watch.hearing.starting"))
+    {
+        kaiwaHint(ui::fill(status.key, {{"detail", status.detail}}).c_str());
+    }
+    else if (!status.key.empty())
+    {
+        kaiwaStatusText(KaiwaStatus::Warning, ui::fill(status.key, {{"detail", status.detail}}).c_str());
+    }
+}
 
 void drawTextRecognition()
 {
@@ -1515,7 +1575,11 @@ void drawKaiwa_settingsWindow()
          }},
         {ui::key("settings.strip"), "tab_strip", [](std::vector<DictionaryDisplayEntry> &) { drawReadingStrip(); }},
         {ui::key("settings.recognition"), "tab_recognition",
-         [](std::vector<DictionaryDisplayEntry> &) { drawTextRecognition(); }},
+         [](std::vector<DictionaryDisplayEntry> &)
+         {
+             drawTextRecognition();
+             drawHearing();
+         }},
         {ui::key("settings.dictionaries"), "tab_dictionaries",
          [](std::vector<DictionaryDisplayEntry> &dictionaries) { drawDictionaries(dictionaries); }},
         {ui::key("settings.tab.help"), "tab_help",

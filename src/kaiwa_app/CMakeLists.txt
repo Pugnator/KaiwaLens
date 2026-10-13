@@ -118,6 +118,7 @@ set(CPPSRC
   reading_strip_window.cc
   watch_frames.cc
   watch_words.cc
+  watch_hearing.cc
   watch_stability.cc
   watch_tuning.cc
   watch_screenshot.cc
@@ -264,6 +265,7 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   reading_strip_window.cc
   watch_frames.cc
   watch_words.cc
+  watch_hearing.cc
   watch_stability.cc
   watch_tuning.cc
   watch_screenshot.cc

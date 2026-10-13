@@ -182,6 +182,20 @@ ocr:
     # if a manifest is actually published.
     manifest_url: ""
 
+# Hearing (spec 065): while Watch is on, the sound of the application being
+# watched can be written out as subtitles. Off until the learner switches it
+# on; one application's sound only, never the whole machine's.
+asr:
+  enabled: false
+  # What the reading strip shows: "screen" (what OCR reads), "speech" (what is
+  # said) or "both" (the newest line of the two). Read when Watch starts.
+  strip_source: "screen"
+  # A folder under models/asr/ holding a speech model (cmake/asr_models.cmake).
+  model: ""
+  threads: 2
+  # The speech helper's path; empty means kaiwa_asr beside the application.
+  helper: ""
+
 # Anki is contacted only when you press Save on a word card or open the
 # deck browser; there is no background polling and nothing to enable.
 anki:

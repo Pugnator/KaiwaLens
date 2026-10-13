@@ -209,3 +209,14 @@ settings.dictionaries.date = Updated
 settings.dictionaries.present = Installed
 settings.dictionaries.missing = Not installed
 settings.dictionaries.bundle_date = Bundle {date}
+
+# == Hearing (spec 065) ==
+settings.hearing = Hearing
+settings.hearing.enable = Hear spoken Japanese
+settings.hearing.enable.hint = While Watch is on, KaiwaLens also listens to the program you are watching and writes what it says. Only that program, and only while Watch is on. It takes effect the next time you start Watch.
+settings.hearing.source = Show in the strip
+settings.hearing.source.screen = What is on the screen
+settings.hearing.source.speech = What is said
+settings.hearing.source.both = Both: the newest line
+settings.hearing.model = Speech model
+settings.hearing.model.hint = The name of a folder under models/asr/ holding the speech model.
