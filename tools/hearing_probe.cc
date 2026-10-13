@@ -1,5 +1,6 @@
 // hearing_probe: a console check of the hearing service (spec 065 T032).
 //
+//   hearing_probe ask                   ask the system for the permission hearing needs
 //   hearing_probe where <x> <y>         the application under that screen point
 //   hearing_probe hear <pid> <seconds> <out.wav>
 //                                       hear that application and write 16-bit mono WAV
@@ -62,6 +63,13 @@ void writeWav(const char *path, const std::vector<std::int16_t> &samples, int ra
 int main(int argc, char **argv)
 {
     std::printf("Screen Recording permitted: %s\n", Hearing::permitted() ? "yes" : "no");
+    if (argc >= 2 && std::strcmp(argv[1], "ask") == 0)
+    {
+        Hearing::askPermission(); // macOS shows its prompt the first time only
+        std::printf("asked; permitted now: %s\n",
+                    Hearing::permitted() ? "yes" : "no (switch it on in System Settings)");
+        return 0;
+    }
     if (argc >= 4 && std::strcmp(argv[1], "where") == 0)
     {
         const Hearing::Source source = Hearing::sourceAt({std::atoi(argv[2]) - 5, std::atoi(argv[3]) - 5, 10, 10});
