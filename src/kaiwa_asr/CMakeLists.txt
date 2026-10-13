@@ -25,6 +25,15 @@ target_link_libraries(kaiwa_asr PRIVATE sherpa_onnx::c_api nlohmann_json::nlohma
 if(NOT MSVC)
   target_compile_options(kaiwa_asr PRIVATE -Wall -Wextra)
 endif()
+# The application's manifest, for its activeCodePage UTF-8: model paths reach
+# sherpa-onnx as narrow strings, and without it they are in the system's code
+# page, where a user folder in Japanese (or, on a non-Russian system,
+# Cyrillic) cannot be written and the model is not found. Measured on a
+# machine with the system-wide UTF-8 option on, where the path worked
+# anyway; this makes it hold on every Windows 10 1903 or later (spec 065 W2).
+if(MSVC)
+  target_sources(kaiwa_asr PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../cmake/windows/kaiwa.manifest)
+endif()
 
 # The libraries sit beside the helper, found through its own directory.
 if(APPLE)
@@ -32,8 +41,19 @@ if(APPLE)
 elseif(UNIX)
   set_target_properties(kaiwa_asr PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
 endif()
-set_target_properties(kaiwa_asr PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+# On Windows the helper has a folder of its own, bin/asr: its onnxruntime.dll
+# (1.28.2, sherpa-onnx's) and the application's (1.17.3, for OCR) have the
+# same name, and Windows loads a program's DLLs from its own folder first.
+# Beside each other, whichever was copied last would serve both, and the
+# other would fail to start or to load its model (found on the first Windows
+# build, spec 065 W2). On macOS and Linux the libraries are found by rpath.
+if(WIN32)
+  set(_asr_bin "${CMAKE_BINARY_DIR}/bin/asr")
+else()
+  set(_asr_bin "${CMAKE_BINARY_DIR}/bin")
+endif()
+set_target_properties(kaiwa_asr PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${_asr_bin}")
 foreach(_lib IN LISTS KAIWA_SHERPA_ONNX_RUNTIME_LIBS)
   add_custom_command(TARGET kaiwa_asr POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_lib}" "${CMAKE_BINARY_DIR}/bin/")
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_lib}" "${_asr_bin}/")
 endforeach()

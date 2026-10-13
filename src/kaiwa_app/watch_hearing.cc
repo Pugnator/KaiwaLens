@@ -324,7 +324,9 @@ void run(std::shared_ptr<Session> session)
     }
     const fs::path self(Kaiwa::Platform::Process::selfPath());
 #ifdef _WIN32
-    return (self.parent_path() / "kaiwa_asr.exe").string();
+    // A folder of its own: its ONNX Runtime and the application's share a
+    // DLL name (src/kaiwa_asr/CMakeLists.txt).
+    return (self.parent_path() / "asr" / "kaiwa_asr.exe").string();
 #else
     return (self.parent_path() / "kaiwa_asr").string();
 #endif
