@@ -263,12 +263,14 @@ set(TESTCASE_PLATFORM
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_session_rules.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_input_region.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_capture_mapping.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_hearing_audio.cc
 )
 # The lock and the command channel are Linux's and macOS's (spec 028 T010);
 # the test reaches the pieces through their internal header.
 if(UNIX AND NOT ANDROID)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_instance_unix.cc)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_locale_posix.cc)
+  list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_child.cc)
 endif()
 if(UNIX AND NOT APPLE AND NOT ANDROID)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_desktop_entry.cc)
