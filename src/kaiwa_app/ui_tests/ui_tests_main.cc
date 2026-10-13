@@ -99,6 +99,7 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 /* ── The app globals kaiwa_app's screens expect (window.cc defines them in
  * the application). Idle is the rest between tests, as in the application. */
 std::atomic<KaiwaMode> kaiwaCurrentMode{KaiwaMode::Idle};
+std::atomic<bool> kaiwaWatchOn{false};
 
 // Stubs for the two bits of kaiwa_app the word card reaches for and this
 // host has no business providing. Speech is deliberately inert: a UI test
@@ -2229,6 +2230,54 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(particle && summer && verb);
     };
 
+    // 2026-10-13: "several long cylindrical objects" under 数本 was drawn
+    // shrunk to the word's width and could not be read. A meaning keeps the
+    // size the learner chose and wraps under its word, two lines at most.
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "long_meaning_wraps_instead_of_shrinking");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        Strip::Line line;
+        Strip::Token token;
+        token.surface = "数本"; // 数本
+        token.meaning = "several long cylindrical objects";
+        line.tokens.push_back(token);
+        // A two-character word, 80 px wide and 40 px tall: the meaning is
+        // 14 px at 35 %, and about twice the word's width on one line.
+        const std::vector<Strip::SourceLine> sources = {{{100, 200, 80, 40}, 0, 2, false}};
+        HostWindow host({"Long meaning regression", false, true});
+        IM_CHECK(host.create());
+        host.place(100, 100, 400, 400);
+        host.show();
+        Strip::ReadingAppearance style;
+        style.autoContrast = false;
+        style.hover = false;
+        style.meanings = true;
+        style.meaningBelow = true;
+        style.meaningSizePercent = 35;
+        float top = FLT_MAX, bottom = -FLT_MAX, right = -FLT_MAX;
+        host.frame(
+            [&]
+            {
+                Strip::drawSourceMeanings(line, sources, 100, 100, style);
+                for (const auto &vertex : ImGui::GetForegroundDrawList()->VtxBuffer)
+                {
+                    top = std::min(top, vertex.pos.y);
+                    bottom = std::max(bottom, vertex.pos.y);
+                    right = std::max(right, vertex.pos.x);
+                }
+            },
+            ImVec4(0, 0, 0, 0));
+        ctx->Yield(2);
+        host.destroy();
+        const float size = 40.0f * 0.35f;
+        ctx->LogInfo("meaning ink %.1f px tall, right edge %.1f", static_cast<double>(bottom - top),
+                     static_cast<double>(right));
+        IM_CHECK_GT(bottom - top, size * 1.2f); // a second line, not a shrunk first
+        IM_CHECK_LE(bottom - top, size * 2.2f); // and no third
+        IM_CHECK_LE(right, 82.0f); // inside its word's column: x 0 to 80 in the host, as drawn from origin 100
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "helpers_move_between_sides_and_offsets");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
@@ -2387,6 +2436,45 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch);
         Tasks::post([game] { game->destroy(); });
         ctx->Yield(2);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+    };
+
+    // Owner, 2026-10-13: "Watch mode should not be disablable other than
+    // pressing its hotkey again. ESC etc should not disable it." Escape,
+    // a window closing to Idle and the capture hotkey all leave it on; the
+    // Watch hotkey alone ends it. Hotkeys go through Tasks::post, off the
+    // test coroutine, as a real press would arrive.
+    test = IM_REGISTER_TEST(engine, "kaiwa_watch_comfort", "only_its_hotkey_ends_watch");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using namespace KaiwaUI;
+        kaiwaWatchOn.store(true, std::memory_order_relaxed);
+        kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+        ctx->Yield(2);
+
+        Tasks::post([] { onHotkeyPressed(HOTKEY_DISMISS); });
+        ctx->Yield(3);
+        IM_CHECK_NO_RET(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch);
+
+        // Settings opened while watching, then closed: it closes to Idle,
+        // which is Watch while Watch is on.
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(2);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        ctx->Yield(2);
+        IM_CHECK_NO_RET(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch);
+
+        Tasks::post([] { onHotkeyPressed(HOTKEY_CAPTURE_SCREEN); });
+        ctx->Yield(3);
+        IM_CHECK_NO_RET(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch);
+
+        Tasks::post([] { onHotkeyPressed(HOTKEY_WATCH); });
+        ctx->Yield(3);
+        IM_CHECK_NO_RET(!kaiwaWatchOn.load(std::memory_order_relaxed));
+        IM_CHECK_NO_RET(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle);
+
+        kaiwaWatchOn.store(false, std::memory_order_relaxed);
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         ctx->Yield(2);
     };
@@ -4754,6 +4842,9 @@ int main(int32_t argc, char **argv)
             glfwSetWindowSize(overlayWindow, g_restoreHost[2], g_restoreHost[3]);
             glfwSetWindowPos(overlayWindow, g_restoreHost[0], g_restoreHost[1]);
         }
+
+        // As kaiwa_app's loop: while Watch is on, Idle is Watch.
+        holdWatch();
 
         // The host owns the frame, the window only draws. This is the
         // arrangement imgui_test_engine expects and the reason a window can

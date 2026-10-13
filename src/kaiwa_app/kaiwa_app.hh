@@ -42,6 +42,18 @@ extern std::atomic<KaiwaMode> kaiwaCurrentMode;
 /// word info was opened from a watch-mode popup (so watching resumes).
 extern std::atomic<KaiwaMode> kaiwaLookupReturnMode;
 
+/// Watch is on: set when its region is chosen, cleared only by the Watch
+/// hotkey (owner, 2026-10-13: "Watch mode should not be disablable other than
+/// pressing its hotkey again"). While it is set the main loop turns every
+/// return to Idle - Escape, a closed popup, card, Settings or dictionary -
+/// back into Watch.
+extern std::atomic<bool> kaiwaWatchOn;
+
+/// Idle back to Watch while kaiwaWatchOn (watch_window.cc). The frame loops
+/// call it before they act on Idle: at the top of a frame, and before the
+/// Idle clean-up that would take down the strip and its popups.
+void holdWatch();
+
 #define HOTKEY_CAPTURE_SCREEN 1
 #define HOTKEY_DICTIONARY 3
 #define HOTKEY_GRAMMAR 4

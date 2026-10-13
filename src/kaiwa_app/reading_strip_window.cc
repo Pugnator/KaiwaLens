@@ -159,6 +159,60 @@ std::vector<SourceWord> sourceWords(const Line &line, const std::vector<SourceLi
     return words;
 }
 
+namespace
+{
+/// @p text at @p size in at most @p maxLines lines of @p width, the last
+/// ending in "…" when the text goes on. Never smaller than asked: a meaning
+/// shrunk to its word's width was unreadable ("several long cylindrical
+/// objects" under 数本, 2026-10-13).
+std::vector<std::string> meaningLines(ImFont *font, float size, float width, const std::string &text,
+                                      std::size_t maxLines)
+{
+    std::vector<std::string> lines;
+    const char *at = text.c_str();
+    const char *const end = at + text.size();
+    while (at < end && lines.size() < maxLines)
+    {
+        const char *brk = font->CalcWordWrapPosition(size, at, end, width);
+        if (brk <= at)
+        {
+            // One glyph wider than the column: it goes on a line anyway.
+            brk = at + 1;
+            while (brk < end && (static_cast<unsigned char>(*brk) & 0xC0) == 0x80)
+            {
+                ++brk;
+            }
+        }
+        lines.emplace_back(at, brk);
+        at = brk;
+        while (at < end && (*at == ' ' || *at == '\n'))
+        {
+            ++at;
+        }
+    }
+    if (at < end && !lines.empty())
+    {
+        const std::string ellipsis = "\xE2\x80\xA6"; // …
+        std::string &last = lines.back();
+        while (!last.empty() && font->CalcTextSizeA(size, FLT_MAX, 0, (last + ellipsis).c_str()).x > width)
+        {
+            unsigned char dropped = 0;
+            do
+            {
+                dropped = static_cast<unsigned char>(last.back());
+                last.pop_back();
+            } while (!last.empty() && (dropped & 0xC0) == 0x80);
+        }
+        while (!last.empty() && last.back() == ' ')
+        {
+            last.pop_back();
+        }
+        last += ellipsis;
+    }
+    return lines;
+}
+} // namespace
+
 std::size_t drawSourceMeanings(const Line &line, const std::vector<SourceLine> &sources, float originX, float originY,
                                const ReadingAppearance &appearance)
 {
@@ -182,18 +236,17 @@ std::size_t drawSourceMeanings(const Line &line, const std::vector<SourceLine> &
             continue;
         }
         const auto &anchor = word.anchor;
-        float size = std::max(8.0f, (word.vertical ? anchor.w : anchor.h) * appearance.meaningSizePercent / 100.0f);
+        // The size the learner chose, always. A meaning wider than its word
+        // wraps under it, two lines at most, rather than shrinking to fit.
+        const float size =
+            std::max(8.0f, (word.vertical ? anchor.w : anchor.h) * appearance.meaningSizePercent / 100.0f);
         const float wrap = word.vertical ? anchor.w * 3.0f : anchor.w;
         if (wrap <= 0)
         {
             continue;
         }
-        const ImVec2 ink = font->CalcTextSizeA(size, FLT_MAX, 0, meaning.c_str());
-        if (ink.x > wrap)
-        {
-            size *= wrap / ink.x;
-        }
-        const float height = size;
+        const std::vector<std::string> lines = meaningLines(font, size, wrap, meaning, 2);
+        const float height = size * static_cast<float>(lines.size());
         // Stack meanings outside readings when both helpers use the same side.
         const float readingMargin = appearance.meaningBelow == appearance.below
                                         ? (word.vertical ? anchor.w : anchor.h) * appearance.sizePercent / 100.0f + 4.0f
@@ -215,15 +268,19 @@ std::size_t drawSourceMeanings(const Line &line, const std::vector<SourceLine> &
         pos.x += appearance.meaningOffsetX;
         pos.y += appearance.meaningOffsetY;
         draw->PushClipRect(ImVec2(pos.x - 1, pos.y - 1), ImVec2(pos.x + wrap + 1, pos.y + height + 1), true);
-        if (appearance.autoContrast)
+        for (std::size_t row = 0; row < lines.size(); ++row)
         {
-            for (const ImVec2 offset : {ImVec2(-1, 0), ImVec2(1, 0), ImVec2(0, -1), ImVec2(0, 1)})
+            const ImVec2 at(pos.x, pos.y + size * static_cast<float>(row));
+            if (appearance.autoContrast)
             {
-                draw->AddText(font, size, ImVec2(pos.x + offset.x, pos.y + offset.y), outline, meaning.c_str(), nullptr,
-                              0);
+                for (const ImVec2 offset : {ImVec2(-1, 0), ImVec2(1, 0), ImVec2(0, -1), ImVec2(0, 1)})
+                {
+                    draw->AddText(font, size, ImVec2(at.x + offset.x, at.y + offset.y), outline, lines[row].c_str(),
+                                  nullptr, 0);
+                }
             }
+            draw->AddText(font, size, at, appearance.meaningColor, lines[row].c_str(), nullptr, 0);
         }
-        draw->AddText(font, size, pos, appearance.meaningColor, meaning.c_str(), nullptr, 0);
         draw->PopClipRect();
         ++count;
     }

@@ -549,8 +549,10 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
                 // In watch mode the loop consumes results itself and
                 // must stay in Watch; flipping to OCR_result would
                 // stop the capture loop after the first subtitle.
+                // Nor while Watch is on behind a card or Settings: its
+                // result is Watch's, not a capture's popups.
                 KaiwaMode expected = kaiwaCurrentMode.load(std::memory_order_relaxed);
-                if (expected != KaiwaMode::Watch)
+                if (expected != KaiwaMode::Watch && !kaiwaWatchOn.load(std::memory_order_relaxed))
                 {
                     kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
                 }
@@ -754,6 +756,9 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         // What the background answered since the last frame, applied before
         // anything is drawn from it (ui_tasks.hh).
         KaiwaUI::Tasks::drain();
+        // Before anything that acts on Idle: an Escape or a closed window
+        // while watching is not Idle (kaiwaWatchOn).
+        holdWatch();
 
         // First run: no usable corpus yet. Raise setup from Idle rather than
         // letting the user meet an overlay that silently finds nothing (#311).
@@ -783,6 +788,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             glfwSetWindowAttrib(overlayWindow, GLFW_DECORATED, GLFW_FALSE);
             kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         }
+        holdWatch();
 
         // ─── One frame per iteration, owned here ──────────────────────
         //
@@ -917,6 +923,9 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         // Capture status toast lifetime (#278)
         updateCaptureStatus();
 
+        // A window that closed during this frame returns to Watch before the
+        // Idle clean-up below can take down the strip and its popups.
+        holdWatch();
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
         {
             destroyOcrPopups();

@@ -213,6 +213,13 @@ void onHotkeyPressed(int32_t id)
     {
     case HOTKEY_CAPTURE_SCREEN:
         LOG_DEBUG("OCR requested\n");
+        if (kaiwaWatchOn.load(std::memory_order_relaxed))
+        {
+            // A one-shot capture would take the screen from Watch's own
+            // capture loop, and Watch ends only on its own hotkey.
+            LOG_INFO("Capture ignored: Watch is on (its hotkey turns it off)\n");
+            break;
+        }
         if (!ensureScreenPermission())
         {
             break; // macOS: explained, or told where to allow it
@@ -255,16 +262,36 @@ void onHotkeyPressed(int32_t id)
     }
     case HOTKEY_WATCH:
     {
-        // Toggle: exit watch mode from anywhere in its flow (the only exit
-        // path that works without giving the popups keyboard focus).
+        // Toggle, and the one way Watch ends (kaiwaWatchOn): from anywhere
+        // in its flow, including a card, Settings or the dictionary opened
+        // while watching.
         const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
-        const bool watching = mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect;
+        const bool watching =
+            kaiwaWatchOn.load(std::memory_order_relaxed) || mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect;
         LOG_DEBUG("Watch mode {}\n", watching ? "stopped" : "requested");
-        if (!watching && !ensureScreenPermission())
+        if (!watching)
         {
+            if (ensureScreenPermission())
+            {
+                kaiwaCurrentMode.store(KaiwaMode::WatchSelect, std::memory_order_relaxed);
+            }
             break;
         }
-        kaiwaCurrentMode.store(watching ? KaiwaMode::Idle : KaiwaMode::WatchSelect, std::memory_order_relaxed);
+        kaiwaWatchOn.store(false, std::memory_order_relaxed);
+        // A card opened from Watch would return to it on close: it goes
+        // with Watch. A window the learner opened on purpose - Settings, the
+        // dictionary, grammar, Anki, a card opened from the dictionary -
+        // stays open, and closes to Idle.
+        const bool cardFromWatch =
+            mode == KaiwaMode::Lookup && kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch;
+        if (kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
+        {
+            kaiwaLookupReturnMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+        }
+        if (mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect || cardFromWatch)
+        {
+            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        }
         break;
     }
     default:

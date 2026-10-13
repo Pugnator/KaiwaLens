@@ -603,6 +603,20 @@ void openCardFor(const KaiwaUI::Strip::Token &token)
 #endif
 } // namespace
 
+void holdWatch()
+{
+    RECORD_CALL();
+    // Watch ends only on its own hotkey (kaiwaWatchOn). Escape, a dismissed
+    // popup, a closed card, Settings, the dictionary, grammar or Anki all
+    // return to Idle, the way they always have; while Watch is on, Idle is
+    // Watch.
+    if (kaiwaWatchOn.load(std::memory_order_relaxed) &&
+        kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
+    {
+        kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+    }
+}
+
 void setWatchRegion(double x, double y, double w, double h)
 {
     RECORD_CALL();
@@ -1079,6 +1093,7 @@ void drawKaiwa_watchWindow()
 #else
     // Watch mode needs the native OCR engine.
     LOG_WARN("Watch mode unavailable: built without PaddleOCR\n");
+    kaiwaWatchOn.store(false, std::memory_order_relaxed); // or holdWatch() would bring it straight back
     kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
 #endif
 }
