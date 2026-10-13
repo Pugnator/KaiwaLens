@@ -1179,7 +1179,7 @@ void drawKaiwa_watchWindow()
     {
         for (auto &line : KaiwaUI::WatchHearing::takeLines())
         {
-            heardLine = std::move(line);
+            heardLine = std::move(line.text); // the newest, unfinished or final, is the one shown
         }
         sayHearingStatus();
     }

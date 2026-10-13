@@ -89,11 +89,15 @@ struct FakeHelper
     }
 };
 
+/// The final lines among those heard so far, added to @p into.
 std::vector<std::string> collect(std::vector<std::string> into = {})
 {
     for (auto &line : takeLines())
     {
-        into.push_back(std::move(line));
+        if (line.final)
+        {
+            into.push_back(std::move(line.text));
+        }
     }
     return into;
 }
@@ -101,7 +105,7 @@ std::vector<std::string> collect(std::vector<std::string> into = {})
 
 #if !defined(_WIN32)
 
-TEST(WatchHearing, AFinalLineComesBackAndAPartialOneNever)
+TEST(WatchHearing, AnUnfinishedLineComesBeforeTheFinalOneAndIsMarked)
 {
     FakeHelper helper;
     Options o = helper.options();
@@ -114,14 +118,20 @@ TEST(WatchHearing, AFinalLineComesBackAndAPartialOneNever)
     o.stopSound = [&] { ++stopped; };
     beginWith(std::move(o));
 
-    std::vector<std::string> heard;
+    std::vector<Heard> heard;
     ASSERT_TRUE(eventually(
         [&]
         {
-            heard = collect(heard);
-            return !heard.empty();
+            for (auto &line : takeLines())
+            {
+                heard.push_back(std::move(line));
+            }
+            return heard.size() >= 2;
         }));
-    EXPECT_EQ(heard.front(), "今日はいい天気ですね"); // the partial "部分" was not offered
+    EXPECT_EQ(heard[0].text, "部分");
+    EXPECT_FALSE(heard[0].final); // said as unfinished, never as final
+    EXPECT_EQ(heard[1].text, "今日はいい天気ですね");
+    EXPECT_TRUE(heard[1].final);
     EXPECT_TRUE(eventually([] { return status().active; }));
     EXPECT_EQ(status().key, KaiwaUI::Text::key("watch.hearing.ready"));
     EXPECT_EQ(status().detail, "Fake Player");

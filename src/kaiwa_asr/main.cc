@@ -103,6 +103,9 @@ struct Options
     // Audio that has waited longer than this is skipped; benchmarks that feed
     // a stream faster than real time raise it so nothing is.
     float backlogSeconds = static_cast<float>(kBacklogSeconds);
+    // Unfinished lines while someone speaks: decode the speech so far this
+    // often (seconds; 0 = never). Offline kinds only.
+    float partialInterval = 0.0f;
 };
 
 bool parse(int argc, char **argv, Options &options)
@@ -126,6 +129,14 @@ bool parse(int argc, char **argv, Options &options)
             {
                 return false;
             }
+        }
+        else if (arg == "--partial-interval")
+        {
+            if (!value(text) || std::atof(text.c_str()) < 0.0)
+            {
+                return false;
+            }
+            options.partialInterval = static_cast<float>(std::atof(text.c_str()));
         }
         else if (arg == "--backlog-seconds")
         {
@@ -352,7 +363,7 @@ int main(int argc, char **argv)
             return 0;
         }
         const auto loadStart = Clock::now();
-        const auto recognizer = KaiwaAsr::Recognizer::create(config, options.threads);
+        const auto recognizer = KaiwaAsr::Recognizer::create(config, options.threads, options.partialInterval);
         KaiwaAsr::writeReady(config.name, config.kindName(), millisecondsSince(loadStart), verifyMs, true);
 
         return options.command == "file" ? runFiles(*recognizer, options) : runStream(*recognizer, options);

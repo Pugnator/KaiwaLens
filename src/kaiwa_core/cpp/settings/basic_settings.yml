@@ -203,6 +203,10 @@ hear:
   # closes a line, and how sure the sound must be speech.
   min_silence: 0.25
   threshold: 0.5
+  # While someone is speaking, the speech so far is written out this often
+  # (seconds; 0 = only when the sentence ends). Text first shows about 1.0 s
+  # after a sentence starts instead of 1.9 s (docs/asr_design_decisions.md 003).
+  partial_seconds: 0.5
 
 # Anki is contacted only when you press Save on a word card or open the
 # deck browser; there is no background polling and nothing to enable.

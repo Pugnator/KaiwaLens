@@ -41,6 +41,7 @@ struct Options
     int threads = 2;
     float vadMinSilence = 0.0f; ///< 0: as the model says
     float vadThreshold = 0.0f;
+    float partialInterval = 0.0f; ///< seconds between unfinished lines; 0: none
     /// Where the sound comes from: starts it, feeding @p sink, and says what
     /// application it is. Null: the real hearing service on @p region.
     std::function<bool(Kaiwa::Platform::Hearing::Sink sink, std::string &application, std::string &failureKey)>
@@ -65,8 +66,16 @@ void end();
 /// Wait for the session to finish: the application is closing.
 void shutdown();
 
-/// Final heard lines since the last call, oldest first. UI thread.
-[[nodiscard]] std::vector<std::string> takeLines();
+/// A line the helper wrote: unfinished while the speaker is still talking,
+/// then final.
+struct Heard
+{
+    std::string text;
+    bool final = true;
+};
+
+/// Heard lines since the last call, oldest first. UI thread.
+[[nodiscard]] std::vector<Heard> takeLines();
 
 [[nodiscard]] Status status();
 

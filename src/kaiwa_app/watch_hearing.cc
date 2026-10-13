@@ -36,7 +36,7 @@ struct Shared
 {
     std::mutex mutex;
     Status status;
-    std::vector<std::string> lines;
+    std::vector<Heard> lines;
 };
 
 Shared &shared()
@@ -176,16 +176,17 @@ void handleAnswer(const std::string &text, Session &session, std::atomic<bool> &
         session.helperReady = true;
         sayReadyIfBothAreUp(session);
     }
-    else if (event == "line" && result.value("final", false))
+    else if (event == "line")
     {
         const std::string line = result.value("text", std::string());
+        const bool final = result.value("final", false);
         if (!line.empty())
         {
-            LOG_INFO("Hearing: heard '{}'\n", line);
+            LOG_INFO("Hearing: heard{} '{}'\n", final ? "" : " (unfinished)", line);
             std::lock_guard lock(shared().mutex);
             if (isCurrent(session.id))
             {
-                shared().lines.push_back(line);
+                shared().lines.push_back({line, final});
             }
         }
     }
@@ -197,9 +198,6 @@ void handleAnswer(const std::string &text, Session &session, std::atomic<bool> &
             shared().status.droppedSeconds += result.value("seconds", 0.0);
         }
     }
-    // Partial lines (the streaming model) are not shown: only a final line
-    // reaches the strip, so an unfinished one never stands as if it were
-    // final (spec FR-017).
 }
 
 void run(std::shared_ptr<Session> session)
@@ -226,6 +224,10 @@ void run(std::shared_ptr<Session> session)
     if (o.vadThreshold > 0.0f)
     {
         arguments.insert(arguments.end(), {"--vad-threshold", std::to_string(o.vadThreshold)});
+    }
+    if (o.partialInterval > 0.0f)
+    {
+        arguments.insert(arguments.end(), {"--partial-interval", std::to_string(o.partialInterval)});
     }
     arguments.insert(arguments.end(), {"stream", "--rate", "16000"});
     auto child = Kaiwa::Platform::Child::start(o.helper, arguments);
@@ -361,6 +363,7 @@ void begin(const Kaiwa::Platform::Rect &region)
     options.threads = std::max(1, settings.getInt("asr.threads", 2));
     options.vadMinSilence = settings.getFloat("hear.min_silence", 0.25f);
     options.vadThreshold = settings.getFloat("hear.threshold", 0.5f);
+    options.partialInterval = settings.getFloat("hear.partial_seconds", 0.5f);
     options.startSound =
         [region](Kaiwa::Platform::Hearing::Sink sink, std::string &application, std::string &failureKey)
     {
@@ -459,10 +462,10 @@ void shutdown()
     }
 }
 
-std::vector<std::string> takeLines()
+std::vector<Heard> takeLines()
 {
     std::lock_guard lock(shared().mutex);
-    std::vector<std::string> lines;
+    std::vector<Heard> lines;
     lines.swap(shared().lines);
     return lines;
 }

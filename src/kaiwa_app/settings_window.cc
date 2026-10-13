@@ -1411,6 +1411,17 @@ void drawHearControls()
     }
     detectorChanged = detectorChanged || ImGui::IsItemDeactivatedAfterEdit();
     kaiwaHint(ui::tr("hear.sensitivity.hint"));
+
+    float partial = settings.getFloat("hear.partial_seconds", 0.5f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::SliderFloat(ui::label("hear.partial"), &partial, 0.0f, 1.5f,
+                           partial <= 0.0f ? ui::tr("hear.partial.off") : "%.1f"))
+    {
+        settings.setFloat("hear.partial_seconds", partial);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    detectorChanged = detectorChanged || ImGui::IsItemDeactivatedAfterEdit();
+    kaiwaHint(ui::tr("hear.partial.hint"));
     kaiwaHint(ui::tr("hear.restart_note"));
     if (detectorChanged)
     {

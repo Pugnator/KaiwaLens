@@ -22,6 +22,16 @@ constexpr double kWholeLimitSeconds = 30.0;
 // utterances with silence around them. [H] length.
 constexpr double kSegmentPaddingSeconds = 0.3;
 
+// An unfinished line decodes at most this much of the speech so far, the most
+// recent: a long run of talk is not decoded again from its start every time.
+// [H] until the experiment (spec 066 T013) says.
+constexpr double kPartialWindowSeconds = 6.0;
+// The detector flags speech a little after it began; the unfinished line starts
+// this far before the flag.
+constexpr double kPartialLookbackSeconds = 0.5;
+// Audio kept for the unfinished line.
+constexpr double kRecentSeconds = 20.0;
+
 // Silence appended to a streaming model's input when it ends: long enough for
 // its widest chunk and look-ahead.
 constexpr double kTailPaddingSeconds = 1.0;
@@ -55,7 +65,8 @@ std::string trimmed(std::string text)
 class OfflineRecognizer final : public Recognizer
 {
   public:
-    OfflineRecognizer(const ModelConfig &config, int threads)
+    OfflineRecognizer(const ModelConfig &config, int threads, double partialInterval)
+        : partialInterval_(partialInterval)
     {
         // The strings the C struct points at must outlive the call.
         const std::string tokens = config.path("tokens");
@@ -128,7 +139,15 @@ class OfflineRecognizer final : public Recognizer
     {
         SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad_, samples, static_cast<int32_t>(count));
         fed_ += count;
+        if (partialInterval_ > 0.0)
+        {
+            keep(samples, count);
+        }
         drain();
+        if (partialInterval_ > 0.0)
+        {
+            partial();
+        }
     }
 
     void flush() override
@@ -143,6 +162,10 @@ class OfflineRecognizer final : public Recognizer
         SherpaOnnxVoiceActivityDetectorReset(vad_);
         base_ += fed_ + count;
         fed_ = 0;
+        recent_.clear();
+        recentBase_ = base_;
+        inSpeech_ = false;
+        lastPartial_.clear();
     }
 
     std::optional<std::string> decodeWhole(const float *samples, std::size_t count) override
@@ -155,6 +178,67 @@ class OfflineRecognizer final : public Recognizer
     }
 
   private:
+    /// The clock, in samples: everything fed, dropped audio included.
+    std::size_t clock() const
+    {
+        return base_ + fed_;
+    }
+
+    /// Remember the most recent audio for the unfinished line.
+    void keep(const float *samples, std::size_t count)
+    {
+        recent_.insert(recent_.end(), samples, samples + count);
+        const std::size_t limit = static_cast<std::size_t>(kRecentSeconds * kSampleRate);
+        if (recent_.size() > limit)
+        {
+            const std::size_t drop = recent_.size() - limit;
+            recent_.erase(recent_.begin(), recent_.begin() + static_cast<std::ptrdiff_t>(drop));
+            recentBase_ += drop;
+        }
+    }
+
+    /// While someone is speaking, the speech so far, decoded now and then.
+    void partial()
+    {
+        if (SherpaOnnxVoiceActivityDetectorDetected(vad_) == 0)
+        {
+            inSpeech_ = false;
+            return;
+        }
+        const std::size_t now = clock();
+        const std::size_t interval = static_cast<std::size_t>(partialInterval_ * kSampleRate);
+        if (!inSpeech_)
+        {
+            inSpeech_ = true;
+            const std::size_t lookback = static_cast<std::size_t>(kPartialLookbackSeconds * kSampleRate);
+            speechStart_ = std::max(now > lookback ? now - lookback : 0, finalEnd_);
+            nextPartial_ = now + interval;
+            return;
+        }
+        if (now < nextPartial_)
+        {
+            return;
+        }
+        nextPartial_ = now + interval;
+        const std::size_t window = static_cast<std::size_t>(kPartialWindowSeconds * kSampleRate);
+        std::size_t from = std::max({speechStart_, finalEnd_, now > window ? now - window : 0, recentBase_});
+        if (from >= now)
+        {
+            return;
+        }
+        const std::size_t pad = static_cast<std::size_t>(kSegmentPaddingSeconds * kSampleRate);
+        std::vector<float> padded(pad + (now - from) + pad, 0.0f);
+        std::copy(recent_.begin() + static_cast<std::ptrdiff_t>(from - recentBase_), recent_.end(),
+                  padded.begin() + static_cast<std::ptrdiff_t>(pad));
+        const std::string text = decode(padded.data(), padded.size());
+        if (!text.empty() && text != lastPartial_)
+        {
+            lastPartial_ = text;
+            emit({static_cast<double>(from) / kSampleRate, static_cast<double>(now) / kSampleRate, text, false,
+                  static_cast<double>(now) / kSampleRate});
+        }
+    }
+
     std::string decode(const float *samples, std::size_t count)
     {
         const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(recognizer_);
@@ -178,6 +262,8 @@ class OfflineRecognizer final : public Recognizer
             std::vector<float> padded(pad + count + pad, 0.0f);
             std::copy(segment->samples, segment->samples + count, padded.begin() + static_cast<std::ptrdiff_t>(pad));
             const std::string text = decode(padded.data(), padded.size());
+            finalEnd_ = base_ + static_cast<std::size_t>(segment->start) + count;
+            lastPartial_.clear();
             SherpaOnnxDestroySpeechSegment(segment);
             SherpaOnnxVoiceActivityDetectorPop(vad_);
             if (!text.empty())
@@ -192,6 +278,16 @@ class OfflineRecognizer final : public Recognizer
     const SherpaOnnxVoiceActivityDetector *vad_ = nullptr;
     std::size_t fed_ = 0;  ///< samples fed since the detector was last reset
     std::size_t base_ = 0; ///< samples before that reset, dropped ones included
+
+    // The unfinished line (partialInterval_ > 0).
+    double partialInterval_ = 0.0;
+    std::vector<float> recent_;   ///< the latest audio, for decoding the speech so far
+    std::size_t recentBase_ = 0;  ///< the clock of recent_[0]
+    bool inSpeech_ = false;       ///< the detector says someone is speaking
+    std::size_t speechStart_ = 0; ///< the clock where the speech so far began
+    std::size_t finalEnd_ = 0;    ///< the clock where the last final line ended
+    std::size_t nextPartial_ = 0; ///< decode the speech so far again at this clock
+    std::string lastPartial_;     ///< so an unchanged unfinished line is not said twice
 };
 
 class OnlineRecognizer final : public Recognizer
@@ -334,12 +430,12 @@ std::optional<std::string> Recognizer::decodeWhole(const float *, std::size_t)
     return std::nullopt;
 }
 
-std::unique_ptr<Recognizer> Recognizer::create(const ModelConfig &config, int threads)
+std::unique_ptr<Recognizer> Recognizer::create(const ModelConfig &config, int threads, double partialInterval)
 {
     if (config.streaming())
     {
         return std::make_unique<OnlineRecognizer>(config, threads);
     }
-    return std::make_unique<OfflineRecognizer>(config, threads);
+    return std::make_unique<OfflineRecognizer>(config, threads, partialInterval);
 }
 } // namespace KaiwaAsr

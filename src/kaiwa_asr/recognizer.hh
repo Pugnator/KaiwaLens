@@ -38,7 +38,11 @@ class Recognizer
     virtual ~Recognizer() = default;
 
     /// Throws ModelError("runtime") when the library refuses the model.
-    static std::unique_ptr<Recognizer> create(const ModelConfig &config, int threads);
+    /// @p partialInterval (offline kinds, seconds; 0 = off): while the voice
+    /// detector says someone is speaking, the speech so far is decoded again
+    /// this often and emitted as an unfinished line, so text shows during a
+    /// long sentence and not only after its end. The final line replaces them.
+    static std::unique_ptr<Recognizer> create(const ModelConfig &config, int threads, double partialInterval = 0.0);
 
     void setSink(Sink sink)
     {

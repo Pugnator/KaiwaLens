@@ -17,4 +17,8 @@ hear.closing_silence = Silence that ends a line (seconds)
 hear.closing_silence.hint = Shorter: lines appear sooner, but a pause inside a sentence can cut it in two. Longer: whole sentences, later.
 hear.sensitivity = Sensitivity to speech
 hear.sensitivity.hint = Lower: quieter voices are heard, and more noise with them. Higher: only clear speech.
-hear.restart_note = Silence and sensitivity apply from the next line.
+hear.partial = Show the sentence while it is said (seconds between updates)
+# Shown on the slider at its left end.
+hear.partial.off = off
+hear.partial.hint = The line appears while the speaker is still talking and is replaced by the final one when they pause. Smaller: sooner and more work for the computer. Off: only whole sentences.
+hear.restart_note = Silence, sensitivity and updates apply from the next line.
