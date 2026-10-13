@@ -1,0 +1,322 @@
+#include "recognizer.hh"
+
+#include <cstring>
+#include <string>
+
+#include <nlohmann/json.hpp>
+#include <sherpa-onnx/c-api/c-api.h>
+
+namespace KaiwaAsr
+{
+namespace
+{
+// An offline model is not asked for more than this at once (SenseVoice and
+// the transducers are trained on clips of about this length).
+constexpr double kWholeLimitSeconds = 30.0;
+
+std::string textOf(const char *json)
+{
+    if (json == nullptr)
+    {
+        return {};
+    }
+    const auto parsed = nlohmann::json::parse(json, nullptr, false);
+    if (parsed.is_discarded())
+    {
+        return {};
+    }
+    return parsed.value("text", std::string());
+}
+
+std::string trimmed(std::string text)
+{
+    const auto first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos)
+    {
+        return {};
+    }
+    text.erase(0, first);
+    text.erase(text.find_last_not_of(" \t\r\n") + 1);
+    return text;
+}
+
+class OfflineRecognizer final : public Recognizer
+{
+  public:
+    OfflineRecognizer(const ModelConfig &config, int threads)
+    {
+        // The strings the C struct points at must outlive the call.
+        const std::string tokens = config.path("tokens");
+        std::string encoder, decoder, joiner, model, language;
+        SherpaOnnxOfflineRecognizerConfig rc;
+        std::memset(&rc, 0, sizeof(rc));
+        rc.feat_config.sample_rate = kSampleRate;
+        rc.feat_config.feature_dim = 80;
+        rc.decoding_method = "greedy_search";
+        rc.model_config.tokens = tokens.c_str();
+        rc.model_config.num_threads = threads;
+        rc.model_config.provider = "cpu";
+        switch (config.kind)
+        {
+        case Kind::OfflineTransducer:
+            encoder = config.path("encoder");
+            decoder = config.path("decoder");
+            joiner = config.path("joiner");
+            rc.model_config.transducer.encoder = encoder.c_str();
+            rc.model_config.transducer.decoder = decoder.c_str();
+            rc.model_config.transducer.joiner = joiner.c_str();
+            break;
+        case Kind::OfflineSenseVoice:
+            model = config.path("model");
+            language = config.options.value("language", std::string("auto"));
+            rc.model_config.sense_voice.model = model.c_str();
+            rc.model_config.sense_voice.language = language.c_str();
+            rc.model_config.sense_voice.use_itn = config.options.value("use_itn", false) ? 1 : 0;
+            break;
+        case Kind::OfflineNemoCtc:
+            model = config.path("model");
+            rc.model_config.nemo_ctc.model = model.c_str();
+            break;
+        default:
+            throw ModelError("model.config", "not an offline kind");
+        }
+        recognizer_ = SherpaOnnxCreateOfflineRecognizer(&rc);
+        if (recognizer_ == nullptr)
+        {
+            throw ModelError("runtime", "the library refused to load " + config.name);
+        }
+
+        const std::string vadModel = config.path("vad");
+        SherpaOnnxVadModelConfig vc;
+        std::memset(&vc, 0, sizeof(vc));
+        vc.silero_vad.model = vadModel.c_str();
+        vc.silero_vad.threshold = config.vad.threshold;
+        vc.silero_vad.min_silence_duration = config.vad.minSilence;
+        vc.silero_vad.min_speech_duration = 0.25f;
+        vc.silero_vad.window_size = 512;
+        vc.silero_vad.max_speech_duration = config.vad.maxSpeech;
+        vc.sample_rate = kSampleRate;
+        vc.num_threads = 1;
+        vc.provider = "cpu";
+        vad_ = SherpaOnnxCreateVoiceActivityDetector(&vc, 60.0f);
+        if (vad_ == nullptr)
+        {
+            SherpaOnnxDestroyOfflineRecognizer(recognizer_);
+            throw ModelError("runtime", "the library refused to load the voice activity model");
+        }
+    }
+
+    ~OfflineRecognizer() override
+    {
+        SherpaOnnxDestroyVoiceActivityDetector(vad_);
+        SherpaOnnxDestroyOfflineRecognizer(recognizer_);
+    }
+
+    void feed(const float *samples, std::size_t count) override
+    {
+        SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad_, samples, static_cast<int32_t>(count));
+        fed_ += count;
+        drain();
+    }
+
+    void flush() override
+    {
+        SherpaOnnxVoiceActivityDetectorFlush(vad_);
+        drain();
+    }
+
+    void skip(std::size_t count) override
+    {
+        flush();
+        SherpaOnnxVoiceActivityDetectorReset(vad_);
+        base_ += fed_ + count;
+        fed_ = 0;
+    }
+
+    std::optional<std::string> decodeWhole(const float *samples, std::size_t count) override
+    {
+        if (static_cast<double>(count) / kSampleRate > kWholeLimitSeconds)
+        {
+            return std::nullopt;
+        }
+        return decode(samples, count);
+    }
+
+  private:
+    std::string decode(const float *samples, std::size_t count)
+    {
+        const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(recognizer_);
+        SherpaOnnxAcceptWaveformOffline(stream, kSampleRate, samples, static_cast<int32_t>(count));
+        SherpaOnnxDecodeOfflineStream(recognizer_, stream);
+        const char *json = SherpaOnnxGetOfflineStreamResultAsJson(stream);
+        std::string text = trimmed(textOf(json));
+        SherpaOnnxDestroyOfflineStreamResultJson(json);
+        SherpaOnnxDestroyOfflineStream(stream);
+        return text;
+    }
+
+    void drain()
+    {
+        while (SherpaOnnxVoiceActivityDetectorEmpty(vad_) == 0)
+        {
+            const SherpaOnnxSpeechSegment *segment = SherpaOnnxVoiceActivityDetectorFront(vad_);
+            const std::size_t count = static_cast<std::size_t>(segment->n);
+            const double t0 = static_cast<double>(base_ + static_cast<std::size_t>(segment->start)) / kSampleRate;
+            const std::string text = decode(segment->samples, count);
+            SherpaOnnxDestroySpeechSegment(segment);
+            SherpaOnnxVoiceActivityDetectorPop(vad_);
+            if (!text.empty())
+            {
+                emit({t0, t0 + static_cast<double>(count) / kSampleRate, text, true});
+            }
+        }
+    }
+
+    const SherpaOnnxOfflineRecognizer *recognizer_ = nullptr;
+    const SherpaOnnxVoiceActivityDetector *vad_ = nullptr;
+    std::size_t fed_ = 0;  ///< samples fed since the detector was last reset
+    std::size_t base_ = 0; ///< samples before that reset, dropped ones included
+};
+
+class OnlineRecognizer final : public Recognizer
+{
+  public:
+    OnlineRecognizer(const ModelConfig &config, int threads)
+    {
+        const std::string encoder = config.path("encoder");
+        const std::string decoder = config.path("decoder");
+        const std::string joiner = config.path("joiner");
+        const std::string tokens = config.path("tokens");
+        language_ = config.options.value("language", std::string());
+
+        SherpaOnnxOnlineRecognizerConfig rc;
+        std::memset(&rc, 0, sizeof(rc));
+        rc.feat_config.sample_rate = kSampleRate;
+        rc.feat_config.feature_dim = 80;
+        rc.model_config.transducer.encoder = encoder.c_str();
+        rc.model_config.transducer.decoder = decoder.c_str();
+        rc.model_config.transducer.joiner = joiner.c_str();
+        rc.model_config.tokens = tokens.c_str();
+        rc.model_config.num_threads = threads;
+        rc.model_config.provider = "cpu";
+        rc.decoding_method = "greedy_search";
+        rc.enable_endpoint = 1;
+        rc.rule1_min_trailing_silence = 2.4f; // [H] until the bench
+        rc.rule2_min_trailing_silence = 0.8f; // [H]
+        rc.rule3_min_utterance_length = 20.0f;
+        recognizer_ = SherpaOnnxCreateOnlineRecognizer(&rc);
+        if (recognizer_ == nullptr)
+        {
+            throw ModelError("runtime", "the library refused to load " + config.name);
+        }
+        openStream();
+    }
+
+    ~OnlineRecognizer() override
+    {
+        SherpaOnnxDestroyOnlineStream(stream_);
+        SherpaOnnxDestroyOnlineRecognizer(recognizer_);
+    }
+
+    void feed(const float *samples, std::size_t count) override
+    {
+        SherpaOnnxOnlineStreamAcceptWaveform(stream_, kSampleRate, samples, static_cast<int32_t>(count));
+        fed_ += count;
+        pump();
+    }
+
+    void flush() override
+    {
+        SherpaOnnxOnlineStreamInputFinished(stream_);
+        pump();
+        finishUtterance();
+        // A finished stream takes no more audio: start another.
+        SherpaOnnxDestroyOnlineStream(stream_);
+        openStream();
+    }
+
+    void skip(std::size_t count) override
+    {
+        finishUtterance();
+        SherpaOnnxOnlineStreamReset(recognizer_, stream_);
+        fed_ += count;
+        start_ = fed_;
+    }
+
+  private:
+    void openStream()
+    {
+        stream_ = SherpaOnnxCreateOnlineStream(recognizer_);
+        if (!language_.empty())
+        {
+            SherpaOnnxOnlineStreamSetOption(stream_, "language", language_.c_str());
+        }
+    }
+
+    std::string currentText()
+    {
+        const char *json = SherpaOnnxGetOnlineStreamResultAsJson(recognizer_, stream_);
+        std::string text = trimmed(textOf(json));
+        SherpaOnnxDestroyOnlineStreamResultJson(json);
+        return text;
+    }
+
+    void pump()
+    {
+        while (SherpaOnnxIsOnlineStreamReady(recognizer_, stream_) != 0)
+        {
+            SherpaOnnxDecodeOnlineStream(recognizer_, stream_);
+        }
+        const std::string text = currentText();
+        if (!text.empty() && text != partial_)
+        {
+            partial_ = text;
+            emit({seconds(start_), seconds(fed_), text, false});
+        }
+        if (SherpaOnnxOnlineStreamIsEndpoint(recognizer_, stream_) != 0)
+        {
+            finishUtterance();
+            SherpaOnnxOnlineStreamReset(recognizer_, stream_);
+        }
+    }
+
+    /// The pending text becomes a final line.
+    void finishUtterance()
+    {
+        const std::string text = currentText();
+        if (!text.empty())
+        {
+            emit({seconds(start_), seconds(fed_), text, true});
+        }
+        partial_.clear();
+        start_ = fed_;
+    }
+
+    static double seconds(std::size_t samples)
+    {
+        return static_cast<double>(samples) / kSampleRate;
+    }
+
+    const SherpaOnnxOnlineRecognizer *recognizer_ = nullptr;
+    const SherpaOnnxOnlineStream *stream_ = nullptr;
+    std::string language_;
+    std::string partial_;
+    std::size_t fed_ = 0;
+    std::size_t start_ = 0;
+};
+} // namespace
+
+std::optional<std::string> Recognizer::decodeWhole(const float *, std::size_t)
+{
+    return std::nullopt;
+}
+
+std::unique_ptr<Recognizer> Recognizer::create(const ModelConfig &config, int threads)
+{
+    if (config.streaming())
+    {
+        return std::make_unique<OnlineRecognizer>(config, threads);
+    }
+    return std::make_unique<OfflineRecognizer>(config, threads);
+}
+} // namespace KaiwaAsr

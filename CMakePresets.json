@@ -68,6 +68,14 @@
       }
     },
     {
+      "name": "msvc-asr",
+      "inherits": "msvc-full",
+      "displayName": "MSVC 2022 x64 full app with the speech helper (spec 065)",
+      "cacheVariables": {
+        "KAIWA_WITH_ASR": "ON"
+      }
+    },
+    {
       "name": "macos",
       "inherits": "base",
       "displayName": "macOS, Apple clang (developer build, spec 028)",
@@ -75,6 +83,15 @@
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "macos-asr",
+      "inherits": "macos",
+      "displayName": "macOS developer build with the speech helper (spec 065)",
+      "description": "The macos preset plus kaiwa_asr, which fetches sherpa-onnx and its own ONNX Runtime. Models: cmake -DKAIWA_ASR_MODEL=<name> -DKAIWA_ASR_DEST=build/models -P cmake/asr_models.cmake.",
+      "cacheVariables": {
+        "KAIWA_WITH_ASR": "ON"
       }
     },
     {
