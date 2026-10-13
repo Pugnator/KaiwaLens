@@ -25,6 +25,9 @@ struct Line
     double t1 = 0.0;
     std::string text;
     bool final = true;
+    /// Seconds of audio that had been fed when the line was emitted: how late
+    /// the line is on the audio's own clock (the detector waits for silence).
+    double at = 0.0;
 };
 
 class Recognizer

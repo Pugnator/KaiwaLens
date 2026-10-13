@@ -59,7 +59,8 @@ void writeLine(const Line &line)
             {"t0", rounded(line.t0)},
             {"t1", rounded(line.t1)},
             {"text", line.text},
-            {"final", line.final}}));
+            {"final", line.final},
+            {"at", rounded(line.at)}}));
 }
 
 void writeFile(const std::string &path, double durationSeconds, long recogniseMs, const std::string &text)

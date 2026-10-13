@@ -182,7 +182,8 @@ class OfflineRecognizer final : public Recognizer
             SherpaOnnxVoiceActivityDetectorPop(vad_);
             if (!text.empty())
             {
-                emit({t0, t0 + static_cast<double>(count) / kSampleRate, text, true});
+                emit({t0, t0 + static_cast<double>(count) / kSampleRate, text, true,
+                      static_cast<double>(base_ + fed_) / kSampleRate});
             }
         }
     }
@@ -293,7 +294,7 @@ class OnlineRecognizer final : public Recognizer
         if (!text.empty() && text != partial_)
         {
             partial_ = text;
-            emit({seconds(start_), seconds(fed_), text, false});
+            emit({seconds(start_), seconds(fed_), text, false, seconds(fed_)});
         }
         if (SherpaOnnxOnlineStreamIsEndpoint(recognizer_, stream_) != 0)
         {
@@ -308,7 +309,7 @@ class OnlineRecognizer final : public Recognizer
         const std::string text = currentText();
         if (!text.empty())
         {
-            emit({seconds(start_), seconds(fed_), text, true});
+            emit({seconds(start_), seconds(fed_), text, true, seconds(fed_)});
         }
         partial_.clear();
         start_ = fed_;
