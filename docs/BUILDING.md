@@ -281,6 +281,17 @@ cmake --build --preset macos
 
 The configure log names the identity it signs with.
 
+Without an Apple ID, a local self-signed certificate does the same job on one
+Mac (2026-10-14): Keychain Access → Certificate Assistant → Create a
+Certificate, Identity Type "Self Signed Root", Certificate Type "Code
+Signing", named for instance "KaiwaLens Local"; or by script with `openssl req
+-x509` (extendedKeyUsage `codeSigning`), `security import` into the login
+keychain and `security add-trusted-cert -r trustRoot -p codeSign` (asks for
+the password once). Pass its name as `KAIWA_CODESIGN_IDENTITY`. The app's
+designated requirement is then its identifier plus that certificate, which
+does not change with a rebuild; grant Screen Recording once, after removing any
+entry made for an earlier ad hoc build, which no longer matches.
+
 **Tests.** `tools/macos_suites.sh` builds and runs what the Windows and Linux
 jobs run: `cpp_tests`, the OCR suites, the dictionary-free Lua suites, the
 platform-boundary check and the bundle's signature. It runs on the Mac only;
