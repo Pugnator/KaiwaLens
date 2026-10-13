@@ -95,6 +95,7 @@ hotkeys:
   watch_tuning: "Ctrl+Alt+T"
   grammar: "Ctrl+Alt+G"
   watch: "Ctrl+Alt+W"
+  hear: "Ctrl+Alt+H"
 
 ui:
   # The interface language (spec 024): "" follows Windows' display
@@ -182,19 +183,26 @@ ocr:
     # if a manifest is actually published.
     manifest_url: ""
 
-# Hearing (spec 065): while Watch is on, the sound of the application being
-# watched can be written out as subtitles. Off until the learner switches it
-# on; one application's sound only, never the whole machine's.
+# Hear (specs 065, 066): the sound of the program under the subtitle area,
+# written out as subtitles in that area. Ctrl+Alt+H starts and ends it; one
+# program's sound only, never the whole machine's.
 asr:
-  enabled: false
-  # What the reading strip shows: "screen" (what OCR reads), "speech" (what is
-  # said) or "both" (the newest line of the two). Read when Watch starts.
-  strip_source: "screen"
   # A folder under models/asr/ holding a speech model (cmake/asr_models.cmake).
   model: ""
   threads: 2
   # The speech helper's path; empty means kaiwa_asr beside the application.
   helper: ""
+
+hear:
+  # The subtitle text size in pixels, fixed: it is the size of the sample shown
+  # while the area is chosen and of every line afterwards.
+  font_px: 32
+  # How long a line stays after the last one was heard.
+  line_seconds: 4
+  # The voice detector (docs/asr_design_decisions.md 002): the silence that
+  # closes a line, and how sure the sound must be speech.
+  min_silence: 0.25
+  threshold: 0.5
 
 # Anki is contacted only when you press Save on a word card or open the
 # deck browser; there is no background polling and nothing to enable.

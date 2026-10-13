@@ -49,6 +49,11 @@ extern std::atomic<KaiwaMode> kaiwaLookupReturnMode;
 /// back into Watch.
 extern std::atomic<bool> kaiwaWatchOn;
 
+/// The session now running (kaiwaWatchOn, WatchSelect, Watch) is Hear's, not
+/// Watch's (spec 066): the same mode machinery, with the learner's own
+/// rectangle, a fixed text size, and what is said instead of what OCR reads.
+extern std::atomic<bool> kaiwaHearSession;
+
 /// Idle back to Watch while kaiwaWatchOn (watch_window.cc). The frame loops
 /// call it before they act on Idle: at the top of a frame, and before the
 /// Idle clean-up that would take down the strip and its popups.
@@ -61,6 +66,7 @@ void holdWatch();
 #define HOTKEY_DISMISS 6
 #define HOTKEY_WATCH_SCREENSHOT 7
 #define HOTKEY_WATCH_TUNING 8
+#define HOTKEY_HEAR 9
 
 extern std::atomic<bool> isAppRunning;
 extern GLFWwindow *overlayWindow;
@@ -364,6 +370,11 @@ void presentOcrResult(bool takeFocus);
 /// Watch mode (issue #273): remember the selected screen region and reset the
 /// change detector; the per-frame tick then re-captures it on an interval.
 void setWatchRegion(double x, double y, double w, double h);
+/// Hear (spec 066): the rectangle the subtitles go in; starts hearing.
+void setHearArea(double x, double y, double w, double h);
+/// The sample line at the chosen size inside the rectangle being dragged
+/// (window coordinates), and a note when it does not fit.
+void drawHearSelectionPreview(float x, float y, float w, float h);
 void drawKaiwa_watchWindow();
 
 /// The session locked (@p locked) or unlocked (spec 032 T020, FR-008): Watch

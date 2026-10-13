@@ -54,6 +54,7 @@ struct HotkeyDef
 const HotkeyDef kHotkeys[] = {
     {HOTKEY_CAPTURE_SCREEN, "hotkeys.capture", "Ctrl+Alt+X", KaiwaUI::Text::key("hotkeys.does.capture")},
     {HOTKEY_WATCH, "hotkeys.watch", "Ctrl+Alt+W", KaiwaUI::Text::key("hotkeys.does.watch")},
+    {HOTKEY_HEAR, "hotkeys.hear", "Ctrl+Alt+H", KaiwaUI::Text::key("hotkeys.does.hear")},
     {HOTKEY_DICTIONARY, "hotkeys.dictionary", "Ctrl+Alt+D", KaiwaUI::Text::key("hotkeys.does.dictionary")},
     {HOTKEY_GRAMMAR, "hotkeys.grammar", "Ctrl+Alt+G", KaiwaUI::Text::key("hotkeys.does.grammar")},
     {HOTKEY_WATCH_TUNING, "hotkeys.watch_tuning", "Ctrl+Alt+T", KaiwaUI::Text::key("hotkeys.does.watch_tuning")},
@@ -198,6 +199,59 @@ void startHotkeys()
     }
 }
 
+namespace
+{
+/// Watch and Hear are two modes to the learner and one session to the code
+/// (spec 066): the same rectangle selection, the same "stays on until its own
+/// key", the same clean-up. This ends whichever is on, from anywhere in its
+/// flow, including a card, Settings or the dictionary opened meanwhile.
+void endWatchOrHear(KaiwaMode mode)
+{
+    kaiwaWatchOn.store(false, std::memory_order_relaxed);
+    kaiwaHearSession.store(false, std::memory_order_relaxed);
+    // A card opened from it would return to it on close: it goes with it. A
+    // window the learner opened on purpose - Settings, the dictionary,
+    // grammar, Anki, a card opened from the dictionary - stays open, and
+    // closes to Idle.
+    const bool cardFromWatch =
+        mode == KaiwaMode::Lookup && kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch;
+    if (kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
+    {
+        kaiwaLookupReturnMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+    }
+    if (mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect || cardFromWatch)
+    {
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+    }
+}
+
+/// Ctrl+Alt+W (@p hear false) or Ctrl+Alt+H: its own key starts the selection,
+/// and ends it again; the other key ends the one that is on first (spec 066
+/// FR-010), so the two are never on at once.
+void toggleWatchOrHear(bool hear)
+{
+    const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+    const bool running =
+        kaiwaWatchOn.load(std::memory_order_relaxed) || mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect;
+    const bool otherKind = running && kaiwaHearSession.load(std::memory_order_relaxed) != hear;
+    LOG_DEBUG("{} mode {}\n", hear ? "Hear" : "Watch", running && !otherKind ? "stopped" : "requested");
+    if (running && !otherKind)
+    {
+        endWatchOrHear(mode);
+        return;
+    }
+    if (otherKind)
+    {
+        endWatchOrHear(mode);
+    }
+    if (ensureScreenPermission())
+    {
+        kaiwaHearSession.store(hear, std::memory_order_relaxed);
+        kaiwaCurrentMode.store(KaiwaMode::WatchSelect, std::memory_order_relaxed);
+    }
+}
+} // namespace
+
 void onHotkeyPressed(int32_t id)
 {
     RECORD_CALL();
@@ -261,39 +315,11 @@ void onHotkeyPressed(int32_t id)
         break;
     }
     case HOTKEY_WATCH:
-    {
-        // Toggle, and the one way Watch ends (kaiwaWatchOn): from anywhere
-        // in its flow, including a card, Settings or the dictionary opened
-        // while watching.
-        const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
-        const bool watching =
-            kaiwaWatchOn.load(std::memory_order_relaxed) || mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect;
-        LOG_DEBUG("Watch mode {}\n", watching ? "stopped" : "requested");
-        if (!watching)
-        {
-            if (ensureScreenPermission())
-            {
-                kaiwaCurrentMode.store(KaiwaMode::WatchSelect, std::memory_order_relaxed);
-            }
-            break;
-        }
-        kaiwaWatchOn.store(false, std::memory_order_relaxed);
-        // A card opened from Watch would return to it on close: it goes
-        // with Watch. A window the learner opened on purpose - Settings, the
-        // dictionary, grammar, Anki, a card opened from the dictionary -
-        // stays open, and closes to Idle.
-        const bool cardFromWatch =
-            mode == KaiwaMode::Lookup && kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch;
-        if (kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
-        {
-            kaiwaLookupReturnMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
-        }
-        if (mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect || cardFromWatch)
-        {
-            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-        }
+        toggleWatchOrHear(/*hear=*/false);
         break;
-    }
+    case HOTKEY_HEAR:
+        toggleWatchOrHear(/*hear=*/true);
+        break;
     default:
         break;
     }

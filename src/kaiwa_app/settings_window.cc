@@ -725,52 +725,16 @@ void drawModelSet(Settings::SettingsManager &sm)
 }
 #endif
 
-/// Hearing (spec 065): the sound of the program being watched, written out as
-/// subtitles. Read when Watch starts, so a change takes effect with the next
-/// Watch; the status line says where it stands, in the learner's words.
+/// Hear (specs 065, 066): the model it uses, and where it stands. Switching it
+/// on is its hotkey; its text size and detector are in its own settings window.
 void drawHearing()
 {
     auto &settings = Settings::SettingsManager::get();
     kaiwaSectionHeader(ui::tr("settings.hearing"), 1.0f);
-    bool enabled = settings.getBool("asr.enabled", false);
-    if (ImGui::Checkbox(ui::label("settings.hearing.enable"), &enabled))
-    {
-        settings.setBool("asr.enabled", enabled);
-        KaiwaUI::Tasks::saveSettings();
-    }
-    kaiwaHint(ui::tr("settings.hearing.enable.hint"));
-    if (!enabled)
-    {
-        return;
-    }
-    const std::array<const char *, 3> sources = {"screen", "speech", "both"};
-    const std::array<const char *, 3> labels = {ui::key("settings.hearing.source.screen"),
-                                                ui::key("settings.hearing.source.speech"),
-                                                ui::key("settings.hearing.source.both")};
-    const std::string source = settings.getString("asr.strip_source", "screen");
-    size_t selected = 0;
-    for (size_t i = 0; i < sources.size(); ++i)
-    {
-        if (source == sources[i])
-        {
-            selected = i;
-        }
-    }
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
-    if (ImGui::BeginCombo(ui::label("settings.hearing.source"), ui::tr(labels[selected])))
-    {
-        for (size_t i = 0; i < sources.size(); ++i)
-        {
-            if (ImGui::Selectable(ui::tr(labels[i]), i == selected))
-            {
-                settings.setString("asr.strip_source", sources[i]);
-                KaiwaUI::Tasks::saveSettings();
-            }
-        }
-        ImGui::EndCombo();
-    }
+    kaiwaHint(ui::tr("settings.hearing.hint"));
     drawTextSetting(ui::key("settings.hearing.model"), "asr.model", "", true);
     kaiwaHint(ui::tr("settings.hearing.model.hint"));
+    (void)settings;
     // Where hearing is: what it is listening to while it works, and why not
     // when it does not.
     const KaiwaUI::WatchHearing::Status status = KaiwaUI::WatchHearing::status();
@@ -1402,6 +1366,57 @@ void drawLicences()
     ImGui::TextWrapped("%s", ui::tr("settings.licences.libraries"));
 }
 } // namespace
+
+/// Hear's own settings (Ctrl+Alt+T while Hear is on, spec 066): the text size
+/// at once, how long a line stays at once, the voice detector's from the next
+/// line (it restarts the listening, which the note says).
+void drawHearControls()
+{
+    auto &settings = Settings::SettingsManager::get();
+    float fontPx = settings.getFloat("hear.font_px", 32.0f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::SliderFloat(ui::label("hear.text_size"), &fontPx, 16.0f, 96.0f, "%.0f"))
+    {
+        settings.setFloat("hear.font_px", fontPx);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    kaiwaHint(ui::tr("hear.text_size.hint"));
+
+    float lineSeconds = settings.getFloat("hear.line_seconds", 4.0f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::SliderFloat(ui::label("hear.line_seconds"), &lineSeconds, 1.0f, 30.0f, "%.0f"))
+    {
+        settings.setFloat("hear.line_seconds", lineSeconds);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    kaiwaHint(ui::tr("hear.line_seconds.hint"));
+
+    float silence = settings.getFloat("hear.min_silence", 0.25f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    bool detectorChanged = false;
+    if (ImGui::SliderFloat(ui::label("hear.closing_silence"), &silence, 0.1f, 0.8f, "%.2f"))
+    {
+        settings.setFloat("hear.min_silence", silence);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    detectorChanged = detectorChanged || ImGui::IsItemDeactivatedAfterEdit();
+    kaiwaHint(ui::tr("hear.closing_silence.hint"));
+
+    float threshold = settings.getFloat("hear.threshold", 0.5f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::SliderFloat(ui::label("hear.sensitivity"), &threshold, 0.2f, 0.9f, "%.2f"))
+    {
+        settings.setFloat("hear.threshold", threshold);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    detectorChanged = detectorChanged || ImGui::IsItemDeactivatedAfterEdit();
+    kaiwaHint(ui::tr("hear.sensitivity.hint"));
+    kaiwaHint(ui::tr("hear.restart_note"));
+    if (detectorChanged)
+    {
+        KaiwaUI::WatchHearing::restart();
+    }
+}
 
 void drawWatchReadingControls()
 {

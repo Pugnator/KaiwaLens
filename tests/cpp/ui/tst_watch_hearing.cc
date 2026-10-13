@@ -264,9 +264,13 @@ TEST(WatchHearing, StartingAgainReplacesTheEarlierSession)
 
 #endif // !_WIN32
 
-TEST(WatchHearing, TheStripShowsTheScreenUnlessHearingIsSwitchedOn)
+TEST(WatchHearing, WithNoModelChosenItSaysSoInsteadOfStarting)
 {
-    // The settings default: off, and then it is the screen (no listening, no
-    // helper, no sound).
-    EXPECT_EQ(stripSource(), StripSource::Screen);
+    // The settings default is no model: Hear says what is missing and starts
+    // no helper and no sound.
+    begin({0, 0, 100, 100});
+    EXPECT_EQ(status().key, KaiwaUI::Text::key("watch.hearing.no_model"));
+    EXPECT_FALSE(status().active);
+    end();
+    shutdown();
 }

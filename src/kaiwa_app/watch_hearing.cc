@@ -218,8 +218,17 @@ void run(std::shared_ptr<Session> session)
     }
     setStatus(session->id, KaiwaUI::Text::key("watch.hearing.starting"));
 
-    auto child = Kaiwa::Platform::Child::start(
-        o.helper, {"--model", o.modelDir, "--threads", std::to_string(o.threads), "stream", "--rate", "16000"});
+    std::vector<std::string> arguments = {"--model", o.modelDir, "--threads", std::to_string(o.threads)};
+    if (o.vadMinSilence > 0.0f)
+    {
+        arguments.insert(arguments.end(), {"--vad-min-silence", std::to_string(o.vadMinSilence)});
+    }
+    if (o.vadThreshold > 0.0f)
+    {
+        arguments.insert(arguments.end(), {"--vad-threshold", std::to_string(o.vadThreshold)});
+    }
+    arguments.insert(arguments.end(), {"stream", "--rate", "16000"});
+    auto child = Kaiwa::Platform::Child::start(o.helper, arguments);
     if (!child)
     {
         setStatus(session->id, KaiwaUI::Text::key("watch.hearing.failed"), Kaiwa::Platform::Child::lastError());
@@ -333,31 +342,25 @@ void run(std::shared_ptr<Session> session)
 }
 } // namespace
 
-StripSource stripSource()
+namespace
 {
-    const auto &settings = Settings::SettingsManager::get();
-    if (!settings.getBool("asr.enabled", false))
-    {
-        return StripSource::Screen;
-    }
-    const std::string source = settings.getString("asr.strip_source", "screen");
-    return source == "speech" ? StripSource::Speech : source == "both" ? StripSource::Both : StripSource::Screen;
-}
+Kaiwa::Platform::Rect g_lastRegion;
+bool g_haveRegion = false;
+} // namespace
 
 void begin(const Kaiwa::Platform::Rect &region)
 {
     end();
-    if (stripSource() == StripSource::Screen)
-    {
-        resetShared(++g_nextId);
-        return;
-    }
+    g_lastRegion = region;
+    g_haveRegion = true;
     const auto &settings = Settings::SettingsManager::get();
     Options options;
     options.helper = helperPath(settings);
     const std::string model = settings.getString("asr.model", "");
     options.modelDir = model.empty() ? std::string() : Settings::resolveShippedFile("models/asr/" + model);
     options.threads = std::max(1, settings.getInt("asr.threads", 2));
+    options.vadMinSilence = settings.getFloat("hear.min_silence", 0.25f);
+    options.vadThreshold = settings.getFloat("hear.threshold", 0.5f);
     options.startSound =
         [region](Kaiwa::Platform::Hearing::Sink sink, std::string &application, std::string &failureKey)
     {
@@ -384,6 +387,14 @@ void begin(const Kaiwa::Platform::Rect &region)
         return;
     }
     beginWith(std::move(options));
+}
+
+void restart()
+{
+    if (g_haveRegion)
+    {
+        begin(g_lastRegion);
+    }
 }
 
 void beginWith(Options options)

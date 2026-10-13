@@ -1,7 +1,7 @@
 #pragma once
 /**
  * @file watch_hearing.hh
- * @brief Hearing for Watch (spec 065, contracts/watch-hearing.md): the sound
+ * @brief Hearing for Hear (specs 065 and 066): the sound
  * of the application being watched goes to the speech helper (kaiwa_asr), and
  * what it writes comes back as lines for the reading strip.
  *
@@ -22,16 +22,6 @@
 namespace KaiwaUI::WatchHearing
 {
 
-/// What the strip shows (asr.strip_source).
-enum class StripSource
-{
-    Screen, ///< what is read on the screen: hearing stays off
-    Speech, ///< what is said
-    Both,   ///< the newest of the two
-};
-
-[[nodiscard]] StripSource stripSource();
-
 /// Where hearing is, as a phrase key for the learner (watch.hearing.*) and
 /// the detail that goes in it.
 struct Status
@@ -49,6 +39,8 @@ struct Options
     std::string helper;   ///< path of kaiwa_asr
     std::string modelDir; ///< a folder with model.json
     int threads = 2;
+    float vadMinSilence = 0.0f; ///< 0: as the model says
+    float vadThreshold = 0.0f;
     /// Where the sound comes from: starts it, feeding @p sink, and says what
     /// application it is. Null: the real hearing service on @p region.
     std::function<bool(Kaiwa::Platform::Hearing::Sink sink, std::string &application, std::string &failureKey)>
@@ -56,9 +48,13 @@ struct Options
     std::function<void()> stopSound;
 };
 
-/// Start hearing for a Watch over @p region, when asr.enabled and
-/// asr.strip_source ask for it. Returns at once.
+/// Start hearing for Hear (spec 066) over @p region, with the settings as they
+/// are now (asr.*, hear.*). Returns at once.
 void begin(const Kaiwa::Platform::Rect &region);
+
+/// Start again over the same region with the settings as they are now: the
+/// voice detector's were changed.
+void restart();
 
 /// The same with everything given: for tests and tools.
 void beginWith(Options options);

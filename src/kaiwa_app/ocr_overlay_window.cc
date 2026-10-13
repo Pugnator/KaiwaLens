@@ -93,14 +93,32 @@ void drawOCR_UI()
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
     glfwSetWindowPos(overlayWindow, bounds.x, bounds.y);
     glfwSetWindowSize(overlayWindow, bounds.width - 1, bounds.height - 1);
-    glfwSetWindowOpacity(overlayWindow, getSelectionOpacity());
+    // Choosing where Hear's subtitles go (spec 066): not an area to read, so no
+    // OCR mask and no OCR wording; the sample line at the real size instead.
+    const bool choosingHearArea = kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::WatchSelect &&
+                                  kaiwaHearSession.load(std::memory_order_relaxed);
+    glfwSetWindowOpacity(overlayWindow, choosingHearArea ? 0.12f : getSelectionOpacity());
 
     if (selection_started)
     {
+        if (choosingHearArea)
+        {
+            drawHearSelectionPreview(static_cast<float>(std::min(initial_x, current_x)),
+                                     static_cast<float>(std::min(initial_y, current_y)),
+                                     static_cast<float>(std::abs(current_x - initial_x)),
+                                     static_cast<float>(std::abs(current_y - initial_y)));
+        }
         auto *draw_list = ImGui::GetForegroundDrawList();
         draw_list->AddRect(ImVec2(static_cast<float>(initial_x), static_cast<float>(initial_y)),
                            ImVec2(static_cast<float>(current_x), static_cast<float>(current_y)),
                            IM_COL32(0, 255, 0, 255), 0.0f, 0, 2.0f);
+    }
+    if (choosingHearArea)
+    {
+        ImGui::GetForegroundDrawList()->AddText(ImVec2(10.f, 10.f), IM_COL32(255, 255, 255, 230),
+                                                KaiwaUI::Text::tr("hear.select.hint"));
+        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        return;
     }
 
 #ifdef KAIWA_HAS_PADDLEOCR
