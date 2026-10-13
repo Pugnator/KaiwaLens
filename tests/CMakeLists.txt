@@ -278,6 +278,11 @@ endif()
 if(UNIX AND NOT APPLE AND NOT ANDROID)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_desktop_entry.cc)
 endif()
+# The Windows Child (spec 065 W1) against child_helper, which stands in for
+# cat, sh and sleep (defined below, with the test target).
+if(WIN32)
+  list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_child_win32.cc)
+endif()
 
 set(TESTCASE_TOKENIZER
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/tokenizer/tst_max_match.cc
@@ -478,6 +483,21 @@ target_compile_definitions(KaiwaCPP_tests PRIVATE
 
 set_target_properties(KaiwaCPP_tests PROPERTIES PREFIX "")
 set_target_properties(KaiwaCPP_tests PROPERTIES OUTPUT_NAME "cpp_tests")
+
+# watch_hearing.cc, compiled in above, reaches the system's hearing service
+# by default; that lives in kaiwa_platform, which this program does not link.
+# Its tests hand it their own sound, so the service that says "unsupported"
+# is all the linker needs. MSVC and GNU ld both insist (spec 065, found on
+# the first Windows build of the branch).
+if(NOT APPLE)
+  target_sources(KaiwaCPP_tests PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_platform/common/hearing_unsupported.cc)
+endif()
+
+if(WIN32)
+  add_executable(child_helper ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/child_helper.cc)
+  add_dependencies(KaiwaCPP_tests child_helper)
+  target_compile_definitions(KaiwaCPP_tests PRIVATE KAIWA_CHILD_HELPER="$<TARGET_FILE:child_helper>")
+endif()
 
 #gtest_discover_tests(KaiwaCPP_tests)
 

@@ -6,7 +6,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
+#include <vector>
 
 #include "common/hearing_audio.hh"
 
@@ -65,4 +68,59 @@ TEST(HearingAudio, NothingToMixGivesSilenceOfTheRightLength)
     EXPECT_EQ(mixInterleaved(nullptr, 4, 2), std::vector<std::int16_t>(4, 0));
     EXPECT_EQ(mixInterleaved(nullptr, 4, 0), std::vector<std::int16_t>(4, 0));
     EXPECT_EQ(mixPlanar(nullptr, 3, 2), std::vector<std::int16_t>(3, 0));
+}
+
+// Windows hands over 48 kHz when it will not convert itself (spec 065 W3):
+// a third of the samples, the same level, and packets that join cleanly.
+TEST(HearingAudio, ResamplingFortyEightToSixteenKeepsEveryThirdSample)
+{
+    std::vector<std::int16_t> ramp(48);
+    for (std::size_t i = 0; i < ramp.size(); ++i)
+    {
+        ramp[i] = static_cast<std::int16_t>(i * 100);
+    }
+    Resampler resampler(48000, 16000);
+    const auto out = resampler.feed(ramp.data(), ramp.size());
+    ASSERT_EQ(out.size(), 16u);
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        EXPECT_EQ(out[i], ramp[i * 3]);
+    }
+}
+
+TEST(HearingAudio, ResamplingKeepsASteadyLevelSteady)
+{
+    const std::vector<std::int16_t> level(441, 1234);
+    Resampler resampler(44100, 16000);
+    for (const auto sample : resampler.feed(level.data(), level.size()))
+    {
+        EXPECT_EQ(sample, 1234);
+    }
+}
+
+TEST(HearingAudio, PacketsJoinAsIfTheyWereOneStream)
+{
+    std::vector<std::int16_t> wave(4410);
+    for (std::size_t i = 0; i < wave.size(); ++i)
+    {
+        wave[i] = static_cast<std::int16_t>(std::lround(8000.0 * std::sin(static_cast<double>(i) * 0.05)));
+    }
+    Resampler whole(44100, 16000);
+    const auto once = whole.feed(wave.data(), wave.size());
+    Resampler pieces(44100, 16000);
+    std::vector<std::int16_t> joined;
+    for (std::size_t at = 0, size = 1; at < wave.size(); at += size, size = size % 97 + 13)
+    {
+        const std::size_t n = std::min(size, wave.size() - at);
+        const auto part = pieces.feed(wave.data() + at, n);
+        joined.insert(joined.end(), part.begin(), part.end());
+    }
+    // The same samples, to within rounding: the place between samples is
+    // carried by subtraction across calls and by addition within one.
+    ASSERT_EQ(joined.size(), once.size());
+    for (std::size_t i = 0; i < once.size(); ++i)
+    {
+        EXPECT_LE(std::abs(joined[i] - once[i]), 1) << "at " << i;
+    }
+    EXPECT_NEAR(static_cast<double>(once.size()), 4410.0 * 16000.0 / 44100.0, 1.0);
 }

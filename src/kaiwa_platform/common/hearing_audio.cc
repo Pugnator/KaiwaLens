@@ -54,4 +54,43 @@ std::vector<std::int16_t> mixPlanar(const float *const *planes, std::size_t fram
     return mono;
 }
 
+Resampler::Resampler(int from, int to)
+    : step_(from > 0 && to > 0 ? static_cast<double>(from) / static_cast<double>(to) : 1.0)
+{
+}
+
+std::vector<std::int16_t> Resampler::feed(const std::int16_t *samples, std::size_t count)
+{
+    std::vector<std::int16_t> out;
+    if (samples == nullptr || count == 0)
+    {
+        return out;
+    }
+    // The previous call's last sample first, so the first output of this
+    // one can sit between it and this call's first.
+    std::vector<std::int16_t> line;
+    line.reserve(count + 1);
+    if (primed_)
+    {
+        line.push_back(last_);
+    }
+    line.insert(line.end(), samples, samples + count);
+    const double end = static_cast<double>(line.size() - 1);
+    out.reserve(static_cast<std::size_t>(static_cast<double>(count) / step_) + 2);
+    double at = position_;
+    for (; at < end; at += step_)
+    {
+        const auto i = static_cast<std::size_t>(at);
+        const double fraction = at - static_cast<double>(i);
+        const double value = line[i] + (line[i + 1] - line[i]) * fraction;
+        out.push_back(static_cast<std::int16_t>(std::lround(value)));
+    }
+    // Past the end by what is left over: measured from the sample kept,
+    // which is the next call's first.
+    position_ = at - end;
+    last_ = line.back();
+    primed_ = true;
+    return out;
+}
+
 } // namespace Kaiwa::Platform::Hearing::Audio
