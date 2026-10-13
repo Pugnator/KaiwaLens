@@ -96,6 +96,13 @@ struct Options
     int threads = 2; // [H] until the bench
     int rate = KaiwaAsr::kSampleRate;
     int delayMs = 0; // test hook: a recogniser that is slow, to prove the drop
+    // The voice detector's settings, over what model.json says (0 = as given).
+    float vadThreshold = 0.0f;
+    float vadMinSilence = 0.0f;
+    float vadMaxSpeech = 0.0f;
+    // Audio that has waited longer than this is skipped; benchmarks that feed
+    // a stream faster than real time raise it so nothing is.
+    float backlogSeconds = static_cast<float>(kBacklogSeconds);
 };
 
 bool parse(int argc, char **argv, Options &options)
@@ -119,6 +126,29 @@ bool parse(int argc, char **argv, Options &options)
             {
                 return false;
             }
+        }
+        else if (arg == "--backlog-seconds")
+        {
+            if (!value(text) || std::atof(text.c_str()) <= 0.0)
+            {
+                return false;
+            }
+            options.backlogSeconds = static_cast<float>(std::atof(text.c_str()));
+        }
+        else if (arg == "--vad-threshold" || arg == "--vad-min-silence" || arg == "--vad-max-speech")
+        {
+            if (!value(text))
+            {
+                return false;
+            }
+            const float number = static_cast<float>(std::atof(text.c_str()));
+            if (number <= 0.0f)
+            {
+                return false;
+            }
+            (arg == "--vad-threshold"     ? options.vadThreshold
+             : arg == "--vad-min-silence" ? options.vadMinSilence
+                                          : options.vadMaxSpeech) = number;
         }
         else if (arg == "--threads" || arg == "--rate" || arg == "--delay-ms")
         {
@@ -244,7 +274,8 @@ int runStream(KaiwaAsr::Recognizer &recognizer, const Options &options)
 
     recognizer.setSink([](const KaiwaAsr::Line &line) { KaiwaAsr::writeLine(line); });
     Resampler resample(options.rate);
-    const auto limit = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(kBacklogSeconds));
+    const auto limit =
+        std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(options.backlogSeconds));
 
     while (true)
     {
@@ -298,7 +329,19 @@ int main(int argc, char **argv)
 
     try
     {
-        const KaiwaAsr::ModelConfig config = KaiwaAsr::loadModelConfig(options.model);
+        KaiwaAsr::ModelConfig config = KaiwaAsr::loadModelConfig(options.model);
+        if (options.vadThreshold > 0.0f)
+        {
+            config.vad.threshold = options.vadThreshold;
+        }
+        if (options.vadMinSilence > 0.0f)
+        {
+            config.vad.minSilence = options.vadMinSilence;
+        }
+        if (options.vadMaxSpeech > 0.0f)
+        {
+            config.vad.maxSpeech = options.vadMaxSpeech;
+        }
         const auto verifyStart = Clock::now();
         KaiwaAsr::verifyFiles(config);
         const long verifyMs = millisecondsSince(verifyStart);

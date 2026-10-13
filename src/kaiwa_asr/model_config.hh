@@ -27,7 +27,7 @@ enum class Kind
 struct VadParams
 {
     float threshold = 0.5f;
-    float minSilence = 0.4f;
+    float minSilence = 0.25f;
     float maxSpeech = 15.0f;
 };
 
