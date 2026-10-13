@@ -198,8 +198,9 @@ hear:
   # The subtitle text size in pixels, fixed: it is the size of the sample shown
   # while the area is chosen and of every line afterwards.
   font_px: 32
-  # How long a line stays after the last one was heard.
-  line_seconds: 4
+  # How long the text stays after the last line was heard, before the area is
+  # cleared. The area holds the latest sentences until then.
+  line_seconds: 12
   # The voice detector (docs/asr_design_decisions.md 002): the silence that
   # closes a line, and how sure the sound must be speech.
   min_silence: 0.25

@@ -1382,9 +1382,9 @@ void drawHearControls()
     }
     kaiwaHint(ui::tr("hear.text_size.hint"));
 
-    float lineSeconds = settings.getFloat("hear.line_seconds", 4.0f);
+    float lineSeconds = settings.getFloat("hear.line_seconds", 12.0f);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
-    if (ImGui::SliderFloat(ui::label("hear.line_seconds"), &lineSeconds, 1.0f, 30.0f, "%.0f"))
+    if (ImGui::SliderFloat(ui::label("hear.line_seconds"), &lineSeconds, 2.0f, 60.0f, "%.0f"))
     {
         settings.setFloat("hear.line_seconds", lineSeconds);
         KaiwaUI::Tasks::saveSettings();

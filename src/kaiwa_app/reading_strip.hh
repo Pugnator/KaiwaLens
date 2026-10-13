@@ -103,6 +103,7 @@ struct Token
     std::optional<std::vector<Nihongo::FuriganaSegment>> annotations;
     std::string meaning;                      ///< Full first dictionary gloss for the hover preview.
     std::optional<std::string> inlineMeaning; ///< Compact sense; empty for contextual grammar.
+    bool dim = false;                         ///< Not final yet (Hear's unfinished text): drawn fainter.
 };
 
 /// The whole strip for one recognised line.
@@ -129,6 +130,9 @@ struct Line
     /// False for a line with nothing to translate beneath it (Hear): no
     /// legend, no translation row, no note.
     bool showTranslation = true;
+    /// Most rows the words may take; the strip's own is two. Hear sets as many
+    /// as its rectangle holds (spec 066).
+    int32_t maxRows = 2;
 };
 
 /**

@@ -84,6 +84,7 @@ struct Token
     int32_t span = -1;       ///< Underline span the word belongs to; contiguous words sharing it share one line.
     bool actionable = false; ///< A dictionary word the learner can hover, click, pin and step to.
     bool pinned = false;     ///< Drawn with the pinned mark; the caller keeps the state.
+    bool dim = false;        ///< Drawn fainter, with its reading: text that is not final yet (Hear).
     WordMark mark = WordMark::None;
 };
 

@@ -719,7 +719,7 @@ Measured measureLine(const Line &line, const Ruby &ruby, float maxWidth, const s
         m.rowHeight = baseHeight;
     }
 
-    m.rows = wrapTokens(widths, inner);
+    m.rows = wrapTokens(widths, inner, std::max<int32_t>(1, line.maxRows));
     float widest = 0.0f;
     for (const Row &row : m.rows)
     {
@@ -875,6 +875,7 @@ Hover draw(const Line &line, const std::string &note)
             word.text = token.surface;
             word.rubySegments = ruby[i];
             word.actionable = true;
+            word.dim = token.dim;
             word.role = token.familiarity == Familiarity::New        ? JText::ColourRole::WordNew
                         : token.familiarity == Familiarity::Learning ? JText::ColourRole::WordLearning
                                                                      : JText::ColourRole::WordKnown;

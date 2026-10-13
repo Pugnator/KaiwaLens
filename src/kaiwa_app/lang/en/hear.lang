@@ -2,17 +2,20 @@
 # Keys in this file begin with "hear.".
 
 # Shown at the top of the screen while the area is chosen.
-hear.select.hint = Drag over the place where the subtitles should appear. They will look like this.
+hear.select.hint = Drag over the place where the subtitles should appear. The area fills with the text size they will have.
 
 # Under a rectangle too small for one line of the sample at the chosen size.
+# Under the rectangle being chosen: how much text fits at the chosen size.
+hear.capacity = {columns} characters across, {rows} lines at this text size
+
 hear.too_small = Too small for this text size: make the area larger, or the text smaller (Ctrl+Alt+T).
 
 # == Hear's settings window (Ctrl+Alt+T while Hear is on) ==
 hear.tuning = Hear
 hear.text_size = Text size
 hear.text_size.hint = The size of the subtitles, in pixels. It is the size of the sample while you choose the area.
-hear.line_seconds = Keep a line for (seconds)
-hear.line_seconds.hint = How long a line stays after the last one was heard.
+hear.line_seconds = Keep the text for (seconds)
+hear.line_seconds.hint = The area holds the latest sentences. After this long without speech it is cleared.
 hear.closing_silence = Silence that ends a line (seconds)
 hear.closing_silence.hint = Shorter: lines appear sooner, but a pause inside a sentence can cut it in two. Longer: whole sentences, later.
 hear.sensitivity = Sensitivity to speech

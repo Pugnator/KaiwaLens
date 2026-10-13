@@ -68,6 +68,13 @@ ImU32 colourOf(ColourRole role)
     }
 }
 
+/// The same colour at about half its strength, for text that is not final.
+ImU32 fainter(ImU32 colour)
+{
+    const ImU32 alpha = (colour >> IM_COL32_A_SHIFT) & 0xff;
+    return (colour & ~(0xffu << IM_COL32_A_SHIFT)) | ((alpha * 55 / 100) << IM_COL32_A_SHIFT);
+}
+
 ImVec2 add(const ImVec2 &a, const Vec2 &b)
 {
     return ImVec2(a.x + b.x, a.y + b.y);
@@ -329,7 +336,11 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
         const Token *token = first.token >= 0 && first.token < static_cast<int32_t>(tokens.size())
                                  ? &tokens[static_cast<std::size_t>(first.token)]
                                  : nullptr;
-        const ImU32 colour = colourOf(token ? token->role : ColourRole::Ink);
+        ImU32 colour = colourOf(token ? token->role : ColourRole::Ink);
+        if (token && token->dim)
+        {
+            colour = fainter(colour);
+        }
         if (!vertical)
         {
             // A horizontal run: every following cell of the same word on the
@@ -358,10 +369,13 @@ Interaction draw(const char *id, const Layout &layout, const std::vector<Token> 
     }
 
     // ── 5. Ruby ─────────────────────────────────────────────────────────
-    const ImU32 rubyColour = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    const ImU32 plainRubyColour = ImGui::GetColorU32(ImGuiCol_TextDisabled);
     const float rubySize = layout.fontSize * layout.rubyScale;
     for (const RubyRun &run : layout.ruby)
     {
+        const bool dimRun = run.token >= 0 && run.token < static_cast<int32_t>(tokens.size()) &&
+                            tokens[static_cast<std::size_t>(run.token)].dim;
+        const ImU32 rubyColour = dimRun ? fainter(plainRubyColour) : plainRubyColour;
         for (std::size_t s = 0; s < run.segments.size() && s < run.positions.size(); ++s)
         {
             const std::string &reading = run.segments[s].furigana;
