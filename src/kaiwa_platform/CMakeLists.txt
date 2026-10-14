@@ -23,6 +23,7 @@ set(KAIWA_PLATFORM_COMMON
     common/session_rules.cc
     common/input_region.cc
     common/capture_mapping.cc
+    common/hearing_audio.cc
 )
 
 # The portable half: what cpp_tests links on every system, with or without
@@ -36,18 +37,18 @@ set(KAIWA_PLATFORM_COMMON
 # window, works on the application's files (spec 027 T008a).
 if(WIN32)
   list(APPEND KAIWA_PLATFORM_COMMON win32/text_win32.cc win32/locale_win32.cc win32/desktop_win32.cc
-       win32/process_win32.cc win32/locations_win32.cc common/locations.cc win32/install_win32.cc
+       win32/process_win32.cc win32/child_win32.cc win32/locations_win32.cc common/locations.cc win32/install_win32.cc
        win32/known_folders_win32.cc win32/migration_win32.cc)
 else()
   list(APPEND KAIWA_PLATFORM_COMMON posix/locale_posix.cc)
   if(APPLE)
     # macOS (spec 028): the POSIX lock, channel and process spawning Linux
     # uses, with the Library folders and a bundle's install mode.
-    list(APPEND KAIWA_PLATFORM_COMMON posix/instance_unix.cc posix/process_posix.cc macos/locations_macos.cc
+    list(APPEND KAIWA_PLATFORM_COMMON posix/instance_unix.cc posix/process_posix.cc posix/child_posix.cc macos/locations_macos.cc
          common/locations.cc macos/install_macos.cc macos/migration_macos.cc macos/desktop_macos.cc
          macos/locale_macos.cc)
   elseif(NOT ANDROID)
-    list(APPEND KAIWA_PLATFORM_COMMON posix/instance_unix.cc linux/desktop_entry.cc posix/process_posix.cc
+    list(APPEND KAIWA_PLATFORM_COMMON posix/instance_unix.cc linux/desktop_entry.cc posix/process_posix.cc posix/child_posix.cc
          linux/locations_xdg.cc common/locations.cc linux/install_linux.cc linux/migration_linux.cc)
   endif()
 endif()
@@ -100,13 +101,16 @@ if(KAIWA_LENS_WITH_APP)
         win32/overlay_win32.cc
         win32/display_win32.cc
         win32/speech_sapi.cc
+        win32/hearing_win32.cc
         win32/instance_win32.cc
         win32/prompt_win32.cc
         win32/icon_win32.cc
         win32/crashdump_win32.cc
         common/session_report.cc
     )
-    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi dbghelp)
+    # dwmapi: hearing tells a window on another virtual desktop by DWMWA_CLOAKED;
+    # mmdevapi: its ActivateAudioInterfaceAsync (process loopback).
+    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi dbghelp dwmapi mmdevapi)
   elseif(UNIX AND NOT APPLE AND NOT ANDROID)
     # X11 (US3): key grabs, XShm capture, XShape click-through, the
     # pointer. Wayland (US4): the ScreenCast and GlobalShortcuts portals
@@ -129,6 +133,7 @@ if(KAIWA_LENS_WITH_APP)
         linux/x11_clipboard.cc
         linux/session_lock_logind.cc
         linux/speechd.cc
+        common/hearing_unsupported.cc
         linux/prompt_linux.cc
         posix/crashdump_posix.cc
         common/session_report.cc
@@ -144,6 +149,7 @@ if(KAIWA_LENS_WITH_APP)
         macos/platform_macos.mm
         macos/hotkeys_macos.mm
         macos/capture_macos.mm
+        macos/hearing_macos.mm
         macos/overlay_macos.mm
         macos/display_macos.mm
         macos/tray_macos.mm
@@ -192,5 +198,9 @@ if(KAIWA_LENS_WITH_APP)
       target_include_directories(kaiwa_platform SYSTEM PRIVATE ${PIPEWIRE_INCLUDE_DIRS})
     endif()
     kaiwa_strict_warnings(kaiwa_platform)
+    # The hearing probe (spec 065 T032): built only when asked for,
+    # `cmake --build <tree> --target hearing_probe`.
+    add_executable(hearing_probe EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tools/hearing_probe.cc)
+    target_link_libraries(hearing_probe PRIVATE kaiwa_platform tinyLog)
   endif()
 endif()

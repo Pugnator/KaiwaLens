@@ -33,6 +33,7 @@
 #include "nihongo/anki/ac_note_type.hh"
 #include "ui_tasks.hh"
 #include "ui_text.hh"
+#include "watch_hearing.hh"
 #include "update/model_updater.hh"
 #include "metrics/profiler.hh"
 
@@ -724,6 +725,29 @@ void drawModelSet(Settings::SettingsManager &sm)
 }
 #endif
 
+/// Hear (specs 065, 066): the model it uses, and where it stands. Switching it
+/// on is its hotkey; its text size and detector are in its own settings window.
+void drawHearing()
+{
+    auto &settings = Settings::SettingsManager::get();
+    kaiwaSectionHeader(ui::tr("settings.hearing"), 1.0f);
+    kaiwaHint(ui::tr("settings.hearing.hint"));
+    drawTextSetting(ui::key("settings.hearing.model"), "asr.model", "", true);
+    kaiwaHint(ui::tr("settings.hearing.model.hint"));
+    (void)settings;
+    // Where hearing is: what it is listening to while it works, and why not
+    // when it does not.
+    const KaiwaUI::WatchHearing::Status status = KaiwaUI::WatchHearing::status();
+    if (status.active || status.key == ui::key("watch.hearing.starting"))
+    {
+        kaiwaHint(ui::fill(status.key, {{"detail", status.detail}}).c_str());
+    }
+    else if (!status.key.empty())
+    {
+        kaiwaStatusText(KaiwaStatus::Warning, ui::fill(status.key, {{"detail", status.detail}}).c_str());
+    }
+}
+
 void drawTextRecognition()
 {
 #ifdef KAIWA_HAS_PADDLEOCR
@@ -1343,6 +1367,68 @@ void drawLicences()
 }
 } // namespace
 
+/// Hear's own settings (Ctrl+Alt+T while Hear is on, spec 066): the text size
+/// at once, how long a line stays at once, the voice detector's from the next
+/// line (it restarts the listening, which the note says).
+void drawHearControls()
+{
+    auto &settings = Settings::SettingsManager::get();
+    float fontPx = settings.getFloat("hear.font_px", 32.0f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::SliderFloat(ui::label("hear.text_size"), &fontPx, 16.0f, 96.0f, "%.0f"))
+    {
+        settings.setFloat("hear.font_px", fontPx);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    kaiwaHint(ui::tr("hear.text_size.hint"));
+
+    float lineSeconds = settings.getFloat("hear.line_seconds", 12.0f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::SliderFloat(ui::label("hear.line_seconds"), &lineSeconds, 2.0f, 60.0f, "%.0f"))
+    {
+        settings.setFloat("hear.line_seconds", lineSeconds);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    kaiwaHint(ui::tr("hear.line_seconds.hint"));
+
+    float silence = settings.getFloat("hear.min_silence", 0.25f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    bool detectorChanged = false;
+    if (ImGui::SliderFloat(ui::label("hear.closing_silence"), &silence, 0.1f, 0.8f, "%.2f"))
+    {
+        settings.setFloat("hear.min_silence", silence);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    detectorChanged = detectorChanged || ImGui::IsItemDeactivatedAfterEdit();
+    kaiwaHint(ui::tr("hear.closing_silence.hint"));
+
+    float threshold = settings.getFloat("hear.threshold", 0.5f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::SliderFloat(ui::label("hear.sensitivity"), &threshold, 0.2f, 0.9f, "%.2f"))
+    {
+        settings.setFloat("hear.threshold", threshold);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    detectorChanged = detectorChanged || ImGui::IsItemDeactivatedAfterEdit();
+    kaiwaHint(ui::tr("hear.sensitivity.hint"));
+
+    float partial = settings.getFloat("hear.partial_seconds", 0.5f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::SliderFloat(ui::label("hear.partial"), &partial, 0.0f, 1.5f,
+                           partial <= 0.0f ? ui::tr("hear.partial.off") : "%.1f"))
+    {
+        settings.setFloat("hear.partial_seconds", partial);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    detectorChanged = detectorChanged || ImGui::IsItemDeactivatedAfterEdit();
+    kaiwaHint(ui::tr("hear.partial.hint"));
+    kaiwaHint(ui::tr("hear.restart_note"));
+    if (detectorChanged)
+    {
+        KaiwaUI::WatchHearing::restart();
+    }
+}
+
 void drawWatchReadingControls()
 {
     RECORD_CALL();
@@ -1515,7 +1601,11 @@ void drawKaiwa_settingsWindow()
          }},
         {ui::key("settings.strip"), "tab_strip", [](std::vector<DictionaryDisplayEntry> &) { drawReadingStrip(); }},
         {ui::key("settings.recognition"), "tab_recognition",
-         [](std::vector<DictionaryDisplayEntry> &) { drawTextRecognition(); }},
+         [](std::vector<DictionaryDisplayEntry> &)
+         {
+             drawTextRecognition();
+             drawHearing();
+         }},
         {ui::key("settings.dictionaries"), "tab_dictionaries",
          [](std::vector<DictionaryDisplayEntry> &dictionaries) { drawDictionaries(dictionaries); }},
         {ui::key("settings.tab.help"), "tab_help",

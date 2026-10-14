@@ -177,6 +177,8 @@ set(TESTCASE_UI
     # Spec 022 US4: the translation line's two sources - the exact sentence
     # in the corpus, and a configured translator, including one not there.
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_translation_worker.cc
+    # Spec 065: hearing in Watch - the worker against a fake helper and fake sound.
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/tst_watch_hearing.cc
     # Spec 022 US5: which voice speaks Japanese. The COM half needs a sound
     # card and a language pack; the CHOICE does not, and that is where a
     # wrong answer would be silent - an English voice reading kana sounds
@@ -245,6 +247,7 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/word_relationships.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/flashcard_save.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/translation_worker.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/watch_hearing.cc
 )
 
 # Spec 026: the platform boundary's portable rules - the event queue,
@@ -263,15 +266,22 @@ set(TESTCASE_PLATFORM
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_session_rules.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_input_region.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_capture_mapping.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_hearing_audio.cc
 )
 # The lock and the command channel are Linux's and macOS's (spec 028 T010);
 # the test reaches the pieces through their internal header.
 if(UNIX AND NOT ANDROID)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_instance_unix.cc)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_locale_posix.cc)
+  list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_child.cc)
 endif()
 if(UNIX AND NOT APPLE AND NOT ANDROID)
   list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_desktop_entry.cc)
+endif()
+# The Windows Child (spec 065 W1) against child_helper, which stands in for
+# cat, sh and sleep (defined below, with the test target).
+if(WIN32)
+  list(APPEND TESTCASE_PLATFORM ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/tst_child_win32.cc)
 endif()
 
 set(TESTCASE_TOKENIZER
@@ -473,6 +483,21 @@ target_compile_definitions(KaiwaCPP_tests PRIVATE
 
 set_target_properties(KaiwaCPP_tests PROPERTIES PREFIX "")
 set_target_properties(KaiwaCPP_tests PROPERTIES OUTPUT_NAME "cpp_tests")
+
+# watch_hearing.cc, compiled in above, reaches the system's hearing service
+# by default; that lives in kaiwa_platform, which this program does not link.
+# Its tests hand it their own sound, so the service that says "unsupported"
+# is all the linker needs. MSVC and GNU ld both insist (spec 065, found on
+# the first Windows build of the branch).
+if(NOT APPLE)
+  target_sources(KaiwaCPP_tests PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_platform/common/hearing_unsupported.cc)
+endif()
+
+if(WIN32)
+  add_executable(child_helper ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/child_helper.cc)
+  add_dependencies(KaiwaCPP_tests child_helper)
+  target_compile_definitions(KaiwaCPP_tests PRIVATE KAIWA_CHILD_HELPER="$<TARGET_FILE:child_helper>")
+endif()
 
 #gtest_discover_tests(KaiwaCPP_tests)
 

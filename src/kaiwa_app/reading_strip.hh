@@ -103,6 +103,7 @@ struct Token
     std::optional<std::vector<Nihongo::FuriganaSegment>> annotations;
     std::string meaning;                      ///< Full first dictionary gloss for the hover preview.
     std::optional<std::string> inlineMeaning; ///< Compact sense; empty for contextual grammar.
+    bool dim = false;                         ///< Not final yet (Hear's unfinished text): drawn fainter.
 };
 
 /// The whole strip for one recognised line.
@@ -122,6 +123,16 @@ struct Line
     /// thread (watch_window.cc, 2026-10-06): the strip shows the text as
     /// read and its translation row, not "no words" - that is not known yet.
     bool wordsPending = false;
+    /// When above 0, the words are drawn at exactly this font size in pixels,
+    /// whatever else is measured (Hear, spec 066: the learner chose the size).
+    /// glyphSize is then ignored.
+    float fontSize = 0.0f;
+    /// False for a line with nothing to translate beneath it (Hear): no
+    /// legend, no translation row, no note.
+    bool showTranslation = true;
+    /// Most rows the words may take; the strip's own is two. Hear sets as many
+    /// as its rectangle holds (spec 066).
+    int32_t maxRows = 2;
 };
 
 /**

@@ -45,6 +45,7 @@ ALLOWED = [
     "src/kaiwa_platform/posix",
     "src/kaiwa_core",
     "src/kaiwa_cli",
+    "src/kaiwa_asr", # a standalone program like kaiwa_cli: binary stdio on Windows (spec 065)
 ]
 VENDORED = [
     "src/kaiwa_app/imgui",

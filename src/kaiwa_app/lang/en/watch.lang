@@ -21,3 +21,15 @@ watch.translation.pending = Looking for a translation...
 # {name} is the translator's name, such as DeepL; {detail} its own error, in English.
 watch.translator.unreachable = Cannot reach {name}
 watch.translator.failed = {name} failed: {detail}
+
+# == Hearing (spec 065) ==
+# What the speech helper and the sound of the watched application report.
+# {detail} is the application, the model or the system's own words.
+watch.hearing.starting = Starting to listen…
+watch.hearing.ready = Listening to {detail}
+watch.hearing.no_application = Nothing to listen to under the Watch area: another program's window has to be there
+watch.hearing.permission = KaiwaLens needs permission to hear the program. Allow it in System Settings > Privacy & Security > Screen & System Audio Recording, then start Watch again.
+watch.hearing.unsupported = Listening is not available on this system yet
+watch.hearing.failed = Listening stopped: {detail}
+watch.hearing.no_model = The speech model {detail} is not downloaded. Download it, or turn listening off in Settings > Text recognition.
+watch.hearing.no_helper = The speech helper is missing from this installation

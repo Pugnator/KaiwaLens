@@ -95,6 +95,7 @@ hotkeys:
   watch_tuning: "Ctrl+Alt+T"
   grammar: "Ctrl+Alt+G"
   watch: "Ctrl+Alt+W"
+  hear: "Ctrl+Alt+H"
 
 ui:
   # The interface language (spec 024): "" follows Windows' display
@@ -181,6 +182,33 @@ ocr:
     # than attempted against a host that does not exist. Set a URL here only
     # if a manifest is actually published.
     manifest_url: ""
+
+# Hear (specs 065, 066): the sound of the program under the subtitle area,
+# written out as subtitles in that area. Ctrl+Alt+H starts and ends it; one
+# program's sound only, never the whole machine's.
+asr:
+  # A folder under models/asr/ holding a speech model (cmake/asr_models.cmake).
+  # ReazonSpeech k2 v2, the owner's choice of 2026-10-14 (docs/asr_design_decisions.md 001).
+  model: "reazonspeech-k2-v2"
+  threads: 2
+  # The speech helper's path; empty means kaiwa_asr beside the application.
+  helper: ""
+
+hear:
+  # The subtitle text size in pixels, fixed: it is the size of the sample shown
+  # while the area is chosen and of every line afterwards.
+  font_px: 32
+  # How long the text stays after the last line was heard, before the area is
+  # cleared. The area holds the latest sentences until then.
+  line_seconds: 12
+  # The voice detector (docs/asr_design_decisions.md 002): the silence that
+  # closes a line, and how sure the sound must be speech.
+  min_silence: 0.25
+  threshold: 0.5
+  # While someone is speaking, the speech so far is written out this often
+  # (seconds; 0 = only when the sentence ends). Text first shows about 1.0 s
+  # after a sentence starts instead of 1.9 s (docs/asr_design_decisions.md 003).
+  partial_seconds: 0.5
 
 # Anki is contacted only when you press Save on a word card or open the
 # deck browser; there is no background polling and nothing to enable.

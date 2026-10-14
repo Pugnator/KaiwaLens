@@ -130,6 +130,10 @@ endif()
 # without it behaves exactly as before. KAIWA_USE_CCACHE=OFF opts out -
 # useful when measuring real compile times, where a cache would lie.
 option(KAIWA_USE_CCACHE "Use ccache to speed up rebuilds when available" ON)
+# The speech helper kaiwa_asr (spec 065). Off by default: it fetches
+# sherpa-onnx and the ONNX Runtime that comes with it (1.28.2), which the
+# application, on 1.17.3 for OCR, must never load. Only the helper links them.
+option(KAIWA_WITH_ASR "Build kaiwa_asr, the speech helper (spec 065)" OFF)
 # Per-call-site timing. ON by default since 2026-09-25 (owner's decision,
 # #380): a recorded call costs about 110 ns and no lock, so every build -
 # the shipped one included - writes metrics.txt / metrics.csv beside
@@ -822,6 +826,12 @@ add_custom_command(TARGET BasicSettings PRE_BUILD
         COMMENT "Copying settings file ${BasicSettingsFile}"
         COMMAND ${CMAKE_COMMAND} -E copy ${BasicSettingsFile} "${CMAKE_BINARY_DIR}/${BasicSettingsFileName}.yml"
 )
+
+# The speech helper stands apart from the application (specs/065-speech-subtitles).
+if(KAIWA_WITH_ASR)
+  include(cmake/sherpa_onnx.cmake)
+  add_subdirectory(src/kaiwa_asr)
+endif()
 
 #Build command-line tool
 if(KAIWA_LENS_WITH_CMDTOOL)  

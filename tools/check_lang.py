@@ -73,7 +73,7 @@ TEXT_MODULES = {
 DRAWS = re.compile(r"\bImGui::|\bDrawTextW\b|\bInsertMenu\w*\(|\bMessageBox\w*\(|\bshowStatus\(|->AddText\(")
 
 AREAS = ["common", "setup", "settings", "card", "dictionary", "anki", "grammar", "update", "welcome", "watch",
-         "capture", "tray", "hotkeys", "tour"]
+         "capture", "tray", "hotkeys", "tour", "hear"]
 RULES = {"en": ["one", "other"], "ru": ["one", "few", "many"]}
 CATEGORY_ORDER = ["one", "few", "many", "other"]
 

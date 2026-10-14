@@ -40,6 +40,7 @@ GLFWwindow *overlayWindow;
 std::atomic<KaiwaMode> kaiwaCurrentMode(KaiwaMode::Idle);
 std::atomic<KaiwaMode> kaiwaLookupReturnMode(KaiwaMode::OCR_result);
 std::atomic<bool> kaiwaWatchOn(false);
+std::atomic<bool> kaiwaHearSession(false);
 
 void overlayWindowFocusCb(GLFWwindow * /*window*/, int32_t /*focused*/)
 {
@@ -327,7 +328,14 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int32_t button, int32_t act
         // performing a one-shot capture.
         if (captureMode == KaiwaMode::WatchSelect)
         {
-            setWatchRegion(screenInitX, screenInitY, screenEndX - screenInitX, screenEndY - screenInitY);
+            if (kaiwaHearSession.load(std::memory_order_relaxed))
+            {
+                setHearArea(screenInitX, screenInitY, screenEndX - screenInitX, screenEndY - screenInitY);
+            }
+            else
+            {
+                setWatchRegion(screenInitX, screenInitY, screenEndX - screenInitX, screenEndY - screenInitY);
+            }
             kaiwaWatchOn.store(true, std::memory_order_relaxed);
             kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
             Kaiwa::Platform::Overlay::hide(window);

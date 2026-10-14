@@ -1,4 +1,5 @@
 #include "watch_tuning.hh"
+#include "kaiwa_app.hh"
 #include "host_window.hh"
 #include "ui_text.hh"
 #include "ui_tasks.hh"
@@ -63,10 +64,19 @@ void frame()
             const auto flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
                                ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNavFocus;
             bool keep = true;
-            if (ImGui::Begin(Text::label("settings.strip.tuning"), &keep, flags))
+            const bool hear = kaiwaHearSession.load(std::memory_order_relaxed);
+            if (ImGui::Begin(Text::label(hear ? Text::key("hear.tuning") : Text::key("settings.strip.tuning")), &keep,
+                             flags))
             {
                 host.dragTitleBar();
-                drawWatchReadingControls();
+                if (hear)
+                {
+                    drawHearControls();
+                }
+                else
+                {
+                    drawWatchReadingControls();
+                }
                 if (Kaiwa::Metrics::enabled() && ImGui::Button(Text::label("settings.strip.profile.save")))
                 {
                     const auto ticks = std::chrono::system_clock::now().time_since_epoch().count();

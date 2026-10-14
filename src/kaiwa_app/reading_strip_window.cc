@@ -554,7 +554,7 @@ class SourceSize
     explicit SourceSize(const Line &line)
     {
         const float current = ImGui::GetFontSize();
-        const float target = wordSize(line.glyphSize, inkPerSize(), current);
+        const float target = line.fontSize > 0.0f ? line.fontSize : wordSize(line.glyphSize, inkPerSize(), current);
         ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * target / current);
         g_lastWordSize = ImGui::GetFontSize();
     }
@@ -719,7 +719,7 @@ Measured measureLine(const Line &line, const Ruby &ruby, float maxWidth, const s
         m.rowHeight = baseHeight;
     }
 
-    m.rows = wrapTokens(widths, inner);
+    m.rows = wrapTokens(widths, inner, std::max<int32_t>(1, line.maxRows));
     float widest = 0.0f;
     for (const Row &row : m.rows)
     {
@@ -731,6 +731,12 @@ Measured measureLine(const Line &line, const Ruby &ruby, float maxWidth, const s
     // The translation row: the legend's swatches, then the text. Counted
     // in the width, so a long line or a translated notice fits instead
     // of running out of the strip.
+    if (!line.showTranslation)
+    {
+        m.width = std::min(inner, widest) + 2.0f * kPadX;
+        m.height = m.rowHeight * static_cast<float>(std::max<std::size_t>(1, m.rows.size())) + 2.0f * kPadY;
+        return m;
+    }
     const float translationHeight = ImGui::CalcTextSize("A").y;
     const float translationWidth = legendWidth() + ImGui::CalcTextSize(translationText(line).c_str()).x * kRubyScale;
     m.width = std::min(inner, std::max(widest, translationWidth)) + 2.0f * kPadX;
@@ -869,6 +875,7 @@ Hover draw(const Line &line, const std::string &note)
             word.text = token.surface;
             word.rubySegments = ruby[i];
             word.actionable = true;
+            word.dim = token.dim;
             word.role = token.familiarity == Familiarity::New        ? JText::ColourRole::WordNew
                         : token.familiarity == Familiarity::Learning ? JText::ColourRole::WordLearning
                                                                      : JText::ColourRole::WordKnown;
@@ -889,6 +896,11 @@ Hover draw(const Line &line, const std::string &note)
         y += m.rowHeight;
     }
 
+    if (!line.showTranslation)
+    {
+        ImGui::Dummy(ImVec2(m.width, m.height));
+        return hover;
+    }
     y += kTranslationGap;
     // The legend's swatches, in the words' own colours, then the line.
     const float swatch = swatchSize();
