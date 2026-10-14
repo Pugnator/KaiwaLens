@@ -19,6 +19,14 @@ on screen.
 
 ---
 
+## 0.91.1 - Watch hears
+
+- Watch can listen to what a video says and show it as Japanese
+  subtitles while the sentence is spoken, with unfinished words fainter.
+- On Windows it listens to one application, so other sounds stay out.
+- Choose the area to read aloud on screen: a preview of kana shows how
+  much text will fit.
+
 ## 0.90.2 - Watch stays on
 
 - Watch stays on until you press Ctrl+Alt+W again. Escape, closing a

@@ -43,7 +43,7 @@ SYSTEM_PATTERNS = [
         r"iphlpapi|dnsapi|rpcrt4|msvcrt|ntdll|powrprof|propsys|"
         r"wtsapi32|sapi|msimg32|mpr|d3d9|d3d11|dxgi|mf|mfplat|mfreadwrite|"
         r"mfuuid|avicap32|avifil32|msvfw32|oleacc|windowscodecs|urlmon|"
-        r"wininet|winhttp|cryptui|authz|sspicli|combase|coredll|shcore)\.dll$",
+        r"wininet|winhttp|cryptui|authz|sspicli|combase|coredll|shcore|mmdevapi|audioses)\.dll$",
         re.I,
     ),
 ]

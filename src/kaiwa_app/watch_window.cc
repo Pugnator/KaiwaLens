@@ -57,6 +57,7 @@
 #include <cstdint>
 #include <GLFW/glfw3.h>
 #include "kaiwa/platform/overlay.hh"
+#include "imgui.h"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "kaiwa_snippet.hh"
@@ -891,6 +892,7 @@ void setHearArea(double x, double y, double w, double h)
 
 void drawHearSelectionPreview(float x, float y, float w, float h)
 {
+    RECORD_CALL();
     // The area is filled with kana from あ to ん, repeated, at the size the
     // subtitles will have: how much text fits is seen before it is chosen.
     const auto &settings = Settings::SettingsManager::get();
