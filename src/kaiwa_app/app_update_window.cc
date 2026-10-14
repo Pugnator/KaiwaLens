@@ -1116,9 +1116,8 @@ static bool drawSpeechModelPrompt()
         }
         else
         {
-            ImGui::TextColored(kaiwaTheme().accentText, "%s", ui::tr("update.asr.headline"));
-            kaiwaHint(ui::fill("update.asr.size", {{"size", ui::number(g_asrMegabytes.load())}}));
-            kaiwaHint(ui::tr("update.asr.private"));
+            ImGui::TextColored(kaiwaTheme().accentText, "%s",
+                               ui::fill("update.asr.headline", {{"size", ui::number(g_asrMegabytes.load())}}).c_str());
             ImGui::Spacing();
             if (kaiwaPrimaryButton(ui::label("update.prompt.download"), button))
             {
