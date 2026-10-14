@@ -1,0 +1,56 @@
+name: Text is read wrongly
+description: KaiwaLens misreads, misses or garbles Japanese text on the screen.
+title: "[Misread] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A cropped screenshot of the line is the best thing you can send. **Crop to the text**; do not post whole pages of a book or a manga: the text may not be yours to share.
+  - type: input
+    id: version
+    attributes:
+      label: KaiwaLens version
+      description: Settings shows it ("Version ...").
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How was the text read?
+      options:
+        - Capture (Ctrl+Alt+X)
+        - Watch (Ctrl+Alt+W)
+        - Hear (Ctrl+Alt+H), the text it wrote from sound
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What it read
+      description: The text KaiwaLens showed, copied if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What it should have read
+    validations:
+      required: true
+  - type: textarea
+    id: kind
+    attributes:
+      label: What kind of text is it
+      description: |
+        Whatever you know: vertical or horizontal; the size on screen; the font; light on dark or dark on light; a video subtitle, a game, a web page, a scan; the screen scaling.
+  - type: textarea
+    id: picture
+    attributes:
+      label: The picture
+      description: Drag the cropped screenshot here. For Hear, say what was said and, if you can, which program played it.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: The picture is cropped to the text and holds nothing private.
+          required: true

@@ -1,0 +1,36 @@
+name: Feature request
+description: Something KaiwaLens could do that it does not.
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Start with the problem, not the feature: what were you doing when you wished KaiwaLens did more? Several people can want the same thing for different reasons, and the reason decides the design.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: Where you were, what you were reading or watching, and what got in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: Your idea, if you have one. Rough is fine.
+  - type: textarea
+    id: instead
+    attributes:
+      label: What you do now
+      description: Another program or a workaround you use today.
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - Ubuntu (experimental)
+        - macOS (not offered yet)
+        - Any
+    validations:
+      required: true

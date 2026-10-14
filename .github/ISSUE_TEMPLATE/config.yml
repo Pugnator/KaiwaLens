@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem (private)
+    url: https://github.com/Pugnator/KaiwaLens/security/advisories/new
+    about: Please do not open a public issue for a vulnerability. This form is private to the maintainer.
+  - name: Download and help
+    url: https://kaiwalens.org/
+    about: The latest installer, and how to get past the Windows warning for an unsigned installer.

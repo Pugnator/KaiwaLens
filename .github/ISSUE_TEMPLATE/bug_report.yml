@@ -1,0 +1,81 @@
+name: Bug report
+description: Something does not work, or stopped working.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. The more exactly it can be repeated, the sooner it is fixed.
+        For text that is **read wrongly** from the screen, please use the "Text is read wrongly" form; for a wrong reading or meaning in the dictionary, use "Wrong reading, meaning or grammar note".
+  - type: input
+    id: version
+    attributes:
+      label: KaiwaLens version
+      description: Settings shows it ("Version ..."); so does the tray icon's tooltip.
+      placeholder: "0.99.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows 11
+        - Windows 10
+        - Ubuntu 26.04 (experimental)
+        - Another system (say which below)
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - Installing or updating
+        - First start and the dictionary download
+        - Capture (Ctrl+Alt+X)
+        - Watch (Ctrl+Alt+W)
+        - Hear (Ctrl+Alt+H)
+        - A word card or a lookup
+        - Settings
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it
+      description: The steps, from a fresh start of the program if you can.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The log is `log.txt` in the program's state folder: on Windows `%LOCALAPPDATA%\KaiwaLens\logs\log.txt`, on Linux `~/.local/state/KaiwaLens/log.txt`.
+        **Read it before you attach it:** it can hold file paths with your user name and some of the text the program read from your screen. Paste only the lines around the problem.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: A screenshot, the program you were watching or reading, other programs that were running (screen recorders and overlays matter).
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I looked for the same problem in the existing issues.
+          required: true
+        - label: I did not paste a password, a token or anything private.
+          required: true

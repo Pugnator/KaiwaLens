@@ -1,0 +1,54 @@
+name: Wrong reading, meaning or grammar note
+description: A word card, a reading, a translation or a grammar pattern is wrong.
+title: "[Lookup] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please say **where you checked**: a dictionary entry, or a book with its page. **Name the source; do not paste its text.** KaiwaLens keeps facts with citations, not passages from books.
+  - type: input
+    id: version
+    attributes:
+      label: KaiwaLens version
+      description: Settings shows it ("Version ...").
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is wrong
+      options:
+        - A reading (furigana)
+        - A meaning or an example sentence
+        - The dictionary form of a word
+        - A conjugation or a grammar pattern
+        - A word that is not found at all
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: sentence
+    attributes:
+      label: The sentence or the word
+      description: The text you looked up, with the sentence around it if the meaning depends on it.
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What KaiwaLens shows
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What it should show
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where you checked
+      description: The dictionary and entry, or the book, edition and page. A link is fine.
+    validations:
+      required: true
