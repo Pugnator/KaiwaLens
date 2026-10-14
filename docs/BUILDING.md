@@ -330,7 +330,7 @@ then notarization and stapling.
 
 `kaiwa_asr` turns audio into subtitle lines for Watch's hearing. It is a
 program of its own because it links sherpa-onnx and the ONNX Runtime that
-comes with it (1.28.2), which the application, on 1.17.3 for OCR, must never
+comes with it (its own build of 1.28.2; the application's OCR uses Microsoft's, also 1.28.2), which the application must never
 load. Off by default.
 
 ```text

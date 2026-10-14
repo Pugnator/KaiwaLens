@@ -132,7 +132,8 @@ endif()
 option(KAIWA_USE_CCACHE "Use ccache to speed up rebuilds when available" ON)
 # The speech helper kaiwa_asr (spec 065). Off by default: it fetches
 # sherpa-onnx and the ONNX Runtime that comes with it (1.28.2), which the
-# application, on 1.17.3 for OCR, must never load. Only the helper links them.
+# application (ONNX Runtime 1.28.2 as well since 2026-10-14, but Microsoft's own
+# build of it, not sherpa-onnx's) does not load. Only the helper links them.
 option(KAIWA_WITH_ASR "Build kaiwa_asr, the speech helper (spec 065)" OFF)
 # Per-call-site timing. ON by default since 2026-09-25 (owner's decision,
 # #380): a recorded call costs about 110 ns and no lock, so every build -

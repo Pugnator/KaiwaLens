@@ -3390,6 +3390,52 @@ void registerTests(ImGuiTestEngine *engine)
         ctx->Yield(4);
     };
 
+    // The speech model prompt (spec 066), shown by the first press of Hear's
+    // hotkey in Idle: fitted to itself as the dictionaries prompt is, never the
+    // whole screen, and Not now puts it away.
+    test = IM_REGISTER_TEST(engine, "kaiwa_update", "the_idle_speech_model_prompt_is_fitted_and_closes");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        int32_t x0 = 0, y0 = 0, w0 = 0, h0 = 0;
+        glfwGetWindowPos(overlayWindow, &x0, &y0);
+        glfwGetWindowSize(overlayWindow, &w0, &h0);
+
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        showSpeechModelPromptForTests(161);
+        ctx->Yield(8);
+
+        int32_t w = 0, h = 0;
+        glfwGetWindowSize(overlayWindow, &w, &h);
+        ImGuiWindow *prompt = ImGui::FindWindowByName("###KaiwaLensSpeechModel");
+        IM_CHECK_NO_RET(prompt != nullptr);
+        if (prompt != nullptr)
+        {
+            ctx->LogInfo("idle: window %dx%d (was %dx%d), prompt %.0fx%.0f", w, h, w0, h0,
+                         static_cast<double>(prompt->Size.x), static_cast<double>(prompt->Size.y));
+            const ImVec2 pad = ImGui::GetStyle().DisplaySafeAreaPadding;
+            IM_CHECK_LE_NO_RET(std::abs(prompt->Size.x + pad.x * 2.0f - static_cast<float>(w)), 2.0f);
+            IM_CHECK_LE_NO_RET(std::abs(prompt->Size.y + pad.y * 2.0f - static_cast<float>(h)), 2.0f);
+            ctx->SetRef("###KaiwaLensSpeechModel");
+            const ImGuiTestItemInfo later = ctx->ItemInfo("###update.prompt.later");
+            IM_CHECK_NO_RET(later.ID != 0);
+            IM_CHECK_LE_NO_RET(later.RectFull.Max.y, static_cast<float>(h));
+            IM_CHECK_LE_NO_RET(later.RectFull.Max.x, static_cast<float>(w));
+            IM_CHECK_NO_RET(ctx->ItemInfo("###update.prompt.download", ImGuiTestOpFlags_NoError).ID != 0);
+            ctx->ItemClick("###update.prompt.later");
+            ctx->Yield(2);
+            IM_CHECK_NO_RET(!appUpdateUiActive());
+        }
+
+        hideSpeechModelPromptForTests();
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        g_restoreHost[0] = x0;
+        g_restoreHost[1] = y0;
+        g_restoreHost[2] = w0;
+        g_restoreHost[3] = h0;
+        g_restoreHostPending.store(true); // the main loop puts the window back
+        ctx->Yield(4);
+    };
+
     // "Later" must dismiss it. A prompt that cannot be closed is worse
     // than no prompt, and this is the only button a user in a hurry
     // presses.

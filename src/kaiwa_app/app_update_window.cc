@@ -563,6 +563,22 @@ void noteDictionariesInstalled()
 }
 
 #ifdef KAIWA_UI_TESTS
+void showSpeechModelPromptForTests(int64_t megabytes)
+{
+    RECORD_CALL();
+    g_asrMegabytes.store(megabytes);
+    g_asrFlow.store(AsrFlow::Asking);
+    g_asrCorrupt.store(false);
+    g_showAsrPrompt.store(true);
+}
+
+void hideSpeechModelPromptForTests()
+{
+    RECORD_CALL();
+    g_showAsrPrompt.store(false);
+    g_asrFlow.store(AsrFlow::Asking);
+}
+
 void hideDictionariesPromptForTests()
 {
     RECORD_CALL();
@@ -1441,9 +1457,15 @@ void drawKaiwa_appUpdatePrompt()
         {
             if (drawSpeechModelPrompt())
             {
+                // Closed: not fitted again to a prompt that is gone, which
+                // would leave the window its size; it goes back to Idle.
                 g_showAsrPrompt.store(false);
                 returnOverlayToIdle();
+                return;
             }
+            // In Idle the window is the full-screen overlay: it is fitted to
+            // the prompt and shown once it has settled, as the others are.
+            fitIdleHost();
             return;
         }
         if (g_showDictionariesPrompt.load() && (mode == KaiwaMode::Idle || mode == KaiwaMode::Settings) &&

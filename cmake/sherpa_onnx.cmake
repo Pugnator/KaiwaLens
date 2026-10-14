@@ -1,9 +1,11 @@
 # cmake/sherpa_onnx.cmake
 #
 # sherpa-onnx's prebuilt shared C API for the speech helper kaiwa_asr
-# (spec 065, research R1). It carries ONNX Runtime 1.28.2; the application
-# ships 1.17.3 for OCR (cmake/onnxruntime.cmake), and one process cannot
-# hold both, so only kaiwa_asr links this and the application never does.
+# (spec 065, research R1). It carries its own build of ONNX Runtime 1.28.2.
+# The application's OCR is on 1.28.2 too (cmake/onnxruntime.cmake, since
+# 2026-10-14), but Microsoft's build of it, a different file of the same name:
+# one process cannot hold both, so only kaiwa_asr links this and the
+# application never does.
 #
 # Included only under KAIWA_WITH_ASR. Defines the imported target
 # sherpa_onnx::c_api and KAIWA_SHERPA_ONNX_RUNTIME_LIBS, the shared

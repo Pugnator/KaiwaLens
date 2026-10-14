@@ -9,33 +9,35 @@
 # soname, or libonnxruntime.<version>.dylib by its install name) and
 # ONNXRUNTIME_RUNTIME_NAME (the file name it ships under).
 
-set(ONNXRUNTIME_VERSION "1.17.3" CACHE STRING "ONNX Runtime version to download")
+set(ONNXRUNTIME_VERSION "1.28.2" CACHE STRING "ONNX Runtime version to download")
 set(ONNXRUNTIME_DIR "${CMAKE_BINARY_DIR}/externals/onnxruntime" CACHE PATH "ONNX Runtime extracted directory")
 
 if(WIN32)
     set(_ORT_ZIP_NAME "onnxruntime-win-x64-${ONNXRUNTIME_VERSION}")
     set(_ORT_ARCHIVE_EXT "zip")
-    set(_ORT_HASH_ARGS)
-elseif(APPLE)
-    # One archive per architecture; no universal build (spec 028, Out of
-    # Scope). Pinned (2026-09-29) as the Linux one is: the release assets as
-    # downloaded over TLS from GitHub, 8269089 and 7256903 bytes.
-    # The release is one bundle for both (KAIWA_MACOS_RELEASE): Microsoft's
-    # universal2 archive, 15388158 bytes (2026-10-07).
-    list(LENGTH CMAKE_OSX_ARCHITECTURES _ORT_ARCH_COUNT)
-    if(_ORT_ARCH_COUNT GREATER 1)
-        set(_ORT_ARCH "universal2")
-        set(_ORT_SHA256 f0309e28fbcf870bfb6fc8ed8b88e6f501183102347bad50e9103534cee5e97d)
-    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
-        set(_ORT_ARCH "arm64")
-        set(_ORT_SHA256 236c49c9065213b0ec9dec874e3619da3d01cbc8b984bb24291247293454d0f4)
+    # Pinned (2026-10-14) from the digest GitHub publishes for the 1.28.2
+    # release asset, 78620837 bytes. A different version needs its own hash.
+    if(ONNXRUNTIME_VERSION STREQUAL "1.28.2")
+        set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=c4eedd29489d5feca21866d054638416f3655bf6b18851b3b6b85c8313e95c35)
     else()
-        set(_ORT_ARCH "x86_64")
-        set(_ORT_SHA256 6292ad3d2e095b54b012a9fce7361f39fbac0b75fb6e9b1d9c320874515182e8)
+        message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for Windows has no pinned SHA-256 in cmake/onnxruntime.cmake")
     endif()
+elseif(APPLE)
+    # Apple Silicon only. Microsoft publishes 1.28.2 for arm64 and no longer
+    # for Intel or as a universal2 archive, so a universal macOS bundle
+    # (KAIWA_MACOS_RELEASE) cannot be made from its releases. Pinned
+    # (2026-10-14) from the digest GitHub publishes for the release asset,
+    # 32093967 bytes.
+    list(LENGTH CMAKE_OSX_ARCHITECTURES _ORT_ARCH_COUNT)
+    if(_ORT_ARCH_COUNT GREATER 1 OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+        message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} is published for macOS on Apple Silicon only; "
+                            "a universal2 or Intel build needs another source for it (cmake/onnxruntime.cmake)")
+    endif()
+    set(_ORT_ARCH "arm64")
+    set(_ORT_SHA256 c4fceacfc53765d0869dc9180c31ec91054d149017a99d1e80ffe28dc79596de)
     set(_ORT_ZIP_NAME "onnxruntime-osx-${_ORT_ARCH}-${ONNXRUNTIME_VERSION}")
     set(_ORT_ARCHIVE_EXT "tgz")
-    if(ONNXRUNTIME_VERSION STREQUAL "1.17.3")
+    if(ONNXRUNTIME_VERSION STREQUAL "1.28.2")
         set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=${_ORT_SHA256})
     else()
         message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for macOS has no pinned SHA-256 in cmake/onnxruntime.cmake")
@@ -43,11 +45,10 @@ elseif(APPLE)
 else()
     set(_ORT_ZIP_NAME "onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}")
     set(_ORT_ARCHIVE_EXT "tgz")
-    # Pinned (2026-09-27): the release asset as downloaded over TLS from
-    # GitHub, 5796502 bytes; GitHub publishes no digest for a release this
-    # old. A different version needs its own hash here.
-    if(ONNXRUNTIME_VERSION STREQUAL "1.17.3")
-        set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=f2f11f9da1e3e19b22a8b378b9af57a58433f40e3db6a803e75c0ec0eba97a20)
+    # Pinned (2026-10-14) from the digest GitHub publishes for the 1.28.2
+    # release asset, 9128991 bytes. A different version needs its own hash here.
+    if(ONNXRUNTIME_VERSION STREQUAL "1.28.2")
+        set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=d7209b8751b27b862b0c76332c2e20e203396edb5dab700ecf4bb485cf147415)
     else()
         message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for Linux has no pinned SHA-256 in cmake/onnxruntime.cmake")
     endif()

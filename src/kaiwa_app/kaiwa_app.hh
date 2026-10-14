@@ -249,6 +249,10 @@ void setCorpusOfferForTests(const CorpusOfferView &view);
 void setPublishedCorpusForTests(const PublishedCorpusView &view);
 /// Put the dictionaries prompt away, whatever it shows.
 void hideDictionariesPromptForTests();
+/// The speech model prompt as the first press of Hear's hotkey shows it,
+/// asking, with a download size to show; and putting it away.
+void showSpeechModelPromptForTests(int64_t megabytes);
+void hideSpeechModelPromptForTests();
 #endif
 
 /// Start a fresh KaiwaLens and let this one exit through the normal

@@ -19,6 +19,13 @@ on screen.
 
 ---
 
+## 0.91.3 - Faster reading of the screen
+
+- Reading text from the screen is about a third faster, with the same
+  results.
+- The window that asks to download the speech model is as big as its
+  text, not the whole screen, and Not now closes it.
+
 ## 0.91.2 - Hear gets its speech model
 
 - The first time you press Ctrl+Alt+H, KaiwaLens asks to download the
