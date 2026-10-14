@@ -1085,9 +1085,12 @@ void drawKaiwa_hearWindow()
     sayHearingStatus();
     g_strip.recolour = false;
 
+    // The speech engine is loading (seconds): three dots pulse in the area, so
+    // the learner can tell it is coming up and not broken.
+    const bool starting = KaiwaUI::WatchHearing::status().key == KaiwaUI::Text::key("watch.hearing.starting");
     // Nothing is heard yet: nothing to show. What was heard stays until the
     // page is full or Hear ends, however long the learner takes to read it.
-    if (g_hear.history.empty() && !g_hear.hasCurrent)
+    if (g_hear.history.empty() && !g_hear.hasCurrent && !starting)
     {
         if (g_hearHost.visible())
         {
@@ -1128,7 +1131,7 @@ void drawKaiwa_hearWindow()
     const auto pointer = Kaiwa::Platform::Display::pointer();
     const bool pointerOver = !pointer || (pointer->first >= g_watch.x && pointer->first < g_watch.x + g_watch.w &&
                                           pointer->second >= g_watch.y && pointer->second < g_watch.y + g_watch.h);
-    if (g_hear.dirty || pointerOver || !g_hear.rendered || now - g_hear.drawnAt >= 0.5)
+    if (g_hear.dirty || pointerOver || !g_hear.rendered || starting || now - g_hear.drawnAt >= 0.5)
     {
         g_hear.rendered = true;
         g_hear.drawnAt = now;
@@ -1147,9 +1150,33 @@ void drawKaiwa_hearWindow()
                 const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                                ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
                                                ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoScrollbar;
-                if (ImGui::Begin("##KaiwaHearStrip", nullptr, flags) && KaiwaUI::Strip::hasLine())
+                if (ImGui::Begin("##KaiwaHearStrip", nullptr, flags))
                 {
-                    withHalo(std::max(1.5f, g_hear.fontPx / 16.0f), g_hear.textRgb, [&] { hover = KaiwaUI::Strip::draw(); });
+                    if (KaiwaUI::Strip::hasLine())
+                    {
+                        withHalo(std::max(1.5f, g_hear.fontPx / 16.0f), g_hear.textRgb,
+                                 [&] { hover = KaiwaUI::Strip::draw(); });
+                    }
+                    else if (starting)
+                    {
+                        // One dot after another grows and fades, in the text's colour over a dark rim.
+                        const float radius = std::max(4.0f, g_hear.fontPx * 0.16f);
+                        const float tick = static_cast<float>(now * 2.4);
+                        const ImU32 rgb = IM_COL32(g_hear.textRgb >> 16 & 255u, g_hear.textRgb >> 8 & 255u,
+                                                   g_hear.textRgb & 255u, 0);
+                        ImDrawList *dots = ImGui::GetWindowDrawList();
+                        for (int32_t i = 0; i < 3; ++i)
+                        {
+                            const float phase = 0.5f + 0.5f * std::sin(tick * 3.14159f - static_cast<float>(i) * 1.1f);
+                            const ImVec2 centre(radius * 2.0f + static_cast<float>(i) * radius * 3.4f,
+                                                g_hear.fontPx * 0.8f);
+                            const float size = radius * (0.55f + 0.45f * phase);
+                            dots->AddCircleFilled(centre, size + 1.5f,
+                                                  IM_COL32(16, 16, 16, static_cast<int>(200.0f * phase)));
+                            dots->AddCircleFilled(centre, size,
+                                                  rgb | (static_cast<ImU32>(255.0f * (0.35f + 0.65f * phase)) << 24));
+                        }
+                    }
                 }
                 ImGui::End();
                 ImGui::PopStyleVar();
