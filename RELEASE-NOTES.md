@@ -19,6 +19,12 @@ on screen.
 
 ---
 
+## 0.91.6 - Escape closes every word card
+
+- Escape closes a word card opened by pointing at a subtitle in Watch or
+  Hear, even while the video has the keyboard.
+- The installation includes the licence texts of the programs it contains.
+
 ## 0.91.5 - Hear runs inside KaiwaLens
 
 - Hear no longer starts a separate program. The speech model loads inside

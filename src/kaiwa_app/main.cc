@@ -874,17 +874,18 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
 
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
         {
-            // A card opened from Hear's subtitles was opened by the pointer
-            // while the video had the keyboard, so Escape never reaches the
-            // card's window: it is read from the keyboard itself, once per
-            // press, and only while the window does not have the key (when it
-            // does, its own callback handles it).
+            // A word card opened by the pointer (from the subtitles of Hear or
+            // Watch, or a popup) is opened while another program has the
+            // keyboard, so Escape never reaches the card's window: it is read
+            // from the keyboard itself, once per press, and only while the
+            // window does not have the key (when it does, its own callback
+            // handles it).
             static bool escapeWasDown = false;
-            const bool escapeDown = kaiwaHearSession.load(std::memory_order_relaxed) &&
-                                    glfwGetWindowAttrib(overlayWindow, GLFW_FOCUSED) == GLFW_FALSE &&
-                                    Kaiwa::Platform::Display::escapeDown();
+            const bool windowHasKey = glfwGetWindowAttrib(overlayWindow, GLFW_FOCUSED) == GLFW_TRUE;
+            const bool escapeDown = !windowHasKey && Kaiwa::Platform::Display::escapeDown();
             if (escapeDown && !escapeWasDown)
             {
+                LOG_DEBUG("Escape read from the keyboard: the word card does not have the key\n");
                 dismissWithEscape();
             }
             escapeWasDown = escapeDown;

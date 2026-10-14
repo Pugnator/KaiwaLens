@@ -379,6 +379,7 @@ void captureOverlayKeystrokeCb(GLFWwindow * /*window*/, int32_t key, int32_t /*s
 void dismissWithEscape()
 {
     RECORD_CALL();
+    LOG_DEBUG("Escape: mode {}\n", static_cast<int32_t>(kaiwaCurrentMode.load(std::memory_order_relaxed)));
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
     {
         SnippetProcessor::get().clearSnippet();
