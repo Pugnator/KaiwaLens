@@ -899,6 +899,16 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             drawKaiwa_hearWindow();
         }
 
+        {
+            static bool cardEscapeHeld = false;
+            const bool lookup = kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup;
+            if (lookup != cardEscapeHeld)
+            {
+                cardEscapeHeld = lookup;
+                requestCardDismissHotkey(lookup);
+            }
+        }
+
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
         {
             // A word card opened by the pointer (from the subtitles of Hear or

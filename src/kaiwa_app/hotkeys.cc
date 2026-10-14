@@ -41,6 +41,7 @@ std::vector<std::pair<std::string, std::string>> g_failures; ///< {combo, phrase
 std::atomic<bool> g_failuresPending{false};
 std::atomic<bool> g_dismissWanted{false};
 std::atomic<bool> g_tuningDismissWanted{false};
+std::atomic<bool> g_cardDismissWanted{false};
 
 struct HotkeyDef
 {
@@ -96,7 +97,8 @@ bool listening()
 
 void applyDismiss(bool wanted)
 {
-    Platform::Hotkeys::setDismissActive(wanted || g_tuningDismissWanted.load(std::memory_order_acquire),
+    Platform::Hotkeys::setDismissActive(wanted || g_tuningDismissWanted.load(std::memory_order_acquire) ||
+                                            g_cardDismissWanted.load(std::memory_order_acquire),
                                         HOTKEY_DISMISS);
 }
 
@@ -141,6 +143,15 @@ void requestWatchTuningDismissHotkey(bool enable)
 {
     RECORD_CALL();
     if (g_tuningDismissWanted.exchange(enable, std::memory_order_acq_rel) != enable && listening())
+    {
+        applyDismiss(g_dismissWanted.load(std::memory_order_acquire));
+    }
+}
+
+void requestCardDismissHotkey(bool enable)
+{
+    RECORD_CALL();
+    if (g_cardDismissWanted.exchange(enable, std::memory_order_acq_rel) != enable && listening())
     {
         applyDismiss(g_dismissWanted.load(std::memory_order_acquire));
     }
@@ -194,7 +205,7 @@ void startHotkeys()
 
     // A tour or popups that asked before the listener existed: honour the
     // request now rather than waiting for the next one.
-    if (g_dismissWanted.load(std::memory_order_acquire))
+    if (g_dismissWanted.load(std::memory_order_acquire) || g_cardDismissWanted.load(std::memory_order_acquire))
     {
         applyDismiss(true);
     }

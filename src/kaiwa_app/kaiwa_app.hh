@@ -480,6 +480,10 @@ void showTrayBalloon(const std::string &title, const std::string &text);
 /// Enable/disable a global ESC hotkey. Lets result popups be dismissed
 /// without ever taking foreground focus from the video being read (#278).
 void requestDismissHotkey(bool enable);
+/// The same global ESC for a word card, held while the card is up: a card
+/// opened from Hear's or Watch's text sits over a full-screen video, which has
+/// the keyboard, so the card's own window never hears the key.
+void requestCardDismissHotkey(bool enable);
 
 /// Capture status toast (#278): shown from submit until popups appear, and
 /// used to surface failures that would otherwise be silent.
