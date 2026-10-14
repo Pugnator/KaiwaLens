@@ -214,6 +214,7 @@ struct Spoken
 struct HearState
 {
     float fontPx = 32.0f;      ///< hear.font_px
+    std::string lastPartial;     ///< the previous unfinished text of this sentence, for what is stable
     uint32_t textRgb = 0xffffff; ///< hear.text_color: the colour of all the text, 0xRRGGBB
     /// The transcript the area shows (spec 066): the sentences heard since the
     /// area was last cleared, the newest at the end, and the sentence still
@@ -743,6 +744,21 @@ void requestHearWords(const std::string &text, bool final)
         });
 }
 
+/// The beginning two successive unfinished texts share, cut at a character.
+std::string stablePrefix(const std::string &before, const std::string &now)
+{
+    std::size_t n = 0;
+    while (n < before.size() && n < now.size() && before[n] == now[n])
+    {
+        ++n;
+    }
+    while (n > 0 && n < now.size() && (static_cast<unsigned char>(now[n]) & 0xC0u) == 0x80u)
+    {
+        --n;
+    }
+    return now.substr(0, n);
+}
+
 /// Draws @p draw and puts a halo round everything it drew: the same vertices
 /// again, shifted a little in each direction, in the paper colour and under
 /// the originals. The text has no background of its own; the halo keeps it
@@ -889,6 +905,7 @@ void composeHear()
 
 void clearHear()
 {
+    g_hear.lastPartial.clear();
     g_hear.history.clear();
     g_hear.hasCurrent = false;
     g_hear.applied = g_hear.asked; // answers still on their way belong to text that is gone
@@ -1047,7 +1064,22 @@ void drawKaiwa_hearWindow()
     // What was heard goes to the transcript, a card open or not.
     for (auto &line : KaiwaUI::WatchHearing::takeLines())
     {
-        requestHearWords(line.text, line.final);
+        if (line.final)
+        {
+            g_hear.lastPartial.clear();
+            requestHearWords(line.text, true);
+            continue;
+        }
+        // The recognizer revises the end of what it has heard as more comes in
+        // ("足してみた" became "足してんだ"). Only the beginning two updates in
+        // a row agree on is shown, so a word that appears does not retract; the
+        // end follows an update later, and the final line settles the rest.
+        const std::string stable = stablePrefix(g_hear.lastPartial, line.text);
+        g_hear.lastPartial = line.text;
+        if (!stable.empty())
+        {
+            requestHearWords(stable, false);
+        }
     }
     sayHearingStatus();
     g_strip.recolour = false;
