@@ -256,6 +256,13 @@ void toggleWatchOrHear(bool hear)
     {
         kaiwaHearSession.store(hear, std::memory_order_relaxed);
         kaiwaCurrentMode.store(KaiwaMode::WatchSelect, std::memory_order_relaxed);
+        if (hear)
+        {
+            // The speech model takes seconds to load: it loads while the area
+            // is chosen. After the mode is set, so the Idle clean-up that ends
+            // hearing cannot run between the two.
+            KaiwaUI::WatchHearing::prepare();
+        }
     }
 }
 } // namespace

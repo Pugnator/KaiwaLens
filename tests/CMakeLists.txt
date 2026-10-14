@@ -500,6 +500,13 @@ if(WIN32)
   target_compile_definitions(KaiwaCPP_tests PRIVATE KAIWA_CHILD_HELPER="$<TARGET_FILE:child_helper>")
 endif()
 
+# The speech helper as the Hear worker's tests need it, on every system
+# (tst_watch_hearing.cc): a program that says kaiwa_asr's lines and recognises
+# nothing.
+add_executable(fake_asr ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/fake_asr.cc)
+add_dependencies(KaiwaCPP_tests fake_asr)
+target_compile_definitions(KaiwaCPP_tests PRIVATE KAIWA_FAKE_ASR="$<TARGET_FILE:fake_asr>")
+
 #gtest_discover_tests(KaiwaCPP_tests)
 
 # Spec 032 T031-T034: the Mac's services against the real system, on the

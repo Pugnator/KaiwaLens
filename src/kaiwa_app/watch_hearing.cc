@@ -93,6 +93,12 @@ struct Session
     std::mutex applicationMutex;
     std::string application; ///< the application heard; set by the sound's start, read by the answers
     std::thread thread;
+    /// Started by prepare(): the helper loads its model while the area is
+    /// chosen, and the sound waits until begin() hands over where to listen.
+    bool prepared = false;
+    std::mutex armMutex;
+    std::condition_variable armedChanged;
+    bool armed = false;
 
     [[nodiscard]] std::string applicationName()
     {
@@ -264,18 +270,32 @@ void run(std::shared_ptr<Session> session)
             pushAudio(*session, samples);
         }
     };
-    const bool sounding = o.startSound(sink, application, failureKey);
+    // A prepared session has its helper loading; the sound waits for the area.
+    bool areaChosen = true;
+    if (session->prepared)
     {
-        std::lock_guard lock(session->applicationMutex);
-        session->application = application;
+        std::unique_lock armLock(session->armMutex);
+        while (!session->armed && !session->stop)
+        {
+            session->armedChanged.wait_for(armLock, 100ms);
+        }
+        areaChosen = session->armed && !session->stop;
     }
-    session->soundStarted = sounding;
-    sayReadyIfBothAreUp(*session);
-    if (!sounding)
+    const bool sounding = areaChosen && o.startSound(sink, application, failureKey);
+    if (areaChosen)
+    {
+        {
+            std::lock_guard lock(session->applicationMutex);
+            session->application = application;
+        }
+        session->soundStarted = sounding;
+        sayReadyIfBothAreUp(*session);
+    }
+    if (areaChosen && !sounding)
     {
         setStatus(session->id, phraseForFailure(failureKey), application);
     }
-    else
+    else if (areaChosen)
     {
         // The helper says ready when its model is loaded; until then, starting.
         std::unique_lock lock(session->audioMutex);
@@ -377,20 +397,90 @@ bool modelReady()
     return Update::AsrModel::installed(modelDir());
 }
 
-void begin(const Kaiwa::Platform::Rect &region)
+namespace
 {
-    end();
-    g_lastRegion = region;
-    g_haveRegion = true;
+/// What the helper is started with, from the settings as they are now.
+Options launchOptions()
+{
     const auto &settings = Settings::SettingsManager::get();
     Options options;
     options.helper = helperPath(settings);
-    const std::string model = modelName();
     options.modelDir = modelDir();
     options.threads = std::max(1, settings.getInt("asr.threads", 1));
     options.vadMinSilence = settings.getFloat("hear.min_silence", 0.25f);
     options.vadThreshold = settings.getFloat("hear.threshold", 0.5f);
     options.partialInterval = settings.getFloat("hear.partial_seconds", 0.5f);
+    return options;
+}
+
+bool sameLaunch(const Options &a, const Options &b)
+{
+    return a.helper == b.helper && a.modelDir == b.modelDir && a.threads == b.threads &&
+           a.vadMinSilence == b.vadMinSilence && a.vadThreshold == b.vadThreshold &&
+           a.partialInterval == b.partialInterval;
+}
+
+/// A prepared session whose helper was started with these very options takes
+/// over @p options' sound; false when there is none, or the settings changed
+/// since (then the helper is started again with them).
+bool adoptPrepared(const Options &options)
+{
+    std::lock_guard lock(g_sessionMutex);
+    if (!g_session || !g_session->prepared || g_session->stop || !sameLaunch(g_session->options, options))
+    {
+        return false;
+    }
+    {
+        std::lock_guard armLock(g_session->armMutex);
+        if (g_session->armed)
+        {
+            return false;
+        }
+        g_session->options.startSound = options.startSound;
+        g_session->options.stopSound = options.stopSound;
+        g_session->armed = true;
+    }
+    g_session->armedChanged.notify_all();
+    return true;
+}
+} // namespace
+
+void startSession(Options options, bool prepared);
+
+void prepare()
+{
+    if (!modelReady())
+    {
+        return;
+    }
+    Options options = launchOptions();
+    {
+        std::lock_guard lock(g_sessionMutex);
+        if (g_session && g_session->prepared && !g_session->armed && !g_session->stop &&
+            sameLaunch(g_session->options, options))
+        {
+            return; // already loading
+        }
+    }
+    startSession(std::move(options), /*prepared=*/true);
+}
+
+void prepareWith(Options options)
+{
+    startSession(std::move(options), /*prepared=*/true);
+}
+
+bool armWith(const Options &options)
+{
+    return adoptPrepared(options);
+}
+
+void begin(const Kaiwa::Platform::Rect &region)
+{
+    g_lastRegion = region;
+    g_haveRegion = true;
+    const std::string model = modelName();
+    Options options = launchOptions();
     options.startSound =
         [region](Kaiwa::Platform::Hearing::Sink sink, std::string &application, std::string &failureKey)
     {
@@ -413,10 +503,15 @@ void begin(const Kaiwa::Platform::Rect &region)
     {
         // The hotkey asks for the download before it comes here; this is the
         // answer when it was refused or has not finished.
+        end();
         const std::uint64_t id = ++g_nextId;
         resetShared(id);
         setStatus(id, KaiwaUI::Text::key("watch.hearing.no_model"), model);
         return;
+    }
+    if (adoptPrepared(options))
+    {
+        return; // its helper has been loading since the selection began
     }
     beginWith(std::move(options));
 }
@@ -431,10 +526,16 @@ void restart()
 
 void beginWith(Options options)
 {
+    startSession(std::move(options), /*prepared=*/false);
+}
+
+void startSession(Options options, bool prepared)
+{
     end();
     auto session = std::make_shared<Session>();
     session->id = ++g_nextId;
     resetShared(session->id);
+    session->prepared = prepared;
     session->options = std::move(options);
     std::vector<std::shared_ptr<Session>> earlier;
     {
@@ -468,6 +569,7 @@ void end()
     }
     g_session->stop = true;
     g_session->audioReady.notify_all();
+    g_session->armedChanged.notify_all();
     // It finishes on its own thread; the next session, or shutdown, joins it,
     // so ending Watch never waits for a helper to say goodbye.
     g_ending.push_back(std::move(g_session));

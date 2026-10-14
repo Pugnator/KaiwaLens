@@ -2,7 +2,7 @@
  * @file tst_watch_hearing.cc
  * @brief Hearing in Watch (spec 065): the worker that sends one program's
  * sound to the speech helper and brings its lines back, against a fake
- * helper (a shell script that answers in kaiwa_asr's JSON lines) and a fake
+ * helper (fake_asr, a small program that answers in kaiwa_asr's JSON lines) and a fake
  * sound. Nothing here touches the real sound or a real model.
  */
 
@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -18,8 +19,8 @@
 #include <thread>
 #include <vector>
 
-#if !defined(_WIN32)
-#include <sys/stat.h>
+#ifndef KAIWA_FAKE_ASR
+#error "tests/CMakeLists.txt defines KAIWA_FAKE_ASR as the fake helper's path"
 #endif
 
 using namespace KaiwaUI::WatchHearing;
@@ -42,38 +43,17 @@ bool eventually(const std::function<bool()> &condition, std::chrono::millisecond
     return condition();
 }
 
-/// A helper that says ready, partial and final lines and a skip as soon as it
-/// starts, reads its input until it ends, then says one more line: what
-/// kaiwa_asr does at the end of a stream.
+/// The helper (fake_asr) with a model folder beside it; the folder is the
+/// one thing the worker checks before it starts.
 struct FakeHelper
 {
     fs::path dir = fs::temp_directory_path() / ("kaiwa_hearing_test_" + std::to_string(std::rand()));
-    fs::path script = dir / "fake_asr.sh";
     fs::path model = dir / "model";
 
     FakeHelper()
     {
         fs::create_directories(model);
         std::ofstream(model / "model.json") << "{}";
-        std::ofstream out(script);
-        out << "#!/bin/sh\n"
-               "echo '{\"v\":1,\"ok\":true,\"result\":{\"event\":\"ready\",\"model\":\"fake\"}}'\n"
-               "echo "
-               "'{\"v\":1,\"ok\":true,\"result\":{\"event\":\"line\",\"t0\":0.1,\"t1\":1,\"text\":\"部分\",\"final\":"
-               "false}}'\n"
-               "echo "
-               "'{\"v\":1,\"ok\":true,\"result\":{\"event\":\"line\",\"t0\":0.1,\"t1\":1,\"text\":"
-               "\"今日はいい天気ですね\","
-               "\"final\":true}}'\n"
-               "echo '{\"v\":1,\"ok\":true,\"result\":{\"event\":\"dropped\",\"seconds\":1.5}}'\n"
-               "cat >/dev/null\n"
-               "echo "
-               "'{\"v\":1,\"ok\":true,\"result\":{\"event\":\"line\",\"t0\":2,\"t1\":3,\"text\":\"最後の行\",\"final\":"
-               "true}}'\n";
-        out.close();
-#if !defined(_WIN32)
-        ::chmod(script.c_str(), 0755);
-#endif
     }
     ~FakeHelper()
     {
@@ -83,7 +63,7 @@ struct FakeHelper
     Options options() const
     {
         Options o;
-        o.helper = script.string();
+        o.helper = KAIWA_FAKE_ASR;
         o.modelDir = model.string();
         return o;
     }
@@ -103,7 +83,66 @@ std::vector<std::string> collect(std::vector<std::string> into = {})
 }
 } // namespace
 
-#if !defined(_WIN32)
+TEST(WatchHearing, APreparedHelperWaitsForTheAreaAndThenHearsAtOnce)
+{
+    FakeHelper helper;
+    std::atomic<int> started{0};
+    Options sound = helper.options();
+    sound.startSound = [&](Kaiwa::Platform::Hearing::Sink, std::string &application, std::string &)
+    {
+        ++started;
+        application = "Fake Player";
+        return true;
+    };
+    sound.stopSound = [] {};
+
+    prepareWith(helper.options()); // the helper loads; no area chosen yet
+    std::this_thread::sleep_for(400ms);
+    EXPECT_EQ(started.load(), 0) << "no sound before the area is chosen";
+    EXPECT_FALSE(status().active);
+
+    ASSERT_TRUE(armWith(sound)) << "the prepared session takes the sound over";
+    EXPECT_TRUE(eventually([&] { return started.load() == 1; }));
+    EXPECT_TRUE(eventually([] { return status().active; }));
+    EXPECT_EQ(status().detail, "Fake Player");
+    EXPECT_TRUE(eventually([] { return status().key == KaiwaUI::Text::key("watch.hearing.ready"); }));
+    end();
+    shutdown();
+}
+
+TEST(WatchHearing, APreparedHelperThatIsAbandonedNeverStartsTheSound)
+{
+    FakeHelper helper;
+    std::atomic<int> started{0};
+    std::atomic<int> stopped{0};
+    prepareWith(helper.options());
+    std::this_thread::sleep_for(200ms);
+    end(); // the choice of the area was abandoned
+    shutdown();
+
+    Options sound = helper.options();
+    sound.startSound = [&](Kaiwa::Platform::Hearing::Sink, std::string &, std::string &)
+    {
+        ++started;
+        return true;
+    };
+    sound.stopSound = [&] { ++stopped; };
+    EXPECT_FALSE(armWith(sound)) << "nothing is prepared any more";
+    EXPECT_EQ(started.load(), 0);
+    EXPECT_EQ(stopped.load(), 0);
+}
+
+TEST(WatchHearing, APreparedHelperIsNotTakenOverWhenTheSettingsChanged)
+{
+    FakeHelper helper;
+    prepareWith(helper.options());
+    Options changed = helper.options();
+    changed.threads = 3; // the helper was started with another count
+    changed.startSound = [](Kaiwa::Platform::Hearing::Sink, std::string &, std::string &) { return true; };
+    EXPECT_FALSE(armWith(changed));
+    end();
+    shutdown();
+}
 
 TEST(WatchHearing, AnUnfinishedLineComesBeforeTheFinalOneAndIsMarked)
 {
@@ -271,8 +310,6 @@ TEST(WatchHearing, StartingAgainReplacesTheEarlierSession)
     EXPECT_EQ(started, stopped); // each sound that was started was stopped, and none twice
     EXPECT_GE(started, 1);
 }
-
-#endif // !_WIN32
 
 TEST(WatchHearing, WithNoModelChosenItSaysSoInsteadOfStarting)
 {

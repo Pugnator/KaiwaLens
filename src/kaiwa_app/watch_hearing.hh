@@ -59,6 +59,12 @@ struct Options
 [[nodiscard]] std::string modelsRoot();
 [[nodiscard]] bool modelReady();
 
+/// Start the speech helper while the learner is still choosing the area, so
+/// that its model (several seconds to load) is ready when the area is chosen.
+/// It waits for begin(), which takes it over; end() stops it if the choice is
+/// abandoned. Does nothing when the model is not downloaded.
+void prepare();
+
 /// Start hearing for Hear (spec 066) over @p region, with the settings as they
 /// are now (asr.*, hear.*). Returns at once.
 void begin(const Kaiwa::Platform::Rect &region);
@@ -69,6 +75,12 @@ void restart();
 
 /// The same with everything given: for tests and tools.
 void beginWith(Options options);
+
+/// For tests and tools: prepare() with everything given (no sound yet), and
+/// the hand-over that begin() does: false when nothing was prepared with these
+/// launch settings (helper, model, threads, detector, update interval).
+void prepareWith(Options options);
+bool armWith(const Options &options);
 
 /// Stop hearing. Returns at once; the session ends on its own thread.
 void end();
