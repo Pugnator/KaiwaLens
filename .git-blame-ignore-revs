@@ -9,7 +9,7 @@
 # GitHub applies this file automatically in its blame view.
 
 # Reformat the tree to 4-space Allman with mandatory braces (#296)
-28180a5753a5c09855d909fdbbea63b55906db85
+60f2b1194f9ed3df0b7a59dfdbd4c52991d4aadf
 
-# Bring the tree back to .clang-format; the check had never passed
-8247f554b112c80d4a830f4aae8c9b9926b63f90
+# Make the format check green: it had never passed
+3f8446a8e945ed4a8ef6026af5d0c1cda5f8cd3b
