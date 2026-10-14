@@ -214,11 +214,11 @@ struct Spoken
 struct HearState
 {
     float fontPx = 32.0f;      ///< hear.font_px
-    double lineSeconds = 12.0; ///< hear.line_seconds: the text stays this long after the last line
-    double lastLineAt = 0.0;   ///< glfwGetTime() of the newest heard line
-    /// The transcript the area shows (spec 066): the sentences heard lately,
-    /// the newest at the bottom, the oldest scrolled out of the top when the
-    /// area is full, and the sentence still being said, fainter.
+    uint32_t textRgb = 0xffffff; ///< hear.text_color: the colour of all the text, 0xRRGGBB
+    /// The transcript the area shows (spec 066): the sentences heard since the
+    /// area was last cleared, the newest at the end, and the sentence still
+    /// being said, fainter. When the next one does not fit, the area is cleared
+    /// and the page starts again with it (owner, 2026-10-15).
     std::deque<Spoken> history;
     Spoken current;
     bool hasCurrent = false;
@@ -676,7 +676,7 @@ void applyHearWords(uint32_t asked, bool final, const KaiwaUI::Strip::Line &word
     if (final)
     {
         g_hear.history.push_back(std::move(spoken));
-        while (g_hear.history.size() > 12)
+        while (g_hear.history.size() > 200)
         {
             g_hear.history.pop_front();
         }
@@ -743,9 +743,79 @@ void requestHearWords(const std::string &text, bool final)
         });
 }
 
-/// The strip's one line from the transcript: as many of the latest sentences
-/// as the rectangle holds at the chosen size, the unfinished one fainter. Inside
-/// an ImGui frame, since it measures.
+/// Draws @p draw and puts a halo round everything it drew: the same vertices
+/// again, shifted a little in each direction, in the paper colour and under
+/// the originals. The text has no background of its own; the halo keeps it
+/// readable over a dark scene and over a light one. Falls back to no halo when
+/// the drawing did not stay in one draw command.
+void withHalo(float radius, uint32_t textRgb, const std::function<void()> &draw)
+{
+    ImDrawList *list = ImGui::GetWindowDrawList();
+    const int32_t vtxFrom = list->VtxBuffer.Size;
+    const int32_t idxFrom = list->IdxBuffer.Size;
+    const int32_t cmdsBefore = list->CmdBuffer.Size;
+    draw();
+    const int32_t vtxCount = list->VtxBuffer.Size - vtxFrom;
+    const int32_t idxCount = list->IdxBuffer.Size - idxFrom;
+    if (vtxCount <= 0 || idxCount <= 0 || list->CmdBuffer.Size != cmdsBefore)
+    {
+        return;
+    }
+    constexpr int32_t kDirections = 8;
+    // The learner's colour for every glyph, reading and mark, keeping each one's
+    // own alpha (the unfinished sentence stays fainter); the halo is dark round
+    // a light colour and light round a dark one.
+    const float red = static_cast<float>(textRgb >> 16 & 255u);
+    const float green = static_cast<float>(textRgb >> 8 & 255u);
+    const float blue = static_cast<float>(textRgb & 255u);
+    const bool lightText = 0.299f * red + 0.587f * green + 0.114f * blue > 140.0f;
+    const ImU32 halo = lightText ? 0xff101010u : 0xfff0f0f0u;
+    const ImU32 ink = (static_cast<ImU32>(textRgb & 255u) << 16) |
+                      (textRgb & 0x0000ff00u) | (textRgb >> 16 & 255u); // ABGR, as ImGui packs it
+    for (int32_t v = 0; v < vtxCount; ++v)
+    {
+        ImDrawVert &vertex = list->VtxBuffer[vtxFrom + v];
+        vertex.col = (vertex.col & 0xff000000u) | ink;
+    }
+    const std::size_t total = static_cast<std::size_t>(kDirections) * static_cast<std::size_t>(vtxCount);
+    if (static_cast<std::size_t>(list->VtxBuffer.Size) + total > 0xffffu)
+    {
+        return; // the index type holds no more
+    }
+    const std::vector<ImDrawIdx> original(list->IdxBuffer.Data + idxFrom, list->IdxBuffer.Data + idxFrom + idxCount);
+    std::vector<ImDrawIdx> indices;
+    indices.reserve(static_cast<std::size_t>(kDirections * idxCount) + original.size());
+    for (int32_t d = 0; d < kDirections; ++d)
+    {
+        const float angle = 6.2831853f * static_cast<float>(d) / static_cast<float>(kDirections);
+        const ImVec2 shift(radius * std::cos(angle), radius * std::sin(angle));
+        const int32_t base = list->VtxBuffer.Size;
+        for (int32_t v = 0; v < vtxCount; ++v)
+        {
+            ImDrawVert vertex = list->VtxBuffer[vtxFrom + v];
+            vertex.pos.x += shift.x;
+            vertex.pos.y += shift.y;
+            vertex.col = (vertex.col & 0xff000000u) | (halo & 0x00ffffffu);
+            list->VtxBuffer.push_back(vertex);
+        }
+        for (const ImDrawIdx index : original)
+        {
+            indices.push_back(static_cast<ImDrawIdx>(base + (static_cast<int32_t>(index) - vtxFrom)));
+        }
+    }
+    indices.insert(indices.end(), original.begin(), original.end());
+    list->IdxBuffer.resize(idxFrom);
+    for (const ImDrawIdx index : indices)
+    {
+        list->IdxBuffer.push_back(index);
+    }
+    list->CmdBuffer.back().ElemCount += static_cast<unsigned int>(kDirections * idxCount);
+}
+
+/// The strip's one line from the transcript: the sentences of the page, the
+/// unfinished one fainter. When they no longer fit the rectangle at the chosen
+/// size, the page is cleared and begins again with the newest. Inside an ImGui
+/// frame, since it measures.
 void composeHear()
 {
     const float width = static_cast<float>(g_watch.w);
@@ -800,7 +870,13 @@ void composeHear()
             low = middle + 1;
         }
     }
-    const std::size_t dropped = low;
+    // Not scrolled: what did not fit empties the page, and the newest starts it.
+    std::size_t dropped = 0;
+    if (low > 0)
+    {
+        dropped = g_hear.hasCurrent ? g_hear.history.size()
+                                    : (g_hear.history.empty() ? 0 : g_hear.history.size() - 1);
+    }
     KaiwaUI::Strip::Line line = build(dropped);
     g_hear.history.erase(g_hear.history.begin(), g_hear.history.begin() + static_cast<std::ptrdiff_t>(dropped));
     if (line.tokens.empty())
@@ -952,8 +1028,12 @@ void drawKaiwa_hearWindow()
         g_hear.settingsAt = now;
         const auto &settings = Settings::SettingsManager::get();
         const float fontPx = std::clamp(settings.getFloat("hear.font_px", 32.0f), 12.0f, 96.0f);
-        g_hear.lineSeconds =
-            static_cast<double>(std::clamp(settings.getFloat("hear.line_seconds", 12.0f), 2.0f, 120.0f));
+        const auto textRgb = static_cast<uint32_t>(settings.getInt("hear.text_color", 0xffffff)) & 0xffffffu;
+        if (textRgb != g_hear.textRgb)
+        {
+            g_hear.textRgb = textRgb;
+            g_hear.rendered = false;
+        }
         if (fontPx != g_hear.fontPx)
         {
             g_hear.fontPx = fontPx;
@@ -967,18 +1047,17 @@ void drawKaiwa_hearWindow()
     // What was heard goes to the transcript, a card open or not.
     for (auto &line : KaiwaUI::WatchHearing::takeLines())
     {
-        g_hear.lastLineAt = now;
         requestHearWords(line.text, line.final);
     }
     sayHearingStatus();
     g_strip.recolour = false;
 
-    // After the speech has stopped for a while the area is cleared.
-    if (now - g_hear.lastLineAt > g_hear.lineSeconds)
+    // Nothing is heard yet: nothing to show. What was heard stays until the
+    // page is full or Hear ends, however long the learner takes to read it.
+    if (g_hear.history.empty() && !g_hear.hasCurrent)
     {
         if (g_hearHost.visible())
         {
-            clearHear();
             g_hearHost.hide();
         }
         return;
@@ -1022,20 +1101,20 @@ void drawKaiwa_hearWindow()
                 }
                 ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
                 ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
-                ImGui::PushStyleColor(ImGuiCol_WindowBg, palette.ground);
+                ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
                 ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
                 const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                                ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
                                                ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoScrollbar;
                 if (ImGui::Begin("##KaiwaHearStrip", nullptr, flags) && KaiwaUI::Strip::hasLine())
                 {
-                    hover = KaiwaUI::Strip::draw();
+                    withHalo(std::max(1.5f, g_hear.fontPx / 16.0f), g_hear.textRgb, [&] { hover = KaiwaUI::Strip::draw(); });
                 }
                 ImGui::End();
                 ImGui::PopStyleVar();
                 ImGui::PopStyleColor();
             },
-            palette.ground);
+            ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     }
 
     // A card for the word the pointer rests on, as the strip in Watch opens one.
@@ -1070,8 +1149,7 @@ void setHearArea(double x, double y, double w, double h)
 
     const auto &settings = Settings::SettingsManager::get();
     g_hear.fontPx = std::clamp(settings.getFloat("hear.font_px", 32.0f), 12.0f, 96.0f);
-    g_hear.lineSeconds = static_cast<double>(std::clamp(settings.getFloat("hear.line_seconds", 12.0f), 2.0f, 120.0f));
-    g_hear.lastLineAt = 0.0;
+    g_hear.textRgb = static_cast<uint32_t>(settings.getInt("hear.text_color", 0xffffff)) & 0xffffffu;
     g_hear.history.clear();
     g_hear.hasCurrent = false;
     g_hear.applied = g_hear.asked;
@@ -1097,8 +1175,7 @@ void setHearArea(double x, double y, double w, double h)
     // own thread.
     KaiwaUI::WatchHearing::begin(
         {static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h)});
-    LOG_INFO("Hear area armed: ({:.0f},{:.0f}) {:.0f}x{:.0f}, text {:.0f} px, a line stays {:.1f} s\n", x, y, w, h,
-             g_hear.fontPx, g_hear.lineSeconds);
+    LOG_INFO("Hear area armed: ({:.0f},{:.0f}) {:.0f}x{:.0f}, text {:.0f} px\n", x, y, w, h, g_hear.fontPx);
 }
 
 void drawHearSelectionPreview(float x, float y, float w, float h)

@@ -1392,14 +1392,19 @@ void drawHearControls()
     }
     kaiwaHint(ui::tr("hear.text_size.hint"));
 
-    float lineSeconds = settings.getFloat("hear.line_seconds", 12.0f);
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
-    if (ImGui::SliderFloat(ui::label("hear.line_seconds"), &lineSeconds, 2.0f, 60.0f, "%.0f"))
+    const int32_t rgb = settings.getInt("hear.text_color", 0xffffff);
+    float color[3] = {static_cast<float>((rgb >> 16) & 255) / 255.0f, static_cast<float>((rgb >> 8) & 255) / 255.0f,
+                      static_cast<float>(rgb & 255) / 255.0f};
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::ColorEdit3(ui::label("hear.text_color"), color, ImGuiColorEditFlags_NoInputs))
     {
-        settings.setFloat("hear.line_seconds", lineSeconds);
+        const int32_t packed = (static_cast<int32_t>(color[0] * 255.0f + 0.5f) << 16) |
+                               (static_cast<int32_t>(color[1] * 255.0f + 0.5f) << 8) |
+                               static_cast<int32_t>(color[2] * 255.0f + 0.5f);
+        settings.setInt("hear.text_color", packed);
         KaiwaUI::Tasks::saveSettings();
     }
-    kaiwaHint(ui::tr("hear.line_seconds.hint"));
+    kaiwaHint(ui::tr("hear.text_color.hint"));
 
     float silence = settings.getFloat("hear.min_silence", 0.25f);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
