@@ -3,6 +3,7 @@
 #include "backends/imgui_impl_opengl3.h"
 #include <cstdint>
 #include <stdio.h>
+#include <atomic>
 #include <thread>
 #include <iostream>
 
@@ -663,6 +664,32 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     const auto frameFloor = std::chrono::microseconds(
         900000 / (paceMode != nullptr && paceMode->refreshRate > 0 ? paceMode->refreshRate : 60));
     auto frameStarted = std::chrono::steady_clock::now();
+    // Escape for a word card that does not have the keyboard, watched on a
+    // thread of its own: a frame with Hear's window in it takes tens of
+    // milliseconds, and a tap on the key shorter than that fell between two
+    // reads of it (owner, 2026-10-15). Each press while a card is open is
+    // kept until the loop takes it.
+    std::atomic<bool> escapePressed{false};
+    std::atomic<bool> escapeWatching{true};
+    std::thread escapeWatcher(
+        [&]
+        {
+            bool wasDown = true; // a key already held when the card opened is not a press
+            while (escapeWatching.load(std::memory_order_relaxed))
+            {
+                const bool down = Kaiwa::Platform::Display::escapeDown();
+                if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup)
+                {
+                    escapePressed.store(false, std::memory_order_relaxed);
+                }
+                else if (down && !wasDown)
+                {
+                    escapePressed.store(true, std::memory_order_relaxed);
+                }
+                wasDown = down;
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        });
     std::uint32_t nativeTextGeneration = KaiwaUI::Text::generation();
     while (isAppRunning)
     {
@@ -880,15 +907,13 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             // from the keyboard itself, once per press, and only while the
             // window does not have the key (when it does, its own callback
             // handles it).
-            static bool escapeWasDown = false;
             const bool windowHasKey = glfwGetWindowAttrib(overlayWindow, GLFW_FOCUSED) == GLFW_TRUE;
-            const bool escapeDown = !windowHasKey && Kaiwa::Platform::Display::escapeDown();
-            if (escapeDown && !escapeWasDown)
+            const bool escapeDown = escapePressed.exchange(false, std::memory_order_relaxed) && !windowHasKey;
+            if (escapeDown)
             {
                 LOG_DEBUG("Escape read from the keyboard: the word card does not have the key\n");
                 dismissWithEscape();
             }
-            escapeWasDown = escapeDown;
             if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
             {
                 drawKaiwa_wordInfoWindow();
@@ -994,6 +1019,9 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         // So does the capture toast (spec 026 T081), drawing only while shown.
         CaptureToast::frame();
     }
+
+    escapeWatching.store(false, std::memory_order_relaxed);
+    escapeWatcher.join();
 
     LOG_DEBUG("Cleaning up...\n");
 
