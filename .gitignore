@@ -226,3 +226,16 @@ tests/data/grammar/third_party/
 # last frame of each failing test (ui-test-failures/, spec 032 US2).
 l10n-captures/
 ui-test-failures/
+
+# Kept on the owner's disk, not published (2026-10-14): the spec-kit design record
+# and the editor and agent configuration around it, the old Android attempt, and
+# the owner's own screenshots and recordings. docs/CONSTITUTION.md and
+# docs/DEVELOPMENT-WORKFLOW.md carry what the public project needs of them.
+/specs/
+/.specify/
+/.claude/
+/.vscode/
+/.github/agents/
+/.github/copilot-instructions.md
+/mobile/
+/assets/
