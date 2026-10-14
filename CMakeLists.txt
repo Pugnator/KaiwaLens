@@ -591,6 +591,12 @@ add_subdirectory(externals/logger)
 # documented in tools/convert_ppocrv5_models.sh.
 if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
   include(cmake/onnxruntime.cmake)
+  # The runtime's licence and its bundled third-party notices (protobuf, ONNX,
+  # Eigen under MPL-2.0 ...) travel with it, and with the licence texts of the
+  # other components kept in licenses/ (cmake/onnxruntime.cmake sets the dir).
+  file(COPY "${ONNXRUNTIME_DIR}/LICENSE" "${ONNXRUNTIME_DIR}/ThirdPartyNotices.txt"
+       DESTINATION "${CMAKE_BINARY_DIR}/bin/licenses/onnxruntime")
+  file(COPY "${CMAKE_SOURCE_DIR}/licenses/" DESTINATION "${CMAKE_BINARY_DIR}/bin/licenses")
   include(cmake/ppocr_models.cmake)
   # onnxruntime.dll is MSVC-built and pulls in the MSVC runtime, which a clean
   # Windows machine does not have. Bundle it or the installed app will not

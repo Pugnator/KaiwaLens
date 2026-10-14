@@ -117,6 +117,7 @@ Source: "kaiwa.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; attribution; bundled libraries carry their own terms (#292).
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; No [Dirs] and no [Registry] (spec 027): the learner's databases, the
 ; crash dumps and the documents live in the account's application data,

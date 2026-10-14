@@ -1,0 +1,25 @@
+# gitleaks configuration (docs/BETA-RELEASE-PLAN.md section 4).
+# What a scan of the history finds that is known and harmless. A real secret is
+# never added here: it is revoked and removed.
+
+title = "KaiwaLens"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Upstream sample certificates and keys in the vendored asio examples"
+paths = ['''externals/asio-[^/]+/src/examples/.*\.pem$''']
+
+[[allowlists]]
+description = "SHA-256 pins in the speech models' model.json"
+paths = ['''src/kaiwa_asr/models/.*/model\.json$''']
+
+[[allowlists]]
+description = "app_key is the installer's public AppId GUID (installer/kaiwa.iss.in), not a secret"
+regexTarget = "line"
+regexes = ['''app_key:\s*"?[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"?''']
+
+[[allowlists]]
+description = "A build tree and a benchmark line that look like keys"
+paths = ['''build-cv5/build\.ninja$''', '''src/kaiwa_bench/main\.cc$''']
