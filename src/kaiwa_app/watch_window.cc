@@ -237,6 +237,7 @@ struct HearState
     /// changed. What was drawn last stays on screen.
     bool rendered = false; ///< the host holds a frame of the current content
     double drawnAt = 0.0;  ///< glfwGetTime() of the last frame drawn
+    double raisedAt = 0.0; ///< glfwGetTime() of the last time the text was put back on top
 };
 
 HearState g_hear;
@@ -1109,6 +1110,14 @@ void drawKaiwa_hearWindow()
     {
         g_hearHost.show();
         g_hear.rendered = false;
+    }
+    // On top of whatever came up since: a video that left full screen, a
+    // window the learner clicked. Twice a second, and not while a card is open
+    // (the card is above the text, and would be covered by it).
+    if (now - g_hear.raisedAt >= 0.5 && kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup)
+    {
+        g_hear.raisedAt = now;
+        g_hearHost.raise();
     }
     KaiwaUI::Strip::Hover hover;
     const KaiwaPalette &palette = kaiwaTheme();
