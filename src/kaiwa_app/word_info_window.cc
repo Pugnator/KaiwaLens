@@ -508,7 +508,9 @@ void drawKaiwa_wordInfoWindow()
         settleFrames = 30;
     }
 
-    glfwSetWindowOpacity(overlayWindow, 1.0f);
+    // Opened from Hear, the card is see-through (hear.card_opacity), so the
+    // subtitles and the video behind it stay readable (spec 066).
+    glfwSetWindowOpacity(overlayWindow, hearCardOpacity());
 
     // Remember the user's native-window resize.  Windows normally pauses the
     // render loop during a non-client drag, so this runs once on release.  The

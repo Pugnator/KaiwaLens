@@ -865,6 +865,12 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             drawKaiwa_watchWindow();
         }
 
+        // Hear's text has a window of its own and stays up with a word card open.
+        if (kaiwaHearSession.load(std::memory_order_relaxed) && kaiwaWatchOn.load(std::memory_order_relaxed))
+        {
+            drawKaiwa_hearWindow();
+        }
+
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
         {
             drawKaiwa_wordInfoWindow();
@@ -933,7 +939,8 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             // Watch may have left the overlay one line tall (spec 022).
             // Idle is the one place every exit from Watch passes through.
             releaseWatchStrip();
-            KaiwaUI::WatchHearing::end(); // hearing goes with Watch (spec 065)
+            KaiwaUI::WatchHearing::end(); // hearing goes with Hear (specs 065, 066)
+            releaseHear();
             // Not while the update prompt or the up-to-date notice is up:
             // both are drawn above, mode-independent, and this reset used to
             // make them invisible in the same frame they had raised the
@@ -975,6 +982,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     destroyOcrPopups();
     releaseWatchStrip();
     KaiwaUI::WatchHearing::shutdown();
+    shutdownHear();
     KaiwaUI::PopupHost::shutdown();
     CaptureToast::shutdown();
 

@@ -220,9 +220,14 @@ struct HearState
     std::deque<Spoken> history;
     Spoken current;
     bool hasCurrent = false;
-    uint32_t asked = 0;   ///< word lookups asked for
-    uint32_t applied = 0; ///< the newest answer shown: an older one that arrives late is dropped
-    bool dirty = false;   ///< the transcript changed: compose the strip's line again
+    uint32_t asked = 0;      ///< word lookups asked for
+    uint32_t applied = 0;    ///< the newest answer shown: an older one that arrives late is dropped
+    bool dirty = false;      ///< the transcript changed: compose the strip's line again
+    int32_t hoverToken = -1; ///< the word the pointer rests on, for the card
+    double hoverSince = 0.0;
+    bool cardOpened = false;
+    double settingsAt = 0.0; ///< glfwGetTime() of the last read of the settings
+    bool placed = false;     ///< the host has been put on the area
 };
 
 HearState g_hear;
@@ -763,6 +768,13 @@ void clearHear()
     KaiwaUI::Strip::clearLine();
 }
 
+/// Hear's text lives in a window of its own, never in the one the word card
+/// uses (spec 066): opening a card used to take the main window for the card
+/// and the text went with it. This one is borderless, topmost and never
+/// activated, so the video keeps its focus, and it is drawn every frame Hear
+/// is on, with a card open as well.
+KaiwaUI::HostWindow g_hearHost({"KaiwaLens", false, false});
+
 /// What hearing could not do, said where Watch is, once for each change: a
 /// strip that waits for speech which is not coming would otherwise look
 /// broken, and silence is the one answer that tells nobody what to do
@@ -847,6 +859,131 @@ void setWatchRegion(double x, double y, double w, double h)
              g_watch.intervalSec * 1000.0, g_watch.diffThreshold);
 }
 
+float hearCardOpacity()
+{
+    if (!kaiwaHearSession.load(std::memory_order_relaxed))
+    {
+        return 1.0f;
+    }
+    return std::clamp(Settings::SettingsManager::get().getFloat("hear.card_opacity", 0.65f), 0.3f, 1.0f);
+}
+
+void releaseHear()
+{
+    g_hearHost.hide();
+    clearHear();
+    g_hear.placed = false;
+    g_hear.hoverToken = -1;
+}
+
+void shutdownHear()
+{
+    g_hearHost.destroy();
+}
+
+void drawKaiwa_hearWindow()
+{
+    RECORD_CALL();
+#ifdef KAIWA_HAS_PADDLEOCR
+    const double now = glfwGetTime();
+    // The settings follow Hear's window as it is changed; read twice a second,
+    // not every frame (a read walks a locked tree).
+    if (now - g_hear.settingsAt >= 0.5)
+    {
+        g_hear.settingsAt = now;
+        const auto &settings = Settings::SettingsManager::get();
+        const float fontPx = std::clamp(settings.getFloat("hear.font_px", 32.0f), 12.0f, 96.0f);
+        g_hear.lineSeconds =
+            static_cast<double>(std::clamp(settings.getFloat("hear.line_seconds", 12.0f), 2.0f, 120.0f));
+        if (fontPx != g_hear.fontPx)
+        {
+            g_hear.fontPx = fontPx;
+            g_hear.dirty = true; // composed again at the new size
+        }
+        g_strip.rule.learningDays = settings.getInt("strip.familiarity.learning_days", 2);
+        g_strip.rule.knownDays = settings.getInt("strip.familiarity.known_days", 5);
+        g_strip.readingMode = settings.getString("strip.reading_mode", "kana");
+        g_strip.readingCoverage = settings.getString("strip.reading_coverage", "kanji");
+    }
+    // What was heard goes to the transcript, a card open or not.
+    for (auto &line : KaiwaUI::WatchHearing::takeLines())
+    {
+        g_hear.lastLineAt = now;
+        requestHearWords(line.text, line.final);
+    }
+    sayHearingStatus();
+    g_strip.recolour = false;
+
+    // After the speech has stopped for a while the area is cleared.
+    if (now - g_hear.lastLineAt > g_hear.lineSeconds)
+    {
+        if (g_hearHost.visible())
+        {
+            clearHear();
+            g_hearHost.hide();
+        }
+        return;
+    }
+    if (!g_hearHost.create())
+    {
+        return;
+    }
+    if (!g_hear.placed)
+    {
+        // Exactly where the learner put it.
+        g_hearHost.place(static_cast<int32_t>(g_watch.x), static_cast<int32_t>(g_watch.y),
+                         static_cast<int32_t>(g_watch.w), static_cast<int32_t>(g_watch.h));
+        g_hear.placed = true;
+    }
+    if (!g_hearHost.visible())
+    {
+        g_hearHost.show();
+    }
+    KaiwaUI::Strip::Hover hover;
+    const KaiwaPalette &palette = kaiwaTheme();
+    g_hearHost.frame(
+        [&]
+        {
+            if (g_hear.dirty)
+            {
+                g_hear.dirty = false;
+                composeHear(); // measured with this window's own font
+            }
+            ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
+            ImGui::PushStyleColor(ImGuiCol_WindowBg, palette.ground);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+            const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+                                           ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoScrollbar;
+            if (ImGui::Begin("##KaiwaHearStrip", nullptr, flags) && KaiwaUI::Strip::hasLine())
+            {
+                hover = KaiwaUI::Strip::draw();
+            }
+            ImGui::End();
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor();
+        },
+        palette.ground);
+
+    // A card for the word the pointer rests on, as the strip in Watch opens one.
+    if (hover.token != g_hear.hoverToken)
+    {
+        g_hear.hoverToken = hover.token;
+        g_hear.hoverSince = now;
+        g_hear.cardOpened = false;
+    }
+    const auto &tokens = KaiwaUI::Strip::currentLine().tokens;
+    if (hover.token >= 0 && hover.token < static_cast<int32_t>(tokens.size()) && !g_hear.cardOpened &&
+        now - g_hear.hoverSince >= kCardDwellSec &&
+        kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
+    {
+        g_hear.cardOpened = true;
+        openCardFor(tokens[static_cast<std::size_t>(hover.token)]);
+    }
+#endif
+}
+
 void setHearArea(double x, double y, double w, double h)
 {
     RECORD_CALL();
@@ -867,6 +1004,8 @@ void setHearArea(double x, double y, double w, double h)
     g_hear.hasCurrent = false;
     g_hear.applied = g_hear.asked;
     g_hear.dirty = false;
+    g_hear.placed = false; // the host goes on the new area
+    g_hear.settingsAt = 0.0;
 
 #ifdef KAIWA_HAS_PADDLEOCR
     // Hear is the reading strip's, at the learner's rectangle: always the
@@ -1062,6 +1201,10 @@ void hideWatchReadingOverlay()
 void drawKaiwa_watchWindow()
 {
     RECORD_CALL();
+    if (kaiwaHearSession.load(std::memory_order_relaxed))
+    {
+        return; // Hear has a window of its own (drawKaiwa_hearWindow)
+    }
 
 #ifdef KAIWA_HAS_PADDLEOCR
     auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
@@ -1103,20 +1246,7 @@ void drawKaiwa_watchWindow()
             g_strip.recolour = true;
         }
         g_strip.onSubtitles = settings.getBool("strip.on_subtitles", false);
-        if (kaiwaHearSession.load(std::memory_order_relaxed))
-        {
-            // The text size and how long a line stays follow Hear's settings
-            // window as it is changed, for the line already showing too.
-            const float fontPx = std::clamp(settings.getFloat("hear.font_px", 32.0f), 12.0f, 96.0f);
-            g_hear.lineSeconds =
-                static_cast<double>(std::clamp(settings.getFloat("hear.line_seconds", 12.0f), 2.0f, 120.0f));
-            if (fontPx != g_hear.fontPx)
-            {
-                g_hear.fontPx = fontPx;
-                g_hear.dirty = true; // composed again at the new size
-            }
-        }
-        const bool wanted = kaiwaHearSession.load(std::memory_order_relaxed) || settings.getBool("strip.enabled", true);
+        const bool wanted = settings.getBool("strip.enabled", true);
         if (wanted != g_strip.enabled)
         {
             g_strip.enabled = wanted;
@@ -1139,8 +1269,7 @@ void drawKaiwa_watchWindow()
         // The look itself is off this thread (readWatchRegion); its answer
         // comes back in a later frame. The previous one still out - a
         // portal waiting on its dialog, a busy machine - drops this tick.
-        // Hear never reads the screen (spec 066).
-        if (!g_watch.reading && !kaiwaHearSession.load(std::memory_order_relaxed))
+        if (!g_watch.reading)
         {
             if (g_sourceReadings.visible() &&
                 !KaiwaUI::Strip::sourceReadingsExcludedFromCapture(g_sourceReadings.window()))
@@ -1167,16 +1296,11 @@ void drawKaiwa_watchWindow()
     // A text not on the strip before, rather than the same one coloured
     // again: it needs a translation, and has no colours to keep meanwhile.
     bool fresh = false;
-    if (g_strip.recolour && KaiwaUI::Strip::hasLine() && !kaiwaHearSession.load(std::memory_order_relaxed))
+    if (g_strip.recolour && KaiwaUI::Strip::hasLine())
     {
         rebuild = g_strip.lastText;
     }
     g_strip.recolour = false;
-    const bool hear = kaiwaHearSession.load(std::memory_order_relaxed);
-    if (ocrMgr.hasResult() && hear)
-    {
-        ocrMgr.popResult(); // a read from before this was Hear
-    }
     if (ocrMgr.hasResult())
     {
         auto result = ocrMgr.popResult();
@@ -1208,23 +1332,6 @@ void drawKaiwa_watchWindow()
         {
             rebuild = recognised.text;
             fresh = true;
-        }
-    }
-    // What was heard (specs 065, 066) goes to the transcript, not to the
-    // stability debounce OCR needs.
-    if (hear)
-    {
-        g_strip.recolour = false;
-        for (auto &line : KaiwaUI::WatchHearing::takeLines())
-        {
-            g_hear.lastLineAt = now;
-            requestHearWords(line.text, line.final);
-        }
-        sayHearingStatus();
-        if (g_hear.dirty)
-        {
-            g_hear.dirty = false;
-            composeHear();
         }
     }
     if (rebuild)
@@ -1278,14 +1385,8 @@ void drawKaiwa_watchWindow()
 
     const double lifetime =
         static_cast<double>(Settings::SettingsManager::get().getFloat("strip.stale_ms", 2000)) / 1000.0;
-    const bool gone =
-        hear ? now - g_hear.lastLineAt > g_hear.lineSeconds : g_stability.missing() || g_stability.stale(now, lifetime);
-    if (gone)
+    if (g_stability.missing() || g_stability.stale(now, lifetime))
     {
-        if (hear)
-        {
-            clearHear(); // the area is cleared after the speech has stopped for a while
-        }
         g_sourceReadings.hide();
         Kaiwa::Platform::Overlay::hide(overlayWindow);
         return;
@@ -1296,7 +1397,7 @@ void drawKaiwa_watchWindow()
                                       static_cast<float>(g_watch.w), static_cast<float>(g_watch.h)};
     const KaiwaUI::Strip::Rect screen = screenAround(region);
 
-    if (g_strip.onSubtitles && !hear)
+    if (g_strip.onSubtitles)
     {
         Kaiwa::Platform::Overlay::hide(overlayWindow);
         if ((g_watch.reading || g_screenshot.busy) && g_sourceReadings.window() != nullptr &&
@@ -1343,18 +1444,9 @@ void drawKaiwa_watchWindow()
     g_sourceReadings.hide();
     // Measure, place, then size the host to the answer. placeStrip owns
     // every rule about where it may go; nothing here re-decides one.
-    KaiwaUI::Strip::Placement placement;
-    if (hear)
-    {
-        // Exactly where the learner put it; the size is theirs too.
-        placement.rect = region;
-    }
-    else
-    {
-        KaiwaUI::Strip::Rect desired = KaiwaUI::Strip::desiredSize(screen.w * 0.9f);
-        desired.w = std::max(desired.w, 320.0f);
-        placement = KaiwaUI::Strip::placeStrip(region, screen, desired);
-    }
+    KaiwaUI::Strip::Rect desired = KaiwaUI::Strip::desiredSize(screen.w * 0.9f);
+    desired.w = std::max(desired.w, 320.0f);
+    const KaiwaUI::Strip::Placement placement = KaiwaUI::Strip::placeStrip(region, screen, desired);
 
     const bool stripHadFocus = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
 

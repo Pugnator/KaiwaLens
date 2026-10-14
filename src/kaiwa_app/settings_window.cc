@@ -1412,6 +1412,15 @@ void drawHearControls()
     detectorChanged = detectorChanged || ImGui::IsItemDeactivatedAfterEdit();
     kaiwaHint(ui::tr("hear.sensitivity.hint"));
 
+    float cardOpacity = settings.getFloat("hear.card_opacity", 0.65f) * 100.0f;
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::SliderFloat(ui::label("hear.card_opacity"), &cardOpacity, 30.0f, 100.0f, "%.0f%%"))
+    {
+        settings.setFloat("hear.card_opacity", cardOpacity / 100.0f);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    kaiwaHint(ui::tr("hear.card_opacity.hint"));
+
     float partial = settings.getFloat("hear.partial_seconds", 0.5f);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
     if (ImGui::SliderFloat(ui::label("hear.partial"), &partial, 0.0f, 1.5f,

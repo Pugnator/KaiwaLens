@@ -372,6 +372,15 @@ void presentOcrResult(bool takeFocus);
 void setWatchRegion(double x, double y, double w, double h);
 /// Hear (spec 066): the rectangle the subtitles go in; starts hearing.
 void setHearArea(double x, double y, double w, double h);
+/// Hear's text, in a window of its own, drawn every frame Hear is on - a word
+/// card open as well, which takes the main window.
+void drawKaiwa_hearWindow();
+/// Hear ended: take its window down.
+void releaseHear();
+void shutdownHear();
+/// How opaque the word card is: Hear makes it see-through so the text and the
+/// video behind it can be read (hear.card_opacity); 1 otherwise.
+float hearCardOpacity();
 /// The sample line at the chosen size inside the rectangle being dragged
 /// (window coordinates), and a note when it does not fit.
 void drawHearSelectionPreview(float x, float y, float w, float h);

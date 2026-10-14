@@ -20,6 +20,8 @@ hear.closing_silence = Silence that ends a line (seconds)
 hear.closing_silence.hint = Shorter: lines appear sooner, but a pause inside a sentence can cut it in two. Longer: whole sentences, later.
 hear.sensitivity = Sensitivity to speech
 hear.sensitivity.hint = Lower: quieter voices are heard, and more noise with them. Higher: only clear speech.
+hear.card_opacity = Word card opacity
+hear.card_opacity.hint = How solid the word card is when you open a word from the subtitles. Lower: the subtitles and the video show through it. It applies the next time a card opens.
 hear.partial = Show the sentence while it is said (seconds between updates)
 # Shown on the slider at its left end.
 hear.partial.off = off
