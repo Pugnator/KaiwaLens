@@ -388,6 +388,11 @@ void setHearArea(double x, double y, double w, double h);
 /// Hear's text, in a window of its own, drawn every frame Hear is on - a word
 /// card open as well, which takes the main window.
 void drawKaiwa_hearWindow();
+/// What Escape does: the word card closes (to where it came from), otherwise
+/// KaiwaLens goes to Idle. The overlay's key callback calls it; so does the
+/// main loop for a card opened from Hear's subtitles, which the pointer opens
+/// and so never has the keyboard (the video does).
+void dismissWithEscape();
 /// Hear ended: take its window down.
 void releaseHear();
 void shutdownHear();

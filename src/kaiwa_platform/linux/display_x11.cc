@@ -134,6 +134,11 @@ bool primaryButtonDown()
     // release that would never be seen.
     return queryPointer(x, y, mask) && (mask & Button1Mask) != 0;
 }
+
+bool escapeDown()
+{
+    return false; // the card's own window takes the key
+}
 } // namespace Display
 
 ServiceChoice Linux::displayChoice()

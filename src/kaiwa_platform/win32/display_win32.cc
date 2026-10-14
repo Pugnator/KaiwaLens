@@ -97,4 +97,9 @@ bool primaryButtonDown()
     return (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
 }
 
+bool escapeDown()
+{
+    return (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+}
+
 } // namespace Kaiwa::Platform::Display

@@ -1276,7 +1276,18 @@ void drawKaiwa_watchWindow()
     RECORD_CALL();
     if (kaiwaHearSession.load(std::memory_order_relaxed))
     {
-        return; // Hear has a window of its own (drawKaiwa_hearWindow)
+        // Hear has a window of its own (drawKaiwa_hearWindow). The main window
+        // is the word card's, and when the card is gone nothing else here puts
+        // it away: it was left on screen, black (found on Windows, 0.91.3).
+        if (glfwGetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH) == GLFW_FALSE)
+        {
+            glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
+        }
+        if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
+        {
+            glfwSetWindowOpacity(overlayWindow, 0.0f);
+        }
+        return;
     }
 
 #ifdef KAIWA_HAS_PADDLEOCR

@@ -107,6 +107,11 @@ bool primaryButtonDown()
 {
     return (NSEvent.pressedMouseButtons & 1U) != 0;
 }
+
+bool escapeDown()
+{
+    return false; // reading the keyboard of other programs needs a permission here
+}
 } // namespace Display
 
 ServiceChoice MacOS::displayChoice()

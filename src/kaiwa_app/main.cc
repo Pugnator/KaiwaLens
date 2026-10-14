@@ -55,6 +55,7 @@
 #include "tray.hh"
 #include "menu_window.hh"
 #include "kaiwa/platform/crashdump.hh"
+#include "kaiwa/platform/display.hh"
 #include "kaiwa/platform/fatal.hh"
 #include "kaiwa/platform/locations.hh"
 #include "kaiwa/platform/migration.hh"
@@ -873,7 +874,24 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
 
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
         {
-            drawKaiwa_wordInfoWindow();
+            // A card opened from Hear's subtitles was opened by the pointer
+            // while the video had the keyboard, so Escape never reaches the
+            // card's window: it is read from the keyboard itself, once per
+            // press, and only while the window does not have the key (when it
+            // does, its own callback handles it).
+            static bool escapeWasDown = false;
+            const bool escapeDown = kaiwaHearSession.load(std::memory_order_relaxed) &&
+                                    glfwGetWindowAttrib(overlayWindow, GLFW_FOCUSED) == GLFW_FALSE &&
+                                    Kaiwa::Platform::Display::escapeDown();
+            if (escapeDown && !escapeWasDown)
+            {
+                dismissWithEscape();
+            }
+            escapeWasDown = escapeDown;
+            if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+            {
+                drawKaiwa_wordInfoWindow();
+            }
         }
 
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Dictionary)

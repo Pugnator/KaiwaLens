@@ -40,4 +40,9 @@ bool isVisible(GLFWwindow *window);
 /// The primary button is down right now, wherever the pointer is.
 bool primaryButtonDown();
 
+/// Escape is down right now, whichever window has the keyboard. Only where the
+/// system says so without a permission (Windows); false elsewhere, where the
+/// card's own window takes the key.
+bool escapeDown();
+
 } // namespace Kaiwa::Platform::Display

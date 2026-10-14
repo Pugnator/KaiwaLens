@@ -19,6 +19,12 @@ on screen.
 
 ---
 
+## 0.91.4 - The word card from Hear closes cleanly
+
+- Escape closes a word card opened from Hear's subtitles, even while the
+  video has the keyboard.
+- Closing the card no longer leaves a black window behind.
+
 ## 0.91.3 - Faster reading of the screen
 
 - Reading text from the screen is about a third faster, with the same

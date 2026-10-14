@@ -372,28 +372,33 @@ void captureOverlayKeystrokeCb(GLFWwindow * /*window*/, int32_t key, int32_t /*s
 
     if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
     {
-        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
-        {
-            SnippetProcessor::get().clearSnippet();
-            // If OCR popups are still open, return to where the lookup came from
-            // (OCR_result, or Watch so the capture loop resumes) instead of Idle,
-            // so only the word info window closes on the first ESC press.
-            if (hasOcrPopups())
-            {
-                kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed),
-                                       std::memory_order_relaxed);
-                return;
-            }
-        }
+        dismissWithEscape();
+    }
+}
 
-        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-        // On Wayland the overlay held the keyboard only to hear this key
-        // (presentOcrResult): hidden again, the keyboard goes back to the
-        // window it came from.
-        if (Kaiwa::Platform::session().session == Kaiwa::Platform::SessionType::Wayland)
+void dismissWithEscape()
+{
+    RECORD_CALL();
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+    {
+        SnippetProcessor::get().clearSnippet();
+        // If OCR popups are still open, return to where the lookup came from
+        // (OCR_result, or Watch so the capture loop resumes) instead of Idle,
+        // so only the word info window closes on the first ESC press.
+        if (hasOcrPopups())
         {
-            Kaiwa::Platform::Overlay::hide(overlayWindow);
+            kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed), std::memory_order_relaxed);
+            return;
         }
+    }
+
+    kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+    // On Wayland the overlay held the keyboard only to hear this key
+    // (presentOcrResult): hidden again, the keyboard goes back to the
+    // window it came from.
+    if (Kaiwa::Platform::session().session == Kaiwa::Platform::SessionType::Wayland)
+    {
+        Kaiwa::Platform::Overlay::hide(overlayWindow);
     }
 }
 
