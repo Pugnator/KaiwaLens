@@ -2,7 +2,7 @@
 
 MSVC is the default Windows toolchain, for developer builds and releases
 ([windows_build_decisions.md](windows_build_decisions.md), 004):
-`win_build.bat`, `build_installers.cmd` and `release_upload.cmd` all build
+`tools/win_build.bat`, `tools/build_installers.cmd` and `tools/release_upload.cmd` all build
 `build-msvc-full`, and enter the developer environment themselves.
 
 The `msvc-full` preset builds the complete KaiwaLens Windows app with required

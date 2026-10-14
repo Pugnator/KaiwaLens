@@ -356,7 +356,7 @@ TEST(UpdateDownload, AStalePartIsRefusedAndTheFileFetchedWhole)
 
 TEST(UpdateCheck, TheManifestsSizeIsReadThoughItIsANumber)
 {
-    // What release_upload.cmd publishes, field for field. size_bytes is a
+    // What tools/release_upload.cmd publishes, field for field. size_bytes is a
     // JSON number, which the flat parser used to skip; the staging-folder
     // check (T017) needs it.
     const std::string manifest = "{\n    \"version\":  \"9.9.9\",\n"

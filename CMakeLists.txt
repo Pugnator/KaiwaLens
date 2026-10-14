@@ -250,7 +250,7 @@ else()
 endif()
 
 # Build number, in order of precedence:
-#   1. -DKAIWA_BUILD_NUMBER=<n> - release_upload.cmd passes the number it has
+#   1. -DKAIWA_BUILD_NUMBER=<n> - tools/release_upload.cmd passes the number it has
 #      just tagged; CI passes its run number.
 #   2. The highest git tag v<major>.<minor>.<n>: the last released build.
 #      Every release is such a tag on the commit it was built from, and the

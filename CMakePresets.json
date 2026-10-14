@@ -59,7 +59,7 @@
       "name": "msvc-full",
       "inherits": "msvc",
       "displayName": "MSVC 2022 x64 full KaiwaLens app (the shipping toolchain)",
-      "description": "What developer builds and releases use (docs/windows_build_decisions.md, 004): the full native app with required OCR, CLI, tests and Windows installer. tools/msvc_build.ps1, win_build.bat, build_installers.cmd and release_upload.cmd enter the x64 developer environment themselves; by hand, run in an x64 Developer PowerShell with VCPKG_ROOT set.",
+      "description": "What developer builds and releases use (docs/windows_build_decisions.md, 004): the full native app with required OCR, CLI, tests and Windows installer. tools/msvc_build.ps1, tools/win_build.bat, tools/build_installers.cmd and tools/release_upload.cmd enter the x64 developer environment themselves; by hand, run in an x64 Developer PowerShell with VCPKG_ROOT set.",
       "cacheVariables": {
         "KAIWA_WITH_PADDLEOCR": "ON",
         "KAIWA_REQUIRE_OCR": "ON",

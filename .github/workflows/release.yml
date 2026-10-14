@@ -1,26 +1,26 @@
-# The GitHub copy of a release that release_upload.cmd has already published
+# The GitHub copy of a release that tools/release_upload.cmd has already published
 # to kaiwalens.org (sweep 2026-09-30, F01; docs/RELEASING.md).
 #
 # Until 2026-09-30 this workflow BUILT a release: any v* tag compiled a
 # Windows build numbered by the run number, packed a ZIP in the pre-0.70
 # layout (settings, dictionaries and fonts beside the program), and published
 # it as a GitHub release. That was a second release path beside
-# release_upload.cmd, with no .deb, no manifests and a version sequence of its
+# tools/release_upload.cmd, with no .deb, no manifests and a version sequence of its
 # own, against the constitution's "one tag, every package, manifests last".
 # It had not run since v0.27, and one stray tag would have published it.
 #
-# The release is release_upload.cmd's: it runs the suites, bumps the number,
+# The release is tools/release_upload.cmd's: it runs the suites, bumps the number,
 # builds every package and publishes the manifests last. This workflow builds
 # nothing. It reads the manifests the application itself reads, downloads the
 # files they name, checks each against the manifest's SHA-256, and makes the
-# GitHub release from those same bytes, at the tag v<version> release_upload.cmd
+# GitHub release from those same bytes, at the tag v<version> tools/release_upload.cmd
 # pushed, with that version's RELEASE-NOTES.md entry, a
 # SHA256SUMS file, and the files. It is created as a draft, completed, then
 # published - GitHub's form of ".part, then rename".
 #
 # Started by hand after a release: gh workflow run release.yml. No tag can
 # publish anything by itself. Only the version kaiwalens.org offers now can
-# be copied, because release_upload.cmd removes the previous installers.
+# be copied, because tools/release_upload.cmd removes the previous installers.
 name: GitHub release (copy of kaiwalens.org)
 
 on:
@@ -72,7 +72,7 @@ jobs:
           exit 1
         fi
         # The Linux package, when the site offers it at the same version.
-        # release_upload.cmd's nodeb leaves it a version behind; the GitHub
+        # tools/release_upload.cmd's nodeb leaves it a version behind; the GitHub
         # release then carries Windows alone and says so.
         deb=false
         if curl -fsSL "$SITE/kaiwa_latest-linux-x86_64-deb.json" -o linux.json; then
@@ -88,7 +88,7 @@ jobs:
         fi
         commit="$(git rev-list -n 1 "v$version" 2>/dev/null || true)"
         if [ -z "$commit" ]; then
-          echo "::error::No tag v$version. release_upload.cmd tags and pushes every build it releases."
+          echo "::error::No tag v$version. tools/release_upload.cmd tags and pushes every build it releases."
           exit 1
         fi
         echo "version=$version" >> "$GITHUB_OUTPUT"

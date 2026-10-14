@@ -6,7 +6,7 @@
 # windows_build.yml.
 #
 # From #379 until 2026-09-28 this ran on every push to develop. It now runs
-# on demand: the suites belong to cutting a version, and release_upload.cmd
+# on demand: the suites belong to cutting a version, and tools/release_upload.cmd
 # runs them locally before it bumps the build number. The static checks it
 # used to carry (contrast, the ImGui frame contract, interface languages)
 # moved to format_check.yml, which still runs on every push.

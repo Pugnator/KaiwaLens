@@ -12,7 +12,7 @@ given by hand must be above it, and a tag is never moved or reused.
     py -3 tools/build_number.py next 50      # 50; refused if 50 <= 46
     py -3 tools/build_number.py tag 47       # tag HEAD v0.70.47 and push it
 
-release_upload.cmd tags and pushes the number before it builds, so a build
+tools/release_upload.cmd tags and pushes the number before it builds, so a build
 that fails later has still spent it: numbers are cheap, and a version that
 was ever built is never handed out twice. The one exception is a release
 resumed on the commit it was tagged on: the latest number may be given again

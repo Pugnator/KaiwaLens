@@ -85,7 +85,7 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         set -euo pipefail
-        # Build 99999, as build_installers.cmd numbers a custom build: above any
+        # Build 99999, as tools/build_installers.cmd numbers a custom build: above any
         # release, so the update from the published version is an upgrade and
         # not a downgrade (run 36537457851 put 0.70.5 over 0.70.42).
         cmake -B build -G Ninja \

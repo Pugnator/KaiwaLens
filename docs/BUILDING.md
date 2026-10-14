@@ -41,8 +41,8 @@ macOS are in their own sections below.
 On Windows, from PowerShell or cmd:
 
 ```shell
-win_build.bat              # tools/msvc_build.ps1: the app and the CLI in build-msvc-full
-win_build.bat -Configure   # reconfigure first
+tools/win_build.bat              # tools/msvc_build.ps1: the app and the CLI in build-msvc-full
+tools/win_build.bat -Configure   # reconfigure first
 ```
 
 The wrapper enters Visual Studio's x64 developer environment itself. GCC, from
@@ -68,7 +68,7 @@ All cache variables.
 | `KAIWA_PROFILING` | `ON` | Record per-call-site timing (`RECORD_CALL`). |
 | `KAIWA_USE_CCACHE` | `ON` | Use ccache when it is installed. |
 | `KAIWA_WERROR` | `OFF` | Warnings in in-house code are errors. CI and the release builds set it. |
-| `KAIWA_BUILD_NUMBER` | the highest tag `v<major>.<minor>.<n>`, else 99999 | The third part of the version; `release_upload.cmd` passes the number it tags. |
+| `KAIWA_BUILD_NUMBER` | the highest tag `v<major>.<minor>.<n>`, else 99999 | The third part of the version; `tools/release_upload.cmd` passes the number it tags. |
 | `KAIWA_CODESIGN_IDENTITY` | ad hoc | macOS: the signing identity for `KaiwaLens.app`. |
 | `KAIWA_WITH_ASR` | `OFF` | Build `kaiwa_asr`, the speech helper (spec 065). See "Speech helper" below. |
 
@@ -83,7 +83,7 @@ against its pinned SHA-256; the identical file is also Ubuntu's
 ## Tests
 
 ```shell
-python scripts/run_integration_tests.py
+python tools/run_integration_tests.py
 ```
 
 Useful arguments:
@@ -99,7 +99,7 @@ minutes for it.
 ### When the suites run
 
 Before a version, not before a commit (constitution 1.2.0).
-`release_upload.cmd` runs them before it bumps the build number and stops
+`tools/release_upload.cmd` runs them before it bumps the build number and stops
 the release if one fails; nothing runs them on a commit or a push.
 
 | Suite | Binary | Before a version | CI, on demand |
@@ -136,7 +136,7 @@ The ones that cost seconds and compile nothing (`format_check.yml`):
 
 ## Releasing
 
-`release_upload.cmd` does the whole thing in one command: run the checks and
+`tools/release_upload.cmd` does the whole thing in one command: run the checks and
 the suites, then bump the build number and commit it, build the Windows
 installer and the Linux `.deb` at that version, and upload them with their
 manifests (and the corpus, unless told `nocorpus`). The GitHub release is a
@@ -189,7 +189,7 @@ below).
 ## Linux
 
 The supported system is Ubuntu 26.04 LTS, and packages are built on it: in the
-`ubuntu:26.04` container, as `linux.yml` and `release_upload.cmd` build them.
+`ubuntu:26.04` container, as `linux.yml` and `tools/release_upload.cmd` build them.
 Other distributions are best effort. On Ubuntu 26.04:
 
 ```shell
