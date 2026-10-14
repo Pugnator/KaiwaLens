@@ -63,6 +63,7 @@ set(TESTCASE_DICT_UPDATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update_summary.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_progress_tokens.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_model_updater.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_asr_model.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_transfer_timeouts.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_version_compare.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/update/tst_update_rules.cc

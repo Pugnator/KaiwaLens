@@ -133,6 +133,15 @@ bool appUpdateUiActive();
 /// call it; the render loop draws it in Idle or Settings, after the update
 /// prompt when both are due.
 void showDictionariesPrompt();
+
+/// Hear's first use found no speech model (spec 066): the popup that asks to
+/// download it, shows the download and, when the model is whole, starts Hear.
+/// A flag only, like showDictionariesPrompt: any thread may ask.
+void showSpeechModelPrompt();
+
+/// Begin Hear's area selection, as its hotkey does once everything it needs
+/// is there (hotkeys.cc): the download popup calls it when the model arrived.
+void startHearSelection();
 /// A staged corpus went in at this start: a brief notice says so. Sets a
 /// flag only.
 void noteDictionariesInstalled();

@@ -1,8 +1,14 @@
 #include "recognizer.hh"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
 #include <cstring>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -29,8 +35,15 @@ constexpr double kPartialWindowSeconds = 6.0;
 // The detector flags speech a little after it began; the unfinished line starts
 // this far before the flag.
 constexpr double kPartialLookbackSeconds = 0.5;
-// Audio kept for the unfinished line.
+// Audio kept for the unfinished line. It is trimmed back to this once it has
+// grown by kRecentSlackSeconds, so the oldest audio is cut off in one piece now
+// and then and not on every 100 ms chunk (the whole buffer was moved each time).
 constexpr double kRecentSeconds = 20.0;
+constexpr double kRecentSlackSeconds = 2.0;
+// The next unfinished line waits at least this many times as long as the last
+// took to decode: a slow machine, or a long sentence, is not asked for more
+// work than it can do beside the rest of the program.
+constexpr double kPartialBackoff = 2.0;
 
 // Silence appended to a streaming model's input when it ends: long enough for
 // its widest chunk and look-ahead.
@@ -127,10 +140,23 @@ class OfflineRecognizer final : public Recognizer
             SherpaOnnxDestroyOfflineRecognizer(recognizer_);
             throw ModelError("runtime", "the library refused to load the voice activity model");
         }
+        if (partialInterval_ > 0.0)
+        {
+            worker_ = std::thread([this] { partialWorker(); });
+        }
     }
 
     ~OfflineRecognizer() override
     {
+        if (worker_.joinable())
+        {
+            {
+                const std::lock_guard<std::mutex> lock(jobMutex_);
+                stopping_ = true;
+            }
+            jobReady_.notify_one();
+            worker_.join();
+        }
         SherpaOnnxDestroyVoiceActivityDetector(vad_);
         SherpaOnnxDestroyOfflineRecognizer(recognizer_);
     }
@@ -165,7 +191,7 @@ class OfflineRecognizer final : public Recognizer
         recent_.clear();
         recentBase_ = base_;
         inSpeech_ = false;
-        lastPartial_.clear();
+        endUnfinished();
     }
 
     std::optional<std::string> decodeWhole(const float *samples, std::size_t count) override
@@ -189,7 +215,7 @@ class OfflineRecognizer final : public Recognizer
     {
         recent_.insert(recent_.end(), samples, samples + count);
         const std::size_t limit = static_cast<std::size_t>(kRecentSeconds * kSampleRate);
-        if (recent_.size() > limit)
+        if (recent_.size() > limit + static_cast<std::size_t>(kRecentSlackSeconds * kSampleRate))
         {
             const std::size_t drop = recent_.size() - limit;
             recent_.erase(recent_.begin(), recent_.begin() + static_cast<std::ptrdiff_t>(drop));
@@ -219,7 +245,9 @@ class OfflineRecognizer final : public Recognizer
         {
             return;
         }
-        nextPartial_ = now + interval;
+        // The wait is the interval, or longer when the last decode was slow.
+        const double lastDecode = lastDecodeSeconds_.load(std::memory_order_relaxed);
+        nextPartial_ = now + std::max(interval, static_cast<std::size_t>(kPartialBackoff * lastDecode * kSampleRate));
         const std::size_t window = static_cast<std::size_t>(kPartialWindowSeconds * kSampleRate);
         std::size_t from = std::max({speechStart_, finalEnd_, now > window ? now - window : 0, recentBase_});
         if (from >= now)
@@ -230,17 +258,61 @@ class OfflineRecognizer final : public Recognizer
         std::vector<float> padded(pad + (now - from) + pad, 0.0f);
         std::copy(recent_.begin() + static_cast<std::ptrdiff_t>(from - recentBase_), recent_.end(),
                   padded.begin() + static_cast<std::ptrdiff_t>(pad));
-        const std::string text = decode(padded.data(), padded.size());
-        if (!text.empty() && text != lastPartial_)
+        // Decoded on the worker, so that the detector and the final lines are
+        // not held up by it; a job still waiting is replaced by this newer one.
         {
-            lastPartial_ = text;
-            emit({static_cast<double>(from) / kSampleRate, static_cast<double>(now) / kSampleRate, text, false,
-                  static_cast<double>(now) / kSampleRate});
+            const std::lock_guard<std::mutex> lock(jobMutex_);
+            job_ = Job{std::move(padded), from, now, generation_.load()};
+            hasJob_ = true;
         }
+        jobReady_.notify_one();
+    }
+
+    /// The unfinished-line thread: decodes the newest window, and says it only
+    /// if no final line has been emitted since the window was cut.
+    void partialWorker()
+    {
+        while (true)
+        {
+            Job job;
+            {
+                std::unique_lock<std::mutex> lock(jobMutex_);
+                jobReady_.wait(lock, [&] { return hasJob_ || stopping_; });
+                if (stopping_)
+                {
+                    return;
+                }
+                job = std::move(job_);
+                hasJob_ = false;
+            }
+            const auto started = std::chrono::steady_clock::now();
+            const std::string text = decode(job.samples.data(), job.samples.size());
+            lastDecodeSeconds_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+            const std::lock_guard<std::mutex> lock(emitMutex_);
+            if (job.generation == generation_.load() && !text.empty() && text != lastPartial_)
+            {
+                lastPartial_ = text;
+                emit({static_cast<double>(job.from) / kSampleRate, static_cast<double>(job.now) / kSampleRate, text,
+                      false, static_cast<double>(job.now) / kSampleRate});
+            }
+        }
+    }
+
+    /// A final line or a skip ends the unfinished one: what the worker is
+    /// still decoding is out of date and is not said.
+    void endUnfinished()
+    {
+        const std::lock_guard<std::mutex> lock(emitMutex_);
+        ++generation_;
+        lastPartial_.clear();
+        const std::lock_guard<std::mutex> jobLock(jobMutex_);
+        hasJob_ = false;
     }
 
     std::string decode(const float *samples, std::size_t count)
     {
+        // One decode at a time on the shared recogniser.
+        const std::lock_guard<std::mutex> lock(decodeMutex_);
         const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(recognizer_);
         SherpaOnnxAcceptWaveformOffline(stream, kSampleRate, samples, static_cast<int32_t>(count));
         SherpaOnnxDecodeOfflineStream(recognizer_, stream);
@@ -263,13 +335,21 @@ class OfflineRecognizer final : public Recognizer
             std::copy(segment->samples, segment->samples + count, padded.begin() + static_cast<std::ptrdiff_t>(pad));
             const std::string text = decode(padded.data(), padded.size());
             finalEnd_ = base_ + static_cast<std::size_t>(segment->start) + count;
-            lastPartial_.clear();
             SherpaOnnxDestroySpeechSegment(segment);
             SherpaOnnxVoiceActivityDetectorPop(vad_);
-            if (!text.empty())
             {
-                emit({t0, t0 + static_cast<double>(count) / kSampleRate, text, true,
-                      static_cast<double>(base_ + fed_) / kSampleRate});
+                // Under the emit lock, so no unfinished line of this segment
+                // can follow its final one.
+                const std::lock_guard<std::mutex> lock(emitMutex_);
+                ++generation_;
+                lastPartial_.clear();
+                const std::lock_guard<std::mutex> jobLock(jobMutex_);
+                hasJob_ = false;
+                if (!text.empty())
+                {
+                    emit({t0, t0 + static_cast<double>(count) / kSampleRate, text, true,
+                          static_cast<double>(base_ + fed_) / kSampleRate});
+                }
             }
         }
     }
@@ -287,7 +367,26 @@ class OfflineRecognizer final : public Recognizer
     std::size_t speechStart_ = 0; ///< the clock where the speech so far began
     std::size_t finalEnd_ = 0;    ///< the clock where the last final line ended
     std::size_t nextPartial_ = 0; ///< decode the speech so far again at this clock
-    std::string lastPartial_;     ///< so an unchanged unfinished line is not said twice
+    std::string lastPartial_;     ///< so an unchanged unfinished line is not said twice (emitMutex_)
+
+    /// The speech so far, cut for the unfinished-line thread.
+    struct Job
+    {
+        std::vector<float> samples;
+        std::size_t from = 0;
+        std::size_t now = 0;
+        std::uint64_t generation = 0;
+    };
+    std::thread worker_;
+    std::mutex jobMutex_;
+    std::condition_variable jobReady_;
+    Job job_;
+    bool hasJob_ = false;
+    bool stopping_ = false;
+    std::mutex emitMutex_;                     ///< lines are said, and the generation moved, under this
+    std::mutex decodeMutex_;                   ///< one decode at a time
+    std::atomic<std::uint64_t> generation_{0}; ///< moves with every final line
+    std::atomic<double> lastDecodeSeconds_{0.0};
 };
 
 class OnlineRecognizer final : public Recognizer

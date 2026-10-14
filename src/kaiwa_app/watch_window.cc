@@ -57,6 +57,7 @@
 #include <cstdint>
 #include <GLFW/glfw3.h>
 #include "kaiwa/platform/overlay.hh"
+#include "kaiwa/platform/display.hh"
 #include "imgui.h"
 
 #ifdef KAIWA_HAS_PADDLEOCR
@@ -86,6 +87,7 @@
 
 #include <condition_variable>
 #include <deque>
+#include <unordered_map>
 #include <exception>
 #include <mutex>
 #include <thread>
@@ -220,14 +222,20 @@ struct HearState
     std::deque<Spoken> history;
     Spoken current;
     bool hasCurrent = false;
-    uint32_t asked = 0;      ///< word lookups asked for
-    uint32_t applied = 0;    ///< the newest answer shown: an older one that arrives late is dropped
-    bool dirty = false;      ///< the transcript changed: compose the strip's line again
-    int32_t hoverToken = -1; ///< the word the pointer rests on, for the card
+    std::atomic<uint32_t> asked{0}; ///< word lookups asked for (the lookup thread reads it, to skip a stale one)
+    uint32_t applied = 0;           ///< the newest answer shown: an older one that arrives late is dropped
+    bool dirty = false;             ///< the transcript changed: compose the strip's line again
+    int32_t hoverToken = -1;        ///< the word the pointer rests on, for the card
     double hoverSince = 0.0;
     bool cardOpened = false;
     double settingsAt = 0.0; ///< glfwGetTime() of the last read of the settings
     bool placed = false;     ///< the host has been put on the area
+    /// The host is drawn when something changed, the pointer is over it (a
+    /// word is pointed at), or now and then; not on every frame of the
+    /// application, which was a full render and swap of a window that has not
+    /// changed. What was drawn last stays on screen.
+    bool rendered = false; ///< the host holds a frame of the current content
+    double drawnAt = 0.0;  ///< glfwGetTime() of the last frame drawn
 };
 
 HearState g_hear;
@@ -682,9 +690,36 @@ void applyHearWords(uint32_t asked, bool final, const KaiwaUI::Strip::Line &word
     g_hear.dirty = true;
 }
 
+/// The readings of a word, kept: an unfinished sentence is looked up again as
+/// it grows, and most of its words are the ones the last lookup had.
+decltype(KaiwaUI::Strip::Token::annotations) cachedReadings(const KaiwaUI::Strip::Token &token, const std::string &mode,
+                                                            const std::string &coverage)
+{
+    static std::mutex mutex;
+    static std::unordered_map<std::string, decltype(token.annotations)> cache;
+    const std::string key =
+        token.surface + '\x1f' + token.dictionaryForm + '\x1f' + token.reading + '\x1f' + mode + '\x1f' + coverage;
+    {
+        const std::lock_guard<std::mutex> lock(mutex);
+        if (const auto found = cache.find(key); found != cache.end())
+        {
+            return found->second;
+        }
+    }
+    auto readings = Nihongo::readingAnnotations(token.surface, token.dictionaryForm, token.reading, mode, coverage);
+    const std::lock_guard<std::mutex> lock(mutex);
+    if (cache.size() > 2048)
+    {
+        cache.clear();
+    }
+    cache.emplace(key, readings);
+    return readings;
+}
+
 /// Look up the words of what was heard off the UI thread, and show it when
 /// they are ready: not before, so the text on screen is never first plain and
-/// then rebuilt with its readings, which flickered on every update.
+/// then rebuilt with its readings, which flickered on every update. An
+/// unfinished sentence that a newer line has already replaced is not looked up.
 void requestHearWords(const std::string &text, bool final)
 {
     const uint32_t asked = ++g_hear.asked;
@@ -694,12 +729,15 @@ void requestHearWords(const std::string &text, bool final)
     KaiwaUI::Tasks::run(
         [text, final, rule, asked, readingMode, readingCoverage]
         {
+            if (!final && asked != g_hear.asked.load(std::memory_order_relaxed))
+            {
+                return;
+            }
             KaiwaUI::Strip::Line words = KaiwaUI::Strip::buildLine(text, KaiwaUI::Watch::tokenize(text), rule,
                                                                    distinctDaysOf, KaiwaUI::Flashcards::isSaved, {});
             for (auto &token : words.tokens)
             {
-                token.annotations = Nihongo::readingAnnotations(token.surface, token.dictionaryForm, token.reading,
-                                                                readingMode, readingCoverage);
+                token.annotations = cachedReadings(token, readingMode, readingCoverage);
             }
             KaiwaUI::Tasks::post([asked, final, words] { applyHearWords(asked, final, words); });
         });
@@ -744,12 +782,26 @@ void composeHear()
         }
         return line;
     };
-    std::size_t dropped = 0;
-    KaiwaUI::Strip::Line line = build(0);
-    while (dropped < g_hear.history.size() && KaiwaUI::Strip::desiredSize(line, width).h > height)
+    // The oldest sentences that must go for the rest to fit: the fewest, found
+    // by halving (a line holds fewer rows the fewer sentences it has), not by
+    // building the whole line again for each one dropped.
+    const auto fits = [&](std::size_t from) { return KaiwaUI::Strip::desiredSize(build(from), width).h <= height; };
+    std::size_t low = 0;
+    std::size_t high = g_hear.history.size(); // dropping all of them always stands
+    while (low < high)
     {
-        line = build(++dropped);
+        const std::size_t middle = low + (high - low) / 2;
+        if (fits(middle))
+        {
+            high = middle;
+        }
+        else
+        {
+            low = middle + 1;
+        }
     }
+    const std::size_t dropped = low;
+    KaiwaUI::Strip::Line line = build(dropped);
     g_hear.history.erase(g_hear.history.begin(), g_hear.history.begin() + static_cast<std::ptrdiff_t>(dropped));
     if (line.tokens.empty())
     {
@@ -765,6 +817,7 @@ void clearHear()
     g_hear.hasCurrent = false;
     g_hear.applied = g_hear.asked; // answers still on their way belong to text that is gone
     g_hear.dirty = false;
+    g_hear.rendered = false;
     KaiwaUI::Strip::clearLine();
 }
 
@@ -945,33 +998,46 @@ void drawKaiwa_hearWindow()
     if (!g_hearHost.visible())
     {
         g_hearHost.show();
+        g_hear.rendered = false;
     }
     KaiwaUI::Strip::Hover hover;
     const KaiwaPalette &palette = kaiwaTheme();
-    g_hearHost.frame(
-        [&]
-        {
-            if (g_hear.dirty)
+    // Drawn when the content changed, when the pointer is over the area (a word
+    // may be pointed at), and every half second in between (a theme change, a
+    // window that was covered); not on every frame of the application. A
+    // system that cannot say where the pointer is draws every frame.
+    const auto pointer = Kaiwa::Platform::Display::pointer();
+    const bool pointerOver = !pointer || (pointer->first >= g_watch.x && pointer->first < g_watch.x + g_watch.w &&
+                                          pointer->second >= g_watch.y && pointer->second < g_watch.y + g_watch.h);
+    if (g_hear.dirty || pointerOver || !g_hear.rendered || now - g_hear.drawnAt >= 0.5)
+    {
+        g_hear.rendered = true;
+        g_hear.drawnAt = now;
+        g_hearHost.frame(
+            [&]
             {
-                g_hear.dirty = false;
-                composeHear(); // measured with this window's own font
-            }
-            ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
-            ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
-            ImGui::PushStyleColor(ImGuiCol_WindowBg, palette.ground);
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-            const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
-                                           ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoScrollbar;
-            if (ImGui::Begin("##KaiwaHearStrip", nullptr, flags) && KaiwaUI::Strip::hasLine())
-            {
-                hover = KaiwaUI::Strip::draw();
-            }
-            ImGui::End();
-            ImGui::PopStyleVar();
-            ImGui::PopStyleColor();
-        },
-        palette.ground);
+                if (g_hear.dirty)
+                {
+                    g_hear.dirty = false;
+                    composeHear(); // measured with this window's own font
+                }
+                ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+                ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
+                ImGui::PushStyleColor(ImGuiCol_WindowBg, palette.ground);
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+                const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                               ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+                                               ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoScrollbar;
+                if (ImGui::Begin("##KaiwaHearStrip", nullptr, flags) && KaiwaUI::Strip::hasLine())
+                {
+                    hover = KaiwaUI::Strip::draw();
+                }
+                ImGui::End();
+                ImGui::PopStyleVar();
+                ImGui::PopStyleColor();
+            },
+            palette.ground);
+    }
 
     // A card for the word the pointer rests on, as the strip in Watch opens one.
     if (hover.token != g_hear.hoverToken)

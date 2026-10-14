@@ -18,6 +18,7 @@
 #include "logger/log.hpp"
 #include "settings/manager.hh"
 #include "ui_text.hh"
+#include "update/asr_model.hh"
 
 namespace KaiwaUI::WatchHearing
 {
@@ -350,6 +351,32 @@ Kaiwa::Platform::Rect g_lastRegion;
 bool g_haveRegion = false;
 } // namespace
 
+std::string modelName()
+{
+    const std::string given = Settings::SettingsManager::get().getString("asr.model", "");
+    return given.empty() ? std::string("reazonspeech-k2-v2") : given;
+}
+
+std::string modelDir()
+{
+    return Settings::resolveShippedFile("models/asr/" + modelName());
+}
+
+std::string modelPins()
+{
+    return (fs::path(modelDir()) / "model.json").string();
+}
+
+std::string modelsRoot()
+{
+    return (fs::path(Settings::getModelsDir()) / "asr").string();
+}
+
+bool modelReady()
+{
+    return Update::AsrModel::installed(modelDir());
+}
+
 void begin(const Kaiwa::Platform::Rect &region)
 {
     end();
@@ -358,9 +385,9 @@ void begin(const Kaiwa::Platform::Rect &region)
     const auto &settings = Settings::SettingsManager::get();
     Options options;
     options.helper = helperPath(settings);
-    const std::string model = settings.getString("asr.model", "");
-    options.modelDir = model.empty() ? std::string() : Settings::resolveShippedFile("models/asr/" + model);
-    options.threads = std::max(1, settings.getInt("asr.threads", 2));
+    const std::string model = modelName();
+    options.modelDir = modelDir();
+    options.threads = std::max(1, settings.getInt("asr.threads", 1));
     options.vadMinSilence = settings.getFloat("hear.min_silence", 0.25f);
     options.vadThreshold = settings.getFloat("hear.threshold", 0.5f);
     options.partialInterval = settings.getFloat("hear.partial_seconds", 0.5f);
@@ -382,11 +409,13 @@ void begin(const Kaiwa::Platform::Rect &region)
         return true;
     };
     options.stopSound = [] { Kaiwa::Platform::Hearing::stop(); };
-    if (model.empty())
+    if (!modelReady())
     {
+        // The hotkey asks for the download before it comes here; this is the
+        // answer when it was refused or has not finished.
         const std::uint64_t id = ++g_nextId;
         resetShared(id);
-        setStatus(id, KaiwaUI::Text::key("watch.hearing.no_model"), {});
+        setStatus(id, KaiwaUI::Text::key("watch.hearing.no_model"), model);
         return;
     }
     beginWith(std::move(options));

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <iostream>
+#include <mutex>
 
 #include <nlohmann/json.hpp>
 
@@ -24,6 +25,10 @@ double rounded(double seconds)
 
 void put(const nlohmann::json &envelope)
 {
+    // Lines come from more than one thread (an unfinished line is decoded off
+    // the audio thread): one at a time, so two never interleave.
+    static std::mutex writing;
+    const std::lock_guard<std::mutex> lock(writing);
     // A model could emit a byte sequence that is not UTF-8; replace it
     // rather than throw in the middle of a stream.
     std::cout << envelope.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) << '\n' << std::flush;

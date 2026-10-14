@@ -40,6 +40,8 @@
 #include "ui_text.hh"
 #include "update/update_checker.hh"
 #include "update/model_updater.hh"
+#include "update/asr_model.hh"
+#include "watch_hearing.hh"
 #include "settings/manager.hh"
 #include "logger/log.hpp"
 #include "imgui.h"
@@ -128,6 +130,25 @@ static std::atomic<bool> g_dictionariesFetchFromPrompt{false};
 static std::atomic<bool> g_showDictionariesInstalled{false};
 static std::chrono::steady_clock::time_point g_dictionariesInstalledTime;
 static bool g_dictionariesInstalledTimed = false;
+
+/// The speech model prompt (spec 066): Hear found no model on its first use.
+/// It asks, downloads on the yes with a bar and a Cancel, and starts Hear
+/// when the model is whole; the same shape as the dictionaries prompt.
+static std::atomic<bool> g_showAsrPrompt{false};
+enum class AsrFlow
+{
+    Asking,
+    Downloading,
+    Failed
+};
+static std::atomic<AsrFlow> g_asrFlow{AsrFlow::Asking};
+static std::atomic<int32_t> g_asrPercent{-1};
+static std::atomic<bool> g_asrCancel{false};
+static std::atomic<bool> g_asrCancelling{false};
+static std::atomic<bool> g_asrArrived{false}; ///< the model is whole: Hear starts
+static std::atomic<bool> g_asrCorrupt{false};
+static std::atomic<int64_t> g_asrMegabytes{0};
+static std::thread g_asrThread;
 
 /// Where the download lives and how far along it is. The same shape the
 /// game uses: nothing installs until the file is complete AND verified,
@@ -509,7 +530,21 @@ void appUpdateSetStateForTests(AppUpdateTestState state, const char *version)
 bool appUpdateUiActive()
 {
     return g_showUpdatePrompt.load() || g_showUpToDate.load() || g_showCheckFailed.load() ||
-           g_showDictionariesPrompt.load() || g_showDictionariesInstalled.load();
+           g_showDictionariesPrompt.load() || g_showDictionariesInstalled.load() || g_showAsrPrompt.load();
+}
+
+void showSpeechModelPrompt()
+{
+    RECORD_CALL();
+    if (g_asrFlow.load() != AsrFlow::Downloading)
+    {
+        // The size is read once, here, not every frame.
+        const auto pins = Update::AsrModel::readPinsFile(KaiwaUI::WatchHearing::modelPins());
+        g_asrMegabytes.store(pins ? (pins->totalBytes() + 500000) / 1000000 : 0);
+        g_asrFlow.store(pins ? AsrFlow::Asking : AsrFlow::Failed);
+        g_asrCorrupt.store(false);
+    }
+    g_showAsrPrompt.store(true);
 }
 
 void showDictionariesPrompt()
@@ -543,6 +578,11 @@ void shutdownAppUpdater()
     RECORD_CALL();
     g_shuttingDown.store(true);
     g_cancelDownload.store(true);
+    g_asrCancel.store(true);
+    if (g_asrThread.joinable())
+    {
+        g_asrThread.join();
+    }
     // The download and the check each stop within one progress callback
     // of their flag: the check's limit is patient now (slow lines), so it
     // is cancelled rather than waited out.
@@ -949,6 +989,140 @@ static void fitIdleHost()
     glfwSetWindowOpacity(overlayWindow, 1.0f);
 }
 
+/// The speech model's download, on a thread of its own: the bar reads its
+/// percent, and a finished one is picked up by the next frame.
+static void startSpeechModelDownload()
+{
+    RECORD_CALL();
+    if (g_asrThread.joinable())
+    {
+        g_asrThread.join(); // an earlier one, already finished
+    }
+    g_asrCancel.store(false);
+    g_asrCancelling.store(false);
+    g_asrCorrupt.store(false);
+    g_asrPercent.store(-1);
+    g_asrFlow.store(AsrFlow::Downloading);
+    const std::string pins = KaiwaUI::WatchHearing::modelPins();
+    const std::string root = KaiwaUI::WatchHearing::modelsRoot();
+    g_asrThread = std::thread(
+        [pins, root]
+        {
+            std::string detail;
+            const auto result = Update::AsrModel::download(
+                pins, root, [](int64_t done, int64_t total)
+                { g_asrPercent.store(total > 0 ? static_cast<int32_t>(done * 100 / total) : -1); }, g_asrCancel,
+                detail);
+            if (result == Update::AsrModel::Result::Done)
+            {
+                g_asrArrived.store(true);
+            }
+            else if (result == Update::AsrModel::Result::Cancelled)
+            {
+                g_asrFlow.store(AsrFlow::Asking);
+            }
+            else
+            {
+                LOG_WARN("Speech model: download failed: {}\n", detail);
+                g_asrCorrupt.store(result == Update::AsrModel::Result::Corrupt);
+                g_asrFlow.store(AsrFlow::Failed);
+            }
+        });
+}
+
+/// The speech model prompt's window; true when it was closed. Over whatever
+/// is up, in the update prompt's width.
+static bool drawSpeechModelPrompt()
+{
+    RECORD_CALL();
+    ensureOverlayVisible();
+    const bool idle = kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle;
+    placeUpdateWindow(ImGuiCond_Appearing);
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const ImVec2 button(130.0f, 30.0f);
+    float promptWidth = (std::max)(450.0f, ImGui::GetFontSize() * 20.0f);
+    if (!idle)
+    {
+        promptWidth = (std::min)(promptWidth, ImGui::GetIO().DisplaySize.x * 0.9f);
+    }
+    const bool stacked = button.x * 2.0f + style.ItemSpacing.x + style.WindowPadding.x * 2.0f > promptWidth;
+    ImGui::SetNextWindowSizeConstraints(ImVec2(promptWidth, 0), ImVec2(promptWidth, FLT_MAX));
+
+    bool open = true;
+    bool closed = false;
+    if (ImGui::Begin(ui::label("update.asr.title", "KaiwaLensSpeechModel"), &open,
+                     ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoSavedSettings | (idle ? ImGuiWindowFlags_NoMove : 0)))
+    {
+        noteUpdateWindow(promptWidth, /*fixedWidth=*/true);
+        ImGui::PushTextWrapPos(0.0f);
+        const AsrFlow flow = g_asrFlow.load();
+        if (flow == AsrFlow::Downloading)
+        {
+            ImGui::TextUnformatted(ui::tr("update.asr.downloading"));
+            const int32_t percent = g_asrPercent.load();
+            if (percent >= 0)
+            {
+                const std::string text = ui::fill("common.percent", {{"value", ui::number(percent)}});
+                ImGui::ProgressBar(static_cast<float>(percent) / 100.0f, ImVec2(-FLT_MIN, 0.0f), text.c_str());
+            }
+            else
+            {
+                ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), ImVec2(-FLT_MIN, 0.0f), "");
+            }
+            ImGui::Spacing();
+            const bool cancelling = g_asrCancelling.load();
+            ImGui::BeginDisabled(cancelling);
+            if (kaiwaButton(cancelling ? ui::label("setup.cancelling") : ui::label("setup.cancel"), button))
+            {
+                g_asrCancelling.store(true);
+                g_asrCancel.store(true);
+            }
+            ImGui::EndDisabled();
+        }
+        else if (flow == AsrFlow::Failed)
+        {
+            kaiwaStatusText(KaiwaStatus::Danger, std::string_view(g_asrCorrupt.load() ? ui::tr("update.asr.corrupt")
+                                                                                      : ui::tr("update.asr.failed")));
+            ImGui::Spacing();
+            if (kaiwaPrimaryButton(ui::label("update.prompt.try_again"), button))
+            {
+                startSpeechModelDownload();
+            }
+            if (!stacked)
+            {
+                ImGui::SameLine();
+            }
+            if (kaiwaButton(ui::label("update.prompt.close"), button))
+            {
+                closed = true;
+            }
+        }
+        else
+        {
+            ImGui::TextColored(kaiwaTheme().accentText, "%s", ui::tr("update.asr.headline"));
+            kaiwaHint(ui::fill("update.asr.size", {{"size", ui::number(g_asrMegabytes.load())}}));
+            kaiwaHint(ui::tr("update.asr.private"));
+            ImGui::Spacing();
+            if (kaiwaPrimaryButton(ui::label("update.prompt.download"), button))
+            {
+                startSpeechModelDownload();
+            }
+            if (!stacked)
+            {
+                ImGui::SameLine();
+            }
+            if (kaiwaButton(ui::label("update.prompt.later"), button))
+            {
+                closed = true;
+            }
+        }
+        ImGui::PopTextWrapPos();
+    }
+    ImGui::End();
+    return closed || !open;
+}
+
 /// The download, from the dictionaries prompt; the prompt follows it.
 static void startDictionariesDownload()
 {
@@ -1131,10 +1305,21 @@ void drawKaiwa_appUpdatePrompt()
         }
     }
 
+    // The speech model is whole: the prompt goes, and Hear begins, as if its
+    // hotkey had found everything in place.
+    if (g_asrArrived.exchange(false))
+    {
+        g_showAsrPrompt.store(false);
+        g_asrFlow.store(AsrFlow::Asking);
+        returnOverlayToIdle();
+        startHearSelection();
+    }
+
     // Nothing to show costs nothing. Checked before a frame is opened
     // because main.cc calls this every iteration, in every mode.
     const bool anythingToShow = g_showUpToDate.load() || g_showCheckFailed.load() || g_showUpdatePrompt.load() ||
-                                g_showDictionariesPrompt.load() || g_showDictionariesInstalled.load();
+                                g_showDictionariesPrompt.load() || g_showDictionariesInstalled.load() ||
+                                g_showAsrPrompt.load();
     if (!anythingToShow)
     {
         return;
@@ -1252,6 +1437,15 @@ void drawKaiwa_appUpdatePrompt()
     if (!g_showUpdatePrompt.load())
     {
         const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+        if (g_showAsrPrompt.load() && (mode == KaiwaMode::Idle || mode == KaiwaMode::Settings))
+        {
+            if (drawSpeechModelPrompt())
+            {
+                g_showAsrPrompt.store(false);
+                returnOverlayToIdle();
+            }
+            return;
+        }
         if (g_showDictionariesPrompt.load() && (mode == KaiwaMode::Idle || mode == KaiwaMode::Settings) &&
             drawDictionariesPrompt())
         {

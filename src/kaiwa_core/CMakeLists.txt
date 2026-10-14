@@ -236,6 +236,7 @@ set(TOKENIZER_SRCS
 set(UPDATE_SRCS
   ${SRCDIR}/update/update_checker.cc
   ${SRCDIR}/update/model_updater.cc
+  ${SRCDIR}/update/asr_model.cc
   ${SRCDIR}/update/scratch.cc
 )
 

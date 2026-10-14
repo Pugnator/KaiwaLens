@@ -1,5 +1,6 @@
 #include "tour/tour_window.hh"
 #include "kaiwa_app.hh"
+#include "watch_hearing.hh"
 #include "watch_tuning.hh"
 #include "ui_text.hh"
 #include "logger/log.hpp"
@@ -244,6 +245,13 @@ void toggleWatchOrHear(bool hear)
     {
         endWatchOrHear(mode);
     }
+    // Hear's first use: no speech model yet. It is asked for in a popup, and
+    // Hear begins when the download is whole (startHearSelection).
+    if (hear && !KaiwaUI::WatchHearing::modelReady())
+    {
+        showSpeechModelPrompt();
+        return;
+    }
     if (ensureScreenPermission())
     {
         kaiwaHearSession.store(hear, std::memory_order_relaxed);
@@ -251,6 +259,12 @@ void toggleWatchOrHear(bool hear)
     }
 }
 } // namespace
+
+void startHearSelection()
+{
+    RECORD_CALL();
+    toggleWatchOrHear(/*hear=*/true);
+}
 
 void onHotkeyPressed(int32_t id)
 {

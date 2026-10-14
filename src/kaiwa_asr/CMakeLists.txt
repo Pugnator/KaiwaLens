@@ -57,3 +57,15 @@ foreach(_lib IN LISTS KAIWA_SHERPA_ONNX_RUNTIME_LIBS)
   add_custom_command(TARGET kaiwa_asr POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_lib}" "${_asr_bin}/")
 endforeach()
+
+# The pins of each model, beside where its files are fetched to: the application
+# reads the sources, sizes and checksums from them (spec 066). The files
+# themselves are never bundled (spec 065 FR-018).
+# Only the model Hear uses: the others are for the bench (spec 065).
+set(_asr_shipped_models reazonspeech-k2-v2)
+foreach(_model_name IN LISTS _asr_shipped_models)
+  set(_pins "${CMAKE_CURRENT_LIST_DIR}/models/${_model_name}/model.json")
+  add_custom_command(TARGET kaiwa_asr POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_pins}"
+            "${CMAKE_BINARY_DIR}/bin/models/asr/${_model_name}/model.json")
+endforeach()

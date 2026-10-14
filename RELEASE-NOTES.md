@@ -19,6 +19,15 @@ on screen.
 
 ---
 
+## 0.91.2 - Hear gets its speech model
+
+- The first time you press Ctrl+Alt+H, KaiwaLens asks to download the
+  speech model (about 160 MB), shows the progress, and starts Hear when it
+  is ready. The sound is recognised on your computer and never leaves it.
+- Settings shows whether the speech model is downloaded, with a button to
+  get it.
+- Hear uses about a third of the processor it did, with the same delay.
+
 ## 0.91.1 - Watch hears
 
 - Watch can listen to what a video says and show it as Japanese

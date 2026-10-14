@@ -64,13 +64,14 @@
         "KAIWA_WITH_PADDLEOCR": "ON",
         "KAIWA_REQUIRE_OCR": "ON",
         "KAIWA_LENS_WITH_APP": "ON",
-        "KAIWA_LENS_WITH_INSTALLER": "ON"
+        "KAIWA_LENS_WITH_INSTALLER": "ON",
+        "KAIWA_WITH_ASR": "ON"
       }
     },
     {
       "name": "msvc-asr",
       "inherits": "msvc-full",
-      "displayName": "MSVC 2022 x64 full app with the speech helper (spec 065)",
+      "displayName": "MSVC 2022 x64 full app with the speech helper (spec 065); the same as msvc-full now",
       "cacheVariables": {
         "KAIWA_WITH_ASR": "ON"
       }

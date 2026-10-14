@@ -38,7 +38,7 @@ struct Options
 {
     std::string helper;   ///< path of kaiwa_asr
     std::string modelDir; ///< a folder with model.json
-    int threads = 2;
+    int threads = 1;
     float vadMinSilence = 0.0f; ///< 0: as the model says
     float vadThreshold = 0.0f;
     float partialInterval = 0.0f; ///< seconds between unfinished lines; 0: none
@@ -48,6 +48,16 @@ struct Options
         startSound;
     std::function<void()> stopSound;
 };
+
+/// The speech model Hear listens with (asr.model; ReazonSpeech k2 v2 unless
+/// changed): its name, the folder it is kept in, the file that pins it (the
+/// installer ships one, the download keeps one), the folder a download goes
+/// to, and whether it is all there. Hear asks to download it on first use.
+[[nodiscard]] std::string modelName();
+[[nodiscard]] std::string modelDir();
+[[nodiscard]] std::string modelPins();
+[[nodiscard]] std::string modelsRoot();
+[[nodiscard]] bool modelReady();
 
 /// Start hearing for Hear (spec 066) over @p region, with the settings as they
 /// are now (asr.*, hear.*). Returns at once.

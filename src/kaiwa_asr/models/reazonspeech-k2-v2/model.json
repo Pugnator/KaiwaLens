@@ -19,5 +19,32 @@
     "joiner-epoch-99-avg-1.int8.onnx": "49cc7ea1d3d35a40a27442db5e89996da64bf0e683a903dce76e99e57a12e4de",
     "tokens.txt": "2c3ac659818a48a0c04010e0593bbc4d7c8a24a054340b01131499c05fd52def",
     "silero_vad.onnx": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
-  }
+  },
+  "download": [
+    {
+      "name": "encoder-epoch-99-avg-1.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/reazonspeech-k2-v2/resolve/main/encoder-epoch-99-avg-1.int8.onnx",
+      "size": 154670139
+    },
+    {
+      "name": "decoder-epoch-99-avg-1.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/reazonspeech-k2-v2/resolve/main/decoder-epoch-99-avg-1.int8.onnx",
+      "size": 2959337
+    },
+    {
+      "name": "joiner-epoch-99-avg-1.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/reazonspeech-k2-v2/resolve/main/joiner-epoch-99-avg-1.int8.onnx",
+      "size": 2696970
+    },
+    {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj/reazonspeech-k2-v2/resolve/main/tokens.txt",
+      "size": 45754
+    },
+    {
+      "name": "silero_vad.onnx",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+      "size": 643854
+    }
+  ]
 }

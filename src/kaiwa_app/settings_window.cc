@@ -725,16 +725,26 @@ void drawModelSet(Settings::SettingsManager &sm)
 }
 #endif
 
-/// Hear (specs 065, 066): the model it uses, and where it stands. Switching it
-/// on is its hotkey; its text size and detector are in its own settings window.
+/// Hear (specs 065, 066): its speech model, and where it stands. Switching it
+/// on is its hotkey, which asks for the model on first use; its text size and
+/// detector are in its own settings window.
 void drawHearing()
 {
-    auto &settings = Settings::SettingsManager::get();
     kaiwaSectionHeader(ui::tr("settings.hearing"), 1.0f);
     kaiwaHint(ui::tr("settings.hearing.hint"));
-    drawTextSetting(ui::key("settings.hearing.model"), "asr.model", "", true);
-    kaiwaHint(ui::tr("settings.hearing.model.hint"));
-    (void)settings;
+    if (KaiwaUI::WatchHearing::modelReady())
+    {
+        ImGui::TextUnformatted(
+            ui::fill("settings.hearing.model_ready", {{"model", KaiwaUI::WatchHearing::modelName()}}).c_str());
+    }
+    else
+    {
+        kaiwaStatusText(KaiwaStatus::Warning, ui::tr("settings.hearing.model_missing"));
+        if (kaiwaSecondaryButton(ui::label("settings.hearing.download")))
+        {
+            showSpeechModelPrompt();
+        }
+    }
     // Where hearing is: what it is listening to while it works, and why not
     // when it does not.
     const KaiwaUI::WatchHearing::Status status = KaiwaUI::WatchHearing::status();

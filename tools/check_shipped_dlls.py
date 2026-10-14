@@ -77,6 +77,17 @@ def main() -> int:
 
     present = {p.name.lower(): p for p in bindir.glob("*.dll")}
     roots = sorted(bindir.glob("*.exe")) + sorted(bindir.glob("*.dll"))
+    # The speech helper has a folder of its own (bin/asr): its libraries beside
+    # it, and the C++ runtime the installer copies in from bin.
+    asrdir = bindir / "asr"
+    asr_present = {}
+    asr_roots = []
+    if asrdir.is_dir() and not args.product_only:
+        asr_present = {p.name.lower(): p for p in asrdir.glob("*.dll")}
+        for low, path in present.items():
+            if re.match(r"^(vcruntime|msvcp|concrt)", low):
+                asr_present.setdefault(low, path)
+        asr_roots = sorted(asrdir.glob("*.exe")) + sorted(asrdir.glob("*.dll"))
     if args.product_only:
         roots = [p for p in roots if p.suffix.lower() == ".dll" or p.name.lower() in ("kaiwa_app.exe", "kaiwa_cli.exe")]
     if not roots:
@@ -85,23 +96,31 @@ def main() -> int:
 
     seen: set[str] = set()
     missing: dict[str, set[str]] = {}
-    queue = list(roots)
 
-    while queue:
-        current = queue.pop()
-        key = current.name.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        for dep in imports_of(current):
-            low = dep.lower()
-            if is_system(dep):
+    def walk(start, available, label):
+        queue = list(start)
+        visited: set[str] = set()
+        while queue:
+            current = queue.pop()
+            key = current.name.lower()
+            if key in visited:
                 continue
-            if low in present:
-                if low not in seen:
-                    queue.append(present[low])
-            else:
-                missing.setdefault(dep, set()).add(current.name)
+            visited.add(key)
+            for dep in imports_of(current):
+                low = dep.lower()
+                if is_system(dep):
+                    continue
+                if low in available:
+                    if low not in visited:
+                        queue.append(available[low])
+                else:
+                    missing.setdefault(dep, set()).add(label + current.name)
+        return visited
+
+    seen = walk(roots, present, "")
+    if asr_roots:
+        asr_seen = walk(asr_roots, asr_present, "asr/")
+        print(f"Checked {len(asr_seen)} binaries in {asrdir}")
 
     print(f"Checked {len(seen)} binaries in {bindir}")
     if not missing:

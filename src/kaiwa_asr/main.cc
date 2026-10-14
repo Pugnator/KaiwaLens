@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
+#include <future>
 #include <iostream>
 #include <mutex>
 #include <string>
@@ -93,7 +94,10 @@ struct Options
     std::string model;
     std::string command;
     std::vector<std::string> files;
-    int threads = 2; // [H] until the bench
+    // One: beside the application a second thread only spins (measured on an
+    // i7-7700, spec 066: a third of the processor for the same lines, the same
+    // delay to within 0.04 s).
+    int threads = 1;
     int rate = KaiwaAsr::kSampleRate;
     int delayMs = 0; // test hook: a recogniser that is slow, to prove the drop
     // The voice detector's settings, over what model.json says (0 = as given).
@@ -354,17 +358,26 @@ int main(int argc, char **argv)
             config.vad.maxSpeech = options.vadMaxSpeech;
         }
         const auto verifyStart = Clock::now();
-        KaiwaAsr::verifyFiles(config);
-        const long verifyMs = millisecondsSince(verifyStart);
-
         if (options.command == "check")
         {
-            KaiwaAsr::writeReady(config.name, config.kindName(), 0, verifyMs, false);
+            KaiwaAsr::verifyFiles(config);
+            KaiwaAsr::writeReady(config.name, config.kindName(), 0, millisecondsSince(verifyStart), false);
             return 0;
         }
+        // The files are checked while the model loads, not before it: each
+        // takes seconds, and the learner waits for both. A file that fails
+        // its check ends the start whatever the load did.
+        auto verified = std::async(std::launch::async,
+                                   [&]
+                                   {
+                                       KaiwaAsr::verifyFiles(config);
+                                       return millisecondsSince(verifyStart);
+                                   });
         const auto loadStart = Clock::now();
         const auto recognizer = KaiwaAsr::Recognizer::create(config, options.threads, options.partialInterval);
-        KaiwaAsr::writeReady(config.name, config.kindName(), millisecondsSince(loadStart), verifyMs, true);
+        const long loadMs = millisecondsSince(loadStart);
+        const long verifyMs = verified.get();
+        KaiwaAsr::writeReady(config.name, config.kindName(), loadMs, verifyMs, true);
 
         return options.command == "file" ? runFiles(*recognizer, options) : runStream(*recognizer, options);
     }

@@ -675,6 +675,11 @@ if(KAIWA_LENS_WITH_INSTALLER)
   if(KAIWA_LENS_WITH_APP)
     add_dependencies(BuildInstaller KAIWA_APP)
   endif()
+  # Hear's speech helper and its model's pins ship with the installer; the
+  # model itself is fetched on first use (spec 066).
+  if(KAIWA_WITH_ASR)
+    add_dependencies(BuildInstaller kaiwa_asr)
+  endif()
 endif()
 
 # ─── CA bundle, because OpenSSL has no trust store on Windows ────────────────

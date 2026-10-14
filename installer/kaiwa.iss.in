@@ -104,6 +104,14 @@ Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\kaiwa_app.exe"; DestDir: "{app}"; Flag
 Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\kaiwa_cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; Runtime DLLs
 Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\*.dll"; DestDir: "{app}"; Flags: ignoreversion
+; The speech helper (Hear, spec 066): a folder of its own, since its ONNX
+; Runtime and the application's share a name. Windows looks for a program's
+; libraries in its own folder, so the C++ runtime is copied in beside it. The
+; speech model is not here: it is downloaded on first use.
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\asr\*"; DestDir: "{app}\asr"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\VCRUNTIME140*.dll"; DestDir: "{app}\asr"; Flags: ignoreversion
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\MSVCP140*.dll"; DestDir: "{app}\asr"; Flags: ignoreversion
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\concrt140.dll"; DestDir: "{app}\asr"; Flags: ignoreversion
 ; OCR / ML models.
 ; NOTE: no skipifsourcedoesntexist — an installer built without models yields
 ; an app that silently cannot OCR. Missing models must fail the build (#294).

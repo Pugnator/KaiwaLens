@@ -213,5 +213,6 @@ settings.dictionaries.bundle_date = Bundle {date}
 # == Hearing (specs 065, 066) ==
 settings.hearing = Hear
 settings.hearing.hint = Press Ctrl+Alt+H, drag where the subtitles should appear, and what the program under that area says is written there. Ctrl+Alt+T opens Hear's settings while it is on.
-settings.hearing.model = Speech model
-settings.hearing.model.hint = The name of a folder under models/asr/ holding the speech model.
+settings.hearing.model_ready = Speech model: {model}
+settings.hearing.model_missing = The speech model is not downloaded.
+settings.hearing.download = Download speech model

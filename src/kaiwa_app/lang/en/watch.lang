@@ -31,5 +31,5 @@ watch.hearing.no_application = Nothing to listen to under the Watch area: anothe
 watch.hearing.permission = KaiwaLens needs permission to hear the program. Allow it in System Settings > Privacy & Security > Screen & System Audio Recording, then start Watch again.
 watch.hearing.unsupported = Listening is not available on this system yet
 watch.hearing.failed = Listening stopped: {detail}
-watch.hearing.no_model = The speech model {detail} is not downloaded. Download it, or turn listening off in Settings > Text recognition.
+watch.hearing.no_model = The speech model {detail} is not downloaded. Press Ctrl+Alt+H to download it.
 watch.hearing.no_helper = The speech helper is missing from this installation

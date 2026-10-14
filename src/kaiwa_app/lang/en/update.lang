@@ -97,3 +97,12 @@ update.prompt.close = Close
 update.prompt.update = Update
 update.app.relaunch = KaiwaLens will reopen after the update is installed.
 update.app.installing = Installing the update…
+
+# The speech model Hear listens with, asked for on its first use (spec 066).
+update.asr.title = KaiwaLens speech model
+update.asr.headline = Hear needs a speech model to write out what it hears.
+update.asr.size = Download size: about {size} MB. It is kept on this computer.
+update.asr.private = The sound is recognised on this computer and never leaves it.
+update.asr.downloading = Downloading the speech model…
+update.asr.failed = The speech model could not be downloaded.
+update.asr.corrupt = The speech model arrived damaged.
