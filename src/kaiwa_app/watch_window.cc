@@ -861,6 +861,7 @@ void setWatchRegion(double x, double y, double w, double h)
 
 float hearCardOpacity()
 {
+    RECORD_CALL();
     if (!kaiwaHearSession.load(std::memory_order_relaxed))
     {
         return 1.0f;
@@ -870,15 +871,21 @@ float hearCardOpacity()
 
 void releaseHear()
 {
+    RECORD_CALL();
+#ifdef KAIWA_HAS_PADDLEOCR
     g_hearHost.hide();
     clearHear();
     g_hear.placed = false;
     g_hear.hoverToken = -1;
+#endif
 }
 
 void shutdownHear()
 {
+    RECORD_CALL();
+#ifdef KAIWA_HAS_PADDLEOCR
     g_hearHost.destroy();
+#endif
 }
 
 void drawKaiwa_hearWindow()
