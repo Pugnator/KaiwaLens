@@ -19,9 +19,22 @@ if(NOT TARGET sherpa_onnx::c_api)
 endif()
 find_package(nlohmann_json REQUIRED)
 
-add_executable(kaiwa_asr main.cc model_config.cc recognizer.cc lines.cc)
-target_include_directories(kaiwa_asr PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../externals/picosha2)
-target_link_libraries(kaiwa_asr PRIVATE sherpa_onnx::c_api nlohmann_json::nlohmann_json)
+# The recognizer, as a library: the application links it and hears in its own
+# process (spec 066; since 2026-10-14 its ONNX Runtime is the sherpa-onnx
+# library's own file name's twin, Microsoft's 1.28.2, so both can live in one
+# process); the helper program below is for the bench and the contract test.
+add_library(kaiwa_asr_core STATIC model_config.cc recognizer.cc)
+target_include_directories(kaiwa_asr_core
+  PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..
+  PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../externals/picosha2)
+target_link_libraries(kaiwa_asr_core PUBLIC sherpa_onnx::c_api nlohmann_json::nlohmann_json)
+target_compile_features(kaiwa_asr_core PUBLIC cxx_std_20)
+if(NOT MSVC)
+  target_compile_options(kaiwa_asr_core PRIVATE -Wall -Wextra)
+endif()
+
+add_executable(kaiwa_asr main.cc lines.cc)
+target_link_libraries(kaiwa_asr PRIVATE kaiwa_asr_core nlohmann_json::nlohmann_json)
 if(NOT MSVC)
   target_compile_options(kaiwa_asr PRIVATE -Wall -Wextra)
 endif()

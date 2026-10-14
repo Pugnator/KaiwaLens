@@ -10,11 +10,8 @@
 #include <mutex>
 #include <span>
 #include <thread>
+#include <utility>
 
-#include <nlohmann/json.hpp>
-
-#include "kaiwa/platform/child.hh"
-#include "kaiwa/platform/process.hh"
 #include "logger/log.hpp"
 #include "settings/manager.hh"
 #include "ui_text.hh"
@@ -29,8 +26,8 @@ using namespace std::chrono_literals;
 namespace fs = std::filesystem;
 
 constexpr int kRate = 16000;
-// Sound waiting to go to the helper beyond this is dropped, oldest first: the
-// helper does the same for what it has not recognised (kaiwa_asr, backlog).
+// Sound waiting for the recognizer beyond this is dropped, oldest first, and the
+// recognizer told (skip), so its clock stays honest.
 constexpr std::size_t kMaxQueuedSamples = 5u * kRate;
 
 struct Shared
@@ -83,13 +80,14 @@ struct Session
 {
     std::uint64_t id = 0;
     Options options;
-    std::atomic<bool> helperReady{false};
+    std::atomic<bool> engineReady{false}; ///< the model has loaded
     std::atomic<bool> soundStarted{false};
     std::atomic<bool> stop{false};
     std::mutex audioMutex;
     std::condition_variable audioReady;
     std::deque<std::vector<std::int16_t>> audio;
     std::size_t queued = 0;
+    std::size_t droppedSamples = 0; ///< dropped since the last chunk was taken (audioMutex)
     std::mutex applicationMutex;
     std::string application; ///< the application heard; set by the sound's start, read by the answers
     std::thread thread;
@@ -113,12 +111,11 @@ std::shared_ptr<Session> g_session;
 // joins them first, so an old one's clean-up never stops a new one's sound.
 std::vector<std::shared_ptr<Session>> g_ending;
 
-/// "Listening to ..." is said only when both are true: the helper has loaded
-/// its model, and the sound is on. The helper's ready can arrive before or
-/// after the sound's start, and after the sound's refusal.
+/// "Listening to ..." is said only when both are true: the model has loaded,
+/// and the sound is on. Either can come first, and the sound can be refused.
 void sayReadyIfBothAreUp(Session &session)
 {
-    if (session.helperReady && session.soundStarted)
+    if (session.engineReady && session.soundStarted)
     {
         setStatus(session.id, KaiwaUI::Text::key("watch.hearing.ready"), session.applicationName(), true);
     }
@@ -133,6 +130,7 @@ void pushAudio(Session &session, std::span<const std::int16_t> samples)
         while (session.queued > kMaxQueuedSamples && session.audio.size() > 1)
         {
             session.queued -= session.audio.front().size();
+            session.droppedSamples += session.audio.front().size();
             session.audio.pop_front();
         }
     }
@@ -158,52 +156,20 @@ void pushAudio(Session &session, std::span<const std::int16_t> samples)
     return KaiwaUI::Text::key("watch.hearing.failed");
 }
 
-/// One answer of the helper (contracts/kaiwa-asr.md): a heard line, a skip,
-/// or a refusal.
-void handleAnswer(const std::string &text, Session &session, std::atomic<bool> &helperFailed)
+/// A line the recognizer said: unfinished while the speaker is still talking,
+/// then final. It comes on the thread that fed the sound, or on the
+/// recognizer's own for an unfinished one.
+void handleLine(const KaiwaAsr::Line &line, Session &session)
 {
-    const auto answer = nlohmann::json::parse(text, nullptr, false);
-    if (answer.is_discarded() || !answer.is_object())
+    if (line.text.empty())
     {
         return;
     }
-    if (!answer.value("ok", false))
+    LOG_INFO("Hearing: heard{} '{}'\n", line.final ? "" : " (unfinished)", line.text);
+    std::lock_guard lock(shared().mutex);
+    if (isCurrent(session.id))
     {
-        const auto error = answer.value("error", nlohmann::json::object());
-        LOG_INFO("Hearing: the helper refused: {}\n", error.dump());
-        setStatus(session.id, KaiwaUI::Text::key("watch.hearing.failed"),
-                  error.value("message", std::string("the speech helper stopped")));
-        helperFailed = true;
-        return;
-    }
-    const auto &result = answer["result"];
-    const std::string event = result.value("event", std::string());
-    if (event == "ready")
-    {
-        session.helperReady = true;
-        sayReadyIfBothAreUp(session);
-    }
-    else if (event == "line")
-    {
-        const std::string line = result.value("text", std::string());
-        const bool final = result.value("final", false);
-        if (!line.empty())
-        {
-            LOG_INFO("Hearing: heard{} '{}'\n", final ? "" : " (unfinished)", line);
-            std::lock_guard lock(shared().mutex);
-            if (isCurrent(session.id))
-            {
-                shared().lines.push_back({line, final});
-            }
-        }
-    }
-    else if (event == "dropped")
-    {
-        std::lock_guard lock(shared().mutex);
-        if (isCurrent(session.id))
-        {
-            shared().status.droppedSeconds += result.value("seconds", 0.0);
-        }
+        shared().lines.push_back({line.text, line.final});
     }
 }
 
@@ -211,11 +177,6 @@ void run(std::shared_ptr<Session> session)
 {
     Options &o = session->options;
     std::error_code ec;
-    if (o.helper.empty() || !fs::exists(o.helper, ec))
-    {
-        setStatus(session->id, KaiwaUI::Text::key("watch.hearing.no_helper"));
-        return;
-    }
     if (o.modelDir.empty() || !fs::exists(fs::path(o.modelDir) / "model.json", ec))
     {
         setStatus(session->id, KaiwaUI::Text::key("watch.hearing.no_model"), fs::path(o.modelDir).filename().string());
@@ -223,43 +184,21 @@ void run(std::shared_ptr<Session> session)
     }
     setStatus(session->id, KaiwaUI::Text::key("watch.hearing.starting"));
 
-    std::vector<std::string> arguments = {"--model", o.modelDir, "--threads", std::to_string(o.threads)};
-    if (o.vadMinSilence > 0.0f)
+    // The model loads here, which takes seconds: the sound waits for it, and
+    // for the area when the learner is still choosing one (prepare()).
+    std::string loadError;
+    std::unique_ptr<KaiwaAsr::Recognizer> recognizer =
+        o.makeRecognizer ? o.makeRecognizer(o, loadError) : realRecognizer(o, loadError);
+    if (!recognizer)
     {
-        arguments.insert(arguments.end(), {"--vad-min-silence", std::to_string(o.vadMinSilence)});
-    }
-    if (o.vadThreshold > 0.0f)
-    {
-        arguments.insert(arguments.end(), {"--vad-threshold", std::to_string(o.vadThreshold)});
-    }
-    if (o.partialInterval > 0.0f)
-    {
-        arguments.insert(arguments.end(), {"--partial-interval", std::to_string(o.partialInterval)});
-    }
-    arguments.insert(arguments.end(), {"stream", "--rate", "16000"});
-    auto child = Kaiwa::Platform::Child::start(o.helper, arguments);
-    if (!child)
-    {
-        setStatus(session->id, KaiwaUI::Text::key("watch.hearing.failed"), Kaiwa::Platform::Child::lastError());
+        LOG_INFO("Hearing: the speech model did not load: {}\n", loadError);
+        setStatus(session->id, KaiwaUI::Text::key("watch.hearing.failed"), loadError);
         return;
     }
+    recognizer->setSink([session](const KaiwaAsr::Line &line) { handleLine(line, *session); });
+    session->engineReady = true;
+    sayReadyIfBothAreUp(*session);
 
-    std::atomic<bool> helperFailed{false};
-    std::atomic<bool> readerDone{false};
-    std::thread reader(
-        [&]
-        {
-            std::string line;
-            while (child->readLine(line))
-            {
-                handleAnswer(line, *session, helperFailed);
-            }
-            readerDone = true;
-            session->audioReady.notify_one();
-        });
-
-    // The sound goes to a queue from the system's thread; this thread writes it
-    // on, so a slow helper never holds up the system's callback.
     std::string failureKey = "hearing.failed";
     std::string application;
     // The system may call this after run() has returned; it holds the session.
@@ -270,7 +209,7 @@ void run(std::shared_ptr<Session> session)
             pushAudio(*session, samples);
         }
     };
-    // A prepared session has its helper loading; the sound waits for the area.
+    // A prepared session has its model loaded; the sound waits for the area.
     bool areaChosen = true;
     if (session->prepared)
     {
@@ -297,71 +236,55 @@ void run(std::shared_ptr<Session> session)
     }
     else if (areaChosen)
     {
-        // The helper says ready when its model is loaded; until then, starting.
+        // The sound goes to a queue from the system's thread; this thread
+        // feeds it on, so a slow recognizer never holds up the system's callback.
+        std::vector<float> floats;
         std::unique_lock lock(session->audioMutex);
-        while (!session->stop && !readerDone)
+        while (!session->stop)
         {
-            // A timeout, not a bare wait: readerDone is set without this lock.
-            session->audioReady.wait_for(lock, 100ms,
-                                         [&] { return session->stop || readerDone || !session->audio.empty(); });
+            session->audioReady.wait_for(lock, 100ms, [&] { return session->stop || !session->audio.empty(); });
             while (!session->audio.empty() && !session->stop)
             {
                 std::vector<std::int16_t> chunk = std::move(session->audio.front());
                 session->audio.pop_front();
                 session->queued -= chunk.size();
+                const std::size_t dropped = std::exchange(session->droppedSamples, 0);
                 lock.unlock();
-                const bool written = child->write(chunk.data(), chunk.size() * sizeof(std::int16_t));
-                lock.lock();
-                if (!written)
+                if (dropped > 0)
                 {
-                    session->stop = true; // the helper has gone
-                    if (!helperFailed)
+                    recognizer->skip(dropped);
+                    std::lock_guard shareLock(shared().mutex);
+                    if (isCurrent(session->id))
                     {
-                        setStatus(session->id, KaiwaUI::Text::key("watch.hearing.failed"), "the speech helper stopped");
+                        shared().status.droppedSeconds += static_cast<double>(dropped) / kRate;
                     }
                 }
+                floats.resize(chunk.size());
+                for (std::size_t i = 0; i < chunk.size(); ++i)
+                {
+                    floats[i] = static_cast<float>(chunk[i]) / 32768.0f;
+                }
+                recognizer->feed(floats.data(), floats.size());
+                lock.lock();
             }
         }
     }
 
-    // Done: no more sound, the helper told the input has ended so that it
-    // finishes its last line, a moment to answer, then it is ended if need be.
+    // Done: no more sound, and the last line, whatever the detector was still
+    // waiting for, is said before the recognizer goes.
     if (o.stopSound)
     {
         o.stopSound();
     }
-    child->closeInput();
-    for (int i = 0; i < 40 && !readerDone; ++i)
-    {
-        std::this_thread::sleep_for(50ms);
-    }
-    child.reset(); // a helper still running is ended here, which ends the reader too
-    reader.join();
+    recognizer->flush();
+    recognizer.reset();
     {
         std::lock_guard lock(shared().mutex);
-        if (isCurrent(session->id) && !helperFailed &&
-            shared().status.key != KaiwaUI::Text::key("watch.hearing.failed"))
+        if (isCurrent(session->id) && shared().status.key != KaiwaUI::Text::key("watch.hearing.failed"))
         {
             shared().status.active = false;
         }
     }
-}
-
-[[nodiscard]] std::string helperPath(const Settings::SettingsManager &settings)
-{
-    const std::string given = settings.getString("asr.helper", "");
-    if (!given.empty())
-    {
-        return given;
-    }
-    const fs::path self(Kaiwa::Platform::Process::selfPath());
-#ifdef _WIN32
-    // A folder of its own: its ONNX Runtime and the application's share a
-    // DLL name (src/kaiwa_asr/CMakeLists.txt).
-    return (self.parent_path() / "asr" / "kaiwa_asr.exe").string();
-#else
-    return (self.parent_path() / "kaiwa_asr").string();
-#endif
 }
 } // namespace
 
@@ -404,7 +327,6 @@ Options launchOptions()
 {
     const auto &settings = Settings::SettingsManager::get();
     Options options;
-    options.helper = helperPath(settings);
     options.modelDir = modelDir();
     options.threads = std::max(1, settings.getInt("asr.threads", 1));
     options.vadMinSilence = settings.getFloat("hear.min_silence", 0.25f);
@@ -415,9 +337,8 @@ Options launchOptions()
 
 bool sameLaunch(const Options &a, const Options &b)
 {
-    return a.helper == b.helper && a.modelDir == b.modelDir && a.threads == b.threads &&
-           a.vadMinSilence == b.vadMinSilence && a.vadThreshold == b.vadThreshold &&
-           a.partialInterval == b.partialInterval;
+    return a.modelDir == b.modelDir && a.threads == b.threads && a.vadMinSilence == b.vadMinSilence &&
+           a.vadThreshold == b.vadThreshold && a.partialInterval == b.partialInterval;
 }
 
 /// A prepared session whose helper was started with these very options takes

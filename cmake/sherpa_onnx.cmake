@@ -1,15 +1,17 @@
 # cmake/sherpa_onnx.cmake
 #
-# sherpa-onnx's prebuilt shared C API for the speech helper kaiwa_asr
-# (spec 065, research R1). It carries its own build of ONNX Runtime 1.28.2.
-# The application's OCR is on 1.28.2 too (cmake/onnxruntime.cmake, since
-# 2026-10-14), but Microsoft's build of it, a different file of the same name:
-# one process cannot hold both, so only kaiwa_asr links this and the
-# application never does.
+# sherpa-onnx's prebuilt shared C API for Hear's recognizer (specs 065, 066).
+# It carries its own build of ONNX Runtime 1.28.2. The application's OCR is on
+# 1.28.2 too (cmake/onnxruntime.cmake, since 2026-10-14), Microsoft's build, a
+# different file of the same name. One process holds one of them: on Windows
+# the application links this C API and runs it on its own onnxruntime.dll
+# (the helper's contract test and tests/cpp/asr/tst_inprocess.cc pass that
+# way), so sherpa's runtime is not copied beside the application. The bench's
+# program kaiwa_asr keeps sherpa's own, in a folder of its own.
 #
 # Included only under KAIWA_WITH_ASR. Defines the imported target
 # sherpa_onnx::c_api and KAIWA_SHERPA_ONNX_RUNTIME_LIBS, the shared
-# libraries that must sit beside the helper.
+# libraries that sit beside a program using it.
 #
 # The archive is pinned by SHA-256 per platform; a platform without a pin
 # stops the configure rather than download something unchecked.

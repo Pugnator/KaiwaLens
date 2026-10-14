@@ -57,7 +57,10 @@ class Recognizer
     virtual void skip(std::size_t count) = 0;
     /// Whole-utterance recognition for the offline kinds, no detector in
     /// between; nullopt where the kind or the length does not allow it.
-    virtual std::optional<std::string> decodeWhole(const float *samples, std::size_t count);
+    virtual std::optional<std::string> decodeWhole(const float *, std::size_t)
+    {
+        return std::nullopt;
+    }
 
   protected:
     void emit(const Line &line)

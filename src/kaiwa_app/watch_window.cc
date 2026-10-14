@@ -845,8 +845,7 @@ void sayHearingStatus()
                          status.key == KaiwaUI::Text::key("watch.hearing.permission") ||
                          status.key == KaiwaUI::Text::key("watch.hearing.unsupported") ||
                          status.key == KaiwaUI::Text::key("watch.hearing.failed") ||
-                         status.key == KaiwaUI::Text::key("watch.hearing.no_model") ||
-                         status.key == KaiwaUI::Text::key("watch.hearing.no_helper");
+                         status.key == KaiwaUI::Text::key("watch.hearing.no_model");
     LOG_INFO("Hearing: {} {}\n", status.key, status.detail);
     if (problem)
     {

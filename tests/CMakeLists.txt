@@ -249,6 +249,7 @@ set(TESTCASE_UI
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/flashcard_save.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/translation_worker.cc
     ${CMAKE_SOURCE_DIR}/src/kaiwa_app/watch_hearing.cc
+    ${CMAKE_SOURCE_DIR}/src/kaiwa_app/watch_hearing_asr.cc
 )
 
 # Spec 026: the platform boundary's portable rules - the event queue,
@@ -372,6 +373,7 @@ kaiwa_embed_release_notes(KaiwaCPP_tests)
 kaiwa_embed_tour_mock(KaiwaCPP_tests)
 add_dependencies(KaiwaCPP_tests ac_c_contract)
 
+target_include_directories(KaiwaCPP_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_include_directories(KaiwaCPP_tests PUBLIC 
     ${CMAKE_SOURCE_DIR}/src/kaiwa_platform  # posix/instance_unix.hh (spec 026 T029, spec 028 T010)
     ${CMAKE_SOURCE_DIR}/src/kaiwa_core/include  # Public API headers
@@ -499,13 +501,6 @@ if(WIN32)
   add_dependencies(KaiwaCPP_tests child_helper)
   target_compile_definitions(KaiwaCPP_tests PRIVATE KAIWA_CHILD_HELPER="$<TARGET_FILE:child_helper>")
 endif()
-
-# The speech helper as the Hear worker's tests need it, on every system
-# (tst_watch_hearing.cc): a program that says kaiwa_asr's lines and recognises
-# nothing.
-add_executable(fake_asr ${CMAKE_CURRENT_SOURCE_DIR}/cpp/ui/fake_asr.cc)
-add_dependencies(KaiwaCPP_tests fake_asr)
-target_compile_definitions(KaiwaCPP_tests PRIVATE KAIWA_FAKE_ASR="$<TARGET_FILE:fake_asr>")
 
 #gtest_discover_tests(KaiwaCPP_tests)
 

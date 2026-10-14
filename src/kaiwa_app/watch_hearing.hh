@@ -13,8 +13,11 @@
  */
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
+
+#include "kaiwa_asr/recognizer.hh"
 
 #include "kaiwa/platform/capture.hh"
 #include "kaiwa/platform/hearing.hh"
@@ -36,7 +39,6 @@ struct Status
 /// real hearing service fill it in, a test supplies a fake helper and sound.
 struct Options
 {
-    std::string helper;   ///< path of kaiwa_asr
     std::string modelDir; ///< a folder with model.json
     int threads = 1;
     float vadMinSilence = 0.0f; ///< 0: as the model says
@@ -47,7 +49,15 @@ struct Options
     std::function<bool(Kaiwa::Platform::Hearing::Sink sink, std::string &application, std::string &failureKey)>
         startSound;
     std::function<void()> stopSound;
+    /// Loads the speech model (seconds); null: the real one, realRecognizer().
+    /// Fills @p error and returns null when it cannot.
+    std::function<std::unique_ptr<KaiwaAsr::Recognizer>(const Options &options, std::string &error)> makeRecognizer;
 };
+
+/// The real recognizer, ReazonSpeech or whichever model the options name, on
+/// sherpa-onnx, in this process (spec 066). A build without KAIWA_HAS_ASR has
+/// none and says so.
+[[nodiscard]] std::unique_ptr<KaiwaAsr::Recognizer> realRecognizer(const Options &options, std::string &error);
 
 /// The speech model Hear listens with (asr.model; ReazonSpeech k2 v2 unless
 /// changed): its name, the folder it is kept in, the file that pins it (the

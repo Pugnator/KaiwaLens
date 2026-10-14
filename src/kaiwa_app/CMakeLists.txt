@@ -119,6 +119,7 @@ set(CPPSRC
   watch_frames.cc
   watch_words.cc
   watch_hearing.cc
+  watch_hearing_asr.cc
   watch_stability.cc
   watch_tuning.cc
   watch_screenshot.cc
@@ -145,6 +146,23 @@ set(CPPSRC
 add_executable(KAIWA_APP ${CPPSRC})
 find_package(ZLIB REQUIRED)
 target_link_libraries(KAIWA_APP PRIVATE ZLIB::ZLIB)
+target_include_directories(KAIWA_APP PRIVATE ${CMAKE_SOURCE_DIR}/src)
+# Hear listens in this process (spec 066): sherpa-onnx's C library sits beside
+# the application. Its ONNX Runtime is not copied on Windows: the application's
+# own (Microsoft's 1.28.2, the same version) serves it, which the helper's
+# contract test passed on.
+if(KAIWA_WITH_ASR)
+  if(WIN32)
+    add_custom_command(TARGET KAIWA_APP POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:sherpa_onnx::c_api>"
+              "$<TARGET_FILE_DIR:KAIWA_APP>/")
+  else()
+    foreach(_lib IN LISTS KAIWA_SHERPA_ONNX_RUNTIME_LIBS)
+      add_custom_command(TARGET KAIWA_APP POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_lib}" "$<TARGET_FILE_DIR:KAIWA_APP>/")
+    endforeach()
+  endif()
+endif()
 kaiwa_embed_languages(KAIWA_APP
   "${CMAKE_CURRENT_SOURCE_DIR}/app_fonts.cc"
   "${CMAKE_CURRENT_SOURCE_DIR}/release_notes.cc"
@@ -266,6 +284,7 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   watch_frames.cc
   watch_words.cc
   watch_hearing.cc
+  watch_hearing_asr.cc
   watch_stability.cc
   watch_tuning.cc
   watch_screenshot.cc
@@ -313,4 +332,5 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   menu_window.cc
 )
 target_link_libraries(KAIWA_UI_TESTS PRIVATE ZLIB::ZLIB)
+target_include_directories(KAIWA_UI_TESTS PRIVATE ${CMAKE_SOURCE_DIR}/src)
 kaiwa_embed_tour_mock(KAIWA_UI_TESTS)

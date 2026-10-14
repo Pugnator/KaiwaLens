@@ -524,11 +524,6 @@ class OnlineRecognizer final : public Recognizer
 };
 } // namespace
 
-std::optional<std::string> Recognizer::decodeWhole(const float *, std::size_t)
-{
-    return std::nullopt;
-}
-
 std::unique_ptr<Recognizer> Recognizer::create(const ModelConfig &config, int threads, double partialInterval)
 {
     if (config.streaming())

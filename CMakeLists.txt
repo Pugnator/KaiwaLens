@@ -130,11 +130,12 @@ endif()
 # without it behaves exactly as before. KAIWA_USE_CCACHE=OFF opts out -
 # useful when measuring real compile times, where a cache would lie.
 option(KAIWA_USE_CCACHE "Use ccache to speed up rebuilds when available" ON)
-# The speech helper kaiwa_asr (spec 065). Off by default: it fetches
-# sherpa-onnx and the ONNX Runtime that comes with it (1.28.2), which the
-# application (ONNX Runtime 1.28.2 as well since 2026-10-14, but Microsoft's own
-# build of it, not sherpa-onnx's) does not load. Only the helper links them.
-option(KAIWA_WITH_ASR "Build kaiwa_asr, the speech helper (spec 065)" OFF)
+# Hear's speech recognition (specs 065, 066). Off by default: it fetches
+# sherpa-onnx, links its C library into the application (which runs it on its
+# own ONNX Runtime, Microsoft's 1.28.2) and builds kaiwa_asr, the bench's
+# program. The shipping presets turn it on; a build without it says so when
+# Hear is used.
+option(KAIWA_WITH_ASR "Build Hear's speech recognizer (specs 065, 066)" OFF)
 # Per-call-site timing. ON by default since 2026-09-25 (owner's decision,
 # #380): a recorded call costs about 110 ns and no lock, so every build -
 # the shipped one included - writes metrics.txt / metrics.csv beside
@@ -676,11 +677,8 @@ if(KAIWA_LENS_WITH_INSTALLER)
   if(KAIWA_LENS_WITH_APP)
     add_dependencies(BuildInstaller KAIWA_APP)
   endif()
-  # Hear's speech helper and its model's pins ship with the installer; the
-  # model itself is fetched on first use (spec 066).
-  if(KAIWA_WITH_ASR)
-    add_dependencies(BuildInstaller kaiwa_asr)
-  endif()
+  # Hear's recognizer is in the application; its model's pins ship with the
+  # installer and the model itself is fetched on first use (spec 066).
 endif()
 
 # ─── CA bundle, because OpenSSL has no trust store on Windows ────────────────
@@ -882,6 +880,13 @@ if (KAIWA_LENS_WITH_APP)
       externals/yaml-cpp/include)
     target_link_libraries(KAIWA_APP PUBLIC KaiwaVersion KAIWA_CORE tinyLog nlohmann_json::nlohmann_json)
     add_dependencies(KAIWA_APP KAIWA_CORE)
+
+    # Hear listens in this process (spec 066): the recognizer is linked in, and
+    # sherpa-onnx's C library is copied beside the application (src/kaiwa_app).
+    if(KAIWA_WITH_ASR)
+      target_link_libraries(KAIWA_APP PRIVATE kaiwa_asr_core)
+      target_compile_definitions(KAIWA_APP PRIVATE KAIWA_HAS_ASR)
+    endif()
 
     # The standalone ZIP updater (#370) is gone, source and all. The
     # application downloads its own installer, verifies it and hands off to
@@ -1088,6 +1093,27 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     endif()
 
     add_dependencies(ocr_unit_tests PaddleOCRModels KAIWA_CORE)
+
+    # Hear's recognizer on the application's own ONNX Runtime (spec 066): the
+    # real model, in this process, with Microsoft's runtime beside the binary
+    # and sherpa-onnx's C library on top of it, as in the application. Opt-in:
+    # it skips without KAIWA_ASR_MODEL naming a downloaded model folder.
+    if(KAIWA_WITH_ASR)
+      file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/tests-asr")
+      add_executable(asr_inprocess_tests tests/main.cc tests/cpp/asr/tst_inprocess.cc)
+      set_target_properties(asr_inprocess_tests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON OUTPUT_NAME "asr_inprocess_tests")
+      target_include_directories(asr_inprocess_tests PRIVATE src/kaiwa_core/include)
+      target_include_directories(asr_inprocess_tests SYSTEM PRIVATE
+        ${GTEST_SRC} ${GTEST_SRC}/include ${GMOCK_SRC} ${GMOCK_SRC}/include externals/logger externals externals/curl/include)
+      target_compile_definitions(asr_inprocess_tests PRIVATE KAIWA_ASR_TEST_DATA="${CMAKE_SOURCE_DIR}/tests/data/asr")
+      target_link_libraries(asr_inprocess_tests PRIVATE kaiwa_gtest kaiwa_asr_core KAIWA_CORE tinyLog onnxruntime::onnxruntime libcurl)
+      add_custom_command(TARGET asr_inprocess_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ONNXRUNTIME_DLL_PATH}"
+                "$<TARGET_FILE_DIR:asr_inprocess_tests>/${ONNXRUNTIME_RUNTIME_NAME}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:sherpa_onnx::c_api>"
+                "$<TARGET_FILE_DIR:asr_inprocess_tests>/")
+      add_dependencies(asr_inprocess_tests KAIWA_CORE)
+    endif()
 
 endif()
 

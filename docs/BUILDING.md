@@ -326,12 +326,18 @@ Settings > Privacy & Security > Open Anyway. That needs a paid Apple
 Developer membership: a Developer ID signature with the hardened runtime,
 then notarization and stapling.
 
-## Speech helper (spec 065, not released)
+## Speech recognition (specs 065 and 066)
 
-`kaiwa_asr` turns audio into subtitle lines for Watch's hearing. It is a
-program of its own because it links sherpa-onnx and the ONNX Runtime that
-comes with it (its own build of 1.28.2; the application's OCR uses Microsoft's, also 1.28.2), which the application must never
-load. Off by default.
+Hear turns what a program says into subtitle lines inside KaiwaLens: the
+recognizer (`src/kaiwa_asr`, built as the library `kaiwa_asr_core`) is linked
+into the application, which loads the model on a thread of its own and feeds it
+the program's sound. It runs on sherpa-onnx's C library and the application's
+own ONNX Runtime (Microsoft's 1.28.2; sherpa's runtime, a different build of
+the same version, is not copied beside the application). `KAIWA_WITH_ASR` is
+off by default and on in the shipping presets; a build without it says so when
+Hear is used. `kaiwa_asr`, the same library behind a stdin/stdout program, is
+what the bench and its contract test run; it keeps sherpa's own runtime in
+`bin/asr` and is not shipped.
 
 ```text
 cmake --preset macos-asr                 # or -DKAIWA_WITH_ASR=ON on any preset (msvc-asr on Windows)
@@ -348,11 +354,12 @@ defined: `reazonspeech-k2-v2`, `sensevoice-small` (and `-noitn`),
 alone: `cmake -S src/kaiwa_asr -B build-asr -G Ninja -DCMAKE_PREFIX_PATH=/opt/homebrew`.
 
 The bench that measures them is `tools/asr_bench/` (its README); the contract
-is `specs/065-speech-subtitles/contracts/kaiwa-asr.md`. Hearing is switched on
-in Settings > Text recognition (`asr.enabled`, `asr.model`, `asr.strip_source`)
-and, until there is an installer for it, the helper is found beside the
-application (on Windows in `asr\` beside it: its `onnxruntime.dll` and the
-application's share a name, so each has its own folder) or at `asr.helper`.
+is `specs/065-speech-subtitles/contracts/kaiwa-asr.md`. Hear is switched on by
+its hotkey, which asks to download the model on first use (Settings > Hear
+shows it too); `asr.model` names the model folder under `models/asr/`.
+`tests/cpp/asr/tst_inprocess.cc` (`asr_inprocess_tests`, with
+`KAIWA_ASR_MODEL` naming a downloaded model) checks the real model in the
+application's own configuration.
 
 Hearing, per system (`specs/065-speech-subtitles/results/hearing.md`):
 

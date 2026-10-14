@@ -19,6 +19,12 @@ on screen.
 
 ---
 
+## 0.91.5 - Hear runs inside KaiwaLens
+
+- Hear no longer starts a separate program. The speech model loads inside
+  KaiwaLens, while you choose the area.
+- The installation is smaller.
+
 ## 0.91.4 - The word card from Hear closes cleanly
 
 - Escape closes a word card opened from Hear's subtitles, even while the
