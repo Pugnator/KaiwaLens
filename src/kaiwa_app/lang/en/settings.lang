@@ -134,7 +134,16 @@ settings.folders.open_logs = Open the logs folder
 
 # == Shortcuts, getting started, licences ==
 settings.hotkeys = Keyboard shortcuts
-settings.hotkeys.rebind = Change them under `hotkeys:` in config.yml, then restart KaiwaLens.
+settings.tab.hotkeys = Hotkeys
+settings.hotkeys.ctrl = Ctrl
+settings.hotkeys.alt = Alt
+settings.hotkeys.shift = Shift
+settings.hotkeys.win = Win
+settings.hotkeys.apply = Apply
+settings.hotkeys.defaults = Restore defaults
+settings.hotkeys.restart = Saved. Restart KaiwaLens to use the new hotkeys.
+settings.hotkeys.conflict = Another action already uses this hotkey.
+settings.hotkeys.needs_modifier = Add Ctrl, Alt, Shift or Win. Only F keys may stand alone.
 settings.getting_started = Getting started
 settings.show_tour = Show me around
 settings.tour.not_started = Not started

@@ -104,6 +104,17 @@ void applyDismiss(bool wanted)
 
 } // namespace
 
+std::vector<HotkeyEntry> hotkeyEntries()
+{
+    RECORD_CALL();
+    std::vector<HotkeyEntry> result;
+    for (const auto &hotkey : kHotkeys)
+    {
+        result.push_back({hotkey.settingsKey, hotkey.description, hotkey.defaultCombo, hotkeyCombo(hotkey)});
+    }
+    return result;
+}
+
 std::vector<std::pair<std::string, std::string>> activeHotkeys()
 {
     RECORD_CALL();

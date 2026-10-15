@@ -180,8 +180,6 @@ settings.folders.crash_dumps_macos_tip = Сюда macOS записывает о�
 settings.folders.open_logs = Открыть папку с журналами
 # en: Keyboard shortcuts
 settings.hotkeys = Сочетания клавиш
-# en: Change them under `hotkeys:` in config.yml, then restart KaiwaLens.
-settings.hotkeys.rebind = Измените их в разделе `hotkeys:` файла config.yml, затем перезапустите KaiwaLens.
 # en: Getting started
 settings.getting_started = Первые шаги
 # en: Show me around

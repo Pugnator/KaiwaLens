@@ -467,6 +467,17 @@ void stopHotkeyListener();
 /// Active combinations as {combo, phrase key of what it does} for display
 /// in settings.
 std::vector<std::pair<std::string, std::string>> activeHotkeys();
+
+/// One shortcut as Settings lets the learner change it: the config key it is
+/// stored under, what it does (a phrase key), its default and what it is now.
+struct HotkeyEntry
+{
+    std::string settingsKey;
+    std::string description;
+    std::string defaultCombo;
+    std::string current;
+};
+std::vector<HotkeyEntry> hotkeyEntries();
 /// A shortcut as the settings write it ("Ctrl+Alt+X"), as this system shows
 /// it: unchanged, except on a Mac, which names the keys as its keyboard does
 /// ("Control+Option+X", spec 028 FR-014).

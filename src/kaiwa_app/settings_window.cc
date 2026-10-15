@@ -22,6 +22,7 @@
 
 #include "kaiwa_app.hh"
 #include "kaiwa/platform/locale.hh"
+#include "kaiwa/platform/hotkeys.hh"
 #include "kaiwa/platform/locations.hh"
 #include "kaiwa/platform/platform.hh"
 #include "kaiwa/platform/process.hh"
@@ -1245,26 +1246,179 @@ void drawFolders()
     ImGui::EndDisabled();
 }
 
+/// A shortcut as the tab edits it: the modifiers and one key, put together as
+/// the settings write it ("Ctrl+Alt+X").
+struct HotkeyEdit
+{
+    bool ctrl = false;
+    bool alt = false;
+    bool shift = false;
+    bool win = false;
+    std::string key; ///< "A", "7", "F5"
+};
+
+HotkeyEdit hotkeyEditOf(const std::string &text)
+{
+    HotkeyEdit edit;
+    if (const auto combo = Kaiwa::Platform::parseCombo(text))
+    {
+        edit.ctrl = (combo->modifiers & Kaiwa::Platform::ModCtrl) != 0;
+        edit.alt = (combo->modifiers & Kaiwa::Platform::ModAlt) != 0;
+        edit.shift = (combo->modifiers & Kaiwa::Platform::ModShift) != 0;
+        edit.win = (combo->modifiers & Kaiwa::Platform::ModSuper) != 0;
+        const auto code = static_cast<uint16_t>(combo->key);
+        const auto first = static_cast<uint16_t>(Kaiwa::Platform::Key::F1);
+        if (code >= first && code <= first + 23)
+        {
+            edit.key = "F" + std::to_string(code - first + 1);
+        }
+        else if (code < 128)
+        {
+            edit.key = std::string(1, static_cast<char>(code));
+        }
+    }
+    return edit;
+}
+
+std::string hotkeyTextOf(const HotkeyEdit &edit)
+{
+    std::string text;
+    if (edit.ctrl)
+    {
+        text += "Ctrl+";
+    }
+    if (edit.alt)
+    {
+        text += "Alt+";
+    }
+    if (edit.shift)
+    {
+        text += "Shift+";
+    }
+    if (edit.win)
+    {
+        text += "Win+";
+    }
+    return text + edit.key;
+}
+
+/// Whether the shortcut may be taken: a letter or digit alone would be
+/// stolen from every program, so those need a modifier; F keys may stand alone.
+bool hotkeyAllowed(const HotkeyEdit &edit)
+{
+    return !edit.key.empty() && (edit.ctrl || edit.alt || edit.shift || edit.win || edit.key.size() > 1);
+}
+
+/// The keyboard shortcuts, each changeable: modifiers and a key. They are
+/// registered when KaiwaLens starts, so Apply saves them and says to restart.
 void drawHotkeys()
 {
-    kaiwaSectionHeader(ui::tr("settings.hotkeys"), 1.0f);
-    // A table, not "%-14s" padding: that only lined up in a fixed-width
-    // font, in English (spec 024, research R17 F14).
-    if (ImGui::BeginTable("##hotkeys", 2, ImGuiTableFlags_SizingFixedFit))
+    static std::vector<std::pair<std::string, HotkeyEdit>> edits; // settings key, as being edited
+    static std::vector<std::string> saved;                         // what each was when the tab was filled
+    static bool restartNeeded = false;
+    const auto entries = hotkeyEntries();
+    if (edits.size() != entries.size())
     {
-        ImGui::TableSetupColumn("##shortcut", ImGuiTableColumnFlags_WidthFixed);
-        ImGui::TableSetupColumn("##action", ImGuiTableColumnFlags_WidthStretch);
-        for (const auto &[combo, description] : activeHotkeys())
+        edits.clear();
+        saved.clear();
+        for (const auto &entry : entries)
         {
-            ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(0);
-            ImGui::TextUnformatted(combo.c_str());
-            ImGui::TableSetColumnIndex(1);
-            ImGui::TextWrapped("%s", ui::tr(description));
+            edits.emplace_back(entry.settingsKey, hotkeyEditOf(entry.current));
+            saved.push_back(hotkeyTextOf(hotkeyEditOf(entry.current)));
         }
-        ImGui::EndTable();
     }
-    kaiwaHint(ui::tr("settings.hotkeys.rebind"));
+    static const std::vector<std::string> kKeys = []
+    {
+        std::vector<std::string> keys;
+        for (char c = 'A'; c <= 'Z'; ++c)
+        {
+            keys.emplace_back(1, c);
+        }
+        for (char c = '0'; c <= '9'; ++c)
+        {
+            keys.emplace_back(1, c);
+        }
+        for (int32_t n = 1; n <= 12; ++n)
+        {
+            keys.push_back("F" + std::to_string(n));
+        }
+        return keys;
+    }();
+
+    kaiwaSectionHeader(ui::tr("settings.hotkeys"), 1.0f);
+    bool changed = false;
+    bool valid = true;
+    for (std::size_t i = 0; i < edits.size(); ++i)
+    {
+        HotkeyEdit &edit = edits[i].second;
+        ImGui::PushID(static_cast<int32_t>(i));
+        ImGui::TextWrapped("%s", ui::tr(entries[i].description));
+        ImGui::Checkbox(ui::label("settings.hotkeys.ctrl"), &edit.ctrl);
+        ImGui::SameLine();
+        ImGui::Checkbox(ui::label("settings.hotkeys.alt"), &edit.alt);
+        ImGui::SameLine();
+        ImGui::Checkbox(ui::label("settings.hotkeys.shift"), &edit.shift);
+        ImGui::SameLine();
+        ImGui::Checkbox(ui::label("settings.hotkeys.win"), &edit.win);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
+        if (ImGui::BeginCombo("##key", edit.key.c_str()))
+        {
+            for (const std::string &key : kKeys)
+            {
+                if (ImGui::Selectable(key.c_str(), key == edit.key))
+                {
+                    edit.key = key;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        const std::string text = hotkeyTextOf(edit);
+        changed = changed || text != saved[i];
+        bool problem = false;
+        if (!hotkeyAllowed(edit))
+        {
+            kaiwaHint(ui::tr("settings.hotkeys.needs_modifier"));
+            problem = true;
+        }
+        for (std::size_t j = 0; j < i && !problem; ++j)
+        {
+            if (hotkeyTextOf(edits[j].second) == text)
+            {
+                kaiwaHint(ui::tr("settings.hotkeys.conflict"));
+                problem = true;
+            }
+        }
+        valid = valid && !problem;
+        ImGui::PopID();
+        ImGui::Spacing();
+    }
+
+    ImGui::BeginDisabled(!changed || !valid);
+    if (ImGui::Button(ui::label("settings.hotkeys.apply")))
+    {
+        auto &settings = Settings::SettingsManager::get();
+        for (std::size_t i = 0; i < edits.size(); ++i)
+        {
+            saved[i] = hotkeyTextOf(edits[i].second);
+            settings.setString(edits[i].first, saved[i]);
+        }
+        KaiwaUI::Tasks::saveSettings();
+        restartNeeded = true;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button(ui::label("settings.hotkeys.defaults")))
+    {
+        for (std::size_t i = 0; i < edits.size(); ++i)
+        {
+            edits[i].second = hotkeyEditOf(entries[i].defaultCombo);
+        }
+    }
+    if (restartNeeded)
+    {
+        kaiwaHint(ui::tr("settings.hotkeys.restart"));
+    }
 }
 
 /// Both screens are shown once and then never again by design, which makes
@@ -1612,11 +1766,8 @@ void drawKaiwa_settingsWindow()
     };
     static const Tab kTabs[] = {
         {ui::key("settings.tab.general"), "tab_general",
-         [](std::vector<DictionaryDisplayEntry> &)
-         {
-             drawAppearance();
-             drawHotkeys();
-         }},
+         [](std::vector<DictionaryDisplayEntry> &) { drawAppearance(); }},
+        {ui::key("settings.tab.hotkeys"), "tab_hotkeys", [](std::vector<DictionaryDisplayEntry> &) { drawHotkeys(); }},
         {ui::key("settings.card"), "tab_card",
          [](std::vector<DictionaryDisplayEntry> &)
          {
