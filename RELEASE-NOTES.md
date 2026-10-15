@@ -19,6 +19,15 @@ on screen.
 
 ---
 
+## 0.91.7 - Hotkeys you can change, calmer Hear subtitles
+
+- Settings has a Hotkeys tab: choose the keys for each shortcut, apply, and restart KaiwaLens.
+- Hear subtitles have no background, a thin outline, and a colour of your choice.
+- Hear fills the area, then clears and starts again; text stays until then.
+- Hear shows only the words the speech engine is sure of, and three dots while it loads.
+- Hear subtitles stay on top of full-screen video.
+- The word card closes with Escape over full-screen video.
+
 ## 0.91.6 - Escape closes every word card
 
 - Escape closes a word card opened by pointing at a subtitle in Watch or
