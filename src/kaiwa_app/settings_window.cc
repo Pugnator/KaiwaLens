@@ -1546,6 +1546,14 @@ void drawHearControls()
     }
     kaiwaHint(ui::tr("hear.text_size.hint"));
 
+    float lineSeconds = settings.getFloat("hear.line_seconds", 12.0f);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
+    if (ImGui::SliderFloat(ui::label("hear.line_seconds"), &lineSeconds, 2.0f, 60.0f, "%.0f"))
+    {
+        settings.setFloat("hear.line_seconds", lineSeconds);
+        KaiwaUI::Tasks::saveSettings();
+    }
+    kaiwaHint(ui::tr("hear.line_seconds.hint"));
     const int32_t rgb = settings.getInt("hear.text_color", 0xffffff);
     float color[3] = {static_cast<float>((rgb >> 16) & 255) / 255.0f, static_cast<float>((rgb >> 8) & 255) / 255.0f,
                       static_cast<float>(rgb & 255) / 255.0f};

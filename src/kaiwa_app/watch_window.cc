@@ -216,6 +216,9 @@ struct HearState
     float fontPx = 32.0f;        ///< hear.font_px
     std::string lastPartial;     ///< the previous unfinished text of this sentence, for what is stable
     uint32_t textRgb = 0xffffff; ///< hear.text_color: the colour of all the text, 0xRRGGBB
+    double lineSeconds = 12.0;   ///< hear.line_seconds: the text goes this long after the last words heard
+    double lastLineAt = 0.0;     ///< glfwGetTime() of the last words heard
+    bool pinned = false;         ///< a key or a click came since: the text stays until the next words
     /// The transcript the area shows (spec 066): the sentences heard since the
     /// area was last cleared, the newest at the end, and the sentence still
     /// being said, fainter. When the next one does not fit, the area is cleared
@@ -241,6 +244,8 @@ struct HearState
 };
 
 HearState g_hear;
+std::atomic<bool> g_hearEscape{false}; ///< Escape was pressed: clear the subtitles
+std::atomic<bool> g_hearInput{false};  ///< another key, or a click: keep them
 
 /// The kana the selection is filled with, from あ to ん (the gojuon order, the
 /// way A to Z fills a font specimen): a code point table, not a literal, since
@@ -690,6 +695,8 @@ void applyHearWords(uint32_t asked, bool final, const KaiwaUI::Strip::Line &word
         g_hear.current = std::move(spoken);
         g_hear.hasCurrent = true;
     }
+    g_hear.lastLineAt = glfwGetTime();
+    g_hear.pinned = false; // new words: the clock starts again
     g_hear.dirty = true;
 }
 
@@ -1067,6 +1074,8 @@ void drawKaiwa_hearWindow()
             g_hear.textRgb = textRgb;
             g_hear.rendered = false;
         }
+        g_hear.lineSeconds =
+            static_cast<double>(std::clamp(settings.getFloat("hear.line_seconds", 12.0f), 2.0f, 120.0f));
         if (fontPx != g_hear.fontPx)
         {
             g_hear.fontPx = fontPx;
@@ -1103,8 +1112,25 @@ void drawKaiwa_hearWindow()
     // The speech engine is loading (seconds): three dots pulse in the area, so
     // the learner can tell it is coming up and not broken.
     const bool starting = KaiwaUI::WatchHearing::status().key == KaiwaUI::Text::key("watch.hearing.starting");
+    // Escape clears the subtitles and Hear goes on. Any other key or a click
+    // keeps them (the video was paused to read them) until the next words.
+    // Otherwise they go after a while of silence.
+    const bool shown = !g_hear.history.empty() || g_hear.hasCurrent;
+    if (g_hearEscape.exchange(false, std::memory_order_relaxed))
+    {
+        clearHear();
+        g_hear.pinned = false;
+    }
+    else if (g_hearInput.exchange(false, std::memory_order_relaxed) && shown)
+    {
+        g_hear.pinned = true;
+    }
+    else if (shown && !g_hear.pinned && now - g_hear.lastLineAt > g_hear.lineSeconds)
+    {
+        clearHear();
+    }
     // Nothing is heard yet: nothing to show. What was heard stays until the
-    // page is full or Hear ends, however long the learner takes to read it.
+    // page is full, Hear ends, or the silence above takes it.
     if (g_hear.history.empty() && !g_hear.hasCurrent && !starting)
     {
         if (g_hearHost.visible())
@@ -1209,13 +1235,24 @@ void drawKaiwa_hearWindow()
     }
     const auto &tokens = KaiwaUI::Strip::currentLine().tokens;
     if (hover.token >= 0 && hover.token < static_cast<int32_t>(tokens.size()) && !g_hear.cardOpened &&
-        now - g_hear.hoverSince >= kCardDwellSec &&
-        kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
+        now - g_hear.hoverSince >= kCardDwellSec)
     {
         g_hear.cardOpened = true;
         openCardFor(tokens[static_cast<std::size_t>(hover.token)]);
     }
 #endif
+}
+
+void noteHearEscape()
+{
+    RECORD_CALL();
+    g_hearEscape.store(true, std::memory_order_relaxed);
+}
+
+void noteHearInput()
+{
+    RECORD_CALL();
+    g_hearInput.store(true, std::memory_order_relaxed);
 }
 
 void setHearArea(double x, double y, double w, double h)
@@ -1233,6 +1270,11 @@ void setHearArea(double x, double y, double w, double h)
     const auto &settings = Settings::SettingsManager::get();
     g_hear.fontPx = std::clamp(settings.getFloat("hear.font_px", 32.0f), 12.0f, 96.0f);
     g_hear.textRgb = static_cast<uint32_t>(settings.getInt("hear.text_color", 0xffffff)) & 0xffffffu;
+    g_hear.lineSeconds = static_cast<double>(std::clamp(settings.getFloat("hear.line_seconds", 12.0f), 2.0f, 120.0f));
+    g_hear.lastLineAt = glfwGetTime();
+    g_hear.pinned = false;
+    g_hearEscape.store(false, std::memory_order_relaxed);
+    g_hearInput.store(false, std::memory_order_relaxed);
     g_hear.history.clear();
     g_hear.hasCurrent = false;
     g_hear.applied = g_hear.asked;

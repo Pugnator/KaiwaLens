@@ -112,6 +112,11 @@ bool escapeDown()
 {
     return false; // reading the keyboard of other programs needs a permission here
 }
+
+bool otherInputDown()
+{
+    return false; // the same permission
+}
 } // namespace Display
 
 ServiceChoice MacOS::displayChoice()

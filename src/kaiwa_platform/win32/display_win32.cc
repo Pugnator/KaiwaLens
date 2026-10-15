@@ -102,4 +102,17 @@ bool escapeDown()
     return (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
 }
 
+bool otherInputDown()
+{
+    // Virtual keys 1-254; the first few are the mouse buttons.
+    for (int32_t key = 1; key < 255; ++key)
+    {
+        if (key != VK_ESCAPE && (GetAsyncKeyState(key) & 0x8000) != 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace Kaiwa::Platform::Display

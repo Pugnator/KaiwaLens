@@ -139,6 +139,11 @@ bool escapeDown()
 {
     return false; // the card's own window takes the key
 }
+
+bool otherInputDown()
+{
+    return false; // the keyboard of other programs is not ours to read
+}
 } // namespace Display
 
 ServiceChoice Linux::displayChoice()

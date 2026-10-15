@@ -675,10 +675,13 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         [&]
         {
             bool wasDown = true; // a key already held when the card opened is not a press
+            bool wasOther = true;
             while (escapeWatching.load(std::memory_order_relaxed))
             {
                 const bool down = Kaiwa::Platform::Display::escapeDown();
-                if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup)
+                const bool other = Kaiwa::Platform::Display::otherInputDown();
+                const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+                if (mode != KaiwaMode::Lookup)
                 {
                     escapePressed.store(false, std::memory_order_relaxed);
                 }
@@ -686,7 +689,21 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
                 {
                     escapePressed.store(true, std::memory_order_relaxed);
                 }
+                // Hear's subtitles: Escape clears them (with a card open, the
+                // card takes the press), any other key or a click keeps them.
+                if (kaiwaHearSession.load(std::memory_order_relaxed) && kaiwaWatchOn.load(std::memory_order_relaxed))
+                {
+                    if (down && !wasDown && mode != KaiwaMode::Lookup)
+                    {
+                        noteHearEscape();
+                    }
+                    if (other && !wasOther)
+                    {
+                        noteHearInput();
+                    }
+                }
                 wasDown = down;
+                wasOther = other;
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
             }
         });

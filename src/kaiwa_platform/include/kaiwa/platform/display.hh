@@ -45,4 +45,8 @@ bool primaryButtonDown();
 /// card's own window takes the key.
 bool escapeDown();
 
+/// A key other than Escape, or any mouse button, is down right now, whichever
+/// window has it: the learner is doing something. Where escapeDown() is.
+bool otherInputDown();
+
 } // namespace Kaiwa::Platform::Display
