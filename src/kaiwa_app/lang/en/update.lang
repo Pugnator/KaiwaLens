@@ -104,3 +104,4 @@ update.asr.headline = Download the speech model? ({size} MB)
 update.asr.downloading = Downloading the speech model…
 update.asr.failed = The speech model could not be downloaded.
 update.asr.corrupt = The speech model arrived damaged.
+update.asr.no_space = Not enough free disk space for the speech model.

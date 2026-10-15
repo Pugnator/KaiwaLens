@@ -147,6 +147,7 @@ static std::atomic<bool> g_asrCancel{false};
 static std::atomic<bool> g_asrCancelling{false};
 static std::atomic<bool> g_asrArrived{false}; ///< the model is whole: Hear starts
 static std::atomic<bool> g_asrCorrupt{false};
+static std::atomic<bool> g_asrNoSpace{false};
 static std::atomic<int64_t> g_asrMegabytes{0};
 static std::thread g_asrThread;
 
@@ -1017,6 +1018,7 @@ static void startSpeechModelDownload()
     g_asrCancel.store(false);
     g_asrCancelling.store(false);
     g_asrCorrupt.store(false);
+    g_asrNoSpace.store(false);
     g_asrPercent.store(-1);
     g_asrFlow.store(AsrFlow::Downloading);
     const std::string pins = KaiwaUI::WatchHearing::modelPins();
@@ -1041,6 +1043,7 @@ static void startSpeechModelDownload()
             {
                 LOG_WARN("Speech model: download failed: {}\n", detail);
                 g_asrCorrupt.store(result == Update::AsrModel::Result::Corrupt);
+                g_asrNoSpace.store(result == Update::AsrModel::Result::NoSpace);
                 g_asrFlow.store(AsrFlow::Failed);
             }
         });
@@ -1098,8 +1101,9 @@ static bool drawSpeechModelPrompt()
         }
         else if (flow == AsrFlow::Failed)
         {
-            kaiwaStatusText(KaiwaStatus::Danger, std::string_view(g_asrCorrupt.load() ? ui::tr("update.asr.corrupt")
-                                                                                      : ui::tr("update.asr.failed")));
+            kaiwaStatusText(KaiwaStatus::Danger, std::string_view(g_asrNoSpace.load()   ? ui::tr("update.asr.no_space")
+                                                                  : g_asrCorrupt.load() ? ui::tr("update.asr.corrupt")
+                                                                                        : ui::tr("update.asr.failed")));
             ImGui::Spacing();
             if (kaiwaPrimaryButton(ui::label("update.prompt.try_again"), button))
             {

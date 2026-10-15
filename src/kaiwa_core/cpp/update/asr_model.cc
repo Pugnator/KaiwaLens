@@ -16,10 +16,12 @@
 
 #include <cctype>
 #include <cstdint>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <system_error>
+#include <thread>
 
 namespace fs = std::filesystem;
 
@@ -53,6 +55,7 @@ struct Fetch
     std::ofstream *out = nullptr;
     const std::atomic<bool> *cancel = nullptr;
     int64_t before = 0; ///< bytes of the files already fetched
+    int64_t offset = 0; ///< bytes of the current file kept from an earlier try
     int64_t total = 0;
     const Progress *progress = nullptr;
 };
@@ -73,13 +76,14 @@ int onProgress(void *user, curl_off_t /*downTotal*/, curl_off_t downNow, curl_of
     }
     if (*fetch->progress)
     {
-        (*fetch->progress)(fetch->before + static_cast<int64_t>(downNow), fetch->total);
+        (*fetch->progress)(fetch->before + fetch->offset + static_cast<int64_t>(downNow), fetch->total);
     }
     return 0;
 }
 
-/// One file to @p target. Done, Cancelled or Failed; the checksum is the caller's.
-Result fetchFile(const File &file, const fs::path &target, Fetch &fetch)
+/// One try at one file: from the start, or on from @p resumeFrom bytes already in
+/// @p target. @p rangeRefused is set when the server would not continue.
+Result fetchOnce(const File &file, const fs::path &target, Fetch &fetch, int64_t resumeFrom, bool &rangeRefused)
 {
     if (isFileUrl(file.url))
     {
@@ -95,11 +99,12 @@ Result fetchFile(const File &file, const fs::path &target, Fetch &fetch)
         }
         return Result::Done;
     }
-    std::ofstream out(target, std::ios::binary | std::ios::trunc);
+    std::ofstream out(target, std::ios::binary | (resumeFrom > 0 ? std::ios::app : std::ios::trunc));
     if (!out.good())
     {
         return Result::Failed;
     }
+    fetch.offset = resumeFrom;
     CURL *curl = curl_easy_init();
     if (curl == nullptr)
     {
@@ -117,6 +122,10 @@ Result fetchFile(const File &file, const fs::path &target, Fetch &fetch)
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, onProgress);
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &fetch);
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+    if (resumeFrom > 0)
+    {
+        curl_easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, static_cast<curl_off_t>(resumeFrom));
+    }
     const CURLcode rc = curl_easy_perform(curl);
     curl_easy_cleanup(curl);
     out.close();
@@ -124,7 +133,44 @@ Result fetchFile(const File &file, const fs::path &target, Fetch &fetch)
     {
         return Result::Cancelled;
     }
+    rangeRefused = rc == CURLE_RANGE_ERROR || rc == CURLE_HTTP_RETURNED_ERROR;
     return rc == CURLE_OK ? Result::Done : Result::Failed;
+}
+
+/// One file to @p target. A connection lost part-way is tried again, from
+/// where it stopped, a few times; a server that will not continue starts the
+/// file again. Done, Cancelled or Failed; the checksum is the caller's.
+Result fetchFile(const File &file, const fs::path &target, Fetch &fetch, const std::atomic<bool> &cancel)
+{
+    constexpr int32_t kTries = 4;
+    int64_t resumeFrom = 0;
+    Result result = Result::Failed;
+    for (int32_t attempt = 0; attempt < kTries; ++attempt)
+    {
+        if (attempt > 0)
+        {
+            // A short wait, ended at once by a cancel.
+            for (int32_t tick = 0; tick < 20 && !cancel.load(std::memory_order_relaxed); ++tick)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+            if (cancel.load(std::memory_order_relaxed))
+            {
+                return Result::Cancelled;
+            }
+        }
+        bool rangeRefused = false;
+        result = fetchOnce(file, target, fetch, resumeFrom, rangeRefused);
+        if (result != Result::Failed || isFileUrl(file.url))
+        {
+            return result;
+        }
+        std::error_code ec;
+        const auto kept = fs::file_size(target, ec);
+        resumeFrom = (ec || rangeRefused) ? 0 : static_cast<int64_t>(kept);
+        LOG_WARN("Speech model: {} stopped at {} bytes, try {} of {}\n", file.name, resumeFrom, attempt + 1, kTries);
+    }
+    return result;
 }
 } // namespace
 
@@ -230,6 +276,19 @@ Result download(const std::string &pinsFile, const std::string &modelsRoot, cons
         detail = "cannot make " + staging.string();
         return Result::Failed;
     }
+    // Room for the model and some to spare, asked before a byte is fetched: a
+    // full disk would otherwise fail late, with nothing to say why. A disk that
+    // cannot be asked is not refused.
+    constexpr int64_t kSpare = 64LL * 1024 * 1024;
+    const fs::space_info space = fs::space(root, ec);
+    if (!ec && static_cast<int64_t>(space.available) < pins->totalBytes() + kSpare)
+    {
+        detail = "not enough free space: " + std::to_string(space.available / (1024 * 1024)) + " MB free, " +
+                 std::to_string((pins->totalBytes() + kSpare) / (1024 * 1024)) + " MB needed";
+        std::error_code ignored;
+        fs::remove_all(staging, ignored);
+        return Result::NoSpace;
+    }
     const auto leave = [&](Result result)
     {
         std::error_code ignored;
@@ -249,7 +308,7 @@ Result download(const std::string &pinsFile, const std::string &modelsRoot, cons
         }
         LOG_INFO("Speech model: fetching {}\n", file.name);
         const fs::path target = staging / file.name;
-        const Result got = fetchFile(file, target, fetch);
+        const Result got = fetchFile(file, target, fetch, cancel);
         if (got != Result::Done)
         {
             detail = "could not fetch " + file.name;

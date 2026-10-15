@@ -66,7 +66,8 @@ enum class Result
     Done,
     Failed,    ///< a file could not be fetched, or the disk refused it
     Cancelled, ///< the caller asked to stop
-    Corrupt    ///< a file arrived and did not match its checksum
+    Corrupt,   ///< a file arrived and did not match its checksum
+    NoSpace    ///< the disk has not room for the model; nothing was fetched
 };
 
 /// Bytes received of the bytes expected, over all the files.

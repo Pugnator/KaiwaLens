@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -152,6 +153,27 @@ TEST_F(AsrModelTest, ACancelledDownloadLeavesNothingBehind)
     EXPECT_EQ(result, Result::Cancelled);
     EXPECT_FALSE(fs::exists(root_ / "models" / "tiny"));
     EXPECT_FALSE(fs::exists(root_ / "models" / ".staging-tiny"));
+}
+
+TEST_F(AsrModelTest, ADiskTooSmallForTheModelIsRefusedBeforeAnythingIsFetched)
+{
+    const std::string pins = makePins();
+    std::string json;
+    {
+        std::ifstream in(pins, std::ios::binary);
+        json.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const std::string small = "\"size\":14";
+    ASSERT_NE(json.find(small), std::string::npos);
+    json.replace(json.find(small), small.size(), "\"size\":900000000000000"); // 900 TB
+    writeFile(pins, json);
+
+    std::atomic<bool> cancel{false};
+    std::string detail;
+    EXPECT_EQ(Update::AsrModel::download(pins, (root_ / "models").string(), {}, cancel, detail), Result::NoSpace);
+    EXPECT_NE(detail.find("not enough free space"), std::string::npos) << detail;
+    EXPECT_FALSE(fs::exists(root_ / "models" / ".staging-tiny"));
+    EXPECT_FALSE(fs::exists(root_ / "models" / "tiny"));
 }
 
 TEST_F(AsrModelTest, AModelMissingAFileIsNotInstalled)
