@@ -2,10 +2,10 @@
 
 **Read Japanese while you watch, play, and explore.**
 
-KaiwaLens adds **augmented furigana** to Japanese on your screen: readings
-above the original text, with optional word meanings below it. Choose kana,
-Latin letters, or Cyrillic letters, and keep watching your video or playing
-your game.
+KaiwaLens puts readings and meanings on Japanese wherever it appears on your
+screen: video subtitles, games, manga, web pages, and speech with no subtitles
+at all. It runs on your computer. No account, no subscription, and it works
+offline once the dictionaries are downloaded.
 
 ![Augmented furigana over Japanese video subtitles](docs/images/augmented-furigana-demo.jpg)
 
@@ -13,18 +13,52 @@ your game.
 [Latest release](https://github.com/Pugnator/KaiwaLens/releases/latest) |
 [Report a problem](https://github.com/Pugnator/KaiwaLens/issues)
 
-Text recognition and dictionary lookups run on your computer. No account or
-subscription is needed. Once the dictionaries are downloaded, you can read
-offline; an online translator is optional.
+## Features
 
-## Try it in three steps
+### OCR: read any text on screen
+
+Press **Ctrl + Alt + X** and drag a box around Japanese: a manga panel, a
+menu, an image, a page. Each word gets its own box. Point at it and its card
+opens. Text that runs top to bottom is read as columns.
+
+![OCR](docs/images/ocr.png)
+
+### Grammar and tokenization: know what a word is
+
+Words are split with UniDic and looked up in JMdict. A conjugated word shows
+its dictionary form, its tense, polarity and politeness, and a table of all its
+forms. **Grammar** names the pattern a phrase belongs to. All language rules
+are Lua data, checked against a corpus. **Ctrl + Alt + G** takes any word
+apart; **Ctrl + Alt + D** searches the dictionary.
+
+![Grammar and tokenization](docs/images/grammar.png)
+
+### Watch: augmented furigana on video and games
+
+Press **Ctrl + Alt + W**, select the subtitles, and KaiwaLens follows them.
+Readings appear right above the original text (kana, romaji or kiriji), with a
+short meaning below each word if you want it. Windowed and borderless games
+work too.
+
+![Watch](docs/images/watch.png)
+
+### Hear: subtitles for speech that has none
+
+Press **Ctrl + Alt + H** and KaiwaLens listens to what your computer plays,
+recognizes the Japanese on the spot, and shows it as subtitles with furigana.
+Recognition runs locally; the speech model is a one-time download.
+
+![Hear](docs/images/hear.png)
+
+Every card has the pitch accent, stroke order for each kanji, example
+sentences, a **Hear it** button, related words, and **Save to Anki**.
+
+## Quick start
 
 1. Install KaiwaLens and let it download its dictionaries.
 2. Press **Ctrl + Alt + W** and select the Japanese subtitles you want to follow.
 3. In **Settings → Reading strip**, choose **Show helpers at the original text**.
    Press **Ctrl + Alt + T** to adjust readings, meanings, colors, and placement.
-
-For a single image, manga panel, or page, use **Ctrl + Alt + X** instead.
 
 ## Get it
 
@@ -52,50 +86,7 @@ KaiwaLens then sits in your system tray, or in the menu bar on a Mac, and
 waits for a shortcut. On Windows it checks for its own updates and installs
 them when you say yes.
 
-## What you can do
-
-### Read anything on screen
-
-Press **Ctrl + Alt + X**, then drag a box around some Japanese.
-
-The words appear over what you captured, each in its own box, in columns
-where the text runs top to bottom. Point at a word and its card opens:
-
-- the reading, and the dictionary form of a word that is conjugated, with
-  the ending named;
-- every meaning;
-- the pitch accent, drawn over the word, with a note on what the shape
-  means;
-- each kanji in the word, with its stroke order drawn stroke by stroke;
-- example sentences, with the words in them ready to point at;
-- a **Hear it** button, if your computer has a Japanese voice;
-- **Grammar**, which names the pattern a phrase belongs to, and **Related
-  words**: the ones that sound the same, the opposite, and words of the
-  same family.
-
-Click a word to keep its card open, then press **Space** and
-**Shift + Space** to walk through the words. **Esc** closes the card, and
-**Esc** again clears the screen.
-
-### Follow videos and games with augmented furigana
-
-Press **Ctrl + Alt + W** and select the area containing Japanese text.
-KaiwaLens watches it continuously and updates the readings as the text changes.
-
-In **Settings → Reading strip**, choose **Show helpers at the original text**
-to put readings directly above or below the subtitles. You can also use a
-separate reading strip.
-
-- Choose **kana**, **romaji**, or **kiriji** readings.
-- Annotate **kanji only** or **kanji and kana**.
-- Show a short dictionary meaning beneath each word.
-- Hover over a word for more information and open its dictionary card.
-- Press **Ctrl + Alt + T** for live font, color, and position adjustments.
-- Press **Ctrl + Alt + S** to save the watched area with its helpers.
-
-Press **Ctrl + Alt + W** again to stop. For games, use windowed or borderless
-mode so the helpers can appear above the game. Dictionary meanings are word
-hints; they may not match the sentence's intended meaning.
+## More
 
 ### Look a word up, or take a sentence apart
 
@@ -132,6 +123,7 @@ add-on.
 | ----- | ----------- |
 | `Ctrl + Alt + X` | Read a part of the screen |
 | `Ctrl + Alt + W` | Watch a part of the screen and follow it |
+| `Ctrl + Alt + H` | Hear: subtitles for speech |
 | `Ctrl + Alt + D` | Search the dictionary |
 | `Ctrl + Alt + G` | Take a word apart |
 | `Ctrl + Alt + T` | Tune augmented furigana while Watch is running |
@@ -141,8 +133,7 @@ add-on.
 
 On a Mac the same shortcuts are **Control + Option** and the letter.
 
-To change them, edit the `hotkeys:` lines of `config.yml` (Settings shows
-where it is) and start KaiwaLens again. If a shortcut is already used by
+To change them, use **Settings → Hotkeys** and start KaiwaLens again. If a shortcut is already used by
 another program, KaiwaLens tells you so when it starts.
 
 ## Other platforms
@@ -191,7 +182,7 @@ removing the package leaves your files where they are.
 - **The card says no dictionary entry was found.** The dictionaries may still
   be downloading, or the download was put off. The tray menu offers it again.
 - **Nothing happens when I press the shortcut.** Another program may already
-  use it. Change it in `config.yml`, as above.
+  use it. Change it in **Settings → Hotkeys**.
 - **The text came back wrong.** Try a tighter box around just the Japanese,
   or a larger box if the text is very small.
 - **The box has no Japanese in it, says KaiwaLens.** English menus, scores
