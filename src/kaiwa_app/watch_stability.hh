@@ -19,6 +19,11 @@ struct StabilityPolicy
     double staleSeconds = 2.0;
     float smoothing = 0.75f;
     float deadband = 2.0f;
+    /// Text that appears where nothing was shown is accepted at the first
+    /// sight of it; only a replacement of text already shown waits for
+    /// confirmations. The learner sees the readings one capture sooner, and a
+    /// misread of that first capture is corrected by the next ones.
+    bool showFirstAtOnce = false;
 };
 class Stability
 {

@@ -1004,7 +1004,7 @@ void setWatchRegion(double x, double y, double w, double h)
     // Read the tuning once per watch session — not per frame (settings reads
     // walk a locked YAML tree).
     const auto &settings = Settings::SettingsManager::get();
-    g_watch.intervalSec = settings.getInt("ocr.watch.interval_ms", 400) / 1000.0;
+    g_watch.intervalSec = settings.getInt("ocr.watch.interval_ms", 250) / 1000.0;
     g_stability.reset();
     g_watch.diffThreshold = static_cast<double>(settings.getFloat("ocr.watch.diff_threshold", 2.0f));
 
@@ -1603,6 +1603,7 @@ void drawKaiwa_watchWindow()
                 ? static_cast<double>(std::clamp(settings.getFloat("strip.blank_hold_ms", 600), 0.0f, 1500.0f)) / 1000.0
                 : 0;
         policy.smoothing = std::clamp(settings.getFloat("strip.position_smoothing", 75), 0.0f, 95.0f) / 100.0f;
+        policy.showFirstAtOnce = stabilize;
         const auto rawText = observed.text;
         const bool changed = g_stability.observe(std::move(observed), now, policy);
         const Recognised &recognised = g_stability.current();

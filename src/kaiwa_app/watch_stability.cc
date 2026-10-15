@@ -63,6 +63,14 @@ bool Stability::observe(Observation next, double now, const StabilityPolicy &pol
         accepted_ = std::move(next);
         return false;
     }
+    if (policy.showFirstAtOnce && accepted_.text.empty() && !next.text.empty())
+    {
+        accepted_ = std::move(next);
+        missing_ = false;
+        confirmations_ = 0;
+        unconfirmedSince_ = now;
+        return true;
+    }
     if (confirmations_ == 0)
     {
         unconfirmedSince_ = now;

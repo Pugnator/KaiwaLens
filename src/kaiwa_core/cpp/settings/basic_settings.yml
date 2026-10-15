@@ -171,7 +171,7 @@ ocr:
   watch:
     # Watch zone (Ctrl+Alt+W): how often the region is re-captured, and the
     # mean absolute pixel difference above which it is re-OCR'd.
-    interval_ms: 400
+    interval_ms: 250
     diff_threshold: 2.0
   models:
     # Runtime OCR model updates (issue #281): versioned bundle manifest.

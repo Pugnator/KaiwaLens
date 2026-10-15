@@ -96,6 +96,26 @@ TEST(WatchStability, BlankHidesImmediatelyAndRecoversWithoutLosingStability)
     EXPECT_FALSE(filter.missing());
 }
 
+TEST(WatchStability, TextWhereNothingWasShownAppearsAtFirstSight)
+{
+    Stability filter;
+    StabilityPolicy policy;
+    policy.showFirstAtOnce = true;
+    EXPECT_TRUE(filter.observe(sample("first"), 0, policy)); // nothing was shown: at once
+    EXPECT_EQ(filter.current().text, "first");
+    EXPECT_FALSE(filter.missing());
+    // A replacement of what is shown still waits to be seen twice.
+    EXPECT_FALSE(filter.observe(sample("second"), 0.3, policy));
+    EXPECT_EQ(filter.current().text, "first");
+    EXPECT_TRUE(filter.observe(sample("second"), 0.6, policy));
+    // After the line has gone (a blank, held long enough), the next appears at once.
+    EXPECT_FALSE(filter.observe(sample(""), 1.0, policy));
+    EXPECT_FALSE(filter.observe(sample(""), 1.3, policy));
+    EXPECT_TRUE(filter.observe(sample(""), 1.7, policy));
+    EXPECT_TRUE(filter.observe(sample("third"), 2.0, policy));
+    EXPECT_EQ(filter.current().text, "third");
+}
+
 TEST(WatchStability, DisabledFilteringIsImmediate)
 {
     Stability filter;
