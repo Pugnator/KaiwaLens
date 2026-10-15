@@ -281,6 +281,7 @@ struct StripState
     /// True while the strip owns the overlay's geometry, so the restore on
     /// the way out happens exactly once and only if it is owed.
     bool ownsHost = false;
+    double raisedAt = 0.0; ///< glfwGetTime() of the last time the strip was put back on top
     /// The overlay's size floor, saved before the strip lowers it. The
     /// overlay is normally a monitor-sized surface with a 640x480 minimum
     /// (NC-2); a subtitle strip is a fraction of that in both directions,
@@ -758,6 +759,21 @@ std::string stablePrefix(const std::string &before, const std::string &now)
         --n;
     }
     return now.substr(0, n);
+}
+
+/// The reading strip above whatever came up since: a video that left full
+/// screen, a window the learner clicked. Twice a second, and not while a card
+/// is open (the card is above the strip and would be covered by it).
+void raiseStripOnTop(GLFWwindow *window, double now)
+{
+    RECORD_CALL();
+    if (window == nullptr || now - g_strip.raisedAt < 0.5 ||
+        kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+    {
+        return;
+    }
+    g_strip.raisedAt = now;
+    Kaiwa::Platform::Overlay::raise(window);
 }
 
 /// Draws @p draw and puts a halo round everything it drew: the same vertices
@@ -1654,6 +1670,7 @@ void drawKaiwa_watchWindow()
         const auto count = KaiwaUI::Strip::presentSourceReadings(
             g_sourceReadings, line, g_strip.sourceLines, bounds, appearance,
             g_screenshot.requested ? &g_screenshot.overlay : nullptr, &interaction);
+        raiseStripOnTop(g_sourceReadings.window(), now);
         if (interaction.openCard && interaction.token >= 0 && interaction.token < static_cast<int>(line.tokens.size()))
         {
             const auto token = line.tokens[static_cast<std::size_t>(interaction.token)];
@@ -1678,6 +1695,7 @@ void drawKaiwa_watchWindow()
     const bool stripHadFocus = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
 
     KaiwaUI::Strip::presentHost(overlayWindow, placement.rect);
+    raiseStripOnTop(overlayWindow, now);
 
     if (g_strip.pendingLog)
     {
