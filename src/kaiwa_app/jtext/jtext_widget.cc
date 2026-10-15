@@ -104,7 +104,7 @@ void drawGlyph(ImDrawList *draw, ImFont *font, ImFontBaked *baked, float size, c
     const ImVec2 cellAt = add(origin, cell.pos);
     const auto quad = [&](ImVec2 a, ImVec2 b, ImVec2 c, ImVec2 d)
     {
-        draw->AddImageQuad(font->ContainerAtlas->TexRef, a, b, c, d, ImVec2(glyph->U0, glyph->V0),
+        draw->AddImageQuad(font->OwnerAtlas->TexRef, a, b, c, d, ImVec2(glyph->U0, glyph->V0),
                            ImVec2(glyph->U1, glyph->V0), ImVec2(glyph->U1, glyph->V1), ImVec2(glyph->U0, glyph->V1),
                            colour);
     };

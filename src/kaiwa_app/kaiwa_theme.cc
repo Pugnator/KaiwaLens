@@ -530,7 +530,7 @@ bool kaiwaSpeakerButton(const char *id)
     for (const float radius : {s * 0.2f, s * 0.42f})
     {
         draw->PathArcTo(ImVec2(mouth, cy), radius, -0.8f, 0.8f);
-        draw->PathStroke(ink, ImDrawFlags_None, stroke);
+        draw->PathStroke(ink, stroke);
     }
     return pressed;
 }

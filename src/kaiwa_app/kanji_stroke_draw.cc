@@ -56,7 +56,7 @@ void renderStrokes(ImDrawList *draw, ImVec2 origin, float size, const std::vecto
             scratch.emplace_back(origin.x + p.x * scale, origin.y + p.y * scale);
         }
         draw->AddPolyline(scratch.data(), static_cast<int32_t>(scratch.size()),
-                          strokeColour(s, strokes.size(), showOrder), ImDrawFlags_None, thickness);
+                          strokeColour(s, strokes.size(), showOrder), thickness);
     }
 
     if (showOrder)
@@ -135,7 +135,7 @@ void drawKanjiZoom(const std::vector<Nihongo::KanjiStroke> &strokes, ImVec2 cell
     draw->AddRectFilled(ImVec2(origin.x - pad, origin.y - pad), ImVec2(origin.x + size + pad, origin.y + size + pad),
                         ImGui::GetColorU32(ImGuiCol_PopupBg), rounding);
     draw->AddRect(ImVec2(origin.x - pad, origin.y - pad), ImVec2(origin.x + size + pad, origin.y + size + pad),
-                  ImGui::GetColorU32(ImGuiCol_Border), rounding, 0, 1.5f);
+                  ImGui::GetColorU32(ImGuiCol_Border), rounding, 1.5f);
     renderStrokes(draw, origin, size, strokes, strokes, /*showOrder=*/true,
                   (std::max)(15.0f, ImGui::GetFontSize() * 0.75f));
 }

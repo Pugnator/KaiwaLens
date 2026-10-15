@@ -188,7 +188,7 @@ int32_t drawKanjiStrokePicker(uint32_t codepoint, float size, std::vector<char> 
         const bool isSel = selected[s] != 0;
         const bool isHot = static_cast<int32_t>(s) == hot;
         const ImU32 colour = isSel ? gold : (isHot ? bright : plain);
-        draw->AddPolyline(scratch.data(), static_cast<int32_t>(scratch.size()), colour, ImDrawFlags_None,
+        draw->AddPolyline(scratch.data(), static_cast<int32_t>(scratch.size()), colour,
                           isSel || isHot ? thickness * 1.35f : thickness);
     }
     return static_cast<int32_t>(strokes.size());
@@ -230,11 +230,11 @@ void drawKanjiLens(uint32_t codepoint, ImVec2 cellMin, float cellSize, float len
             scratch.emplace_back(mouse.x + (cellX - mouse.x) * zoom, mouse.y + (cellY - mouse.y) * zoom);
         }
         draw->AddPolyline(scratch.data(), static_cast<int32_t>(scratch.size()), ImGui::GetColorU32(ImGuiCol_Text),
-                          ImDrawFlags_None, thickness);
+                          thickness);
     }
 
     draw->PopClipRect();
-    draw->AddRect(lensMin, lensMax, ImGui::GetColorU32(ImGuiCol_Border), rounding, 0, 2.0f);
+    draw->AddRect(lensMin, lensMax, ImGui::GetColorU32(ImGuiCol_Border), rounding, 2.0f);
 }
 
 } // namespace KaiwaUI

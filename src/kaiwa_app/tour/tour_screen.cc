@@ -67,7 +67,7 @@ void drawDesktop(ImDrawList *draw, const Canvas &canvas, const KaiwaPalette &pal
     const ImVec2 max = canvas.toScreen({kCanvasWidth, kCanvasHeight});
     const float rounding = 18.0f * canvas.scale;
     draw->AddRectFilled(min, max, colour(mix(palette.surfaceAlt, palette.accent, 0.12f)), rounding);
-    draw->AddRect(min, max, colour(palette.line), rounding, 0, std::max(2.0f, 6.0f * canvas.scale));
+    draw->AddRect(min, max, colour(palette.line), rounding, std::max(2.0f, 6.0f * canvas.scale));
 }
 
 void drawDocument(ImDrawList *draw, const Canvas &canvas, const KaiwaPalette &palette)
@@ -77,7 +77,7 @@ void drawDocument(ImDrawList *draw, const Canvas &canvas, const KaiwaPalette &pa
     const float rounding = 8.0f * canvas.scale;
     draw->AddRectFilled(min, max, colour(palette.surface), rounding);
     draw->AddRectFilled(min, ImVec2(max.x, min.y + kTitleBar * canvas.scale), colour(palette.surfaceAlt), rounding,
-                        ImDrawFlags_RoundCornersTop);
+                        ImDrawFlags_RoundTop);
     draw->AddRect(min, max, colour(palette.line), rounding);
     for (int32_t i = 0; i < 3; ++i)
     {
@@ -128,7 +128,7 @@ void drawBox(ImDrawList *draw, const Canvas &canvas, const KaiwaPalette &palette
     const ImVec2 min = canvas.toScreen(box.min);
     const ImVec2 max = canvas.toScreen(box.max);
     draw->AddRectFilled(min, max, colour(palette.accent, 0.12f));
-    draw->AddRect(min, max, colour(palette.accent), 0.0f, 0, std::max(1.5f, 2.5f * canvas.scale));
+    draw->AddRect(min, max, colour(palette.accent), 0.0f, std::max(1.5f, 2.5f * canvas.scale));
 }
 
 /// The pretend pointer: an arrow, so a demonstration's hand is visible
@@ -145,7 +145,7 @@ void drawPointer(ImDrawList *draw, const Canvas &canvas, const KaiwaPalette &pal
                              {tip.x + 10.0f * s, tip.y + 15.0f * s},
                              {tip.x + 17.0f * s, tip.y + 15.0f * s}};
     draw->AddConcavePolyFilled(points, 7, colour(palette.ink));
-    draw->AddPolyline(points, 7, colour(palette.surface), ImDrawFlags_Closed, std::max(1.0f, 1.5f * s));
+    draw->AddPolyline(points, 7, colour(palette.surface), std::max(1.0f, 1.5f * s), ImDrawFlags_Closed);
     if (pressed)
     {
         draw->AddCircle(tip, 12.0f * s, colour(palette.accent), 0, 2.0f * s);
@@ -195,7 +195,7 @@ void drawVideo(ImDrawList *draw, const Canvas &canvas, const KaiwaPalette &palet
     const ImU32 top = ImGui::GetColorU32(ImVec4(0.18f, 0.22f, 0.30f, 1.0f));
     const ImU32 bottom = ImGui::GetColorU32(ImVec4(0.06f, 0.07f, 0.10f, 1.0f));
     draw->AddRectFilledMultiColor(min, max, top, top, bottom, bottom);
-    draw->AddRect(min, max, colour(palette.line), rounding, 0, std::max(1.5f, 3.0f * canvas.scale));
+    draw->AddRect(min, max, colour(palette.line), rounding, std::max(1.5f, 3.0f * canvas.scale));
     // A play mark and a progress bar, so it reads as a video at a glance.
     const ImVec2 bar0(min.x + 30.0f * canvas.scale, max.y - 22.0f * canvas.scale);
     const ImVec2 bar1(max.x - 30.0f * canvas.scale, bar0.y + 5.0f * canvas.scale);

@@ -111,7 +111,7 @@ void drawOCR_UI()
         auto *draw_list = ImGui::GetForegroundDrawList();
         draw_list->AddRect(ImVec2(static_cast<float>(initial_x), static_cast<float>(initial_y)),
                            ImVec2(static_cast<float>(current_x), static_cast<float>(current_y)),
-                           IM_COL32(0, 255, 0, 255), 0.0f, 0, 2.0f);
+                           IM_COL32(0, 255, 0, 255), 0.0f, 2.0f);
     }
     if (choosingHearArea)
     {

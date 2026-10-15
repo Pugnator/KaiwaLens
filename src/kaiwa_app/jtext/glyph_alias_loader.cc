@@ -15,7 +15,6 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_ADVANCES_H
-#include FT_SIZES_H
 #include FT_SYNTHESIS_H
 
 #include <algorithm>
@@ -28,17 +27,15 @@ namespace
 {
 
 /// One copy of a font's bytes in an atlas: its aliases (shared by every
-/// copy of the same font) and a FreeType face of its own - the stock
-/// loader's face is private to it, and the main window and the popup host
-/// each hold a copy of the bytes. Sizes are per baked size, requested as the
-/// stock loader requests them.
+/// copy of the same font) and a FreeType face of its own, for the widths of
+/// the spaces it lacks - the stock loader's face is private to it, and the
+/// main window and the popup host each hold a copy of the bytes. Rendering an
+/// aliased glyph is the stock loader's: since ImGui 1.93 it is asked for a
+/// glyph index, not a character, and an alias is just an index.
 struct AliasSource
 {
     const std::vector<std::pair<uint32_t, uint16_t>> *aliases = nullptr; ///< sorted by codepoint
     FT_Face face = nullptr;
-    FT_Int32 loadFlags = 0;
-    uint32_t userFlags = 0;
-    std::unordered_map<const ImFontBaked *, FT_Size> sizes;
 };
 
 FT_Library library()
@@ -79,8 +76,10 @@ std::unordered_map<uint64_t, std::vector<std::pair<uint32_t, uint16_t>>> &aliase
     return map;
 }
 
-/// The atlas's copy of the bytes -> its source: the lookup is per glyph,
-/// the hash once per copy.
+/// The loader's own data of a font source -> our source: the lookup is per
+/// glyph, the hash once per source. Not the font bytes' address: since ImGui
+/// 1.92.6 the atlas no longer copies bytes it does not own, so two atlases
+/// that load the same bytes would share one entry.
 std::unordered_map<const void *, AliasSource> &byCopy()
 {
     static std::unordered_map<const void *, AliasSource> map;
@@ -94,13 +93,13 @@ const ImFontLoader *stock()
 
 AliasSource *sourceOf(const ImFontConfig *src)
 {
-    auto it = byCopy().find(src->FontData);
+    auto it = byCopy().find(src->FontLoaderData);
     if (it == byCopy().end())
     {
         AliasSource source;
         const auto aliases = aliasesByFont().find(fontIdentity(src->FontData, src->FontDataSize));
         source.aliases = aliases == aliasesByFont().end() ? nullptr : &aliases->second;
-        it = byCopy().emplace(src->FontData, source).first;
+        it = byCopy().emplace(src->FontLoaderData, source).first;
     }
     return it->second.face != nullptr ? &it->second : nullptr;
 }
@@ -118,53 +117,17 @@ int32_t aliasGlyph(const AliasSource &source, ImWchar codepoint)
     return it != aliases.end() && it->first == static_cast<uint32_t>(codepoint) ? it->second : 0;
 }
 
-/// The stock loader's load flags for these user flags
-/// (imgui_freetype.cpp, ImGui_ImplFreeType_FontSrcData::InitFont).
-FT_Int32 loadFlagsFor(uint32_t user)
-{
-    FT_Int32 flags = 0;
-    if ((user & ImGuiFreeTypeLoaderFlags_Bitmap) == 0)
-    {
-        flags |= FT_LOAD_NO_BITMAP;
-    }
-    if (user & ImGuiFreeTypeLoaderFlags_NoHinting)
-    {
-        flags |= FT_LOAD_NO_HINTING;
-    }
-    if (user & ImGuiFreeTypeLoaderFlags_NoAutoHint)
-    {
-        flags |= FT_LOAD_NO_AUTOHINT;
-    }
-    if (user & ImGuiFreeTypeLoaderFlags_ForceAutoHint)
-    {
-        flags |= FT_LOAD_FORCE_AUTOHINT;
-    }
-    if (user & ImGuiFreeTypeLoaderFlags_LightHinting)
-    {
-        flags |= FT_LOAD_TARGET_LIGHT;
-    }
-    else if (user & ImGuiFreeTypeLoaderFlags_MonoHinting)
-    {
-        flags |= FT_LOAD_TARGET_MONO;
-    }
-    else
-    {
-        flags |= FT_LOAD_TARGET_NORMAL; //-V616
-    }
-    return flags;
-}
-
 bool srcInit(ImFontAtlas *atlas, ImFontConfig *src)
 {
     if (!stock()->FontSrcInit(atlas, src))
     {
         return false;
     }
-    auto it = byCopy().find(src->FontData);
+    auto it = byCopy().find(src->FontLoaderData);
     if (it == byCopy().end())
     {
         sourceOf(src);
-        it = byCopy().find(src->FontData);
+        it = byCopy().find(src->FontLoaderData);
     }
     AliasSource &source = it->second;
     if (source.face == nullptr &&
@@ -172,8 +135,6 @@ bool srcInit(ImFontAtlas *atlas, ImFontConfig *src)
                            static_cast<FT_Long>(src->FontNo), &source.face) == 0)
     {
         FT_Select_Charmap(source.face, FT_ENCODING_UNICODE);
-        source.userFlags = src->FontLoaderFlags | atlas->FontLoaderFlags;
-        source.loadFlags = loadFlagsFor(source.userFlags);
     }
     return true;
 }
@@ -181,12 +142,8 @@ bool srcInit(ImFontAtlas *atlas, ImFontConfig *src)
 /// The copy goes with its source: the atlas frees the bytes after this.
 void srcDestroy(ImFontAtlas *atlas, ImFontConfig *src)
 {
-    if (const auto it = byCopy().find(src->FontData); it != byCopy().end())
+    if (const auto it = byCopy().find(src->FontLoaderData); it != byCopy().end())
     {
-        for (auto &[baked, size] : it->second.sizes)
-        {
-            FT_Done_Size(size);
-        }
         if (it->second.face != nullptr)
         {
             FT_Done_Face(it->second.face);
@@ -194,128 +151,6 @@ void srcDestroy(ImFontAtlas *atlas, ImFontConfig *src)
         byCopy().erase(it);
     }
     stock()->FontSrcDestroy(atlas, src);
-}
-
-void bakedDestroy(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, void *loaderData)
-{
-    if (AliasSource *source = sourceOf(src); source != nullptr)
-    {
-        if (const auto it = source->sizes.find(baked); it != source->sizes.end())
-        {
-            FT_Done_Size(it->second);
-            source->sizes.erase(it);
-        }
-    }
-    stock()->FontBakedDestroy(atlas, src, baked, loaderData);
-}
-
-/// Our face at @p baked's size, requested exactly as the stock loader
-/// requests it (FontBakedInit: REAL_DIM, the line's height at the size).
-bool activateSize(AliasSource &source, const ImFontConfig *src, ImFontBaked *baked)
-{
-    auto it = source.sizes.find(baked);
-    if (it == source.sizes.end())
-    {
-        FT_Size size = nullptr;
-        if (FT_New_Size(source.face, &size) != 0)
-        {
-            return false;
-        }
-        FT_Activate_Size(size);
-        float pixels = baked->Size;
-        if (src->MergeMode && src->SizePixels != 0.0f) //-V550
-        {
-            pixels *= src->SizePixels / baked->ContainerFont->Sources[0]->SizePixels;
-        }
-        const float density = src->RasterizerDensity * baked->RasterizerDensity;
-        FT_Size_RequestRec req{};
-        req.type = (source.userFlags & ImGuiFreeTypeLoaderFlags_Bitmap) ? FT_SIZE_REQUEST_TYPE_NOMINAL
-                                                                        : FT_SIZE_REQUEST_TYPE_REAL_DIM;
-        req.height = static_cast<FT_Long>(pixels * 64.0f * density);
-        FT_Request_Size(source.face, &req);
-        it = source.sizes.emplace(baked, size).first;
-    }
-    return FT_Activate_Size(it->second) == 0;
-}
-
-/// An aliased glyph, rasterised the way the stock loader rasterises one
-/// (imgui_freetype.cpp, ImGui_ImplFreeType_FontBakedLoadGlyph): same size,
-/// same hinting, same offsets - only the glyph index comes from the alias.
-bool loadAliasGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, AliasSource &source, int32_t glyphIndex,
-                    ImWchar codepoint, ImFontGlyph *outGlyph, float *outAdvanceX)
-{
-    if (!activateSize(source, src, baked) ||
-        FT_Load_Glyph(source.face, static_cast<FT_UInt>(glyphIndex), source.loadFlags) != 0)
-    {
-        return false;
-    }
-    FT_GlyphSlot slot = source.face->glyph;
-    if (source.userFlags & ImGuiFreeTypeLoaderFlags_Bold)
-    {
-        FT_GlyphSlot_Embolden(slot);
-    }
-    if (source.userFlags & ImGuiFreeTypeLoaderFlags_Oblique)
-    {
-        FT_GlyphSlot_Oblique(slot);
-    }
-    const float density = src->RasterizerDensity * baked->RasterizerDensity;
-    const float advance = (static_cast<float>(slot->advance.x) / 64.0f) / density;
-    if (outAdvanceX != nullptr)
-    {
-        *outAdvanceX = advance;
-        return true;
-    }
-    if (FT_Render_Glyph(slot, FT_RENDER_MODE_NORMAL) != 0)
-    {
-        return false;
-    }
-    const FT_Bitmap &bitmap = slot->bitmap;
-    const int32_t w = static_cast<int32_t>(bitmap.width);
-    const int32_t h = static_cast<int32_t>(bitmap.rows);
-    outGlyph->Codepoint = codepoint & 0x3FFFFFFU; // a 26-bit field; Unicode needs 21
-    outGlyph->AdvanceX = advance;
-    if (w == 0 || h == 0 || bitmap.pixel_mode != FT_PIXEL_MODE_GRAY)
-    {
-        return true; // no ink (or a format the stock loader converts and we never meet)
-    }
-    const ImFontAtlasRectId pack = ImFontAtlasPackAddRect(atlas, w, h);
-    if (pack == ImFontAtlasRectId_Invalid)
-    {
-        return false;
-    }
-    ImTextureRect *r = ImFontAtlasPackGetRect(atlas, pack);
-    ImVector<uint8_t> &pixels = atlas->Builder->TempBuffer;
-    pixels.resize(w * h);
-    for (int32_t y = 0; y < h; ++y)
-    {
-        std::memcpy(pixels.Data + static_cast<std::ptrdiff_t>(y) * w,
-                    bitmap.buffer + static_cast<std::ptrdiff_t>(y) * bitmap.pitch, static_cast<std::size_t>(w));
-    }
-    const float refSize = baked->ContainerFont->Sources[0]->SizePixels;
-    const float offsetsScale = refSize != 0.0f ? baked->Size / refSize : 1.0f; //-V550
-    float offX = src->GlyphOffset.x * offsetsScale;
-    float offY = src->GlyphOffset.y * offsetsScale + baked->Ascent;
-    // IM_ROUND, not lround: the stock loader snaps with it, and an aliased
-    // glyph must land where a stock one would, negative offsets included.
-    if (src->PixelSnapH)
-    {
-        offX = IM_ROUND(offX); // NOLINT(bugprone-incorrect-roundings)
-    }
-    if (src->PixelSnapV)
-    {
-        offY = IM_ROUND(offY); // NOLINT(bugprone-incorrect-roundings)
-    }
-    const float recip = 1.0f / density;
-    const float glyphX = static_cast<float>(slot->bitmap_left);
-    const float glyphY = static_cast<float>(-slot->bitmap_top);
-    outGlyph->X0 = glyphX * recip + offX;
-    outGlyph->Y0 = glyphY * recip + offY;
-    outGlyph->X1 = (glyphX + static_cast<float>(w)) * recip + offX;
-    outGlyph->Y1 = (glyphY + static_cast<float>(h)) * recip + offY;
-    outGlyph->Visible = true;
-    outGlyph->PackId = pack;
-    ImFontAtlasBakedSetFontGlyphBitmap(atlas, baked, src, outGlyph, r, pixels.Data, ImTextureFormat_Alpha8, w);
-    return true;
 }
 
 /// A character the font lacks that should not show the missing-glyph mark:
@@ -393,43 +228,54 @@ bool lastOfChain(const ImFontConfig *src)
     return src->DstFont != nullptr && !src->DstFont->Sources.empty() && src->DstFont->Sources.back() == src;
 }
 
-bool containsGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImWchar codepoint)
+/// A glyph index no font has: the character itself, above FreeType's range.
+/// It stands for an ink-less character the font lacks.
+constexpr int32_t kSynthesized = 0x40000000;
+
+/// The glyph a character is drawn with: an alias's, the font's own, or - in
+/// the last font of the chain only - a synthesized one for a space or a
+/// format character. 0 when this font has none.
+int glyphIndexOf(ImFontAtlas *atlas, ImFontConfig *src, ImWchar codepoint)
 {
     const AliasSource *source = sourceOf(src);
-    if (source != nullptr && aliasGlyph(*source, codepoint))
-    {
-        return true;
-    }
-    if (stock()->FontSrcContainsGlyph(atlas, src, codepoint))
-    {
-        return true;
-    }
-    return source != nullptr && lastOfChain(src) && synthesizedWidth(*source, codepoint) >= 0.0f;
-}
-
-bool bakedLoadGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, void *loaderData, ImWchar codepoint,
-                    ImFontGlyph *outGlyph, float *outAdvanceX)
-{
-    AliasSource *source = sourceOf(src);
     if (source != nullptr)
     {
         if (const int32_t glyph = aliasGlyph(*source, codepoint); glyph != 0)
         {
-            return loadAliasGlyph(atlas, src, baked, *source, glyph, codepoint, outGlyph, outAdvanceX);
+            return glyph;
         }
     }
-    if (stock()->FontBakedLoadGlyph(atlas, src, baked, loaderData, codepoint, outGlyph, outAdvanceX))
+    if (const int glyph = stock()->FontSrcGetGlyphIndexFromCodepoint(atlas, src, codepoint); glyph != 0)
     {
-        return true;
+        return glyph;
     }
-    // In no font of the chain: a space of its named width, or nothing at
-    // all - never the missing-glyph mark for a character that has no ink.
-    // Only the last font answers, so every font before it has had its turn.
-    if (source == nullptr || !lastOfChain(src))
+    if (source != nullptr && lastOfChain(src) && synthesizedWidth(*source, codepoint) >= 0.0f)
+    {
+        return kSynthesized | static_cast<int32_t>(codepoint);
+    }
+    return 0;
+}
+
+bool containsGlyph(ImFontAtlas *atlas, ImFontConfig *src, int glyphIndex)
+{
+    return (glyphIndex & kSynthesized) != 0 || stock()->FontSrcContainsGlyph(atlas, src, glyphIndex);
+}
+
+bool bakedLoadGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, void *loaderData, int glyphIndex,
+                    ImFontGlyph *outGlyph, float *outAdvanceX)
+{
+    if ((glyphIndex & kSynthesized) == 0)
+    {
+        return stock()->FontBakedLoadGlyph(atlas, src, baked, loaderData, glyphIndex, outGlyph, outAdvanceX);
+    }
+    // A space of its named width, or nothing at all - never the missing-glyph
+    // mark for a character that has no ink.
+    const AliasSource *source = sourceOf(src);
+    if (source == nullptr)
     {
         return false;
     }
-    const float width = synthesizedWidth(*source, codepoint);
+    const float width = synthesizedWidth(*source, static_cast<ImWchar>(glyphIndex & ~kSynthesized));
     if (width < 0.0f)
     {
         return false;
@@ -441,7 +287,6 @@ bool bakedLoadGlyph(ImFontAtlas *atlas, ImFontConfig *src, ImFontBaked *baked, v
         *outAdvanceX = width * emPx;
         return true;
     }
-    outGlyph->Codepoint = codepoint & 0x3FFFFFFU; // a 26-bit field; Unicode needs 21
     outGlyph->AdvanceX = width * emPx;
     outGlyph->Visible = false;
     return true;
@@ -457,8 +302,8 @@ const ImFontLoader *aliasLoader()
         l.LoaderShutdown = nullptr;
         l.FontSrcInit = srcInit;
         l.FontSrcDestroy = srcDestroy;
+        l.FontSrcGetGlyphIndexFromCodepoint = glyphIndexOf;
         l.FontSrcContainsGlyph = containsGlyph;
-        l.FontBakedDestroy = bakedDestroy;
         l.FontBakedLoadGlyph = bakedLoadGlyph;
         return l;
     }();
