@@ -213,7 +213,7 @@ struct Spoken
 
 struct HearState
 {
-    float fontPx = 32.0f;      ///< hear.font_px
+    float fontPx = 32.0f;        ///< hear.font_px
     std::string lastPartial;     ///< the previous unfinished text of this sentence, for what is stable
     uint32_t textRgb = 0xffffff; ///< hear.text_color: the colour of all the text, 0xRRGGBB
     /// The transcript the area shows (spec 066): the sentences heard since the
@@ -787,8 +787,8 @@ void withHalo(float radius, uint32_t textRgb, const std::function<void()> &draw)
     const float blue = static_cast<float>(textRgb & 255u);
     const bool lightText = 0.299f * red + 0.587f * green + 0.114f * blue > 140.0f;
     const ImU32 halo = lightText ? 0xff101010u : 0xfff0f0f0u;
-    const ImU32 ink = (static_cast<ImU32>(textRgb & 255u) << 16) |
-                      (textRgb & 0x0000ff00u) | (textRgb >> 16 & 255u); // ABGR, as ImGui packs it
+    const ImU32 ink = (static_cast<ImU32>(textRgb & 255u) << 16) | (textRgb & 0x0000ff00u) |
+                      (textRgb >> 16 & 255u); // ABGR, as ImGui packs it
     for (int32_t v = 0; v < vtxCount; ++v)
     {
         ImDrawVert &vertex = list->VtxBuffer[vtxFrom + v];
@@ -891,8 +891,7 @@ void composeHear()
     std::size_t dropped = 0;
     if (low > 0)
     {
-        dropped = g_hear.hasCurrent ? g_hear.history.size()
-                                    : (g_hear.history.empty() ? 0 : g_hear.history.size() - 1);
+        dropped = g_hear.hasCurrent ? g_hear.history.size() : (g_hear.history.empty() ? 0 : g_hear.history.size() - 1);
     }
     KaiwaUI::Strip::Line line = build(dropped);
     g_hear.history.erase(g_hear.history.begin(), g_hear.history.begin() + static_cast<std::ptrdiff_t>(dropped));
@@ -1162,8 +1161,8 @@ void drawKaiwa_hearWindow()
                         // One dot after another grows and fades, in the text's colour over a dark rim.
                         const float radius = std::max(4.0f, g_hear.fontPx * 0.16f);
                         const float tick = static_cast<float>(now * 2.4);
-                        const ImU32 rgb = IM_COL32(g_hear.textRgb >> 16 & 255u, g_hear.textRgb >> 8 & 255u,
-                                                   g_hear.textRgb & 255u, 0);
+                        const ImU32 rgb =
+                            IM_COL32(g_hear.textRgb >> 16 & 255u, g_hear.textRgb >> 8 & 255u, g_hear.textRgb & 255u, 0);
                         ImDrawList *dots = ImGui::GetWindowDrawList();
                         for (int32_t i = 0; i < 3; ++i)
                         {

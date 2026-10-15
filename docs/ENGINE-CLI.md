@@ -138,7 +138,7 @@ The speech helper of spec 065 (`kaiwa_asr`, not part of this engine) writes
 the same envelope, one JSON object a line: `{"v":1,"ok":true,"result":{...}}`
 or `{"v":1,"ok":false,"error":{"code","message"}}`, fields absent rather than
 null. Its events are `ready`, `line`, `file` and `dropped`; see
-`specs/065-speech-subtitles/contracts/kaiwa-asr.md`. Text it recognises can be
+`src/kaiwa_asr/main.cc`. Text it recognises can be
 sent to `serve` as any other text.
 
 ## The answers

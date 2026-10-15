@@ -1314,7 +1314,7 @@ bool hotkeyAllowed(const HotkeyEdit &edit)
 void drawHotkeys()
 {
     static std::vector<std::pair<std::string, HotkeyEdit>> edits; // settings key, as being edited
-    static std::vector<std::string> saved;                         // what each was when the tab was filled
+    static std::vector<std::string> saved;                        // what each was when the tab was filled
     static bool restartNeeded = false;
     const auto entries = hotkeyEntries();
     if (edits.size() != entries.size())
