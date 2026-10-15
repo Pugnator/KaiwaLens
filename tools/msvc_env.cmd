@@ -16,10 +16,10 @@ REM      resolved what the payload lacked: 0.40.24);
 REM    - then vcvars64.bat, from the newest Visual Studio with the x64 C++
 REM      tools, as vswhere reports it;
 REM    - then vcpkg: VCPKG_ROOT as it was set BEFORE vcvars64.bat, else
-REM      build-msvc-tools\vcpkg. vcvars64.bat points VCPKG_ROOT at Visual
+REM      build\vcpkg. vcvars64.bat points VCPKG_ROOT at Visual
 REM      Studio's own vcpkg, which lacks the manifest's pinned baseline and
-REM      is not the one build-msvc-full was configured with. The binary
-REM      cache and downloads stay inside build-msvc-full, as msvc_build.ps1
+REM      is not the one build was configured with. The binary
+REM      cache and downloads stay inside build, as msvc_build.ps1
 REM      keeps them, so a reconfigure from either reuses the other's work.
 REM
 REM  No setlocal: the point is to change the caller's environment. Every
@@ -56,14 +56,14 @@ if errorlevel 1 (
 )
 
 set "VCPKG_ROOT=%_MSVC_VCPKG%"
-if not defined VCPKG_ROOT set "VCPKG_ROOT=%_MSVC_REPO%\build-msvc-tools\vcpkg"
+if not defined VCPKG_ROOT set "VCPKG_ROOT=%_MSVC_REPO%\build\vcpkg"
 if not exist "%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake" (
     echo ERROR: no bootstrapped vcpkg at %VCPKG_ROOT%.
     echo        Set VCPKG_ROOT; see docs/MSVC-BUILD.md.
     goto :fail
 )
-if not defined VCPKG_DEFAULT_BINARY_CACHE set "VCPKG_DEFAULT_BINARY_CACHE=%_MSVC_REPO%\build-msvc-full\vcpkg-cache"
-if not defined VCPKG_DOWNLOADS set "VCPKG_DOWNLOADS=%_MSVC_REPO%\build-msvc-full\vcpkg-downloads"
+if not defined VCPKG_DEFAULT_BINARY_CACHE set "VCPKG_DEFAULT_BINARY_CACHE=%_MSVC_REPO%\build\vcpkg-cache"
+if not defined VCPKG_DOWNLOADS set "VCPKG_DOWNLOADS=%_MSVC_REPO%\build\vcpkg-downloads"
 if not exist "%VCPKG_DEFAULT_BINARY_CACHE%" mkdir "%VCPKG_DEFAULT_BINARY_CACHE%"
 if not exist "%VCPKG_DOWNLOADS%" mkdir "%VCPKG_DOWNLOADS%"
 

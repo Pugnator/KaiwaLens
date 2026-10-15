@@ -26,7 +26,7 @@ How the code is arranged, and the rules that keep the core free of UI, is in
 - CMake **3.21** or newer.
 - A current C++ toolchain. On Windows that is MSVC 2022: the `msvc-full`
   preset is the shipping toolchain, for developer builds and releases alike,
-  in `build-msvc-full` ([MSVC-BUILD.md](MSVC-BUILD.md); verification in spec
+  in `build` ([MSVC-BUILD.md](MSVC-BUILD.md); verification in spec
   063, the switch in [windows_build_decisions.md](windows_build_decisions.md),
   004). MSYS2 `ucrt64` GCC still builds everything, as the `ucrt64` preset in
   `build`; the CI workflows build it.
@@ -41,7 +41,7 @@ macOS are in their own sections below.
 On Windows, from PowerShell or cmd:
 
 ```shell
-tools/win_build.bat              # tools/msvc_build.ps1: the app and the CLI in build-msvc-full
+tools/win_build.bat              # tools/msvc_build.ps1: the app and the CLI in build
 tools/win_build.bat -Configure   # reconfigure first
 ```
 

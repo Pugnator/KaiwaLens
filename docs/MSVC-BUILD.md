@@ -3,7 +3,7 @@
 MSVC is the default Windows toolchain, for developer builds and releases
 ([windows_build_decisions.md](windows_build_decisions.md), 004):
 `tools/win_build.bat`, `tools/build_installers.cmd` and `tools/release_upload.cmd` all build
-`build-msvc-full`, and enter the developer environment themselves.
+`build`, and enter the developer environment themselves.
 
 The `msvc-full` preset builds the complete KaiwaLens Windows app with required
 PaddleOCR, the CLI and Windows packaging targets. The older `msvc` preset
@@ -31,7 +31,7 @@ $env:VCPKG_ROOT = 'C:/vcpkg'
 ```
 
 The wrapper locates Visual Studio, enters its x64 developer environment,
-removes MSYS2 runtime directories from PATH and builds into `build-msvc-full`.
+removes MSYS2 runtime directories from PATH and builds into `build`.
 The first dependency build can take considerably longer than an app rebuild.
 It keeps dependency downloads and the binary cache inside that build directory.
 The manifest pins vcpkg baseline
@@ -43,13 +43,13 @@ Alternatively, from an x64 Developer PowerShell:
 ```powershell
 cmake --preset msvc-full
 cmake --build --preset msvc-full --parallel 8
-cmake --build build-msvc-full --target BuildInstaller
-cmake --build build-msvc-full --target BuildMSIX
+cmake --build build --target BuildInstaller
+cmake --build build --target BuildMSIX
 ```
 
 Inno Setup is required for `BuildInstaller`; the Windows SDK provides MakeAppx
 for `BuildMSIX`. Both package the selected build directory. Installer and MSIX
-candidates appear under `build-msvc-full/bin`, separate from the GCC release
+candidates appear under `build/bin`, separate from the GCC release
 artifacts. MSIX identity, signing and Store submission are described in
 [MSIX.md](MSIX.md).
 
@@ -60,7 +60,7 @@ rather than relying on assembler directives supported by GCC.
 Run the DLL audit inside the developer environment before packaging:
 
 ```powershell
-python tools/check_shipped_dlls.py build-msvc-full
+python tools/check_shipped_dlls.py build
 ```
 
 It uses dumpbin when objdump is absent. Dependencies must resolve from the
