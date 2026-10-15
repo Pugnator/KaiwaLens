@@ -19,6 +19,12 @@ on screen.
 
 ---
 
+## 0.91.8 - A safer speech model download
+
+- The speech model download checks the free disk space first and says so when there is not enough.
+- A download that loses its connection carries on from where it stopped.
+- The reading strip in Watch stays on top of full-screen video.
+
 ## 0.91.7 - Hotkeys you can change, calmer Hear subtitles
 
 - Settings has a Hotkeys tab: choose the keys for each shortcut, apply, and restart KaiwaLens.
