@@ -83,7 +83,9 @@ corpus:
   # first-run screen beside the download.
   build_from_source: false
 
-log_level: "debug"
+# What the log file records: debug, info, warning or error. info is what a release
+# needs; set debug while chasing a problem (it logs every capture and lookup).
+log_level: "info"
 log_type: "file"
 
 hotkeys:
