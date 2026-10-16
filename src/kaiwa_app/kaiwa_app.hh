@@ -396,6 +396,10 @@ void noteHearEscape();
 /// Watch's readings: Escape hides them, Watch goes on, and they come back with
 /// the next subtitle.
 void noteWatchEscape();
+/// Watch's readings over the subtitles have a window of their own, so a word
+/// card does not have to take them away: while one is open, Watch goes on and
+/// the readings stay. True when that is the case now.
+bool watchReadingsStayBehindCard();
 void noteHearInput();
 /// What Escape does: the word card closes (to where it came from), otherwise
 /// KaiwaLens goes to Idle. The overlay's key callback calls it; so does the

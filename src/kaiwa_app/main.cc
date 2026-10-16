@@ -882,7 +882,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
 
         {
             const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
-            if (mode != KaiwaMode::Watch)
+            if (mode != KaiwaMode::Watch && !(mode == KaiwaMode::Lookup && watchReadingsStayBehindCard()))
             {
                 hideWatchReadingOverlay();
             }
@@ -909,7 +909,8 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             drawOCR_Results();
         }
 
-        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
+        if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch ||
+            (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup && watchReadingsStayBehindCard()))
         {
             drawKaiwa_watchWindow();
         }

@@ -1486,6 +1486,18 @@ void hideWatchReadingOverlay()
 #endif
 }
 
+bool watchReadingsStayBehindCard()
+{
+    RECORD_CALL();
+#ifdef KAIWA_HAS_PADDLEOCR
+    return kaiwaWatchOn.load(std::memory_order_relaxed) && !kaiwaHearSession.load(std::memory_order_relaxed) &&
+           kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch && g_strip.enabled &&
+           g_strip.onSubtitles;
+#else
+    return false;
+#endif
+}
+
 void drawKaiwa_watchWindow()
 {
     RECORD_CALL();
@@ -1507,6 +1519,9 @@ void drawKaiwa_watchWindow()
 
 #ifdef KAIWA_HAS_PADDLEOCR
     auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
+    // A word card is open and the readings stay behind it: the card has the
+    // main window, so nothing below may hide, show or take it.
+    const bool behindCard = kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup;
 
     if (!g_strip.enabled)
     {
@@ -1676,7 +1691,7 @@ void drawKaiwa_watchWindow()
     {
         // Nothing read yet. Stay out of the way rather than showing an
         // empty box over the video.
-        if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
+        if (!behindCard && glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_TRUE)
         {
             glfwSetWindowOpacity(overlayWindow, 0.0f);
         }
@@ -1698,10 +1713,16 @@ void drawKaiwa_watchWindow()
     if (g_strip.dismissed || g_stability.missing() || g_stability.stale(now, lifetime))
     {
         g_sourceReadings.hide();
-        Kaiwa::Platform::Overlay::hide(overlayWindow);
+        if (!behindCard)
+        {
+            Kaiwa::Platform::Overlay::hide(overlayWindow);
+        }
         return;
     }
-    seizeHost();
+    if (!behindCard)
+    {
+        seizeHost();
+    }
 
     const KaiwaUI::Strip::Rect region{static_cast<float>(g_watch.x), static_cast<float>(g_watch.y),
                                       static_cast<float>(g_watch.w), static_cast<float>(g_watch.h)};
@@ -1709,7 +1730,10 @@ void drawKaiwa_watchWindow()
 
     if (g_strip.onSubtitles)
     {
-        Kaiwa::Platform::Overlay::hide(overlayWindow);
+        if (!behindCard)
+        {
+            Kaiwa::Platform::Overlay::hide(overlayWindow);
+        }
         if ((g_watch.reading || g_screenshot.busy) && g_sourceReadings.window() != nullptr &&
             !KaiwaUI::Strip::sourceReadingsExcludedFromCapture(g_sourceReadings.window()))
         {
