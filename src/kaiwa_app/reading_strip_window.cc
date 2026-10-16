@@ -460,31 +460,106 @@ std::size_t drawAboveSubtitles(const Line &line, const std::vector<SourceLine> &
         sizes.push_back(std::max(8.0f, (source.vertical ? source.box.w : source.box.h) *
                                            std::clamp(appearance.sizePercent, 25.0f, 150.0f) / 100.0f));
     }
-    // Fit every annotation of an OCR line uniformly to its tightest span.
-    for (const SourceReading &reading : readings)
+    // The size the learner chose, the same for every reading of every line:
+    // a reading is never shrunk to fit its word (one long reading used to make
+    // every reading of its line small, and the next subtitle's large). Readings
+    // that would touch are spread apart along the line instead, each as near
+    // its own word as the others allow.
+    std::vector<float> along(readings.size(), 0.0f); // where each starts, along its line
     {
-        float &size = sizes[reading.sourceIndex];
-        const float inkWidth = font->CalcTextSizeA(size, FLT_MAX, 0.0f, reading.text.c_str()).x;
-        const float available = reading.vertical ? reading.anchor.w * 3.0f : reading.anchor.w;
-        if (inkWidth > available && inkWidth > 0.0f)
+        std::vector<std::size_t> order(readings.size());
+        for (std::size_t i = 0; i < order.size(); ++i)
         {
-            size *= available / inkWidth;
+            order[i] = i;
+        }
+        const auto idealOf = [&](std::size_t i)
+        {
+            const SourceReading &reading = readings[i];
+            const ImVec2 ink = font->CalcTextSizeA(sizes[reading.sourceIndex], FLT_MAX, 0.0f, reading.text.c_str());
+            return reading.vertical ? reading.anchor.y + (reading.anchor.h - ink.y) * 0.5f
+                                    : reading.anchor.x + (reading.anchor.w - ink.x) * 0.5f;
+        };
+        const auto lengthOf = [&](std::size_t i)
+        {
+            const SourceReading &reading = readings[i];
+            const ImVec2 ink = font->CalcTextSizeA(sizes[reading.sourceIndex], FLT_MAX, 0.0f, reading.text.c_str());
+            return reading.vertical ? ink.y : ink.x;
+        };
+        std::stable_sort(order.begin(), order.end(),
+                         [&](std::size_t a, std::size_t b)
+                         {
+                             if (readings[a].sourceIndex != readings[b].sourceIndex)
+                             {
+                                 return readings[a].sourceIndex < readings[b].sourceIndex;
+                             }
+                             return idealOf(a) < idealOf(b);
+                         });
+        struct Cluster
+        {
+            std::size_t first = 0; ///< index into order
+            std::size_t count = 0;
+            float start = 0.0f;
+            float length = 0.0f;
+        };
+        std::vector<Cluster> clusters;
+        const auto place = [&](Cluster &cluster)
+        {
+            // The start that moves its readings the least from where they would sit alone.
+            float offset = 0.0f;
+            float sum = 0.0f;
+            for (std::size_t k = 0; k < cluster.count; ++k)
+            {
+                const std::size_t i = order[cluster.first + k];
+                sum += idealOf(i) - offset;
+                offset += lengthOf(i) + sizes[readings[i].sourceIndex] * 0.2f;
+            }
+            cluster.start = sum / static_cast<float>(cluster.count);
+            cluster.length = offset;
+        };
+        for (std::size_t k = 0; k < order.size(); ++k)
+        {
+            const bool newLine = k == 0 || readings[order[k]].sourceIndex != readings[order[k - 1]].sourceIndex;
+            if (newLine)
+            {
+                clusters.clear();
+            }
+            Cluster cluster{k, 1, 0.0f, 0.0f};
+            place(cluster);
+            while (!clusters.empty() && clusters.back().start + clusters.back().length > cluster.start &&
+                   clusters.back().first + clusters.back().count == cluster.first)
+            {
+                Cluster merged{clusters.back().first, clusters.back().count + cluster.count, 0.0f, 0.0f};
+                clusters.pop_back();
+                place(merged);
+                cluster = merged;
+            }
+            clusters.push_back(cluster);
+            // Positions of the readings of this line so far.
+            for (const Cluster &placed : clusters)
+            {
+                float offset = 0.0f;
+                for (std::size_t j = 0; j < placed.count; ++j)
+                {
+                    const std::size_t i = order[placed.first + j];
+                    along[i] = placed.start + offset;
+                    offset += lengthOf(i) + sizes[readings[i].sourceIndex] * 0.2f;
+                }
+            }
         }
     }
-    for (const SourceReading &reading : readings)
+    for (std::size_t index = 0; index < readings.size(); ++index)
     {
+        const SourceReading &reading = readings[index];
         const float size = sizes[reading.sourceIndex];
         const ImVec2 ink = font->CalcTextSizeA(size, FLT_MAX, 0.0f, reading.text.c_str());
-        const ImVec2 pos =
-            reading.vertical
-                ? ImVec2((appearance.below ? reading.anchor.x - ink.x - 2.0f
-                                           : reading.anchor.x + reading.anchor.w + 2.0f) -
-                             originX + appearance.offsetX,
-                         reading.anchor.y + (reading.anchor.h - ink.y) * 0.5f - originY + appearance.offsetY)
-                : ImVec2(reading.anchor.x + (reading.anchor.w - ink.x) * 0.5f - originX + appearance.offsetX,
-                         (appearance.below ? reading.anchor.y + reading.anchor.h + 2.0f
-                                           : reading.anchor.y - ink.y - 2.0f) -
-                             originY + appearance.offsetY);
+        const ImVec2 pos = reading.vertical ? ImVec2((appearance.below ? reading.anchor.x - ink.x - 2.0f
+                                                                       : reading.anchor.x + reading.anchor.w + 2.0f) -
+                                                         originX + appearance.offsetX,
+                                                     along[index] - originY + appearance.offsetY)
+                                            : ImVec2(along[index] - originX + appearance.offsetX,
+                                                     (appearance.below ? reading.anchor.y + reading.anchor.h + 2.0f
+                                                                       : reading.anchor.y - ink.y - 2.0f) -
+                                                         originY + appearance.offsetY);
         // Opposite outline ink preserves contrast on changing video backgrounds.
         if (appearance.autoContrast)
         {
