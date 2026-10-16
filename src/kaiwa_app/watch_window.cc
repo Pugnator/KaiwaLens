@@ -244,8 +244,9 @@ struct HearState
 };
 
 HearState g_hear;
-std::atomic<bool> g_hearEscape{false}; ///< Escape was pressed: clear the subtitles
-std::atomic<bool> g_hearInput{false};  ///< another key, or a click: keep them
+std::atomic<bool> g_hearEscape{false};  ///< Escape was pressed: clear the subtitles
+std::atomic<bool> g_watchEscape{false}; ///< Escape was pressed: hide Watch's readings
+std::atomic<bool> g_hearInput{false};   ///< another key, or a click: keep them
 
 /// The kana the selection is filled with, from あ to ん (the gojuon order, the
 /// way A to Z fills a font specimen): a code point table, not a literal, since
@@ -301,6 +302,9 @@ struct StripState
     std::string readingMode = "kana";
     std::string readingCoverage = "kanji";
     bool onSubtitles = false;
+    /// Escape hid the readings: they stay hidden until the subtitle is another one.
+    bool dismissed = false;
+    std::string dismissedText;
     std::vector<KaiwaUI::Strip::SourceLine> sourceLines;
     /// How big the last measured lines' glyphs were (spec 036): kept across
     /// an unchanged line, so the strip does not change size with pixel noise.
@@ -995,6 +999,10 @@ void setWatchRegion(double x, double y, double w, double h)
     g_watch.w = w;
     g_watch.h = h;
     g_watch.lastCaptureTime = 0.0; // capture immediately on the first tick
+#ifdef KAIWA_HAS_PADDLEOCR
+    g_strip.dismissed = false;
+#endif
+    g_watchEscape.store(false, std::memory_order_relaxed);
     g_watch.toldHearing.clear();
     // A new watch: the reader forgets the last frame it compared against
     // (it owns that frame; this is how it hears), and a read still out
@@ -1241,6 +1249,12 @@ void drawKaiwa_hearWindow()
         openCardFor(tokens[static_cast<std::size_t>(hover.token)]);
     }
 #endif
+}
+
+void noteWatchEscape()
+{
+    RECORD_CALL();
+    g_watchEscape.store(true, std::memory_order_relaxed);
 }
 
 void noteHearEscape()
@@ -1669,9 +1683,19 @@ void drawKaiwa_watchWindow()
         return;
     }
 
+    // Escape hides what is shown and Watch goes on; the next subtitle shows again.
+    if (g_watchEscape.exchange(false, std::memory_order_relaxed))
+    {
+        g_strip.dismissed = true;
+        g_strip.dismissedText = g_stability.current().text;
+    }
+    else if (g_strip.dismissed && g_stability.current().text != g_strip.dismissedText)
+    {
+        g_strip.dismissed = false;
+    }
     const double lifetime =
         static_cast<double>(Settings::SettingsManager::get().getFloat("strip.stale_ms", 2000)) / 1000.0;
-    if (g_stability.missing() || g_stability.stale(now, lifetime))
+    if (g_strip.dismissed || g_stability.missing() || g_stability.stale(now, lifetime))
     {
         g_sourceReadings.hide();
         Kaiwa::Platform::Overlay::hide(overlayWindow);

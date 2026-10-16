@@ -393,6 +393,9 @@ void drawKaiwa_hearWindow();
 /// (Hear goes on), any other key or a click keeps them on screen until the
 /// next words are heard (a video paused to be read).
 void noteHearEscape();
+/// Watch's readings: Escape hides them, Watch goes on, and they come back with
+/// the next subtitle.
+void noteWatchEscape();
 void noteHearInput();
 /// What Escape does: the word card closes (to where it came from), otherwise
 /// KaiwaLens goes to Idle. The overlay's key callback calls it; so does the

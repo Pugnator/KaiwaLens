@@ -702,6 +702,10 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
                         noteHearInput();
                     }
                 }
+                else if (kaiwaWatchOn.load(std::memory_order_relaxed) && mode == KaiwaMode::Watch && down && !wasDown)
+                {
+                    noteWatchEscape();
+                }
                 wasDown = down;
                 wasOther = other;
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
