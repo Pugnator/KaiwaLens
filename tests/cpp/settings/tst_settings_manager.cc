@@ -3,6 +3,7 @@
 
 #include "settings/manager.hh"
 
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -257,6 +258,36 @@ TEST(SettingsManagerConfig, DottedSettersPreserveTheRestOfTheDocument)
     ASSERT_TRUE(manager.reloadFromFile(originalPath, true));
     std::error_code ec;
     std::filesystem::remove(tempConfig, ec);
+}
+
+TEST(SettingsManagerConfig, ReadingASettingNeitherChangesTheDocumentNorCopiesIt)
+{
+    auto &manager = Settings::SettingsManager::get();
+    const auto engine = manager.getString("ocr.engine", "");
+    ASSERT_FALSE(engine.empty());
+    // Keys that are not there, deeper than a scalar, and nested ones: none may create a node
+    // or move the root, and each read goes on answering the same.
+    for (int32_t round = 0; round < 3; ++round)
+    {
+        EXPECT_EQ(manager.getString("no.such.key", "fallback"), "fallback");
+        EXPECT_EQ(manager.getInt("ocr.nope", 7), 7);
+        EXPECT_EQ(manager.getString("ocr.engine.deeper", "deeper"), "deeper");
+        EXPECT_TRUE(manager.getStringList("no.such.list").empty());
+        EXPECT_EQ(manager.getInt("ocr.paddleocr.cpu_threads", 0), manager.getInt("ocr.paddleocr.cpu_threads", -1));
+        EXPECT_EQ(manager.getString("ocr.engine", ""), engine);
+    }
+    EXPECT_EQ(manager.getString("ocr.nope", "still absent"), "still absent");
+
+    // A read is not a copy of the document: this many would take seconds if each one were.
+    const auto start = std::chrono::steady_clock::now();
+    int64_t sum = 0;
+    for (int32_t i = 0; i < 20000; ++i)
+    {
+        sum += manager.getInt("ocr.paddleocr.cpu_threads", 0);
+    }
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    EXPECT_GT(sum, 0);
+    EXPECT_LT(seconds, 1.0) << "20000 reads took " << seconds << " s";
 }
 
 TEST(SettingsManagerConfig, ValidButIncompleteConfigReceivesMissingDefaults)

@@ -992,16 +992,30 @@ namespace
 /// E.g. "ocr.paddleocr.det_model" → config_["ocr"]["paddleocr"]["det_model"]
 YAML::Node resolveKey(const YAML::Node &root, const std::string &key)
 {
-    YAML::Node node = YAML::Clone(root);
+    // Read-only, on the tree itself. This used to clone the whole tree first so
+    // that assigning to the handle could not rewrite it - a deep copy of every
+    // setting on every read, ~0.25 ms each and 25 reads a frame for the watch
+    // strip (profiled in the installed app, 2026-10-17). Instead: a handle
+    // that is only ever rebound with reset(), never assigned to (assignment
+    // to a handle that points into the tree would rewrite the tree), and the
+    // lookups made through const handles, which never create a node.
+    YAML::Node node;
+    node.reset(root);
     std::istringstream stream(key);
     std::string part;
     while (std::getline(stream, part, '.'))
     {
-        if (!node.IsMap() || !node[part])
+        const YAML::Node current = node;
+        if (!current.IsMap())
         {
             return YAML::Node();
         }
-        node = node[part];
+        const YAML::Node child = current[part];
+        if (!child)
+        {
+            return YAML::Node();
+        }
+        node.reset(child);
     }
     return node;
 }
