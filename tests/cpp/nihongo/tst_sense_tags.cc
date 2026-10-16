@@ -28,7 +28,7 @@ using Nihongo::SenseTags::nameOf;
 
 TEST(SenseTags, EveryGroupHasAUniqueSettingsName)
 {
-    // The names are the public interface - they appear in basic_settings.yml -
+    // The names are the public interface - they appear in settings.yml -
     // so a duplicate or an empty one would make a group unreachable.
     std::set<std::string> names;
     for (int32_t i = 0; i < static_cast<int32_t>(Group::Count); ++i)

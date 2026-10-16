@@ -15,7 +15,7 @@
 # every clean build for no gain. The consequence is honest and worth stating:
 # the generated path is exercised only where it is used, so the guard against
 # it going wrong is the existing suite - the Lua modules must load and
-# basic_settings.yml must parse, and both fail loudly if a byte is off.
+# settings.yml must parse, and both fail loudly if a byte is off.
 
 function(kaiwa_add_embedded_assets target)
   if(NOT MSVC)
@@ -33,7 +33,7 @@ function(kaiwa_add_embedded_assets target)
 
   # The assets are not all in the source tree: the Lua bytecode is compiled
   # into the build tree, the fonts and dictionaries are copied there, and
-  # basic_settings.yml exists there only. That is also where the assembler
+  # settings.yml exists there only. That is also where the assembler
   # resolves them from on the GCC build - Ninja runs from the build root - so
   # the binary dir is the first root and the source dir only a fallback.
   add_custom_command(

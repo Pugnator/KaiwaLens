@@ -22,7 +22,7 @@
 #define INCBIN_PREFIX settings_
 #include "incbin.h"
 
-INCTXT(BasicSettings, "basic_settings.yml");
+INCTXT(BasicSettings, "settings.yml");
 
 namespace Settings
 {

@@ -10,7 +10,7 @@ namespace Tour
 
 const std::vector<KnownKey> &knownKeys()
 {
-    // The fallbacks are basic_settings.yml's defaults, used only if a
+    // The fallbacks are settings.yml's defaults, used only if a
     // settings file has lost the key altogether.
     static const std::vector<KnownKey> keys = {
         {"hotkeys.capture", "Ctrl+Alt+X"},

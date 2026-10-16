@@ -160,7 +160,7 @@ jobs:
         ./build/bin/kaiwa_app --log-session 2>&1 | tee session-kaiwa.log
 
     # The dictionary the application itself downloads (research R19): the
-    # manifest named by corpus.manifest_url in basic_settings.yml gives its
+    # manifest named by corpus.manifest_url in settings.yml gives its
     # version, URL and SHA-256. Cached compressed under its version, so each
     # published corpus is downloaded once; unpacked every run.
     - name: Find the published corpus
@@ -168,7 +168,7 @@ jobs:
       run: |
         manifest=$(python3 - <<'PY'
         import re
-        text = open("src/kaiwa_core/cpp/settings/basic_settings.yml", encoding="utf-8").read()
+        text = open("src/kaiwa_core/cpp/settings/settings.yml", encoding="utf-8").read()
         block = re.search(r"^corpus:\n((?:[ \t].*\n|\n)*)", text, re.M).group(1)
         print(re.search(r"manifest_url:\s*\"([^\"]+)\"", block).group(1))
         PY

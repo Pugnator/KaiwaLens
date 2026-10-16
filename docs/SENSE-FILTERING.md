@@ -92,7 +92,7 @@ hiding them would remove ordinary vocabulary:
 
 ## The setting
 
-`basic_settings.yml`, and therefore per-install:
+`settings.yml`, and therefore per-install:
 
 ```yaml
 dictionary:

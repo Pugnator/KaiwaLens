@@ -187,7 +187,7 @@ endif()
 
 set(CMAKE_USE_RELATIVE_PATHS ON)
 
-set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/cpp/settings/basic_settings.yml)
+set(BasicSettingsFile ${CMAKE_CURRENT_SOURCE_DIR}/src/kaiwa_core/cpp/settings/settings.yml)
 
 # The changelog is shown in the application after an update, so it is
 # compiled into the binary. `.incbin` resolves from the build root on the

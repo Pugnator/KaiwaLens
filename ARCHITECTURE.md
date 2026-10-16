@@ -123,7 +123,7 @@ corpus itself is never redistributed (a licensing decision, recorded in
 | WordNet-ja | WordNetSynonyms | synonyms |
 
 Per-dictionary **compilers** (`cpp/corpus/*_compiler.cc`) download, parse and
-merge into the corpus; the defaults in `basic_settings.yml`, compiled into the
+merge into the corpus; the defaults in `settings.yml`, compiled into the
 library, and the learner's `config.yml` in the settings folder decide which
 dictionaries an install wants. A fresh install downloads the published corpus
 instead, checked against its manifest's SHA-256; building from the sources is

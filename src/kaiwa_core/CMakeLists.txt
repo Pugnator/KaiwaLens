@@ -341,7 +341,7 @@ set_source_files_properties(
   OBJECT_DEPENDS LuaBytecode
 )
 
-# manager.cc embeds basic_settings.yml with INCTXT, so the compiled object
+# manager.cc embeds settings.yml with INCTXT, so the compiled object
 # depends on the file's *contents* — but nothing told CMake that. Editing the
 # defaults therefore did not recompile it, and an incremental build kept
 # serving the old settings: a change to enable UniDic by default (#318) built

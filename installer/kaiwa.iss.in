@@ -17,7 +17,7 @@
 ; A new AppId for the new layout (spec 027 research R3): Inno's "previous
 ; install" logic then sees only installs of this generation, and an old
 ; administrative install cannot choose the mode or the folder for a new one.
-; basic_settings.yml's app_key is the same GUID.
+; settings.yml's app_key is the same GUID.
 AppId={{04CD7AED-2BDD-4BF6-BD3B-FBC0740ADF50}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
@@ -63,6 +63,8 @@ ShowLanguageDialog=auto
 Type: files; Name: "{app}\kaiwa.ico"
 
 [InstallDelete]
+; The defaults file was basic_settings.yml up to 0.91.9; it is settings.yml now.
+Type: files; Name: "{app}\basic_settings.yml"
 ; The retired ZIP updater (#370): the app now downloads the installer
 ; itself and hands off to a silent setup, so an upgrade should not leave
 ; the old tool lying in the install directory.
@@ -109,7 +111,7 @@ Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\*.dll"; DestDir: "{app}"; Flags: ignor
 ; an app that silently cannot OCR. Missing models must fail the build (#294).
 Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\models\*"; DestDir: "{app}\models"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Config & data
-Source: "@KAIWA_INSTALLER_BINARY_DIR@\basic_settings.yml"; DestDir: "{app}"; Flags: ignoreversion
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\settings.yml"; DestDir: "{app}"; Flags: ignoreversion
 Source: "@KAIWA_INSTALLER_BINARY_DIR@\dicts\*"; DestDir: "{app}\dicts"; Excludes: "cmake_install.cmake"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "@KAIWA_INSTALLER_BINARY_DIR@\fonts\*"; DestDir: "{app}\fonts"; Excludes: "cmake_install.cmake"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "kaiwa.ico"; DestDir: "{app}"; Flags: ignoreversion

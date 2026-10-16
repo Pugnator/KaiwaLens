@@ -54,7 +54,7 @@ if (Test-Path -LiteralPath (Join-Path $bin 'kaiwa_cli.exe')) {
 }
 Get-ChildItem -LiteralPath $bin -Filter '*.dll' -File | Copy-Item -Destination $app -Force
 Copy-Item -LiteralPath (Join-Path $bin 'models') -Destination $app -Recurse
-Copy-Item -LiteralPath (Join-Path $BuildDir 'basic_settings.yml') -Destination $app
+Copy-Item -LiteralPath (Join-Path $BuildDir 'settings.yml') -Destination $app
 foreach ($folder in @('dicts', 'fonts')) {
     $from = Join-Path $BuildDir $folder
     $to = Join-Path $app $folder

@@ -45,7 +45,7 @@ enum class Group
     Count
 };
 
-/// The name used in basic_settings.yml, e.g. "offensive".
+/// The name used in settings.yml, e.g. "offensive".
 KAIWA_API std::string_view nameOf(Group group);
 
 /// Parse a settings name. Unknown names return Count, which the caller should

@@ -60,7 +60,7 @@ constexpr float kDefaultResultOpacity = 1.0f; ///< Only if the setting is missin
 
 float resultOpacity()
 {
-    // Key must match basic_settings.yml (ocr.overlay.*).
+    // Key must match settings.yml (ocr.overlay.*).
     return std::clamp(Settings::SettingsManager::get().getFloat("ocr.overlay.opacity_results", kDefaultResultOpacity),
                       0.2f, 1.0f);
 }

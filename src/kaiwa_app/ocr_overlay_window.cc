@@ -42,7 +42,7 @@ static constexpr float kDefaultSelectionOpacity = 0.3f;
 
 static float getSelectionOpacity()
 {
-    // Key must match basic_settings.yml (ocr.overlay.*) — the old flat keys
+    // Key must match settings.yml (ocr.overlay.*) — the old flat keys
     // never existed there, so the shipped values were dead (#284).
     return Settings::SettingsManager::get().getFloat("ocr.overlay.opacity_selection", kDefaultSelectionOpacity);
 }
