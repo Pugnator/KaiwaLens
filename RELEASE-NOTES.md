@@ -19,6 +19,14 @@ on screen.
 
 ---
 
+## 0.91.9 - Faster readings, calmer Hear
+
+- Watch shows readings sooner: new subtitles are read at first sight and the screen is checked four times a second.
+- Readings keep the size you chose in every subtitle, instead of shrinking when one reading is long.
+- Esc hides the readings in Watch; Watch goes on and shows the next subtitle.
+- Hear subtitles fade after a few seconds of silence. A key press or a click keeps them on screen; Esc clears them and Hear goes on.
+- In Hear, pointing at another word changes the open word card.
+
 ## 0.91.8 - A safer speech model download
 
 - The speech model download checks the free disk space first and says so when there is not enough.
