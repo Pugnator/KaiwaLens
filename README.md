@@ -116,7 +116,7 @@ document the source conversions and excluded cases.
 
 ## Why I made it
 
-KaiwaLens started in the stone age: a little JavaScript script in my browser
+KaiwaLens started in the stone age: a [little JavaScript script](https://addons.mozilla.org/en-US/firefox/addon/%D0%BA%D0%B0%D0%BD%D0%B0%D0%BD%D0%B8%D0%B7%D0%B0%D1%86%D0%B8%D1%8F/versions/) in my browser
 to practise kana. It became a Python helper, then a command-line app, and
 eventually the application you see today. When I struggled with verb
 conjugations, I built a helper and a trainer. When I took a break from
