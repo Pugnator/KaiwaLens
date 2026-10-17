@@ -676,11 +676,23 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         {
             bool wasDown = true; // a key already held when the card opened is not a press
             bool wasOther = true;
+            // When a word card was last up. The Escape that closes a card is the
+            // card's: the card is gone the instant the key goes down (the hotkey
+            // answers at once), a few milliseconds before this thread sees the
+            // key, and it must not count as an Escape for the subtitles or the
+            // readings behind it.
+            auto lastCard = std::chrono::steady_clock::time_point{};
             while (escapeWatching.load(std::memory_order_relaxed))
             {
                 const bool down = Kaiwa::Platform::Display::escapeDown();
                 const bool other = Kaiwa::Platform::Display::otherInputDown();
                 const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+                const auto polled = std::chrono::steady_clock::now();
+                if (mode == KaiwaMode::Lookup)
+                {
+                    lastCard = polled;
+                }
+                const bool cardJustWas = polled - lastCard < std::chrono::milliseconds(400);
                 if (mode != KaiwaMode::Lookup)
                 {
                     escapePressed.store(false, std::memory_order_relaxed);
@@ -693,7 +705,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
                 // card takes the press), any other key or a click keeps them.
                 if (kaiwaHearSession.load(std::memory_order_relaxed) && kaiwaWatchOn.load(std::memory_order_relaxed))
                 {
-                    if (down && !wasDown && mode != KaiwaMode::Lookup)
+                    if (down && !wasDown && !cardJustWas)
                     {
                         noteHearEscape();
                     }
@@ -702,7 +714,8 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
                         noteHearInput();
                     }
                 }
-                else if (kaiwaWatchOn.load(std::memory_order_relaxed) && mode == KaiwaMode::Watch && down && !wasDown)
+                else if (kaiwaWatchOn.load(std::memory_order_relaxed) && mode == KaiwaMode::Watch && down && !wasDown &&
+                         !cardJustWas)
                 {
                     noteWatchEscape();
                 }
