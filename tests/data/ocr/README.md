@@ -2,6 +2,12 @@
 
 Real screenshots with the text they contain, for `kaiwa_bench` (#380).
 
+The `video/` directory is the long-running Watch corpus. Each `.webm` is a
+real source recording; a matching `.ja-orig.srt` supplies reference subtitle
+text when one is available, and a matching `.opus` keeps the extracted sound
+for future Hear/ASR measurements. The videos are not part of the normal OCR
+smoke suite because they are large and the run needs `ffmpeg`.
+
 Speed alone is not an improvement: an engine that recognises less is faster
 and worse. Every case here carries its expected text so the benchmark reports
 accuracy beside timing, and a change that trades one for the other is visible
@@ -77,6 +83,45 @@ difficulty the benchmark exists to measure.
 
 Worth having and still missing: a dense UI with mixed Latin and Japanese,
 and something genuinely small.
+
+## Running the video corpus
+
+Build `kaiwa_bench` with the OCR models, then run from the repository root:
+
+```
+python tools/video_ocr_bench.py \
+  --bench build/bin/kaiwa_bench \
+  --output build/video-ocr.json
+```
+
+On Windows, use `build\\bin\\kaiwa_bench.exe` for `--bench`. The tool samples
+the midpoint of each subtitle cue, crops the bottom 35% of the frame (the
+corpus videos place subtitles there), and asks `kaiwa_bench` to report
+character error rate, OCR p50/p95, tokenization, and card timing. It samples
+the first 100 cues from each video by default; use `--limit`, `--stride`, or
+`--video <stem>` to control the run. `--keep build/video-ocr-frames` retains
+the generated cases so a bad cue can be inspected. A video without a matching
+`.ja-orig.srt` is listed as performance-only instead of being scored as a
+failed OCR case.
+
+The same run can score the extracted audio with a downloaded ASR model:
+
+```
+python tools/video_ocr_bench.py \
+  --bench build/bin/kaiwa_bench \
+  --asr build-asr/bin/kaiwa_asr \
+  --asr-model build-asr/models/sensevoice-small \
+  --output build/video-ocr-asr.json
+```
+
+For each video with `.opus` and `.ja-orig.srt`, it decodes the audio to a
+temporary 16 kHz mono WAV, runs `kaiwa_asr file`, and reports character error
+rate against the complete subtitle transcript, wall time, and real-time
+factor. This whole-file comparison is useful for model and machine trends;
+subtitle timing and background music can make its CER differ from live Hear.
+
+This is an evaluation harness, not a release gate yet. Compare its JSON on the
+same machine and model configuration; OCR timing depends strongly on hardware.
 
 A case whose expected text leaves out something the screen plainly shows
 scores a correct read as an error, so every legible character goes in —
