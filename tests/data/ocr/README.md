@@ -111,7 +111,10 @@ the first 100 cues from each video by default; use `--limit`, `--stride`, or
 `--video <stem>` to control the run. `--keep build/video-ocr-frames` retains
 the generated cases so a bad cue can be inspected. A video without a matching
 `.ja-orig.srt` is listed as performance-only instead of being scored as a
-failed OCR case.
+failed OCR case. When SRT cues overlap, the expected text is the unique set of
+all cues visible at the sampled midpoint, rather than only the cue that chose
+the frame. This matches what the screen shows and avoids scoring a correct
+second subtitle as an insertion.
 
 The same run can score the extracted audio with a downloaded ASR model:
 
