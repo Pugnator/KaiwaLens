@@ -114,11 +114,11 @@ python tools/video_ocr_bench.py \
   --output build/video-ocr-asr.json
 ```
 
-For each video with `.opus` and `.ja-orig.srt`, it decodes the audio to a
-temporary 16 kHz mono WAV, runs `kaiwa_asr file`, and reports character error
-rate against the complete subtitle transcript, wall time, and real-time
-factor. This whole-file comparison is useful for model and machine trends;
-subtitle timing and background music can make its CER differ from live Hear.
+For each selected cue it extracts a short, padded 16 kHz mono WAV, sends all
+segments through one `kaiwa_asr file` process, and reports per-cue and corpus
+character error rate, recognition latency, wall time, and real-time factor.
+This is a subtitle-aligned utterance test; padding, music, and subtitle timing
+can still make its CER differ from live Hear.
 
 This is an evaluation harness, not a release gate yet. Compare its JSON on the
 same machine and model configuration; OCR timing depends strongly on hardware.
