@@ -8,6 +8,15 @@ text when one is available, and a matching `.opus` keeps the extracted sound
 for future Hear/ASR measurements. The videos are not part of the normal OCR
 smoke suite because they are large and the run needs `ffmpeg`.
 
+The filenames keep a readable title slug and the original YouTube ID:
+
+| stem | source |
+|---|---|
+| `uchi-momo-training-university-student__1wIrrKrXjGY` | [うちももを鍛えたい大学生](https://www.youtube.com/watch?v=1wIrrKrXjGY) |
+| `harley-riders-cafe-autumn-touring__2zIpiwSH0_c` | [ハーレー乗りが集まるカフェへ！バイク仲間と走る休日が最高すぎた【秋のツーリング】](https://www.youtube.com/watch?v=2zIpiwSH0_c) |
+| `harley-snow-tour-delivery-trouble__EdGDIT2WRm8` | [大雪の中を仲間とハーレーで走ります](https://www.youtube.com/watch?v=EdGDIT2WRm8) |
+| `okayu-racing-master-gameplay__IixrJzaYlLc` | [【奮闘】レースゲームでも一生懸命！](https://www.youtube.com/watch?v=IixrJzaYlLc) |
+
 Speed alone is not an improvement: an engine that recognises less is faster
 and worse. Every case here carries its expected text so the benchmark reports
 accuracy beside timing, and a change that trades one for the other is visible
