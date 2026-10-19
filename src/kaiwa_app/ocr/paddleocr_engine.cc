@@ -21,15 +21,6 @@
 #include <dml_provider_factory.h>
 #define KAIWA_HAS_DML_FACTORY 1
 #endif
-
-// CoreML is provided by an ONNX Runtime build made with CoreML enabled. Keep
-// this include optional so the portable runtime still compiles everywhere.
-#if defined(__APPLE__) && defined(KAIWA_WITH_COREML) && defined(__has_include)
-#if __has_include(<onnxruntime/core/providers/coreml/coreml_provider_factory.h>)
-#include <onnxruntime/core/providers/coreml/coreml_provider_factory.h>
-#define KAIWA_HAS_COREML_FACTORY 1
-#endif
-#endif
 #endif
 
 namespace Kaiwa::OCR
@@ -126,13 +117,11 @@ bool PaddleOCREngine::loadModels()
             }
             if (coreml)
             {
-#if defined(KAIWA_HAS_COREML_FACTORY)
-                // Use CPU + GPU/Neural Engine where CoreML supports it. ORT
-                // still keeps unsupported graph nodes on its CPU provider.
-                Ort::ThrowOnError(OrtSessionOptionsAppendExecutionProvider_CoreML(options, 0));
-#else
+                // The generic API, for the archive (Apple Silicon) and the source
+                // build (Intel) alike: 1.28's headers no longer declare the old
+                // OrtSessionOptionsAppendExecutionProvider_CoreML. ORT keeps
+                // unsupported graph nodes on its CPU provider.
                 options.AppendExecutionProvider("CoreML", {});
-#endif
             }
         };
         const bool requestedDirectml = config_.execution_provider == "directml";
@@ -153,13 +142,8 @@ bool PaddleOCREngine::loadModels()
             availableProviders.begin(), availableProviders.end(), [](const std::string &name) {
                 return name == "CoreMLExecutionProvider" || name == "CoreML";
             });
-#if defined(KAIWA_HAS_COREML_FACTORY)
-        const bool useCoreml = requestedCoreml;
-        const bool coremlCapability = true;
-#else
         const bool useCoreml = requestedCoreml && coremlAvailable;
         const bool coremlCapability = coremlAvailable;
-#endif
         if (requestedDirectml && !dmlCapability)
         {
             LOG_WARN("DirectML provider is not installed; using CPU\n");
