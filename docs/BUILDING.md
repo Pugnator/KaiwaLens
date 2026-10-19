@@ -246,10 +246,15 @@ cmake --build --preset macos
 ```
 
 The macOS settings expose `CoreML (experimental)` when selected. It uses the
-CoreML execution provider exported by the ONNX Runtime package and falls back
-to CPU if that provider is absent. The current pinned package is Apple Silicon
-only; restoring Intel and universal2 support requires building ONNX Runtime
-from source with `onnxruntime_USE_COREML=ON`.
+CoreML execution provider of the ONNX Runtime package and falls back to CPU
+if that provider is absent. Apple Silicon downloads Microsoft's arm64 archive.
+
+**Intel Macs.** Microsoft publishes no Intel archive, so configure with
+`-DKAIWA_WITH_COREML=ON` and the build compiles ONNX Runtime 1.28.2 from
+source with `--use_coreml` (`tools/build_onnxruntime_macos.sh`, 20-60 minutes,
+once; the result stays in `build/.../externals/onnxruntime`). It needs
+Xcode, Python 3.10+ (`brew install python@3.11`) and CMake. CoreML on Intel runs on the CPU and GPU; there is
+no Neural Engine. A universal2 build is not supported.
 
 **One toolchain, not two.** The compiler, the linker and the SDK must come
 from the same Xcode or the same Command Line Tools. Homebrew's installer

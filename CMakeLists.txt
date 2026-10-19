@@ -486,6 +486,15 @@ endif()
 
 message(STATUS "OpenSSL Include Dir: ${OPENSSL_INCLUDE_DIR}")
 message(STATUS "OpenSSL Libraries: ${OPENSSL_LIBRARIES}")
+if(APPLE AND EXISTS "${OPENSSL_INCLUDE_DIR}/openssl/ssl.h")
+    # clang searches /usr/local/include before an -isystem directory, so a
+    # Homebrew that links another OpenSSL there (openssl@4, whose structs are
+    # opaque) shadows the one found above and curl stops compiling. Give the
+    # found headers a directory of their own, searched first.
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/openssl_include")
+    file(CREATE_LINK "${OPENSSL_INCLUDE_DIR}/openssl" "${CMAKE_BINARY_DIR}/openssl_include/openssl" SYMBOLIC)
+    include_directories(BEFORE "${CMAKE_BINARY_DIR}/openssl_include")
+endif()
 set(BUILD_CURL_EXE OFF)
 set(PICKY_COMPILER OFF)
 set(BUILD_TESTING OFF)

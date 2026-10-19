@@ -7,6 +7,7 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include "ocr/png_read.hh"
@@ -181,6 +182,48 @@ TEST(PPOCRSmoke, DetectionFindsBoxes)
         std::cout << "[  INFO  ]   [" << i << "] \"" << result.items[i].text
                   << "\"  conf=" << result.items[i].confidence << "\n";
     }
+}
+
+// ──────────────────────────────────────────────────────────────────────
+// Test: the CoreML provider (macOS, Apple Silicon or Intel) recognises the
+// same text as the CPU provider. Skips where the runtime has no CoreML.
+// ──────────────────────────────────────────────────────────────────────
+TEST(PPOCRSmoke, CoreMlMatchesCpu)
+{
+    SKIP_IF_NO_MODELS();
+    SKIP_IF_NO_IMAGE();
+#ifndef __APPLE__
+    GTEST_SKIP() << "CoreML is a macOS provider";
+#else
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
+    ASSERT_FALSE(img.empty());
+
+    const auto run = [&](const char *provider, std::string &active) {
+        Kaiwa::OCR::PaddleOCRConfig cfg;
+        cfg.det_model_path = kDetModel;
+        cfg.rec_model_path = kRecModel;
+        cfg.dict_path = kDict;
+        cfg.cpu_threads = 2;
+        cfg.execution_provider = provider;
+        Kaiwa::OCR::PaddleOCREngine engine(cfg);
+        EXPECT_TRUE(engine.init());
+        active = engine.executionProvider();
+        std::vector<std::string> texts;
+        for (const auto &item : engine.recognize(img.view()).items)
+            texts.push_back(item.text);
+        std::sort(texts.begin(), texts.end());
+        return texts;
+    };
+
+    std::string cpuActive, coremlActive;
+    const auto cpu = run("cpu", cpuActive);
+    const auto coreml = run("coreml", coremlActive);
+    std::cout << "[  INFO  ] CoreML request ran on: " << coremlActive << "\n";
+    if (coremlActive != "CoreML")
+        GTEST_SKIP() << "runtime has no CoreML provider (" << coremlActive << ")";
+    ASSERT_FALSE(cpu.empty());
+    EXPECT_EQ(coreml, cpu);
+#endif
 }
 
 // ──────────────────────────────────────────────────────────────────────

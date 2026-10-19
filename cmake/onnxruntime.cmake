@@ -36,24 +36,51 @@ if(WIN32)
         set(_ORT_URL "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/${_ORT_ZIP_NAME}.${_ORT_ARCHIVE_EXT}")
     endif()
 elseif(APPLE)
-    # Apple Silicon only. Microsoft publishes 1.28.2 for arm64 and no longer
-    # for Intel or as a universal2 archive, so a universal macOS bundle
-    # (KAIWA_MACOS_RELEASE) cannot be made from its releases. Pinned
+    # Apple Silicon downloads Microsoft's arm64 archive. Intel (x86_64) has no
+    # published archive, so with KAIWA_WITH_COREML it is built from source by
+    # tools/build_onnxruntime_macos.sh; a universal2 bundle is not supported.
+    # Pinned
     # (2026-10-14) from the digest GitHub publishes for the release asset,
     # 32093967 bytes.
     list(LENGTH CMAKE_OSX_ARCHITECTURES _ORT_ARCH_COUNT)
-    if(_ORT_ARCH_COUNT GREATER 1 OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
-        message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} is published for macOS on Apple Silicon only; "
-                            "enable the planned source-build path for a universal2 or Intel build")
-    endif()
-    set(_ORT_ARCH "arm64")
-    set(_ORT_SHA256 c4fceacfc53765d0869dc9180c31ec91054d149017a99d1e80ffe28dc79596de)
-    set(_ORT_ZIP_NAME "onnxruntime-osx-${_ORT_ARCH}-${ONNXRUNTIME_VERSION}")
-    set(_ORT_ARCHIVE_EXT "tgz")
-    if(ONNXRUNTIME_VERSION STREQUAL "1.28.2")
-        set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=${_ORT_SHA256})
+    if(_ORT_ARCH_COUNT EQUAL 1)
+        set(_ORT_MAC_ARCH "${CMAKE_OSX_ARCHITECTURES}")
     else()
-        message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for macOS has no pinned SHA-256 in cmake/onnxruntime.cmake")
+        set(_ORT_MAC_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
+    if(_ORT_ARCH_COUNT GREATER 1 OR NOT _ORT_MAC_ARCH MATCHES "^(arm64|aarch64)$")
+        # Intel: build the runtime from source, with the CoreML provider.
+        # (A universal2 bundle would need both slices lipo'd; not done.)
+        if(_ORT_ARCH_COUNT GREATER 1 OR NOT _ORT_MAC_ARCH STREQUAL "x86_64")
+            message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} is published for macOS on Apple Silicon only; "
+                                "a universal2 build is not supported, build arm64 or x86_64 alone")
+        endif()
+        if(NOT EXISTS "${ONNXRUNTIME_DIR}/include/onnxruntime_cxx_api.h")
+            if(NOT KAIWA_WITH_COREML)
+                message(FATAL_ERROR "macOS Intel has no prebuilt ONNX Runtime; configure with -DKAIWA_WITH_COREML=ON "
+                                    "to build it from source (20-60 minutes, once), or run "
+                                    "tools/build_onnxruntime_macos.sh ${ONNXRUNTIME_VERSION} ${ONNXRUNTIME_DIR}")
+            endif()
+            message(STATUS "Building ONNX Runtime ${ONNXRUNTIME_VERSION} (x86_64, CoreML) from source; this takes a while ...")
+            execute_process(
+                COMMAND "${CMAKE_SOURCE_DIR}/tools/build_onnxruntime_macos.sh"
+                        "${ONNXRUNTIME_VERSION}" "${ONNXRUNTIME_DIR}" x86_64
+                RESULT_VARIABLE _ort_build_rc)
+            if(NOT _ort_build_rc EQUAL 0)
+                message(FATAL_ERROR "Building ONNX Runtime from source failed (rc=${_ort_build_rc})")
+            endif()
+        endif()
+        set(_ORT_FROM_SOURCE TRUE)
+    else()
+        set(_ORT_ARCH "arm64")
+        set(_ORT_SHA256 c4fceacfc53765d0869dc9180c31ec91054d149017a99d1e80ffe28dc79596de)
+        set(_ORT_ZIP_NAME "onnxruntime-osx-${_ORT_ARCH}-${ONNXRUNTIME_VERSION}")
+        set(_ORT_ARCHIVE_EXT "tgz")
+        if(ONNXRUNTIME_VERSION STREQUAL "1.28.2")
+            set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=${_ORT_SHA256})
+        else()
+            message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for macOS has no pinned SHA-256 in cmake/onnxruntime.cmake")
+        endif()
     endif()
 else()
     set(_ORT_ZIP_NAME "onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}")
@@ -74,7 +101,7 @@ set(_ORT_MARKER "${ONNXRUNTIME_DIR}/include/onnxruntime_cxx_api.h")
 # ---------------------------------------------------------------------------
 # 1. Download + extract if not already present
 # ---------------------------------------------------------------------------
-if(NOT EXISTS "${_ORT_MARKER}")
+if(NOT EXISTS "${_ORT_MARKER}" AND NOT _ORT_FROM_SOURCE)
     set(_ORT_ZIP "${CMAKE_BINARY_DIR}/externals/${_ORT_ZIP_NAME}.${_ORT_ARCHIVE_EXT}")
     set(_ORT_EXTRACT "${CMAKE_BINARY_DIR}/externals/_ort_extract")
 
