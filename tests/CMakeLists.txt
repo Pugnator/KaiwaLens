@@ -492,9 +492,7 @@ set_target_properties(KaiwaCPP_tests PROPERTIES OUTPUT_NAME "cpp_tests")
 # Its tests hand it their own sound, so the service that says "unsupported"
 # is all the linker needs. MSVC and GNU ld both insist (spec 065, found on
 # the first Windows build of the branch).
-if(NOT APPLE)
-  target_sources(KaiwaCPP_tests PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_platform/common/hearing_unsupported.cc)
-endif()
+target_sources(KaiwaCPP_tests PRIVATE ${CMAKE_SOURCE_DIR}/src/kaiwa_platform/common/hearing_unsupported.cc)
 
 if(WIN32)
   add_executable(child_helper ${CMAKE_CURRENT_SOURCE_DIR}/cpp/platform/child_helper.cc)
