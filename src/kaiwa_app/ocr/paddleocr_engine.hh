@@ -8,6 +8,7 @@
 #include "ocr_engine.hh"
 #include "postprocess.hh"
 #include <atomic>
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -23,6 +24,9 @@ struct PaddleOCRConfig
     std::string rec_model_path; ///< Path to rec.onnx
     std::string dict_path;      ///< Path to japan_dict.txt
     bool use_gpu = false;
+    /// Execution provider: "cpu", "directml", or "coreml". Accelerators
+    /// are optional and fall back to CPU when unavailable.
+    std::string execution_provider = "cpu";
     int32_t cpu_threads = 4;
     bool allow_spinning = true;     ///< Worker spin policy; benchmark before changing.
     std::string precision = "fp32"; ///< "fp32" | "fp16"
@@ -91,7 +95,10 @@ class PaddleOCREngine : public IOCREngine
     }
     void setMaxSide(int32_t s)
     {
-        max_side_.store(s, std::memory_order_relaxed);
+        // Keep live recognition above the detector's reliable lower bound.
+        // The benchmark can still pass smaller values directly to its own
+        // configuration for controlled experiments.
+        max_side_.store((std::max)(480, s), std::memory_order_relaxed);
     }
     float detThreshold() const
     {
@@ -104,6 +111,10 @@ class PaddleOCREngine : public IOCREngine
     int32_t maxSide() const
     {
         return max_side_.load(std::memory_order_relaxed);
+    }
+    std::string executionProvider() const
+    {
+        return active_provider_;
     }
 
   private:
@@ -125,6 +136,7 @@ class PaddleOCREngine : public IOCREngine
     std::atomic<float> det_thresh_{0.3f};
     std::atomic<float> rec_thresh_{0.3f};
     std::atomic<int32_t> max_side_{960};
+    std::string active_provider_ = "CPU";
     /// Read from the UI thread (status indicator, tray tooltip) while the
     /// OCR worker thread performs the load.
     std::atomic<bool> ready_{false};

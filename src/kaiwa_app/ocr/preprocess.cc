@@ -317,6 +317,18 @@ Raster::Image cropTextRegion(const Raster::ImageView &src, const std::vector<Geo
         return {};
     }
 
+    // Detector output is untrusted. A corrupt ONNX result can contain NaN or
+    // an enormous coordinate; converting that to int for an Image allocation
+    // is undefined and can terminate the process inside the CRT.
+    for (const auto &point : polygon)
+    {
+        if (!std::isfinite(point.x) || !std::isfinite(point.y) || std::abs(point.x) > 1.0e6f ||
+            std::abs(point.y) > 1.0e6f)
+        {
+            return {};
+        }
+    }
+
     // Order: top-left, top-right, bottom-right, bottom-left
     auto tl = polygon[0], tr = polygon[1], br = polygon[2], bl = polygon[3];
     if (end_margin > 0.f)
@@ -345,8 +357,14 @@ Raster::Image cropTextRegion(const Raster::ImageView &src, const std::vector<Geo
     float left_h = static_cast<float>(std::sqrt(std::pow(bl.x - tl.x, 2) + std::pow(bl.y - tl.y, 2)));
     float right_h = static_cast<float>(std::sqrt(std::pow(br.x - tr.x, 2) + std::pow(br.y - tr.y, 2)));
 
-    int32_t dst_w = static_cast<int32_t>((std::max)(top_w, bottom_w));
-    int32_t dst_h = static_cast<int32_t>((std::max)(left_h, right_h));
+    const float width = (std::max)(top_w, bottom_w);
+    const float height = (std::max)(left_h, right_h);
+    if (!std::isfinite(width) || !std::isfinite(height) || width > 8192.f || height > 8192.f)
+    {
+        return {};
+    }
+    int32_t dst_w = static_cast<int32_t>(width);
+    int32_t dst_h = static_cast<int32_t>(height);
     if (dst_w <= 0 || dst_h <= 0)
     {
         return {};

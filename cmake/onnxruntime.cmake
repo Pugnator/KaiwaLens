@@ -1,7 +1,8 @@
 # cmake/onnxruntime.cmake
 # Auto-download and configure ONNX Runtime: Windows x64 (MinGW/GCC
-# compatible), Linux x64 (spec 026 T033), and macOS on x86_64 or arm64,
-# whichever this machine is (spec 028 T004).
+# compatible), Linux x64 (spec 026 T033), and macOS arm64. macOS Intel still
+# needs a source-built runtime because Microsoft no longer publishes an Intel
+# archive; the CoreML provider is selected when the runtime exposes its API.
 #
 # Creates imported target: onnxruntime::onnxruntime
 # Sets ONNXRUNTIME_DIR, ONNXRUNTIME_DLL_PATH (the runtime library to ship
@@ -13,14 +14,26 @@ set(ONNXRUNTIME_VERSION "1.28.2" CACHE STRING "ONNX Runtime version to download"
 set(ONNXRUNTIME_DIR "${CMAKE_BINARY_DIR}/externals/onnxruntime" CACHE PATH "ONNX Runtime extracted directory")
 
 if(WIN32)
-    set(_ORT_ZIP_NAME "onnxruntime-win-x64-${ONNXRUNTIME_VERSION}")
-    set(_ORT_ARCHIVE_EXT "zip")
-    # Pinned (2026-10-14) from the digest GitHub publishes for the 1.28.2
-    # release asset, 78620837 bytes. A different version needs its own hash.
-    if(ONNXRUNTIME_VERSION STREQUAL "1.28.2")
-        set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=c4eedd29489d5feca21866d054638416f3655bf6b18851b3b6b85c8313e95c35)
+    if(KAIWA_WITH_DIRECTML)
+        # Microsoft publishes DirectML as a NuGet package rather than an
+        # ONNX Runtime release archive. 1.24.4 is the current package that
+        # contains the explicit DML factory and matching runtime DLL.
+        set(_ORT_DML_VERSION "1.24.4")
+        set(_ORT_ZIP_NAME "microsoft.ml.onnxruntime.directml.${_ORT_DML_VERSION}")
+        set(_ORT_ARCHIVE_EXT "nupkg")
+        set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=57E9F11B73437BEF7A309496135D4C1F96B1A8E9DDBA60013FA27BFC1D788681)
+        set(_ORT_URL "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/${_ORT_DML_VERSION}/${_ORT_ZIP_NAME}.nupkg")
     else()
-        message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for Windows has no pinned SHA-256 in cmake/onnxruntime.cmake")
+        set(_ORT_ZIP_NAME "onnxruntime-win-x64-${ONNXRUNTIME_VERSION}")
+        set(_ORT_ARCHIVE_EXT "zip")
+        # Pinned (2026-10-14) from the digest GitHub publishes for the 1.28.2
+        # release asset, 78620837 bytes. A different version needs its own hash.
+        if(ONNXRUNTIME_VERSION STREQUAL "1.28.2")
+            set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=c4eedd29489d5feca21866d054638416f3655bf6b18851b3b6b85c8313e95c35)
+        else()
+            message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for Windows has no pinned SHA-256 in cmake/onnxruntime.cmake")
+        endif()
+        set(_ORT_URL "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/${_ORT_ZIP_NAME}.${_ORT_ARCHIVE_EXT}")
     endif()
 elseif(APPLE)
     # Apple Silicon only. Microsoft publishes 1.28.2 for arm64 and no longer
@@ -31,7 +44,7 @@ elseif(APPLE)
     list(LENGTH CMAKE_OSX_ARCHITECTURES _ORT_ARCH_COUNT)
     if(_ORT_ARCH_COUNT GREATER 1 OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
         message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} is published for macOS on Apple Silicon only; "
-                            "a universal2 or Intel build needs another source for it (cmake/onnxruntime.cmake)")
+                            "enable the planned source-build path for a universal2 or Intel build")
     endif()
     set(_ORT_ARCH "arm64")
     set(_ORT_SHA256 c4fceacfc53765d0869dc9180c31ec91054d149017a99d1e80ffe28dc79596de)
@@ -53,7 +66,9 @@ else()
         message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for Linux has no pinned SHA-256 in cmake/onnxruntime.cmake")
     endif()
 endif()
-set(_ORT_URL "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/${_ORT_ZIP_NAME}.${_ORT_ARCHIVE_EXT}")
+if(NOT _ORT_URL)
+    set(_ORT_URL "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/${_ORT_ZIP_NAME}.${_ORT_ARCHIVE_EXT}")
+endif()
 set(_ORT_MARKER "${ONNXRUNTIME_DIR}/include/onnxruntime_cxx_api.h")
 
 # ---------------------------------------------------------------------------
@@ -88,8 +103,16 @@ if(NOT EXISTS "${_ORT_MARKER}")
     file(REMOVE_RECURSE "${_ORT_EXTRACT}")
     file(ARCHIVE_EXTRACT INPUT "${_ORT_ZIP}" DESTINATION "${_ORT_EXTRACT}")
 
-    # The archive extracts to a subdirectory named onnxruntime-<os>-x64-<version>
-    if(EXISTS "${_ORT_EXTRACT}/${_ORT_ZIP_NAME}")
+    if(KAIWA_WITH_DIRECTML AND WIN32)
+        # A NuGet package has a different layout from the release archives;
+        # normalize it to the layout consumed by the rest of this module.
+        file(REMOVE_RECURSE "${ONNXRUNTIME_DIR}")
+        file(MAKE_DIRECTORY "${ONNXRUNTIME_DIR}/include" "${ONNXRUNTIME_DIR}/lib")
+        file(COPY "${_ORT_EXTRACT}/build/native/include/" DESTINATION "${ONNXRUNTIME_DIR}/include")
+        file(COPY "${_ORT_EXTRACT}/runtimes/win-x64/native/" DESTINATION "${ONNXRUNTIME_DIR}/lib")
+        file(COPY "${_ORT_EXTRACT}/LICENSE" "${_ORT_EXTRACT}/ThirdPartyNotices.txt"
+             DESTINATION "${ONNXRUNTIME_DIR}")
+    elseif(EXISTS "${_ORT_EXTRACT}/${_ORT_ZIP_NAME}")
         file(REMOVE_RECURSE "${ONNXRUNTIME_DIR}")
         file(RENAME "${_ORT_EXTRACT}/${_ORT_ZIP_NAME}" "${ONNXRUNTIME_DIR}")
     else()
@@ -202,5 +225,10 @@ endif()
 
 set(ONNXRUNTIME_DLL_PATH "${_ORT_DLL}" CACHE FILEPATH "Path to onnxruntime.dll" FORCE)
 set(ONNXRUNTIME_RUNTIME_NAME "onnxruntime.dll" CACHE STRING "" FORCE)
+if(EXISTS "${ONNXRUNTIME_DIR}/lib/onnxruntime_providers_shared.dll")
+    set(ONNXRUNTIME_PROVIDER_SHARED_DLL_PATH
+        "${ONNXRUNTIME_DIR}/lib/onnxruntime_providers_shared.dll"
+        CACHE FILEPATH "Optional ONNX Runtime shared provider DLL" FORCE)
+endif()
 
 message(STATUS "ONNX Runtime: ${ONNXRUNTIME_DIR} (implib: ${_ORT_IMPLIB})")

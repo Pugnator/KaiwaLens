@@ -248,6 +248,15 @@ TEST(FuriganaDisplay, UninflectedHoverIsTheDictionaryForm)
     expectSegments(distributeFuriganaForDisplay("食べる", "食べる", "たべる"), {{"食", "た"}, {"べる", ""}});
 }
 
+TEST(FuriganaDisplay, KeepsTheDisplayedSpellingOfAMultiSpellingEntry)
+{
+    // The JMdict entry's first spelling may be ついて行く, while the text on
+    // screen is 付いて行く. Alignment must use the displayed spelling or it
+    // will discard all ruby for the word.
+    expectSegments(distributeFuriganaForDisplay("付いて行く", "付いて行く", "ついていく"),
+                   {{"付", "つ"}, {"いて", ""}, {"行", "い"}, {"く", ""}});
+}
+
 TEST(FuriganaDisplay, AlwaysReconstructsTheScannedSurface)
 {
     // The invariant the renderer depends on, across both branches.

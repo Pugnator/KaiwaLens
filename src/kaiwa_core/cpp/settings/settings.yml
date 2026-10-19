@@ -127,7 +127,7 @@ card:
 strip:
   # Watch comfort defaults [H], adjustable in the tuning window.
   stabilize_text: true
-  text_hold_ms: 300
+  text_hold_ms: 120
   blank_hold_ms: 600
   stale_ms: 2000
   position_smoothing: 75
@@ -162,8 +162,14 @@ ocr:
     rec_model: "models/ppocr/rec.onnx"
     rec_dict: "models/ppocr/japan_dict.txt"
     use_gpu: false
+    # cpu, directml, or coreml. Accelerators are optional and unavailable
+    # providers fall back to CPU automatically.
+    execution_provider: "cpu"
     cpu_threads: 4
     precision: "fp32"
+    # Watch crops the known subtitle band before OCR; 320 keeps large video
+    # subtitles readable while cutting detector work sharply from the old 960.
+    max_side: 320
   overlay:
     opacity_selection: 0.3
     opacity_results: 0.7
@@ -173,7 +179,7 @@ ocr:
   watch:
     # Watch zone (Ctrl+Alt+W): how often the region is re-captured, and the
     # mean absolute pixel difference above which it is re-OCR'd.
-    interval_ms: 250
+    interval_ms: 100
     diff_threshold: 2.0
   models:
     # Runtime OCR model updates (issue #281): versioned bundle manifest.

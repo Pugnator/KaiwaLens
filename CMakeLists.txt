@@ -136,6 +136,17 @@ option(KAIWA_USE_CCACHE "Use ccache to speed up rebuilds when available" ON)
 # program. The shipping presets turn it on; a build without it says so when
 # Hear is used.
 option(KAIWA_WITH_ASR "Build Hear's speech recognizer (specs 065, 066)" OFF)
+# Windows builds may use Microsoft's DirectML ONNX Runtime package. It is
+# optional because the CPU runtime remains the portable default on every
+# platform; enabling this downloads the matching Windows DirectML runtime.
+option(KAIWA_WITH_DIRECTML "Bundle the experimental Windows ONNX Runtime DirectML provider" OFF)
+# CoreML requires an ONNX Runtime build made with the Apple provider. The
+# prebuilt arm64 archive remains the default; source-built CoreML support is
+# enabled explicitly for macOS workstations and release builds.
+option(KAIWA_WITH_COREML "Bundle the experimental macOS ONNX Runtime CoreML provider" OFF)
+if(KAIWA_WITH_COREML)
+  add_compile_definitions(KAIWA_WITH_COREML=1)
+endif()
 # Per-call-site timing. ON by default since 2026-09-25 (owner's decision,
 # #380): a recorded call costs about 110 ns and no lock, so every build -
 # the shipped one included - writes metrics.txt / metrics.csv beside
@@ -590,6 +601,12 @@ add_subdirectory(externals/logger)
 # the build-time protobuf+paddle2onnx converter is gone — regeneration is
 # documented in tools/convert_ppocrv5_models.sh.
 if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
+  if(KAIWA_WITH_DIRECTML AND NOT WIN32)
+    message(FATAL_ERROR "KAIWA_WITH_DIRECTML is supported only on Windows")
+  endif()
+  if(KAIWA_WITH_COREML AND NOT APPLE)
+    message(FATAL_ERROR "KAIWA_WITH_COREML is supported only on macOS")
+  endif()
   include(cmake/onnxruntime.cmake)
   # The runtime's licence and its bundled third-party notices (protobuf, ONNX,
   # Eigen under MPL-2.0 ...) travel with it, and with the licence texts of the
@@ -605,6 +622,18 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     include(cmake/vcruntime.cmake)
     kaiwa_bundle_vcruntime()
   endif()
+
+  # DirectML packages also carry the shared provider support DLL. Keep it
+  # beside every OCR executable so a provider can be loaded at runtime.
+  function(kaiwa_copy_onnxruntime_provider target)
+    if(WIN32 AND ONNXRUNTIME_PROVIDER_SHARED_DLL_PATH)
+      add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${ONNXRUNTIME_PROVIDER_SHARED_DLL_PATH}"
+          "$<TARGET_FILE_DIR:${target}>/onnxruntime_providers_shared.dll"
+        COMMENT "Copying ONNX Runtime shared providers for ${target}")
+    endif()
+  endfunction()
 endif()
 
 # ImWchar is 32-bit everywhere imgui.h is seen (spec 025 R12): the bundled
@@ -980,6 +1009,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
         "${ONNXRUNTIME_DLL_PATH}"
         "$<TARGET_FILE_DIR:ocr_smoke_tests>/${ONNXRUNTIME_RUNTIME_NAME}"
       COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} for OCR smoke tests")
+    kaiwa_copy_onnxruntime_provider(ocr_smoke_tests)
     if(NOT WIN32)
       set_target_properties(ocr_smoke_tests PROPERTIES BUILD_RPATH "${KAIWA_RPATH_SELF}" INSTALL_RPATH "${KAIWA_RPATH_SELF}")
     endif()
@@ -1036,6 +1066,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
         "${ONNXRUNTIME_DLL_PATH}"
         "$<TARGET_FILE_DIR:kaiwa_bench>/${ONNXRUNTIME_RUNTIME_NAME}"
       COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} for kaiwa_bench")
+    kaiwa_copy_onnxruntime_provider(kaiwa_bench)
     if(NOT WIN32)
       set_target_properties(kaiwa_bench PROPERTIES BUILD_RPATH "${KAIWA_RPATH_SELF}" INSTALL_RPATH "${KAIWA_RPATH_SELF}")
     endif()
@@ -1094,6 +1125,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
         "${ONNXRUNTIME_DLL_PATH}"
         "$<TARGET_FILE_DIR:ocr_unit_tests>/${ONNXRUNTIME_RUNTIME_NAME}"
       COMMENT "Copying ${ONNXRUNTIME_RUNTIME_NAME} for OCR unit tests")
+    kaiwa_copy_onnxruntime_provider(ocr_unit_tests)
     if(NOT WIN32)
       set_target_properties(ocr_unit_tests PROPERTIES BUILD_RPATH "${KAIWA_RPATH_SELF}" INSTALL_RPATH "${KAIWA_RPATH_SELF}")
     endif()
@@ -1118,6 +1150,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
                 "$<TARGET_FILE_DIR:asr_inprocess_tests>/${ONNXRUNTIME_RUNTIME_NAME}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:sherpa_onnx::c_api>"
                 "$<TARGET_FILE_DIR:asr_inprocess_tests>/")
+      kaiwa_copy_onnxruntime_provider(asr_inprocess_tests)
       add_dependencies(asr_inprocess_tests KAIWA_CORE)
     endif()
 

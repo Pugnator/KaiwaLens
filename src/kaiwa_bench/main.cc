@@ -165,7 +165,7 @@ std::string readFile(const fs::path &path)
 /// reading order would score the sort, not the recognition. The bench
 /// sorted rows itself before, which read a tategaki page backwards
 /// (tests/data/ocr/tategaki, 2026-09-25).
-std::vector<const std::string *> orderedRegions(const Kaiwa::OCR::OCREngineResult &result)
+std::vector<const std::string *> orderedRegions(const Kaiwa::OCR::OCREngineResult &result, bool japaneseOnly = false)
 {
     std::vector<PopupText::TextBox> boxes;
     boxes.reserve(result.items.size());
@@ -184,15 +184,19 @@ std::vector<const std::string *> orderedRegions(const Kaiwa::OCR::OCREngineResul
     out.reserve(result.items.size());
     for (const std::size_t index : PopupText::readingOrder(boxes))
     {
+        if (japaneseOnly && !PopupText::hasJapanese(result.items[index].text))
+        {
+            continue;
+        }
         out.push_back(&result.items[index].text);
     }
     return out;
 }
 
-std::string inReadingOrder(const Kaiwa::OCR::OCREngineResult &result)
+std::string inReadingOrder(const Kaiwa::OCR::OCREngineResult &result, bool japaneseOnly = false)
 {
     std::string joined;
-    for (const std::string *text : orderedRegions(result))
+    for (const std::string *text : orderedRegions(result, japaneseOnly))
     {
         joined += *text;
     }
@@ -202,10 +206,10 @@ std::string inReadingOrder(const Kaiwa::OCR::OCREngineResult &result)
 /// The same ordering, kept as separate regions. A concatenated string
 /// cannot show that two boxes covered the same words, which is exactly the
 /// question a duplicated overlay raises.
-std::vector<std::string> regionsInReadingOrder(const Kaiwa::OCR::OCREngineResult &result)
+std::vector<std::string> regionsInReadingOrder(const Kaiwa::OCR::OCREngineResult &result, bool japaneseOnly = false)
 {
     std::vector<std::string> out;
-    for (const std::string *text : orderedRegions(result))
+    for (const std::string *text : orderedRegions(result, japaneseOnly))
     {
         out.push_back(*text);
     }
@@ -236,8 +240,11 @@ void printUsage()
                 "  --case NAME       run one case only\n"
                 "  --iterations N    timed repeats per stage (default 10)\n"
                 "  --threads N       OCR CPU threads (default 4, the app's own default)\n"
+                "  --provider NAME   execution provider: cpu, directml, or coreml\n"
+                "  --max-side N      detector longest side (default 960)\n"
                 "  --json PATH       write the results as JSON\n"
                 "  --text            print each region's recognised text, in reading order\n"
+                "  --japanese-only   score and tokenize Japanese regions only (Watch path)\n"
                 "  --det PATH        detection model instead of the bundled one\n"
                 "  --rec PATH        recognition model instead of the bundled one (same dictionary)\n");
 }
@@ -252,10 +259,13 @@ int main(int32_t argc, char **argv)
     // The app's default (ocr.paddleocr.cpu_threads). Overridable so the
     // question "is 4 right on this machine?" can be answered with numbers.
     int32_t threads = 4;
+    int32_t maxSide = 960;
+    std::string provider = "cpu";
     // Off by default: the table is the report, and dumping every region
     // would bury it. On when the question is what the engine read rather
     // than how fast it read it.
     bool showText = false;
+    bool japaneseOnly = false;
     // Models other than the bundled ones, so a candidate (the PP-OCRv5
     // server models, #399) is measured on the same corpus the same way.
     std::string detModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/det.onnx";
@@ -281,6 +291,19 @@ int main(int32_t argc, char **argv)
         {
             threads = atLeastOne(next());
         }
+        else if (arg == "--max-side")
+        {
+            maxSide = atLeastOne(next());
+        }
+        else if (arg == "--provider")
+        {
+            provider = next();
+            if (provider != "cpu" && provider != "directml" && provider != "coreml")
+            {
+                std::printf("kaiwa_bench: --provider must be cpu, directml, or coreml\n");
+                return 2;
+            }
+        }
         else if (arg == "--json")
         {
             jsonPath = next();
@@ -288,6 +311,10 @@ int main(int32_t argc, char **argv)
         else if (arg == "--text")
         {
             showText = true;
+        }
+        else if (arg == "--japanese-only")
+        {
+            japaneseOnly = true;
         }
         else if (arg == "--det")
         {
@@ -319,10 +346,13 @@ int main(int32_t argc, char **argv)
     config.rec_model_path = recModel;
     config.dict_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/japan_dict.txt";
     config.cpu_threads = threads;
+    config.max_side = maxSide;
+    config.execution_provider = provider;
 
     Kaiwa::OCR::PaddleOCREngine engine(config);
     const auto load = timeIterations(1, [&] { (void)engine.init(); });
     std::printf("[bench] model load            %8.1f ms   (once, at startup, %d thread(s))\n", load[0], threads);
+    std::printf("[bench] requested provider: %s (active: %s)\n", provider.c_str(), engine.executionProvider().c_str());
     std::printf("[bench] models: %s + %s\n", detModel.c_str(), recModel.c_str());
 
     // The first inference allocates; the app pays this at startup now, and a
@@ -384,14 +414,14 @@ int main(int32_t argc, char **argv)
         Kaiwa::OCR::OCREngineResult recognised;
         const auto ocrSamples = timeIterations(iterations, [&] { recognised = engine.recognize(image.view()); });
 
-        const std::string joined = inReadingOrder(recognised);
+        const std::string joined = inReadingOrder(recognised, japaneseOnly);
         const std::u32string actual = normalise(joined);
 
         if (showText)
         {
             std::printf("[text] %s: %zu region(s), in reading order\n", name.c_str(), recognised.items.size());
             int32_t index = 0;
-            for (const auto &region : regionsInReadingOrder(recognised))
+            for (const auto &region : regionsInReadingOrder(recognised, japaneseOnly))
             {
                 std::printf("  %2d | %s\n", index++, region.c_str());
             }

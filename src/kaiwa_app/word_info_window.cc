@@ -583,9 +583,17 @@ void drawKaiwa_wordInfoWindow()
     {
         const ImGuiID spaceOwner = ImGui::GetID("##card_steps_words");
         ImGui::SetKeyOwner(ImGuiKey_Space, spaceOwner);
-        if (hasOcrPopups() && ImGui::IsKeyPressed(ImGuiKey_Space, ImGuiInputFlags_None, spaceOwner))
+        if (ImGui::IsKeyPressed(ImGuiKey_Space, ImGuiInputFlags_None, spaceOwner))
         {
-            stepOcrWord(ImGui::GetIO().KeyShift ? -1 : 1);
+            const int32_t step = ImGui::GetIO().KeyShift ? -1 : 1;
+            if (hasOcrPopups())
+            {
+                stepOcrWord(step);
+            }
+            else if (watchReadingsStayBehindCard() || kaiwaHearSession.load(std::memory_order_relaxed))
+            {
+                stepWatchWord(step);
+            }
         }
     }
 
@@ -868,10 +876,17 @@ void drawKaiwa_wordInfoWindow()
                 return;
             }
             s_speakingUntil = ImGui::GetTime() + kSpeakingSeconds;
+            // Kanji alone is read by the synthesiser's own guess (速 as はや
+            // in 何速); the card's reading is the one shown, so it is the one
+            // said. Only for the dictionary form: an inflected surface has
+            // no reading of its own here.
+            const std::string said = !cardModel.dictionaryReading.empty() && cardModel.dictionaryForm == word
+                                         ? cardModel.dictionaryReading
+                                         : word;
             KaiwaUI::Tasks::run(
-                [word]
+                [said]
                 {
-                    if (!KaiwaUI::Speech::speakJapanese(word))
+                    if (!KaiwaUI::Speech::speakJapanese(said))
                     {
                         KaiwaUI::Tasks::post([] { s_speakingUntil = 0.0; });
                     }

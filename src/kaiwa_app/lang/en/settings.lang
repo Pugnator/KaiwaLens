@@ -111,6 +111,11 @@ settings.recognition.rec_threshold = Recognition threshold
 settings.recognition.rec_threshold.tip = Lower: keeps less certain text.\nHigher: keeps only confident text.
 settings.recognition.max_side = Largest side (px)
 settings.recognition.max_side.tip = Higher: reads small text better, but slower.\nLower: faster, but may miss small text.
+settings.recognition.provider = Inference device
+settings.recognition.provider.cpu = CPU (default)
+settings.recognition.provider.gpu = GPU (experimental)
+settings.recognition.provider.hint = GPU acceleration is experimental. If it is unavailable, OCR falls back to CPU.
+settings.recognition.provider.active = Active provider
 settings.recognition.timeout = Time limit (ms)
 settings.recognition.timeout.tip = Raise it if large boxes run out of time
 # {version} is the model set's version, or settings.recognition.unversioned.

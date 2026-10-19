@@ -373,6 +373,11 @@ bool hasOcrPopups();
 /// word to move to.
 bool stepOcrWord(int32_t step);
 
+/// Move the word card to the next or previous word in the current Watch/Hear
+/// line (@p step +1 or -1), using the same Space and Shift+Space controls as
+/// the one-shot OCR card.
+bool stepWatchWord(int32_t step);
+
 /// Consume a pending OCR result and (re)build the popups for it.
 /// @param takeFocus true for a one-off capture: rebuild even when the text
 ///   is the same as last time. Pass false in watch mode, where results

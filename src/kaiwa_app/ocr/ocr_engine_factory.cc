@@ -37,6 +37,8 @@ std::unique_ptr<IOCREngine> createEngine(const std::string &engineName, const Se
         cfg.dict_path =
             Settings::resolveShippedFile(settings.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt"));
         cfg.use_gpu = settings.getBool("ocr.paddleocr.use_gpu", false);
+        cfg.execution_provider = settings.getString("ocr.paddleocr.execution_provider",
+                                                     cfg.use_gpu ? "directml" : "cpu");
         // Physical cores, not logical, and not a fixed 4 (#380).
         //
         // Measured with kaiwa_bench on an i7-7700 (4 physical / 8 logical),
@@ -57,7 +59,7 @@ std::unique_ptr<IOCREngine> createEngine(const std::string &engineName, const Se
         cfg.precision = settings.getString("ocr.paddleocr.precision", "fp32");
         cfg.det_thresh = settings.getFloat("ocr.det_threshold", 0.3f);
         cfg.rec_thresh = settings.getFloat("ocr.rec_threshold", 0.3f);
-        cfg.max_side = settings.getInt("ocr.paddleocr.max_side", 960);
+        cfg.max_side = settings.getInt("ocr.paddleocr.max_side", 320);
 
         auto engine = std::make_unique<PaddleOCREngine>(cfg);
         LOG_INFO("Created PaddleOCR engine (ONNX Runtime, {} threads, spinning {})\n", cfg.cpu_threads,

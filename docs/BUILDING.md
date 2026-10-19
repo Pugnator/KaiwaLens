@@ -63,6 +63,7 @@ All cache variables.
 | `KAIWA_LENS_WITH_CMDTOOL` | `ON` | Build the CLI front-end. |
 | `KAIWA_LENS_WITH_TESTS` | `ON` | Enable the GoogleTest targets and the interface-test host. |
 | `KAIWA_WITH_PADDLEOCR` | `ON` (desktop) | Native OCR inference through ONNX Runtime. |
+| `KAIWA_WITH_COREML` | `OFF` | Experimental macOS CoreML provider (requires an ONNX Runtime package built with CoreML). |
 | `KAIWA_REQUIRE_OCR` | `OFF` | Fail the configure when OCR cannot be built. Release builds and CI set it, so a package can never ship an application that cannot read. |
 | `KAIWA_LENS_WITH_INSTALLER` | `ON` (Windows) | Build the Inno Setup installer target. |
 | `KAIWA_PROFILING` | `ON` | Record per-call-site timing (`RECORD_CALL`). |
@@ -243,6 +244,12 @@ cd KaiwaLens
 cmake --preset macos            # finds Homebrew's OpenSSL and libarchive itself
 cmake --build --preset macos
 ```
+
+The macOS settings expose `CoreML (experimental)` when selected. It uses the
+CoreML execution provider exported by the ONNX Runtime package and falls back
+to CPU if that provider is absent. The current pinned package is Apple Silicon
+only; restoring Intel and universal2 support requires building ONNX Runtime
+from source with `onnxruntime_USE_COREML=ON`.
 
 **One toolchain, not two.** The compiler, the linker and the SDK must come
 from the same Xcode or the same Command Line Tools. Homebrew's installer

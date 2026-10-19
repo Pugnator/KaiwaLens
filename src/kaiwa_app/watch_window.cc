@@ -77,9 +77,11 @@
 #include "ocr/raster.hh"
 
 #include "popup_text.hh"
+#include "popup_interaction.hh"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -197,6 +199,15 @@ struct WatchState
     bool reading = false;
     /// A refused share has been said, once (spec 032 T021).
     bool toldRefused = false;
+    /// A cropped retry returned no trusted text; probe the complete region
+    /// once before trusting the remembered subtitle position again.
+    std::atomic<bool> forceFullCapture{false};
+    std::atomic<uint64_t> captureCount{0};
+    std::atomic<uint64_t> adaptiveCropCount{0};
+    std::atomic<uint64_t> fullRetryCount{0};
+    std::atomic<uint64_t> blankResultCount{0};
+    std::atomic<uint64_t> captureMicros{0};
+    double metricsAt = 0.0;
     /// The hearing status already said on screen, so each change is said once.
     std::string toldHearing;
 };
@@ -319,6 +330,8 @@ struct StripState
     int32_t hoverToken = -1;
     double hoverSince = 0.0;
     bool cardOpened = false;
+    int32_t cardToken = -1;
+    std::string cardLineText;
     /// A card was opened from the strip: on the way back, the line is
     /// coloured again, since the card was a lookup and may have saved
     /// the word.
@@ -358,7 +371,49 @@ int32_t distinctDaysOf(const std::string &surface)
 /// its glyphs are (spec 036).
 using Recognised = KaiwaUI::Watch::Observation;
 
-Recognised joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
+struct WatchCapture
+{
+    Kaiwa::OCR::Raster::Image image;
+    double x = 0.0;
+    double y = 0.0;
+    double w = 0.0;
+    double h = 0.0;
+};
+
+/// OCR detectors occasionally return the same subtitle twice: one contour for
+/// the glyph fill and another for its outline/shadow.  Letting both through
+/// makes the strip repeat a word and also sends duplicate work to the
+/// tokenizer.  Only collapse boxes that substantially cover one another and
+/// whose text is equal (or one is a truncated copy of the other); neighbouring
+/// words remain independent.
+bool duplicateRecognition(const PopupText::TextBox &left, const std::string &leftText,
+                          const PopupText::TextBox &right, const std::string &rightText)
+{
+    if (leftText.empty() || rightText.empty())
+    {
+        return false;
+    }
+    const bool sameText = leftText == rightText || leftText.find(rightText) != std::string::npos ||
+                          rightText.find(leftText) != std::string::npos;
+    if (!sameText)
+    {
+        return false;
+    }
+    const float leftArea = left.w * left.h;
+    const float rightArea = right.w * right.h;
+    if (leftArea <= 0.0f || rightArea <= 0.0f)
+    {
+        return false;
+    }
+    const float overlapWidth = std::max(0.0f, std::min(left.x + left.w, right.x + right.w) -
+                                                   std::max(left.x, right.x));
+    const float overlapHeight = std::max(0.0f, std::min(left.y + left.h, right.y + right.h) -
+                                                    std::max(left.y, right.y));
+    const float overlap = overlapWidth * overlapHeight;
+    return overlap / std::min(leftArea, rightArea) >= 0.65f;
+}
+
+Recognised joinRecognised(const Kaiwa::OCR::OCREngineResult &result, double regionX, double regionY)
 {
     // In reading order: a two-column vertical subtitle is one line read
     // right column first, whatever order the detector found the boxes in.
@@ -386,9 +441,41 @@ Recognised joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
         }
         furigana = PopupText::printedFurigana(boxes, texts);
     }
+    // Pick one representative for an overlapping duplicate before joining.
+    // Keep the detector's reading order; replacing a weaker box in place
+    // preserves the position of the subtitle line.
+    std::vector<std::size_t> selected;
+    selected.reserve(boxes.size());
+    for (const std::size_t index : PopupText::readingOrder(boxes))
+    {
+        const auto &item = result.items[index];
+        if (item.confidence < 0.3f || !PopupText::hasJapanese(item.text) || furigana[index])
+        {
+            continue;
+        }
+        bool merged = false;
+        for (std::size_t &kept : selected)
+        {
+            if (!duplicateRecognition(boxes[kept], result.items[kept].text, boxes[index], item.text))
+            {
+                continue;
+            }
+            if (item.confidence > result.items[kept].confidence)
+            {
+                kept = index;
+            }
+            merged = true;
+            break;
+        }
+        if (!merged)
+        {
+            selected.push_back(index);
+        }
+    }
+
     Recognised out;
     std::vector<float> sizes;
-    for (const std::size_t index : PopupText::readingOrder(boxes))
+    for (const std::size_t index : selected)
     {
         const auto &item = result.items[index];
         if (item.confidence < 0.3f || !PopupText::hasJapanese(item.text) || furigana[index])
@@ -404,7 +491,7 @@ Recognised joinRecognised(const Kaiwa::OCR::OCREngineResult &result)
         const auto end = static_cast<std::size_t>(PopupText::utf8CharCount(out.text.c_str()));
         const auto &box = boxes[index];
         out.sourceLines.push_back(
-            {{box.x + static_cast<float>(g_watch.x), box.y + static_cast<float>(g_watch.y), box.w, box.h},
+            {{box.x + static_cast<float>(regionX), box.y + static_cast<float>(regionY), box.w, box.h},
              begin,
              end,
              box.vertical});
@@ -476,7 +563,7 @@ void requestWords(const std::string &text)
 
 /// What a read of the watched region found, on the UI thread: the toast a
 /// refused share earns, and a changed frame for the OCR worker.
-void onWatchRead(uint32_t session, bool got, bool refused, const std::string &why, Kaiwa::OCR::Raster::Image changed)
+void onWatchRead(uint32_t session, bool got, bool refused, const std::string &why, WatchCapture changed)
 {
     g_watch.reading = false;
     KaiwaUI::WatchTuning::suspendCapture(g_screenshot.busy);
@@ -486,7 +573,7 @@ void onWatchRead(uint32_t session, bool got, bool refused, const std::string &wh
     // mode came next.
     if (session != g_watch.session || kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Watch)
     {
-        if (!changed.empty() && session == g_watch.session)
+        if (!changed.image.empty() && session == g_watch.session)
         {
             // The reader counts this frame as seen; it was not. A new
             // session makes the next read compare against nothing.
@@ -508,12 +595,13 @@ void onWatchRead(uint32_t session, bool got, bool refused, const std::string &wh
     {
         g_watch.toldRefused = false;
     }
-    if (!changed.empty())
+    if (!changed.image.empty())
     {
         // Watch mode refreshes continuously; a per-frame toast would be noise.
         hideCaptureStatus();
         // Latest-wins single-slot queue: a burst of changes never backs up.
-        Kaiwa::OCR::OCRManager::get().submitCapture(std::move(changed), g_watch.x, g_watch.y, g_watch.w, g_watch.h);
+        Kaiwa::OCR::OCRManager::get().submitCapture(std::move(changed.image), changed.x, changed.y, changed.w,
+                                                    changed.h);
     }
 }
 
@@ -532,30 +620,142 @@ void readWatchRegion()
     const double threshold = g_watch.diffThreshold;
     const Kaiwa::Platform::Rect area{static_cast<int32_t>(g_watch.x), static_cast<int32_t>(g_watch.y),
                                      static_cast<int32_t>(g_watch.w), static_cast<int32_t>(g_watch.h)};
+    const auto safeInt = [](double value, int fallback = 0) -> int32_t {
+        if (!std::isfinite(value))
+        {
+            return fallback;
+        }
+        constexpr double limit = static_cast<double>((std::numeric_limits<int32_t>::max)() / 2);
+        return static_cast<int32_t>(std::clamp(value, -limit, limit));
+    };
     std::vector<Kaiwa::Platform::Rect> textAreas;
     for (const auto &line : g_strip.sourceLines)
     {
-        textAreas.push_back({static_cast<int32_t>(static_cast<double>(line.box.x) - g_watch.x),
-                             static_cast<int32_t>(static_cast<double>(line.box.y) - g_watch.y),
-                             static_cast<int32_t>(std::ceil(line.box.w)), static_cast<int32_t>(std::ceil(line.box.h))});
+        textAreas.push_back({safeInt(static_cast<double>(line.box.x) - g_watch.x),
+                             safeInt(static_cast<double>(line.box.y) - g_watch.y), safeInt(std::ceil(line.box.w)),
+                             safeInt(std::ceil(line.box.h))});
     }
     KaiwaUI::ScreenReads::run(
         [session, threshold, area, confirm, textAreas = std::move(textAreas)]
         {
+            const auto captureStart = std::chrono::steady_clock::now();
+            const bool forceFull = g_watch.forceFullCapture.exchange(false, std::memory_order_acq_rel);
             const Kaiwa::Platform::Image capture = Kaiwa::Platform::ScreenCapture::grab(area);
             const bool got = !capture.empty();
             const bool refused =
                 !got && Kaiwa::Platform::ScreenCapture::state() == Kaiwa::Platform::ServiceState::Refused;
             const std::string why = refused ? Kaiwa::Platform::ScreenCapture::lastError() : std::string();
-            Kaiwa::OCR::Raster::Image changed;
+            WatchCapture changed;
             if (got)
             {
                 Kaiwa::OCR::Raster::Image frame = Kaiwa::OCR::captureToImage(capture);
                 if (!frame.empty() && g_readMemory.needsRecognition(frame, session, textAreas, confirm, threshold))
                 {
-                    changed = std::move(frame);
+                    changed.image = std::move(frame);
+                    changed.x = g_watch.x;
+                    changed.y = g_watch.y;
+                    changed.w = g_watch.w;
+                    changed.h = g_watch.h;
+
+                    // Once a subtitle line is known, keep a generous vertical
+                    // band around it. This lowers detector work on tall game
+                    // captures while retaining enough room for subtitle motion
+                    // and a second line. A full frame remains the fallback
+                    // until the first trusted line is available.
+                    // Keep the crop implementation available for benchmark
+                    // work, but disable it in the live path until the native
+                    // capture crash is resolved. Full-frame OCR is slower but
+                    // preserves the user's Watch session.
+                    constexpr bool kLiveAdaptiveCrop = false;
+                    if (kLiveAdaptiveCrop && !textAreas.empty() && !confirm && !forceFull && frame.channels > 0)
+                    {
+                        int left = frame.width;
+                        int right = 0;
+                        int top = frame.height;
+                        int bottom = 0;
+                        int lineHeight = 0;
+                        for (const auto &textArea : textAreas)
+                        {
+                            // OCR coordinates are external data.  Clamp each
+                            // rectangle before combining it; a malformed or
+                            // overflowing box must never become a pointer
+                            // offset in the crop below.
+                            const int x0 = std::clamp(textArea.x, 0, frame.width);
+                            const int y0 = std::clamp(textArea.y, 0, frame.height);
+                            const int x1 = static_cast<int>(std::clamp(
+                                static_cast<long long>(textArea.x) + std::max(0, textArea.width), 0LL,
+                                static_cast<long long>(frame.width)));
+                            const int y1 = static_cast<int>(std::clamp(
+                                static_cast<long long>(textArea.y) + std::max(0, textArea.height), 0LL,
+                                static_cast<long long>(frame.height)));
+                            if (x1 <= x0 || y1 <= y0)
+                            {
+                                continue;
+                            }
+                            left = std::min(left, x0);
+                            right = std::max(right, x1);
+                            top = std::min(top, y0);
+                            bottom = std::max(bottom, y1);
+                            lineHeight = std::max(lineHeight, y1 - y0);
+                        }
+                        if (right <= left || bottom <= top)
+                        {
+                            // No usable trusted box: submit the full frame.
+                            // In particular, do not construct an Image with a
+                            // zero or negative dimension.
+                            left = 0;
+                            right = frame.width;
+                            top = 0;
+                            bottom = frame.height;
+                        }
+                        const int minimumWidth = static_cast<int>(std::ceil(frame.width * 0.60));
+                        const int lineWidth = std::max(1, right - left);
+                        const int horizontalMargin = std::max(24, lineWidth / 2);
+                        left = std::clamp(left - horizontalMargin, 0, frame.width);
+                        right = std::clamp(right + horizontalMargin, 0, frame.width);
+                        if (right - left < minimumWidth)
+                        {
+                            const int centre = (left + right) / 2;
+                            left = std::clamp(centre - minimumWidth / 2, 0, frame.width - minimumWidth);
+                            right = left + minimumWidth;
+                        }
+                        const int minimumBand = static_cast<int>(std::ceil(frame.height * 0.45));
+                        const int margin = std::max(12, lineHeight * 2);
+                        top = std::clamp(top - margin, 0, frame.height);
+                        bottom = std::clamp(bottom + margin, 0, frame.height);
+                        if (bottom - top < minimumBand)
+                        {
+                            const int centre = (top + bottom) / 2;
+                            top = std::clamp(centre - minimumBand / 2, 0, frame.height - minimumBand);
+                            bottom = top + minimumBand;
+                        }
+                        if (right > left && bottom > top && (left > 0 || right < frame.width || top > 0 || bottom < frame.height))
+                        {
+                            Kaiwa::OCR::Raster::Image band(right - left, bottom - top, frame.channels);
+                            for (int y = 0; y < band.height; ++y)
+                            {
+                                const uint8_t *source = frame.row(top + y) + left * frame.channels;
+                                std::copy(source, source + band.width * frame.channels, band.row(y));
+                            }
+                            changed.image = std::move(band);
+                            changed.x += left;
+                            changed.w = right - left;
+                            changed.y += top;
+                            changed.h = bottom - top;
+                            g_watch.adaptiveCropCount.fetch_add(1, std::memory_order_relaxed);
+                        }
+                    }
+                    g_watch.captureCount.fetch_add(1, std::memory_order_relaxed);
+                    if (forceFull)
+                    {
+                        g_watch.fullRetryCount.fetch_add(1, std::memory_order_relaxed);
+                    }
                 }
             }
+            const auto captureEnd = std::chrono::steady_clock::now();
+            g_watch.captureMicros.fetch_add(
+                static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(captureEnd - captureStart).count()),
+                std::memory_order_relaxed);
             // Moved, not copied: the frame's pixels are the image's own now,
             // not a reference-counted cv::Mat (spec 019).
             KaiwaUI::Tasks::post([session, got, refused, why, changed = std::move(changed)]() mutable
@@ -653,7 +853,7 @@ void lendHostToCard()
 
 /// A word on the strip, pointed at long enough: its card, as a word in
 /// the capture popups opens one. Escape comes back to Watch.
-void openCardFor(const KaiwaUI::Strip::Token &token)
+void openCardFor(const KaiwaUI::Strip::Token &token, int32_t tokenIndex)
 {
     RECORD_CALL();
     if (!SnippetProcessor::get().addSnippet(token.surface, KaiwaUI::Strip::currentLine().text))
@@ -662,6 +862,8 @@ void openCardFor(const KaiwaUI::Strip::Token &token)
     }
     lendHostToCard();
     g_strip.recolour = true;
+    g_strip.cardToken = tokenIndex;
+    g_strip.cardLineText = KaiwaUI::Strip::currentLine().text;
     kaiwaLookupReturnMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
     kaiwaCurrentMode.store(KaiwaMode::Lookup, std::memory_order_relaxed);
     LOG_DEBUG("Strip: card for '{}'\n", token.surface);
@@ -977,6 +1179,41 @@ void sayHearingStatus()
 #endif
 } // namespace
 
+bool stepWatchWord(int32_t step)
+{
+    RECORD_CALL();
+#ifdef KAIWA_HAS_PADDLEOCR
+    const auto &line = KaiwaUI::Strip::currentLine();
+    if (line.text.empty() || line.text != g_strip.cardLineText || line.tokens.empty())
+    {
+        return false;
+    }
+
+    const int32_t count = static_cast<int32_t>(line.tokens.size());
+    const int32_t direction = step < 0 ? -1 : 1;
+    int32_t at = g_strip.cardToken;
+    if (at < 0 || at >= count)
+    {
+        at = direction > 0 ? -1 : count;
+    }
+    for (int32_t i = 1; i <= count; ++i)
+    {
+        const int32_t index = ((at + direction * i) % count + count) % count;
+        if (!PopupInteraction::isWord(line.tokens[static_cast<std::size_t>(index)].surface))
+        {
+            continue;
+        }
+        g_strip.cardToken = index;
+        openCardFor(line.tokens[static_cast<std::size_t>(index)], index);
+        LOG_INFO("Strip: step -> '{}'\n", line.tokens[static_cast<std::size_t>(index)].surface);
+        return true;
+    }
+#else
+    (void)step;
+#endif
+    return false;
+}
+
 void holdWatch()
 {
     RECORD_CALL();
@@ -999,6 +1236,13 @@ void setWatchRegion(double x, double y, double w, double h)
     g_watch.w = w;
     g_watch.h = h;
     g_watch.lastCaptureTime = 0.0; // capture immediately on the first tick
+    g_watch.forceFullCapture.store(false, std::memory_order_relaxed);
+    g_watch.captureCount.store(0, std::memory_order_relaxed);
+    g_watch.adaptiveCropCount.store(0, std::memory_order_relaxed);
+    g_watch.fullRetryCount.store(0, std::memory_order_relaxed);
+    g_watch.blankResultCount.store(0, std::memory_order_relaxed);
+    g_watch.captureMicros.store(0, std::memory_order_relaxed);
+    g_watch.metricsAt = 0.0;
 #ifdef KAIWA_HAS_PADDLEOCR
     g_strip.dismissed = false;
 #endif
@@ -1012,7 +1256,9 @@ void setWatchRegion(double x, double y, double w, double h)
     // Read the tuning once per watch session — not per frame (settings reads
     // walk a locked YAML tree).
     const auto &settings = Settings::SettingsManager::get();
-    g_watch.intervalSec = settings.getInt("ocr.watch.interval_ms", 250) / 1000.0;
+    // Capture frequently; unchanged frames are rejected before OCR, so this
+    // improves subtitle reaction time without multiplying inference load.
+    g_watch.intervalSec = settings.getInt("ocr.watch.interval_ms", 100) / 1000.0;
     g_stability.reset();
     g_watch.diffThreshold = static_cast<double>(settings.getFloat("ocr.watch.diff_threshold", 2.0f));
 
@@ -1069,6 +1315,17 @@ void drawKaiwa_hearWindow()
     RECORD_CALL();
 #ifdef KAIWA_HAS_PADDLEOCR
     const double now = glfwGetTime();
+    if (now - g_watch.metricsAt >= 10.0)
+    {
+        g_watch.metricsAt = now;
+        const uint64_t captures = g_watch.captureCount.load(std::memory_order_relaxed);
+        const uint64_t crop = g_watch.adaptiveCropCount.load(std::memory_order_relaxed);
+        const uint64_t retry = g_watch.fullRetryCount.load(std::memory_order_relaxed);
+        const uint64_t blank = g_watch.blankResultCount.load(std::memory_order_relaxed);
+        const uint64_t micros = g_watch.captureMicros.load(std::memory_order_relaxed);
+        LOG_INFO("Watch metrics: captures={} adaptive_crops={} full_retries={} blank_crops={} capture_avg_ms={:.2f}\n",
+                 captures, crop, retry, blank, captures ? static_cast<double>(micros) / captures / 1000.0 : 0.0);
+    }
     // The settings follow Hear's window as it is changed; read twice a second,
     // not every frame (a read walks a locked tree).
     if (now - g_hear.settingsAt >= 0.5)
@@ -1246,7 +1503,7 @@ void drawKaiwa_hearWindow()
         now - g_hear.hoverSince >= kCardDwellSec)
     {
         g_hear.cardOpened = true;
-        openCardFor(tokens[static_cast<std::size_t>(hover.token)]);
+        openCardFor(tokens[static_cast<std::size_t>(hover.token)], hover.token);
     }
 #endif
 }
@@ -1618,7 +1875,18 @@ void drawKaiwa_watchWindow()
     if (ocrMgr.hasResult())
     {
         auto result = ocrMgr.popResult();
-        auto observed = joinRecognised(result);
+        const auto captureRegion = ocrMgr.lastCaptureRegion();
+        auto observed = joinRecognised(result, captureRegion.x, captureRegion.y);
+        const bool croppedResult = captureRegion.h + 1.0 < g_watch.h;
+        if (croppedResult && observed.text.empty())
+        {
+            // A subtitle can jump to a new row or disappear while the old
+            // band is remembered. One full-frame retry prevents that stale
+            // geometry from suppressing a real subtitle indefinitely.
+            g_watch.forceFullCapture.store(true, std::memory_order_release);
+            g_watch.blankResultCount.fetch_add(1, std::memory_order_relaxed);
+            LOG_DEBUG("Watch OCR: cropped band was blank; scheduling full-frame retry\n");
+        }
         const auto &settings = Settings::SettingsManager::get();
         KaiwaUI::Watch::StabilityPolicy policy;
         const bool stabilize = settings.getBool("strip.stabilize_text", true);
@@ -1632,6 +1900,11 @@ void drawKaiwa_watchWindow()
                 ? static_cast<double>(std::clamp(settings.getFloat("strip.blank_hold_ms", 600), 0.0f, 1500.0f)) / 1000.0
                 : 0;
         policy.smoothing = std::clamp(settings.getFloat("strip.position_smoothing", 75), 0.0f, 95.0f) / 100.0f;
+        // OCR boxes on moving video subtitles commonly jitter by a few
+        // pixels even when the text is unchanged. Keep that jitter inside the
+        // accepted geometry deadband; larger moves still pass through the
+        // configured exponential smoothing above.
+        policy.deadband = std::max(3.0f, g_strip.glyphSize * 0.04f);
         policy.showFirstAtOnce = stabilize;
         const auto rawText = observed.text;
         const bool changed = g_stability.observe(std::move(observed), now, policy);
@@ -1653,6 +1926,23 @@ void drawKaiwa_watchWindow()
     {
         const std::string &text = *rebuild;
         g_strip.lastText = text;
+        if (text.empty())
+        {
+            // A blank observation has been accepted by Stability after the
+            // configured blank hold. Remove the line itself, not only its
+            // overlay window; otherwise the next frame can redraw the old
+            // helpers while the source subtitle is already gone.
+            g_strip.sourceLines.clear();
+            g_strip.pendingLog = false;
+            KaiwaUI::Translation::takeResult();
+            KaiwaUI::Strip::clearLine();
+            g_sourceReadings.hide();
+            if (!behindCard)
+            {
+                Kaiwa::Platform::Overlay::hide(overlayWindow);
+            }
+            return;
+        }
         // The thresholds as Settings has them now: a change there is
         // used from the next line (FR-004), not the next Watch.
         const auto &settings = Settings::SettingsManager::get();
@@ -1766,7 +2056,7 @@ void drawKaiwa_watchWindow()
         {
             const auto token = line.tokens[static_cast<std::size_t>(interaction.token)];
             g_sourceReadings.hide();
-            openCardFor(token);
+            openCardFor(token, interaction.token);
         }
         if (g_strip.pendingLog)
         {
@@ -1833,7 +2123,7 @@ void drawKaiwa_watchWindow()
         now - g_strip.hoverSince >= kCardDwellSec)
     {
         g_strip.cardOpened = true;
-        openCardFor(tokens[static_cast<std::size_t>(hover.token)]);
+        openCardFor(tokens[static_cast<std::size_t>(hover.token)], hover.token);
     }
     ImGui::PopStyleVar();
     ImGui::PopStyleColor();

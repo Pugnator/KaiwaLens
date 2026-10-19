@@ -165,6 +165,12 @@ std::string OCRManager::engineName() const
     return engine ? engine->name() : "none";
 }
 
+std::string OCRManager::executionProvider() const
+{
+    auto engine = engine_.load();
+    return engine ? engine->executionProvider() : "none";
+}
+
 bool OCRManager::isReady() const
 {
     auto engine = engine_.load();

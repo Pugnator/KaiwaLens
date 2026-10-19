@@ -42,8 +42,12 @@ std::vector<KaiwaUI::Strip::Token> tokenize(const std::string &text)
             {
                 st.reading = readings.front();
             }
-            const auto kanji = search->jmdict->kanji_by_id(st.entryId);
-            st.dictionaryForm = kanji.empty() ? st.reading : kanji.front();
+            // Keep the spelling that the scanner actually validated. JMdict
+            // entries can have several spellings, and its first spelling is not
+            // necessarily the one present on screen. For an exact-form token,
+            // token.base is empty, so use the surface itself; choosing ついて行く
+            // for displayed 付いて行く would make furigana alignment reject it.
+            st.dictionaryForm = token.base.empty() ? token.text : token.base;
         }
         st.inlineMeaning = Nihongo::watchInlineMeaning(grammar, st.beginCp, st.endCp, st.meaning);
         out.push_back(std::move(st));

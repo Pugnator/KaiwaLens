@@ -814,12 +814,46 @@ void drawTextRecognition()
     }
     kaiwaHint(ui::tr("settings.recognition.speed.tip"));
 
+    const std::string provider = sm.getString("ocr.paddleocr.execution_provider", "cpu");
+    const char *providerLabel = provider == "cpu" ? ui::tr("settings.recognition.provider.cpu")
+                                                    : ui::tr("settings.recognition.provider.gpu");
+    if (ImGui::BeginCombo(ui::label("settings.recognition.provider"), providerLabel))
+    {
+        if (ImGui::Selectable(ui::tr("settings.recognition.provider.cpu"), provider == "cpu"))
+        {
+            sm.setString("ocr.paddleocr.execution_provider", "cpu");
+            sm.setBool("ocr.paddleocr.use_gpu", false);
+            ocrMgr.requestEngineReload();
+            KaiwaUI::Tasks::saveSettings();
+        }
+#if defined(_WIN32)
+        if (ImGui::Selectable(ui::tr("settings.recognition.provider.gpu"), provider == "directml"))
+        {
+            sm.setString("ocr.paddleocr.execution_provider", "directml");
+            sm.setBool("ocr.paddleocr.use_gpu", true);
+            ocrMgr.requestEngineReload();
+            KaiwaUI::Tasks::saveSettings();
+        }
+#elif defined(__APPLE__)
+        if (ImGui::Selectable(ui::tr("settings.recognition.provider.gpu"), provider == "coreml"))
+        {
+            sm.setString("ocr.paddleocr.execution_provider", "coreml");
+            sm.setBool("ocr.paddleocr.use_gpu", true);
+            ocrMgr.requestEngineReload();
+            KaiwaUI::Tasks::saveSettings();
+        }
+#endif
+        ImGui::EndCombo();
+    }
+    kaiwaHint(ui::tr("settings.recognition.provider.hint"));
+
     if (ImGui::TreeNodeEx(ui::label("settings.advanced", "ocr_advanced")))
     {
         kaiwaHint(ui::tr("settings.recognition.advanced.hint"));
         if (ImGui::BeginTable("##recognition", 2, ImGuiTableFlags_SizingFixedFit))
         {
             kaiwaLabelValue(ui::tr("settings.recognition.engine"), ocrMgr.engineName());
+            kaiwaLabelValue(ui::tr("settings.recognition.provider.active"), ocrMgr.executionProvider());
             ImGui::EndTable();
         }
 

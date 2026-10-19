@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <algorithm>
 /// @file paddleocr_engine.cc
 /// @brief PaddleOCR ONNX Runtime engine implementation.
 
@@ -13,6 +14,24 @@
 #include "ocr/ocr_log.hh"
 #include "metrics/profiler.hh"
 
+// The DirectML NuGet runtime exposes an explicit provider factory. It is
+// optional so CPU-only and non-Windows builds remain portable.
+#if defined(_WIN32) && defined(__has_include)
+#if __has_include(<dml_provider_factory.h>)
+#include <dml_provider_factory.h>
+#define KAIWA_HAS_DML_FACTORY 1
+#endif
+
+// CoreML is provided by an ONNX Runtime build made with CoreML enabled. Keep
+// this include optional so the portable runtime still compiles everywhere.
+#if defined(__APPLE__) && defined(KAIWA_WITH_COREML) && defined(__has_include)
+#if __has_include(<onnxruntime/core/providers/coreml/coreml_provider_factory.h>)
+#include <onnxruntime/core/providers/coreml/coreml_provider_factory.h>
+#define KAIWA_HAS_COREML_FACTORY 1
+#endif
+#endif
+#endif
+
 namespace Kaiwa::OCR
 {
 
@@ -22,7 +41,10 @@ PaddleOCREngine::PaddleOCREngine(const PaddleOCRConfig &config) : config_(config
 {
     det_thresh_.store(config.det_thresh, std::memory_order_relaxed);
     rec_thresh_.store(config.rec_thresh, std::memory_order_relaxed);
-    max_side_.store(config.max_side, std::memory_order_relaxed);
+    // PP-OCR's detector is unstable on a few subtitle aspect ratios below
+    // 480px (the model can emit malformed polygons). Keep the fast setting
+    // available to the benchmark, but protect the live app from that input.
+    max_side_.store((std::max)(480, config.max_side), std::memory_order_relaxed);
 }
 
 PaddleOCREngine::~PaddleOCREngine() = default;
@@ -38,7 +60,7 @@ bool PaddleOCREngine::reinitialize(const PaddleOCRConfig &config)
     config_ = config;
     det_thresh_.store(config.det_thresh, std::memory_order_relaxed);
     rec_thresh_.store(config.rec_thresh, std::memory_order_relaxed);
-    max_side_.store(config.max_side, std::memory_order_relaxed);
+    max_side_.store((std::max)(480, config.max_side), std::memory_order_relaxed);
     ready_ = false;
     init_attempted_ = false;
     det_session_.reset();
@@ -85,20 +107,96 @@ bool PaddleOCREngine::loadModels()
 
     try
     {
-        // Session options
-        Ort::SessionOptions det_opts;
-        det_opts.SetIntraOpNumThreads(config_.cpu_threads);
-        det_opts.AddConfigEntry("session.intra_op.allow_spinning", config_.allow_spinning ? "1" : "0");
-        det_opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
-
-        Ort::SessionOptions rec_opts;
-        rec_opts.SetIntraOpNumThreads(config_.cpu_threads);
-        rec_opts.AddConfigEntry("session.intra_op.allow_spinning", config_.allow_spinning ? "1" : "0");
-        rec_opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
-
-        // Create sessions (ORT takes wchar_t paths on Windows)
-        det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
-        rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
+        const auto configureOptions = [this](Ort::SessionOptions &options, bool directml, bool coreml) {
+            options.SetIntraOpNumThreads(config_.cpu_threads);
+            options.AddConfigEntry("session.intra_op.allow_spinning", config_.allow_spinning ? "1" : "0");
+            options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
+            if (directml)
+            {
+#if defined(KAIWA_HAS_DML_FACTORY)
+                // The matching DirectML runtime exports this factory. It is
+                // needed by the Microsoft NuGet package, where DML is bundled
+                // into onnxruntime.dll rather than a separate provider DLL.
+                Ort::ThrowOnError(OrtSessionOptionsAppendExecutionProvider_DML(options, 0));
+#else
+                // Newer provider packages may expose the generic API and a
+                // side-by-side provider DLL.
+                options.AppendExecutionProvider("DML", {});
+#endif
+            }
+            if (coreml)
+            {
+#if defined(KAIWA_HAS_COREML_FACTORY)
+                // Use CPU + GPU/Neural Engine where CoreML supports it. ORT
+                // still keeps unsupported graph nodes on its CPU provider.
+                Ort::ThrowOnError(OrtSessionOptionsAppendExecutionProvider_CoreML(options, 0));
+#else
+                options.AppendExecutionProvider("CoreML", {});
+#endif
+            }
+        };
+        const bool requestedDirectml = config_.execution_provider == "directml";
+        const bool requestedCoreml = config_.execution_provider == "coreml";
+        const auto availableProviders = Ort::GetAvailableProviders();
+        const bool directmlAvailable = std::any_of(
+            availableProviders.begin(), availableProviders.end(), [](const std::string &name) {
+                return name == "DmlExecutionProvider" || name == "DirectMLExecutionProvider" || name == "DML";
+            });
+#if defined(KAIWA_HAS_DML_FACTORY)
+        const bool useDirectml = requestedDirectml;
+        const bool dmlCapability = true;
+#else
+        const bool useDirectml = requestedDirectml && directmlAvailable;
+        const bool dmlCapability = directmlAvailable;
+#endif
+        const bool coremlAvailable = std::any_of(
+            availableProviders.begin(), availableProviders.end(), [](const std::string &name) {
+                return name == "CoreMLExecutionProvider" || name == "CoreML";
+            });
+#if defined(KAIWA_HAS_COREML_FACTORY)
+        const bool useCoreml = requestedCoreml;
+        const bool coremlCapability = true;
+#else
+        const bool useCoreml = requestedCoreml && coremlAvailable;
+        const bool coremlCapability = coremlAvailable;
+#endif
+        if (requestedDirectml && !dmlCapability)
+        {
+            LOG_WARN("DirectML provider is not installed; using CPU\n");
+        }
+        if (requestedCoreml && !coremlCapability)
+        {
+            LOG_WARN("CoreML provider is not installed; using CPU\n");
+        }
+        try
+        {
+            Ort::SessionOptions det_opts;
+            Ort::SessionOptions rec_opts;
+            configureOptions(det_opts, useDirectml, useCoreml);
+            configureOptions(rec_opts, useDirectml, useCoreml);
+            det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
+            rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
+            active_provider_ = useDirectml ? "DirectML" : (useCoreml ? "CoreML" : "CPU");
+            LOG_INFO("PaddleOCR execution provider: {}\n", active_provider_);
+        }
+        catch (const Ort::Exception &providerError)
+        {
+            if (!useDirectml && !useCoreml)
+            {
+                throw;
+            }
+            LOG_WARN("Requested execution provider unavailable ({}); falling back to CPU\n", providerError.what());
+            det_session_.reset();
+            rec_session_.reset();
+            Ort::SessionOptions det_opts;
+            Ort::SessionOptions rec_opts;
+            configureOptions(det_opts, false, false);
+            configureOptions(rec_opts, false, false);
+            det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
+            rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
+            active_provider_ = useCoreml ? "CPU (CoreML fallback)" : "CPU (DirectML fallback)";
+            LOG_INFO("PaddleOCR execution provider: {}\n", active_provider_);
+        }
 
         // Load dictionary
         dictionary_ = loadDictionary(config_.dict_path);
@@ -277,6 +375,33 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         auto t_det_start = std::chrono::high_resolution_clock::now();
 
         auto boxes = detectText(image, max_side, det_thresh);
+        // Bright subtitles with a dark outline can disappear into a video
+        // background at the detector's normal colour balance. Retry only when
+        // the normal pass found no boxes; ordinary frames pay no second-pass
+        // cost. The boosted image is also used for recognition so the outline
+        // and glyph fill reach the CRNN consistently.
+        Raster::Image contrastImage;
+        Raster::ImageView recognitionImage = image;
+        if (boxes.empty())
+        {
+            contrastImage = Raster::Image(image.width, image.height, image.channels);
+            for (int32_t y = 0; y < image.height; ++y)
+            {
+                const uint8_t *src = image.row(y);
+                uint8_t *dst = contrastImage.row(y);
+                for (int32_t i = 0; i < image.width * image.channels; ++i)
+                {
+                    const float stretched = (static_cast<float>(src[i]) - 128.0f) * 1.35f + 128.0f;
+                    dst[i] = static_cast<uint8_t>(std::clamp(stretched, 0.0f, 255.0f));
+                }
+            }
+            boxes = detectText(contrastImage.view(), max_side, std::max(0.15f, det_thresh * 0.8f));
+            if (!boxes.empty())
+            {
+                recognitionImage = contrastImage.view();
+                LOG_DEBUG("PaddleOCR: contrast retry found {} boxes\n", boxes.size());
+            }
+        }
 
         auto t_det_end = std::chrono::high_resolution_clock::now();
         double det_ms = std::chrono::duration<double, std::milli>(t_det_end - t_det_start).count();
@@ -300,7 +425,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         for (auto &box : boxes)
         {
             // Crop text region
-            Raster::Image cropped = cropTextRegion(image, box.polygon);
+            Raster::Image cropped = cropTextRegion(recognitionImage, box.polygon);
             if (cropped.empty())
             {
                 continue;
@@ -318,7 +443,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
                 // Recover its source pixels before reflow; padding an already
                 // clipped crop cannot restore them. A stroke-gap-sized margin
                 // is measured on the vertical fixtures (spec 040).
-                auto expanded = cropTextRegion(image, box.polygon, static_cast<float>(cropped.width) / 8.f);
+                auto expanded = cropTextRegion(recognitionImage, box.polygon, static_cast<float>(cropped.width) / 8.f);
                 if (!expanded.empty())
                 {
                     cropped = std::move(expanded);
