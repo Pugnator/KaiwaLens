@@ -98,6 +98,7 @@ if(KAIWA_LENS_WITH_APP)
         win32/session_lock_win32.cc
         win32/hotkeys_win32.cc
         win32/capture_win32.cc
+        win32/screen_stream_win32.cc
         win32/overlay_win32.cc
         win32/display_win32.cc
         win32/speech_sapi.cc
@@ -110,7 +111,7 @@ if(KAIWA_LENS_WITH_APP)
     )
     # dwmapi: hearing tells a window on another virtual desktop by DWMWA_CLOAKED;
     # mmdevapi: its ActivateAudioInterfaceAsync (process loopback).
-    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi dbghelp dwmapi mmdevapi)
+    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi dbghelp dwmapi mmdevapi d3d11 dxgi)
   elseif(UNIX AND NOT APPLE AND NOT ANDROID)
     # X11 (US3): key grabs, XShm capture, XShape click-through, the
     # pointer. Wayland (US4): the ScreenCast and GlobalShortcuts portals
@@ -122,6 +123,7 @@ if(KAIWA_LENS_WITH_APP)
         linux/x11_common.cc
         linux/x11_hotkeys.cc
         linux/x11_capture.cc
+        linux/screen_stream_x11.cc
         linux/overlay_x11.cc
         linux/display_x11.cc
         linux/dbus.cc
@@ -149,6 +151,7 @@ if(KAIWA_LENS_WITH_APP)
         macos/platform_macos.mm
         macos/hotkeys_macos.mm
         macos/capture_macos.mm
+        macos/screen_stream_macos.mm
         macos/hearing_macos.mm
         macos/overlay_macos.mm
         macos/display_macos.mm
