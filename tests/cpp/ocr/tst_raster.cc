@@ -147,6 +147,76 @@ TEST(RasterDilate, GrowsAndLeavesEmptyAlone)
     EXPECT_EQ(countSet(empty), 0) << "dilating nothing produces nothing";
 }
 
+// A 0/255 mask under an elliptical kernel takes dilate's running-count path;
+// it must give exactly what the kernel, cell by cell, gives.
+TEST(RasterDilate, BinaryMaskMatchesCellByCell)
+{
+    const auto reference = [](const Mask &src, const std::vector<uint8_t> &kernel, int32_t size)
+    {
+        Mask out(src.width, src.height);
+        const int32_t anchor = size / 2;
+        for (int32_t y = 0; y < src.height; ++y)
+        {
+            for (int32_t x = 0; x < src.width; ++x)
+            {
+                uint8_t best = 0;
+                for (int32_t ky = 0; ky < size; ++ky)
+                {
+                    for (int32_t kx = 0; kx < size; ++kx)
+                    {
+                        const int32_t sx = x + kx - anchor;
+                        const int32_t sy = y + ky - anchor;
+                        if (kernel[static_cast<std::size_t>(ky * size + kx)] != 0 && sx >= 0 && sy >= 0 &&
+                            sx < src.width && sy < src.height)
+                        {
+                            best = (std::max)(best, src.px[static_cast<std::size_t>(sy * src.width + sx)]);
+                        }
+                    }
+                }
+                out.at(x, y) = best;
+            }
+        }
+        return out;
+    };
+
+    uint32_t seed = 12345;
+    const auto next = [&seed]()
+    {
+        seed = seed * 1664525u + 1013904223u;
+        return seed >> 16;
+    };
+    for (const int32_t size : {1, 3, 7, 21, 31, 61})
+    {
+        // Sparse specks and solid blocks, some touching the border.
+        Mask m(57, 23);
+        for (int32_t i = 0; i < 12; ++i)
+        {
+            const int32_t x0 = static_cast<int32_t>(next() % 57);
+            const int32_t y0 = static_cast<int32_t>(next() % 23);
+            const int32_t w = 1 + static_cast<int32_t>(next() % 9);
+            const int32_t h = 1 + static_cast<int32_t>(next() % 5);
+            for (int32_t y = y0; y < (std::min)(23, y0 + h); ++y)
+            {
+                for (int32_t x = x0; x < (std::min)(57, x0 + w); ++x)
+                {
+                    m.at(x, y) = 255;
+                }
+            }
+        }
+        const auto kernel = Raster::ellipseKernel(size);
+        const Mask expected = reference(m, kernel, size);
+        Raster::dilate(m, kernel, size);
+        EXPECT_EQ(m.px, expected.px) << "kernel size " << size;
+    }
+
+    // A grey value keeps the general path, and its value.
+    Mask grey(9, 9);
+    grey.at(4, 4) = 128;
+    Raster::dilate(grey, Raster::ellipseKernel(3), 3);
+    EXPECT_EQ(grey.at(4, 3), 128);
+    EXPECT_EQ(grey.at(3, 3), 0);
+}
+
 /* ── The same answers as OpenCV ───────────────────────────────────── */
 
 TEST(RasterConvert, DropsAlphaAndSpreadsGrey)

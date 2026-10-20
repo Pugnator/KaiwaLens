@@ -95,9 +95,10 @@ Studio 2022 toolset, at least 14.40 (the provider does not compile on 14.38),
 and runs without MSYS2 in its environment. `DirectML.dll` 1.15.4 ships beside
 `onnxruntime.dll` with its licence in `licenses/directml`; Windows' own copy in
 System32 is too old. An existing build tree needs `-DKAIWA_WITH_DIRECTML=ON`
-once, since a preset reaches only a fresh cache. Settings then offers the GPU;
-the CPU stays the default. `DirectMlMatchesCpu` in the OCR smoke tests checks
-the GPU reads the same text as the CPU.
+once, since a preset reaches only a fresh cache. Settings then offers Auto
+(the default), CPU and GPU. `DirectMlMatchesCpu` in the OCR smoke tests checks
+the GPU reads the same text as the CPU, and that Auto keeps a small image on
+the CPU.
 
 Measured 2026-10-20 on a GTX 1650 SUPER (`kaiwa_bench`, 4 threads, two
 alternating rounds; the PC was busy, so the times are comparative):
@@ -111,8 +112,38 @@ alternating rounds; the PC was busy, so the times are comparative):
 | Video cues, median p50 per video | 160-181 ms | 165-176 ms | 199-279 ms |
 | Hear, 75 subtitle-aligned cues | CER 72.67 %, 36.7 s | identical errors on 75 of 75, 33.8 s | (Hear runs on the CPU) |
 
-The GPU pays off on large captures and costs a little on small subtitle crops,
-which is why it is an option and not the default.
+The GPU pays off on large captures and costs a little on small subtitle crops.
+
+Auto sends each capture where it is faster; GPU sends everything to the GPU,
+CPU nothing. Without a GPU provider in the runtime, Settings shows no choice
+and Auto is the CPU. DirectML costs tens
+of milliseconds per Run on top of the work, so the engine loads the models on
+both devices and sends a stage to the GPU only when it holds enough work to
+repay that: a detection pass whose input is at least 250,000 pixels, and
+recognition whose lines add up to at least 1,500 columns at the model's
+height. On the GPU the lines go six to a Run; on the CPU one at a time, since
+padding a line to its batch's width costs real work there. The GPU pair runs
+on one CPU thread without spinning: with a full pool of its own, the captures
+left on the CPU ran a third slower than with no GPU loaded. The thresholds are
+`kAutoMinDetPixels` and `kAutoMinRecColumns` in `paddleocr_engine.cc`;
+`kaiwa_bench --provider auto` uses them, `--gpu-min-det-pixels N
+--gpu-min-rec-columns N` overrides them (0 sends everything to the GPU), and
+its second table says where each case ran.
+Measured 2026-10-20, same GPU, sum of the five built-in cases' p50 (the PC was
+busy; the order holds, the figures move by a fifth between rounds):
+
+| | CPU | GPU | Auto |
+| --- | --- | --- | --- |
+| Built-in corpus, sum of p50 | 2920 ms | 1371 ms | 967 ms |
+| Video cues left on the CPU (33 of 50), median p50 | 190-201 ms | | 182-186 ms |
+| Video cues sent to the GPU (17 of 50), median p50 | 330-395 ms | | 171-186 ms |
+
+Recognised text is the CPU's wherever a capture stays on the CPU. On the GPU,
+two of the 50 cues, both crowded gameplay frames, read a character or three
+differently, one better and one worse; batched, `large_text` reads "ニュース"
+without the stray "2", though by size its recognition stays on the CPU and
+keeps it. On macOS (CoreML) and Linux (OpenVINO) Auto uses the same sizes,
+not yet measured there.
 
 ## Tests
 

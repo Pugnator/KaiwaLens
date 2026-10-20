@@ -161,10 +161,11 @@ ocr:
     det_model: "models/ppocr/det.onnx"
     rec_model: "models/ppocr/rec.onnx"
     rec_dict: "models/ppocr/japan_dict.txt"
-    use_gpu: false
-    # cpu, directml, coreml, or openvino. Accelerators are optional and unavailable
-    # providers fall back to CPU automatically.
-    execution_provider: "cpu"
+    # auto: large captures on the GPU, small ones on the CPU (the CPU alone
+    # where the runtime has no GPU provider). cpu, or directml, coreml,
+    # openvino: that device for everything; an unavailable one falls back to
+    # the CPU.
+    execution_provider: "auto"
     cpu_threads: 4
     precision: "fp32"
     # Watch crops the known subtitle band before OCR; 320 keeps large video

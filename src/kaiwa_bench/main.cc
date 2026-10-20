@@ -224,6 +224,13 @@ struct CaseResult
     std::size_t regions = 0;
     double characterErrorRate = 0.0;
     Stage ocr;
+    Stage det; ///< The detector's share of ocr.
+    Stage rec; ///< Recognition's share of ocr.
+    /// The work each stage held and where it ran (the last repeat's).
+    int64_t detPixels = 0;
+    bool detOnGpu = false;
+    int64_t recColumns = 0;
+    bool recOnGpu = false;
     Stage tokenize;
     std::size_t tokens = 0;
     /// The card for the first dictionary word on the line - what a hover
@@ -240,7 +247,10 @@ void printUsage()
                 "  --case NAME       run one case only\n"
                 "  --iterations N    timed repeats per stage (default 10)\n"
                 "  --threads N       OCR CPU threads (default 4, the app's own default)\n"
-                "  --provider NAME   execution provider: cpu, directml, coreml, or openvino\n"
+                "  --provider NAME   execution provider: auto, cpu, directml, coreml, or openvino\n"
+                "  --gpu-min-det-pixels N   least detector input that goes to the accelerator\n"
+                "  --gpu-min-rec-columns N  least total line width that goes to the accelerator\n"
+                "                           (auto defaults to the measured sizes; 0 sends all)\n"
                 "  --max-side N      detector longest side (default 960)\n"
                 "  --json PATH       write the results as JSON\n"
                 "  --text            print each region's recognised text, in reading order\n"
@@ -261,6 +271,8 @@ int main(int32_t argc, char **argv)
     int32_t threads = 4;
     int32_t maxSide = 960;
     std::string provider = "cpu";
+    int64_t gpuMinDetPixels = -1;
+    int64_t gpuMinRecColumns = -1;
     // Off by default: the table is the report, and dumping every region
     // would bury it. On when the question is what the engine read rather
     // than how fast it read it.
@@ -298,9 +310,21 @@ int main(int32_t argc, char **argv)
         else if (arg == "--provider")
         {
             provider = next();
-            if (provider != "cpu" && provider != "directml" && provider != "coreml" && provider != "openvino")
+            if (provider != "auto" && provider != "cpu" && provider != "directml" && provider != "coreml" &&
+                provider != "openvino")
             {
-                std::printf("kaiwa_bench: --provider must be cpu, directml, coreml, or openvino\n");
+                std::printf("kaiwa_bench: --provider must be auto, cpu, directml, coreml, or openvino\n");
+                return 2;
+            }
+        }
+        else if (arg == "--gpu-min-det-pixels" || arg == "--gpu-min-rec-columns")
+        {
+            const std::string text = next();
+            int64_t &target = arg == "--gpu-min-det-pixels" ? gpuMinDetPixels : gpuMinRecColumns;
+            const auto parsed = std::from_chars(text.data(), text.data() + text.size(), target);
+            if (parsed.ec != std::errc{} || target < 0)
+            {
+                std::printf("kaiwa_bench: %s takes a count, 0 or more\n", arg.c_str());
                 return 2;
             }
         }
@@ -348,6 +372,8 @@ int main(int32_t argc, char **argv)
     config.cpu_threads = threads;
     config.max_side = maxSide;
     config.execution_provider = provider;
+    config.gpu_min_det_pixels = gpuMinDetPixels;
+    config.gpu_min_rec_columns = gpuMinRecColumns;
 
     Kaiwa::OCR::PaddleOCREngine engine(config);
     const auto load = timeIterations(1, [&] { (void)engine.init(); });
@@ -412,7 +438,15 @@ int main(int32_t argc, char **argv)
         }
 
         Kaiwa::OCR::OCREngineResult recognised;
-        const auto ocrSamples = timeIterations(iterations, [&] { recognised = engine.recognize(image.view()); });
+        std::vector<double> detSamples;
+        std::vector<double> recSamples;
+        const auto ocrSamples = timeIterations(iterations,
+                                               [&]
+                                               {
+                                                   recognised = engine.recognize(image.view());
+                                                   detSamples.push_back(recognised.det_ms);
+                                                   recSamples.push_back(recognised.rec_ms);
+                                               });
 
         const std::string joined = inReadingOrder(recognised, japaneseOnly);
         const std::u32string actual = normalise(joined);
@@ -479,6 +513,12 @@ int main(int32_t argc, char **argv)
         result.characterErrorRate =
             static_cast<double>(editDistance(expected, actual)) / static_cast<double>(expected.size());
         result.ocr = summarise(ocrSamples);
+        result.det = summarise(detSamples);
+        result.rec = summarise(recSamples);
+        result.detPixels = recognised.det_pixels;
+        result.detOnGpu = recognised.det_on_gpu;
+        result.recColumns = recognised.rec_columns;
+        result.recOnGpu = recognised.rec_on_gpu;
         result.tokenize = summarise(tokenizeSamples);
         result.tokens = tokenCount;
         result.card = summarise(cardSamples);
@@ -487,14 +527,22 @@ int main(int32_t argc, char **argv)
         results.push_back(result);
     }
 
-    std::printf("\n%-16s %7s %7s %8s %9s %9s %9s %9s %9s %9s\n", "case", "chars", "regions", "CER", "ocr p50",
-                "ocr p95", "tok p50", "card p50", "card p95", "total p50");
+    std::printf("\n%-16s %7s %7s %8s %9s %9s %9s %9s %9s %9s %9s %9s\n", "case", "chars", "regions", "CER", "ocr p50",
+                "ocr p95", "det p50", "rec p50", "tok p50", "card p50", "card p95", "total p50");
     for (const auto &result : results)
     {
-        std::printf("%-16s %7zu %7zu %7.1f%% %9.1f %9.1f %9.2f %9.1f %9.1f %9.1f\n", result.name.c_str(),
+        std::printf("%-16s %7zu %7zu %7.1f%% %9.1f %9.1f %9.1f %9.1f %9.2f %9.1f %9.1f %9.1f\n", result.name.c_str(),
                     result.expectedChars, result.regions, result.characterErrorRate * 100.0, result.ocr.p50,
-                    result.ocr.p95, result.tokenize.p50, result.card.p50, result.card.p95,
-                    result.ocr.p50 + result.tokenize.p50 + result.card.p50);
+                    result.ocr.p95, result.det.p50, result.rec.p50, result.tokenize.p50, result.card.p50,
+                    result.card.p95, result.ocr.p50 + result.tokenize.p50 + result.card.p50);
+    }
+    // Where each stage ran, beside the work that decided it.
+    std::printf("\n%-16s %12s %8s %12s %8s\n", "case", "det pixels", "det on", "rec columns", "rec on");
+    for (const auto &result : results)
+    {
+        std::printf("%-16s %12lld %8s %12lld %8s\n", result.name.c_str(), static_cast<long long>(result.detPixels),
+                    result.detOnGpu ? "GPU" : "CPU", static_cast<long long>(result.recColumns),
+                    result.recOnGpu ? "GPU" : "CPU");
     }
     for (const auto &result : results)
     {
@@ -566,10 +614,14 @@ int main(int32_t argc, char **argv)
                 out << "    {\"case\": \"" << r.name << "\", \"expected_chars\": " << r.expectedChars
                     << ", \"recognised_chars\": " << r.recognisedChars << ", \"regions\": " << r.regions
                     << ", \"cer\": " << r.characterErrorRate << ", \"ocr_p50_ms\": " << r.ocr.p50
-                    << ", \"ocr_p95_ms\": " << r.ocr.p95 << ", \"tokenize_p50_ms\": " << r.tokenize.p50
-                    << ", \"tokens\": " << r.tokens << ", \"card_word\": \"" << r.cardWord
-                    << "\", \"card_p50_ms\": " << r.card.p50 << ", \"card_p95_ms\": " << r.card.p95
-                    << ", \"card_entries\": " << r.cardEntries << "}" << (i + 1 < results.size() ? "," : "") << "\n";
+                    << ", \"ocr_p95_ms\": " << r.ocr.p95 << ", \"det_p50_ms\": " << r.det.p50
+                    << ", \"rec_p50_ms\": " << r.rec.p50 << ", \"det_pixels\": " << r.detPixels
+                    << ", \"det_gpu\": " << (r.detOnGpu ? "true" : "false") << ", \"rec_columns\": " << r.recColumns
+                    << ", \"rec_gpu\": " << (r.recOnGpu ? "true" : "false")
+                    << ", \"tokenize_p50_ms\": " << r.tokenize.p50 << ", \"tokens\": " << r.tokens
+                    << ", \"card_word\": \"" << r.cardWord << "\", \"card_p50_ms\": " << r.card.p50
+                    << ", \"card_p95_ms\": " << r.card.p95 << ", \"card_entries\": " << r.cardEntries << "}"
+                    << (i + 1 < results.size() ? "," : "") << "\n";
             }
             out << "  ],\n  \"card_fixed_words\": [\n";
             for (std::size_t i = 0; i < std::size(fixedWords); ++i)

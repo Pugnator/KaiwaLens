@@ -814,17 +814,18 @@ void drawTextRecognition()
     }
     kaiwaHint(ui::tr("settings.recognition.speed.tip"));
 
-    // The GPU is offered only when the runtime has a provider for it:
+    // The choice is offered only when the runtime has a GPU provider:
     // DirectML in a Windows build with KAIWA_WITH_DIRECTML, CoreML or OpenVINO
-    // where those runtimes are built.
+    // where those runtimes are built. Without one, auto is the CPU.
     const std::string gpuProvider = ocrMgr.gpuProvider();
     if (!gpuProvider.empty())
     {
-        const std::array<std::string, 2> providers = {"cpu", gpuProvider};
-        const std::array<const char *, 2> providerLabels = {ui::key("settings.recognition.provider.cpu"),
+        const std::array<std::string, 3> providers = {"auto", "cpu", gpuProvider};
+        const std::array<const char *, 3> providerLabels = {ui::key("settings.recognition.provider.auto"),
+                                                            ui::key("settings.recognition.provider.cpu"),
                                                             ui::key("settings.recognition.provider.gpu")};
-        const std::string provider = sm.getString("ocr.paddleocr.execution_provider", "cpu");
-        const size_t selectedProvider = provider == gpuProvider ? 1 : 0;
+        const std::string provider = sm.getString("ocr.paddleocr.execution_provider", "auto");
+        const size_t selectedProvider = provider == "cpu" ? 1 : (provider == gpuProvider ? 2 : 0);
         if (ImGui::BeginCombo(ui::label("settings.recognition.provider"), ui::tr(providerLabels[selectedProvider])))
         {
             for (size_t i = 0; i < providers.size(); ++i)
@@ -832,7 +833,6 @@ void drawTextRecognition()
                 if (ImGui::Selectable(ui::tr(providerLabels[i]), i == selectedProvider))
                 {
                     sm.setString("ocr.paddleocr.execution_provider", providers[i]);
-                    sm.setBool("ocr.paddleocr.use_gpu", i != 0);
                     ocrMgr.requestEngineReload();
                     KaiwaUI::Tasks::saveSettings();
                 }

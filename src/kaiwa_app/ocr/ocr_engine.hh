@@ -70,6 +70,12 @@ struct OCREngineResult
 {
     std::vector<OCRTextResult> items;
     double elapsed_ms = 0.0;
+    double det_ms = 0.0;     ///< Detection's share of elapsed_ms, retries included.
+    double rec_ms = 0.0;     ///< Recognition's share of elapsed_ms.
+    int64_t det_pixels = 0;  ///< The first detection pass's input size.
+    bool det_on_gpu = false; ///< That pass ran on the accelerator.
+    int64_t rec_columns = 0; ///< The recognised lines' total width.
+    bool rec_on_gpu = false; ///< Recognition ran on the accelerator.
 };
 
 /// Abstract OCR engine interface.

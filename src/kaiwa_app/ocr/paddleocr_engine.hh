@@ -24,10 +24,17 @@ struct PaddleOCRConfig
     std::string det_model_path; ///< Path to det.onnx
     std::string rec_model_path; ///< Path to rec.onnx
     std::string dict_path;      ///< Path to japan_dict.txt
-    bool use_gpu = false;
-    /// Execution provider: "cpu", "directml", "coreml", or "openvino". Accelerators
-    /// are optional and fall back to CPU when unavailable.
+    /// "auto": the platform's GPU provider for large captures, the CPU for
+    /// small ones (the CPU alone where the runtime has no GPU provider).
+    /// "cpu", or "directml", "coreml", "openvino": that device for every
+    /// capture; an accelerator falls back to the CPU when unavailable.
     std::string execution_provider = "cpu";
+    /// The least work that goes to the accelerator: the detector's input in
+    /// pixels, and the recognition lines' total width at rec_height. Smaller
+    /// captures go to the CPU. -1 takes the mode's default: the measured
+    /// sizes in auto, 0 (everything) for a provider named outright.
+    int64_t gpu_min_det_pixels = -1;
+    int64_t gpu_min_rec_columns = -1;
     int32_t cpu_threads = 4;
     bool allow_spinning = true;     ///< Worker spin policy; benchmark before changing.
     std::string precision = "fp32"; ///< "fp32" | "fp16"
@@ -122,13 +129,20 @@ class PaddleOCREngine : public IOCREngine
   private:
     bool loadModels();
 
+    /// One Run of a single-input, single-output model. A Run on DirectML
+    /// takes its turn.
+    std::vector<Ort::Value> run(Ort::Session &session, bool gpu, Ort::Value &input);
+
     /// Run detection once, at one scale. Returns boxes in source-image
-    /// coordinates. Throws Ort::Exception on an inference failure.
-    std::vector<DetectedBox> detectAtScale(const Raster::ImageView &image, int32_t max_side, float det_thresh);
+    /// coordinates; the first pass's size and device go into @p stats.
+    /// Throws Ort::Exception on an inference failure.
+    std::vector<DetectedBox> detectAtScale(const Raster::ImageView &image, int32_t max_side, float det_thresh,
+                                           OCREngineResult &stats);
 
     /// Run detection, re-running it at a coarser scale if the first pass
     /// came back as stroke debris rather than text (issue #386).
-    std::vector<DetectedBox> detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh);
+    std::vector<DetectedBox> detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh,
+                                        OCREngineResult &stats);
 
     PaddleOCRConfig config_;
     /// The live-tunable subset of config_, held separately because the
@@ -141,9 +155,12 @@ class PaddleOCREngine : public IOCREngine
     std::string active_provider_ = "CPU";
     /// DirectML takes one Run() at a time on a session, and OCRManager can
     /// start a capture while an abandoned one still runs; on DirectML the
-    /// recognitions take turns.
-    std::atomic<bool> serialize_runs_{false};
+    /// Runs take turns.
+    std::atomic<bool> serialize_gpu_{false};
     std::mutex run_mutex_;
+    /// Set at load from the config or the provider's defaults.
+    int64_t gpu_min_det_pixels_ = 0;
+    int64_t gpu_min_rec_columns_ = 0;
     /// Read from the UI thread (status indicator, tray tooltip) while the
     /// OCR worker thread performs the load.
     std::atomic<bool> ready_{false};
@@ -152,8 +169,11 @@ class PaddleOCREngine : public IOCREngine
 
     // ONNX Runtime objects
     Ort::Env env_{ORT_LOGGING_LEVEL_WARNING, "ppocr"};
-    std::unique_ptr<Ort::Session> det_session_;
-    std::unique_ptr<Ort::Session> rec_session_;
+    std::unique_ptr<Ort::Session> det_session_; ///< CPU
+    std::unique_ptr<Ort::Session> rec_session_; ///< CPU
+    /// The accelerator's pair, when one was requested and loads.
+    std::unique_ptr<Ort::Session> det_gpu_session_;
+    std::unique_ptr<Ort::Session> rec_gpu_session_;
 
     // Character dictionary
     std::vector<std::string> dictionary_;

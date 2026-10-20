@@ -293,7 +293,11 @@ TEST(PPOCRSmoke, DirectMlMatchesCpu)
     const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
 
-    const auto run = [&](const char *provider, std::string &active)
+    // Thresholds of 0 send every stage to the GPU, so the comparison holds
+    // the GPU's own output; the defaults would keep this small image on
+    // the CPU.
+    const auto run =
+        [&](const char *provider, std::string &active, Kaiwa::OCR::OCREngineResult &raw, int64_t gpuMin = 0)
     {
         Kaiwa::OCR::PaddleOCRConfig cfg;
         cfg.det_model_path = kDetModel;
@@ -301,11 +305,14 @@ TEST(PPOCRSmoke, DirectMlMatchesCpu)
         cfg.dict_path = kDict;
         cfg.cpu_threads = 2;
         cfg.execution_provider = provider;
+        cfg.gpu_min_det_pixels = gpuMin;
+        cfg.gpu_min_rec_columns = gpuMin;
         Kaiwa::OCR::PaddleOCREngine engine(cfg);
         EXPECT_TRUE(engine.init());
         active = engine.executionProvider();
+        raw = engine.recognize(img.view());
         std::vector<std::string> texts;
-        for (const auto &item : engine.recognize(img.view()).items)
+        for (const auto &item : raw.items)
         {
             texts.push_back(item.text);
         }
@@ -314,15 +321,28 @@ TEST(PPOCRSmoke, DirectMlMatchesCpu)
     };
 
     std::string cpuActive, directmlActive;
-    const auto cpu = run("cpu", cpuActive);
-    const auto directml = run("directml", directmlActive);
+    Kaiwa::OCR::OCREngineResult cpuRaw, directmlRaw;
+    const auto cpu = run("cpu", cpuActive, cpuRaw);
+    const auto directml = run("directml", directmlActive, directmlRaw);
     std::cout << "[  INFO  ] DirectML request ran on: " << directmlActive << "\n";
+    EXPECT_FALSE(cpuRaw.det_on_gpu || cpuRaw.rec_on_gpu);
     if (directmlActive != "DirectML")
     {
         GTEST_SKIP() << "runtime or machine has no DirectML (" << directmlActive << ")";
     }
+    EXPECT_TRUE(directmlRaw.det_on_gpu);
+    EXPECT_TRUE(directmlRaw.rec_on_gpu);
     ASSERT_FALSE(cpu.empty());
     EXPECT_EQ(directml, cpu);
+
+    // Auto, at its own sizes, loads the GPU and keeps this small image on
+    // the CPU, where it reads exactly what the CPU reads.
+    std::string autoActive;
+    Kaiwa::OCR::OCREngineResult autoRaw;
+    const auto automatic = run("auto", autoActive, autoRaw, -1);
+    EXPECT_EQ(autoActive, "DirectML + CPU");
+    EXPECT_FALSE(autoRaw.det_on_gpu || autoRaw.rec_on_gpu);
+    EXPECT_EQ(automatic, cpu);
 #endif
 }
 

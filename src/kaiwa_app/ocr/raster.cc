@@ -47,6 +47,24 @@ void drawEdge(Mask &mask, Geom::Point a, Geom::Point b, uint8_t value)
     }
 }
 
+/// std::lround of an interpolated value, clamped to a byte, without the
+/// library call: three of those per pixel were most of a resize's time.
+/// Taking the whole part off a value below 256 is exact, so a tie rounds
+/// away from zero just as lround rounds it.
+uint8_t roundToByte(double v)
+{
+    if (v <= 0.0)
+    {
+        return 0;
+    }
+    if (v >= 255.0)
+    {
+        return 255;
+    }
+    const auto whole = static_cast<int32_t>(v);
+    return static_cast<uint8_t>(whole + (v - whole >= 0.5 ? 1 : 0));
+}
+
 } // namespace
 
 Image toThreeChannel(const ImageView &src)
@@ -94,6 +112,29 @@ Image resizeBilinear(const ImageView &src, int32_t width, int32_t height)
     const double sy = static_cast<double>(src.height) / height;
     const auto ch = static_cast<std::size_t>(src.channels);
 
+    // Every row samples the same columns: their source offsets and weights
+    // are worked out once.
+    std::vector<std::size_t> col0(static_cast<std::size_t>(width));
+    std::vector<std::size_t> col1(static_cast<std::size_t>(width));
+    std::vector<double> colWeight(static_cast<std::size_t>(width));
+    for (int32_t x = 0; x < width; ++x)
+    {
+        double fx = (x + 0.5) * sx - 0.5;
+        if (fx < 0.0)
+        {
+            fx = 0.0;
+        }
+        int32_t x0 = static_cast<int32_t>(fx);
+        if (x0 > src.width - 1)
+        {
+            x0 = src.width - 1;
+        }
+        const int32_t x1 = std::min(x0 + 1, src.width - 1);
+        col0[static_cast<std::size_t>(x)] = static_cast<std::size_t>(x0) * ch;
+        col1[static_cast<std::size_t>(x)] = static_cast<std::size_t>(x1) * ch;
+        colWeight[static_cast<std::size_t>(x)] = fx - x0;
+    }
+
     for (int32_t y = 0; y < height; ++y)
     {
         // OpenCV's convention, not `y * sy`. Half a source pixel of shift
@@ -118,30 +159,20 @@ Image resizeBilinear(const ImageView &src, int32_t width, int32_t height)
 
         for (int32_t x = 0; x < width; ++x)
         {
-            double fx = (x + 0.5) * sx - 0.5;
-            if (fx < 0.0)
-            {
-                fx = 0.0;
-            }
-            int32_t x0 = static_cast<int32_t>(fx);
-            if (x0 > src.width - 1)
-            {
-                x0 = src.width - 1;
-            }
-            const int32_t x1 = std::min(x0 + 1, src.width - 1);
-            const double wx = fx - x0;
+            const std::size_t i0 = col0[static_cast<std::size_t>(x)];
+            const std::size_t i1 = col1[static_cast<std::size_t>(x)];
+            const double wx = colWeight[static_cast<std::size_t>(x)];
 
             for (std::size_t c = 0; c < ch; ++c)
             {
-                const double v00 = r0[static_cast<std::size_t>(x0) * ch + c];
-                const double v01 = r0[static_cast<std::size_t>(x1) * ch + c];
-                const double v10 = r1[static_cast<std::size_t>(x0) * ch + c];
-                const double v11 = r1[static_cast<std::size_t>(x1) * ch + c];
+                const double v00 = r0[i0 + c];
+                const double v01 = r0[i1 + c];
+                const double v10 = r1[i0 + c];
+                const double v11 = r1[i1 + c];
                 const double top = v00 + (v01 - v00) * wx;
                 const double bottom = v10 + (v11 - v10) * wx;
                 const double v = top + (bottom - top) * wy;
-                dst[static_cast<std::size_t>(x) * ch + c] =
-                    static_cast<uint8_t>(std::min(255.0, std::max(0.0, static_cast<double>(std::lround(v)))));
+                dst[static_cast<std::size_t>(x) * ch + c] = roundToByte(v);
             }
         }
     }
@@ -274,8 +305,7 @@ Image warpPerspective(const ImageView &src, const Perspective &dstToSrc, int32_t
                 const double top = v00 + (v01 - v00) * wx;
                 const double bottom = v10 + (v11 - v10) * wx;
                 const double value = top + (bottom - top) * wy;
-                dst[static_cast<std::size_t>(x) * ch + c] =
-                    static_cast<uint8_t>(std::min(255L, std::max(0L, std::lround(value))));
+                dst[static_cast<std::size_t>(x) * ch + c] = roundToByte(value);
             }
         }
     }
@@ -399,10 +429,103 @@ std::vector<uint8_t> ellipseKernel(int32_t size)
     return kernel;
 }
 
+namespace
+{
+
+/// dilate() for the case the detector's unclip step always is: a mask of 0
+/// and 255, and a kernel whose set cells form one run on each row, as an
+/// ellipse's do. A kernel row then asks only whether its run's span of the
+/// source row holds a 255, which a running count answers at once instead
+/// of cell by cell; the unclip kernel reaches 121 cells across on large
+/// text. The output is the general loop's, exactly. False, with @p mask
+/// untouched, when the input is not of that shape.
+bool dilateBinaryRuns(Mask &mask, const std::vector<uint8_t> &kernel, int32_t size)
+{
+    struct Run
+    {
+        int32_t first = 1;
+        int32_t last = 0; ///< last < first: the row has no set cell.
+    };
+    std::vector<Run> runs(static_cast<std::size_t>(size));
+    for (int32_t ky = 0; ky < size; ++ky)
+    {
+        const uint8_t *row = kernel.data() + static_cast<std::size_t>(ky) * static_cast<std::size_t>(size);
+        Run &run = runs[static_cast<std::size_t>(ky)];
+        for (int32_t kx = 0; kx < size; ++kx)
+        {
+            if (row[kx] == 0)
+            {
+                continue;
+            }
+            if (run.last >= run.first && kx != run.last + 1)
+            {
+                return false; // a second run on this row
+            }
+            if (run.last < run.first)
+            {
+                run.first = kx;
+            }
+            run.last = kx;
+        }
+    }
+    if (std::any_of(mask.px.begin(), mask.px.end(), [](uint8_t v) { return v != 0 && v != 255; }))
+    {
+        return false;
+    }
+
+    const int32_t width = mask.width;
+    const int32_t height = mask.height;
+    const int32_t anchor = size / 2;
+    // counts[y][x]: the 255s in row y left of column x.
+    const std::size_t stride = static_cast<std::size_t>(width) + 1;
+    std::vector<int32_t> counts(static_cast<std::size_t>(height) * stride, 0);
+    for (int32_t y = 0; y < height; ++y)
+    {
+        int32_t *row = counts.data() + static_cast<std::size_t>(y) * stride;
+        for (int32_t x = 0; x < width; ++x)
+        {
+            row[x + 1] = row[x] + (mask.at(x, y) != 0 ? 1 : 0);
+        }
+    }
+
+    Mask out(width, height);
+    for (int32_t y = 0; y < height; ++y)
+    {
+        for (int32_t x = 0; x < width; ++x)
+        {
+            for (int32_t ky = 0; ky < size; ++ky)
+            {
+                const Run &run = runs[static_cast<std::size_t>(ky)];
+                const int32_t sy = y + ky - anchor;
+                if (run.last < run.first || sy < 0 || sy >= height)
+                {
+                    continue;
+                }
+                const int32_t lo = (std::max)(0, x + run.first - anchor);
+                const int32_t hi = (std::min)(width - 1, x + run.last - anchor);
+                const int32_t *row = counts.data() + static_cast<std::size_t>(sy) * stride;
+                if (lo <= hi && row[hi + 1] > row[lo])
+                {
+                    out.at(x, y) = 255;
+                    break;
+                }
+            }
+        }
+    }
+    mask.px.swap(out.px);
+    return true;
+}
+
+} // namespace
+
 void dilate(Mask &mask, const std::vector<uint8_t> &kernel, int32_t size)
 {
     if (size < 1 || mask.width <= 0 || mask.height <= 0 ||
         kernel.size() < static_cast<std::size_t>(size) * static_cast<std::size_t>(size))
+    {
+        return;
+    }
+    if (dilateBinaryRuns(mask, kernel, size))
     {
         return;
     }

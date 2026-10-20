@@ -7,6 +7,7 @@
 #include "preprocess.hh"
 #include "ocr/raster.hh"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace Kaiwa::OCR
@@ -29,21 +30,28 @@ static std::vector<float> normalizeAndTranspose(const Raster::Image &img, const 
     const std::size_t plane = static_cast<std::size_t>(h) * static_cast<std::size_t>(w);
     std::vector<float> out(c * plane);
 
+    // A byte has 256 values: each channel's normalised value is looked up,
+    // computed once by the same expression, not divided out per pixel.
+    std::array<std::array<float, 256>, 3> table{};
+    for (std::size_t ch = 0; ch < c; ++ch)
+    {
+        for (int32_t v = 0; v < 256; ++v)
+        {
+            table[ch][static_cast<std::size_t>(v)] = (static_cast<float>(v) / 255.f - mean[ch]) / std[ch];
+        }
+    }
+
     for (int32_t y = 0; y < h; ++y)
     {
         const uint8_t *row = img.row(y);
         const std::size_t rowStart = static_cast<std::size_t>(y) * static_cast<std::size_t>(w);
         for (int32_t x = 0; x < w; ++x)
         {
-            // OpenCV stores BGR
-            float b = static_cast<float>(row[x * 3 + 0]) / 255.f;
-            float g = static_cast<float>(row[x * 3 + 1]) / 255.f;
-            float r = static_cast<float>(row[x * 3 + 2]) / 255.f;
-            // PP-OCR expects RGB order in CHW
+            // OpenCV stores BGR; PP-OCR expects RGB order in CHW
             const std::size_t at = rowStart + static_cast<std::size_t>(x);
-            out[0 * plane + at] = (r - mean[0]) / std[0];
-            out[1 * plane + at] = (g - mean[1]) / std[1];
-            out[2 * plane + at] = (b - mean[2]) / std[2];
+            out[0 * plane + at] = table[0][row[x * 3 + 2]];
+            out[1 * plane + at] = table[1][row[x * 3 + 1]];
+            out[2 * plane + at] = table[2][row[x * 3 + 0]];
         }
     }
     return out;
@@ -57,11 +65,18 @@ DetPreResult detPreprocess(const Raster::ImageView &src, int32_t max_side)
         return res;
     }
 
-    const Raster::Image img = Raster::toThreeChannel(src);
-    if (img.empty())
+    // A three-channel capture resizes straight from its own pixels; only
+    // another layout is copied into three channels first.
+    Raster::Image converted;
+    if (src.channels != 3)
     {
-        return res;
+        converted = Raster::toThreeChannel(src);
+        if (converted.empty())
+        {
+            return res;
+        }
     }
+    const Raster::ImageView img = src.channels == 3 ? src : converted.view();
 
     int32_t h = img.height;
     int32_t w = img.width;
@@ -80,7 +95,7 @@ DetPreResult detPreprocess(const Raster::ImageView &src, int32_t max_side)
     new_h = (std::max)(32, ((new_h + 31) / 32) * 32);
     new_w = (std::max)(32, ((new_w + 31) / 32) * 32);
 
-    const Raster::Image resized = Raster::resizeBilinear(img.view(), new_w, new_h);
+    const Raster::Image resized = Raster::resizeBilinear(img, new_w, new_h);
 
     res.tensor = normalizeAndTranspose(resized, kDetMean, kDetStd);
     res.height = new_h;

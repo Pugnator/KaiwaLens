@@ -10,8 +10,10 @@
 #include "postprocess.hh"
 #include "path_utils.hh"
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <initializer_list>
+#include <numeric>
 #include <string_view>
 #include "ocr/ocr_log.hh"
 #include "metrics/profiler.hh"
@@ -29,6 +31,18 @@ const std::initializer_list<std::string_view> kDirectmlNames = {"DmlExecutionPro
                                                                 "DML"};
 const std::initializer_list<std::string_view> kCoremlNames = {"CoreMLExecutionProvider", "CoreML"};
 const std::initializer_list<std::string_view> kOpenvinoNames = {"OpenVINOExecutionProvider", "OpenVINO"};
+
+// In auto mode a capture goes to the GPU only when it holds enough work to
+// repay the cost of a Run there, tens of milliseconds on DirectML. The sizes
+// are the detector's input in pixels and the recognition lines' total width
+// at the model's height, measured with kaiwa_bench on DirectML
+// (docs/BUILDING.md); CoreML and OpenVINO use them unmeasured.
+constexpr int64_t kAutoMinDetPixels = 250000;
+constexpr int64_t kAutoMinRecColumns = 1500;
+// Lines recognised per Run on the GPU, one fixed cost for the batch. The CPU
+// runs one line at a time: padding a line to its batch's width costs it real
+// work there.
+constexpr std::size_t kGpuRecBatch = 6;
 
 bool runtimeHas(const std::vector<std::string> &available, std::initializer_list<std::string_view> names)
 {
@@ -78,6 +92,8 @@ bool PaddleOCREngine::reinitialize(const PaddleOCRConfig &config)
     init_attempted_ = false;
     det_session_.reset();
     rec_session_.reset();
+    det_gpu_session_.reset();
+    rec_gpu_session_.reset();
     dictionary_.clear();
     return loadModels();
 }
@@ -127,6 +143,11 @@ bool PaddleOCREngine::loadModels()
             options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
             if (directml)
             {
+                // The GPU does the work; ORT keeps only shape arithmetic on
+                // the CPU. A full pool of spinning threads here would take
+                // the CPU from the CPU pair, which runs the small captures.
+                options.SetIntraOpNumThreads(1);
+                options.AddConfigEntry("session.intra_op.allow_spinning", "0");
                 // DirectML supports neither memory patterns nor parallel
                 // execution of a graph's nodes.
                 options.DisableMemPattern();
@@ -152,61 +173,57 @@ bool PaddleOCREngine::loadModels()
                 options.AppendExecutionProvider("OpenVINO", {{"device_type", "AUTO:GPU,CPU"}});
             }
         };
-        const bool requestedDirectml = config_.execution_provider == "directml";
-        const bool requestedCoreml = config_.execution_provider == "coreml";
+        // Auto takes the platform's GPU provider when the runtime has one, and
+        // the CPU alone when it has none; a provider named outright takes
+        // every capture.
+        const bool autoMode = config_.execution_provider == "auto";
+        const std::string requested = autoMode ? gpuProvider() : config_.execution_provider;
         const auto availableProviders = Ort::GetAvailableProviders();
-        const bool directmlAvailable = runtimeHas(availableProviders, kDirectmlNames);
-        const bool useDirectml = requestedDirectml && directmlAvailable;
-        const bool coremlAvailable = runtimeHas(availableProviders, kCoremlNames);
-        const bool useCoreml = requestedCoreml && coremlAvailable;
-        const bool coremlCapability = coremlAvailable;
-        const bool requestedOpenvino = config_.execution_provider == "openvino";
-        const bool openvinoAvailable = runtimeHas(availableProviders, kOpenvinoNames);
-        const bool useOpenvino = requestedOpenvino && openvinoAvailable;
-        if (requestedDirectml && !directmlAvailable)
+        const bool useDirectml = requested == "directml" && runtimeHas(availableProviders, kDirectmlNames);
+        const bool useCoreml = requested == "coreml" && runtimeHas(availableProviders, kCoremlNames);
+        const bool useOpenvino = requested == "openvino" && runtimeHas(availableProviders, kOpenvinoNames);
+        if (!autoMode && requested != "cpu" && !useDirectml && !useCoreml && !useOpenvino)
         {
-            LOG_WARN("DirectML provider is not installed; using CPU\n");
+            LOG_WARN("{} provider is not installed; using CPU\n", requested);
         }
-        if (requestedCoreml && !coremlCapability)
+
+        // The CPU pair always loads: with an accelerator, the captures too
+        // small to repay its cost per Run still go to the CPU.
+        Ort::SessionOptions det_opts;
+        Ort::SessionOptions rec_opts;
+        configureOptions(det_opts, false, false, false);
+        configureOptions(rec_opts, false, false, false);
+        det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
+        rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
+        active_provider_ = "CPU";
+        serialize_gpu_.store(false, std::memory_order_release);
+        if (useDirectml || useCoreml || useOpenvino)
         {
-            LOG_WARN("CoreML provider is not installed; using CPU\n");
-        }
-        if (requestedOpenvino && !openvinoAvailable)
-        {
-            LOG_WARN("OpenVINO provider is not installed; using CPU\n");
-        }
-        try
-        {
-            Ort::SessionOptions det_opts;
-            Ort::SessionOptions rec_opts;
-            configureOptions(det_opts, useDirectml, useCoreml, useOpenvino);
-            configureOptions(rec_opts, useDirectml, useCoreml, useOpenvino);
-            det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
-            rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
-            active_provider_ = useDirectml ? "DirectML" : (useCoreml ? "CoreML" : (useOpenvino ? "OpenVINO" : "CPU"));
-            serialize_runs_.store(useDirectml, std::memory_order_release);
-            LOG_INFO("PaddleOCR execution provider: {}\n", active_provider_);
-        }
-        catch (const Ort::Exception &providerError)
-        {
-            if (!useDirectml && !useCoreml && !useOpenvino)
+            const char *accelerator = useDirectml ? "DirectML" : (useCoreml ? "CoreML" : "OpenVINO");
+            try
             {
-                throw;
+                Ort::SessionOptions det_gpu_opts;
+                Ort::SessionOptions rec_gpu_opts;
+                configureOptions(det_gpu_opts, useDirectml, useCoreml, useOpenvino);
+                configureOptions(rec_gpu_opts, useDirectml, useCoreml, useOpenvino);
+                det_gpu_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_gpu_opts);
+                rec_gpu_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_gpu_opts);
+                active_provider_ = autoMode ? std::string(accelerator) + " + CPU" : std::string(accelerator);
+                serialize_gpu_.store(useDirectml, std::memory_order_release);
+                gpu_min_det_pixels_ =
+                    config_.gpu_min_det_pixels >= 0 ? config_.gpu_min_det_pixels : (autoMode ? kAutoMinDetPixels : 0);
+                gpu_min_rec_columns_ = config_.gpu_min_rec_columns >= 0 ? config_.gpu_min_rec_columns
+                                                                        : (autoMode ? kAutoMinRecColumns : 0);
             }
-            LOG_WARN("Requested execution provider unavailable ({}); falling back to CPU\n", providerError.what());
-            det_session_.reset();
-            rec_session_.reset();
-            Ort::SessionOptions det_opts;
-            Ort::SessionOptions rec_opts;
-            configureOptions(det_opts, false, false, false);
-            configureOptions(rec_opts, false, false, false);
-            det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
-            rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
-            active_provider_ = useOpenvino ? "CPU (OpenVINO fallback)"
-                                           : (useCoreml ? "CPU (CoreML fallback)" : "CPU (DirectML fallback)");
-            serialize_runs_.store(false, std::memory_order_release);
-            LOG_INFO("PaddleOCR execution provider: {}\n", active_provider_);
+            catch (const Ort::Exception &providerError)
+            {
+                LOG_WARN("Requested execution provider unavailable ({}); falling back to CPU\n", providerError.what());
+                det_gpu_session_.reset();
+                rec_gpu_session_.reset();
+                active_provider_ = std::string("CPU (") + accelerator + " fallback)";
+            }
         }
+        LOG_INFO("PaddleOCR execution provider: {}\n", active_provider_);
 
         // Load dictionary
         dictionary_ = loadDictionary(config_.dict_path);
@@ -284,8 +301,23 @@ bool PaddleOCREngine::loadModels()
     return ready_;
 }
 
+std::vector<Ort::Value> PaddleOCREngine::run(Ort::Session &session, bool gpu, Ort::Value &input)
+{
+    Ort::AllocatorWithDefaultOptions allocator;
+    auto input_name = session.GetInputNameAllocated(0, allocator);
+    auto output_name = session.GetOutputNameAllocated(0, allocator);
+    const char *in_names[] = {input_name.get()};
+    const char *out_names[] = {output_name.get()};
+    std::unique_lock<std::mutex> turn(run_mutex_, std::defer_lock);
+    if (gpu && serialize_gpu_.load(std::memory_order_acquire))
+    {
+        turn.lock();
+    }
+    return session.Run(Ort::RunOptions{nullptr}, in_names, &input, 1, out_names, 1);
+}
+
 std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView &image, int32_t max_side,
-                                                        float det_thresh)
+                                                        float det_thresh, OCREngineResult &stats)
 {
     RECORD_CALL();
     auto det_pre = detPreprocess(image, max_side);
@@ -301,15 +333,16 @@ std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView 
     Ort::Value det_input = Ort::Value::CreateTensor<float>(mem_info, det_pre.tensor.data(), det_pre.tensor.size(),
                                                            det_shape.data(), det_shape.size());
 
-    // Get input/output names
-    Ort::AllocatorWithDefaultOptions allocator;
-    auto det_input_name = det_session_->GetInputNameAllocated(0, allocator);
-    auto det_output_name = det_session_->GetOutputNameAllocated(0, allocator);
-    const char *det_in_names[] = {det_input_name.get()};
-    const char *det_out_names[] = {det_output_name.get()};
-
-    // Run detection
-    auto det_outputs = det_session_->Run(Ort::RunOptions{nullptr}, det_in_names, &det_input, 1, det_out_names, 1);
+    // Each pass is routed on its own size: a re-detection at a coarser scale
+    // can go to the CPU when the first pass went to the GPU.
+    const int64_t pixels = static_cast<int64_t>(det_pre.height) * det_pre.width;
+    const bool gpu = det_gpu_session_ && pixels >= gpu_min_det_pixels_;
+    if (stats.det_pixels == 0)
+    {
+        stats.det_pixels = pixels;
+        stats.det_on_gpu = gpu;
+    }
+    auto det_outputs = run(gpu ? *det_gpu_session_ : *det_session_, gpu, det_input);
 
     // Parse detection output [1, 1, H, W]
     const float *det_data = det_outputs[0].GetTensorData<float>();
@@ -321,7 +354,8 @@ std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView 
     return detPostprocess(det_data, out_h, out_w, det_pre.ratio_h, det_pre.ratio_w, det_thresh);
 }
 
-std::vector<DetectedBox> PaddleOCREngine::detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh)
+std::vector<DetectedBox> PaddleOCREngine::detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh,
+                                                     OCREngineResult &stats)
 {
     RECORD_CALL();
     // Many fragments is the signature of glyphs too large for the detector:
@@ -333,7 +367,7 @@ std::vector<DetectedBox> PaddleOCREngine::detectText(const Raster::ImageView &im
     constexpr int32_t kMinDetectSide = 320;
     constexpr int32_t kMaxRescales = 2;
 
-    auto boxes = detectAtScale(image, max_side, det_thresh);
+    auto boxes = detectAtScale(image, max_side, det_thresh, stats);
     if (countFragments(boxes) < kShatteredFragments)
     {
         return boxes;
@@ -346,7 +380,7 @@ std::vector<DetectedBox> PaddleOCREngine::detectText(const Raster::ImageView &im
         side /= 2;
         LOG_DEBUG("PaddleOCR detection: {} fragments of {} boxes — re-detecting at max_side {}\n",
                   countFragments(boxes), boxes.size(), side);
-        boxes = mergeRescaledBoxes(boxes, detectAtScale(image, side, det_thresh));
+        boxes = mergeRescaledBoxes(boxes, detectAtScale(image, side, det_thresh, stats));
     }
 
     return boxes;
@@ -369,12 +403,6 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         return result;
     }
 
-    std::unique_lock<std::mutex> turn(run_mutex_, std::defer_lock);
-    if (serialize_runs_.load(std::memory_order_acquire))
-    {
-        turn.lock();
-    }
-
     auto t_start = std::chrono::high_resolution_clock::now();
 
     // Snapshot the live-tunable values once, so this inference runs against a
@@ -390,7 +418,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         // ----- DETECTION -----
         auto t_det_start = std::chrono::high_resolution_clock::now();
 
-        auto boxes = detectText(image, max_side, det_thresh);
+        auto boxes = detectText(image, max_side, det_thresh, result);
         // Bright subtitles with a dark outline can disappear into a video
         // background at the detector's normal colour balance. Retry only when
         // the normal pass found no boxes; ordinary frames pay no second-pass
@@ -411,7 +439,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
                     dst[i] = static_cast<uint8_t>(std::clamp(stretched, 0.0f, 255.0f));
                 }
             }
-            boxes = detectText(contrastImage.view(), max_side, std::max(0.15f, det_thresh * 0.8f));
+            boxes = detectText(contrastImage.view(), max_side, std::max(0.15f, det_thresh * 0.8f), result);
             if (!boxes.empty())
             {
                 recognitionImage = contrastImage.view();
@@ -421,6 +449,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
 
         auto t_det_end = std::chrono::high_resolution_clock::now();
         double det_ms = std::chrono::duration<double, std::milli>(t_det_end - t_det_start).count();
+        result.det_ms = det_ms;
         LOG_DEBUG("PaddleOCR detection: {} boxes in {:.1f}ms\n", boxes.size(), det_ms);
 
         if (boxes.empty())
@@ -436,8 +465,20 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         auto t_rec_start = std::chrono::high_resolution_clock::now();
 
         Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-        Ort::AllocatorWithDefaultOptions allocator;
 
+        // Every line is cropped and prepared first: their total width decides
+        // where they are recognised, and the GPU takes them in batches.
+        struct Line
+        {
+            const DetectedBox *box = nullptr;
+            bool vertical = false;
+            float glyphSize = 0.f;
+            int32_t cropWidth = 0;
+            int32_t cropHeight = 0;
+            RecPreResult pre;
+        };
+        std::vector<Line> lines;
+        lines.reserve(boxes.size());
         for (auto &box : boxes)
         {
             // Crop text region
@@ -473,49 +514,98 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
                 glyphSize = measureGlyphSize(cropped.view());
             }
 
-            // Preprocess for recognition
             auto rec_pre = recPreprocess(cropped.view(), config_.rec_height, config_.rec_width);
             if (rec_pre.tensor.empty())
             {
                 continue;
             }
+            lines.push_back({&box, verticalRotated, glyphSize, cropped.width, cropped.height, std::move(rec_pre)});
+        }
 
-            // Create input tensor [1, 3, rec_height, padded_width]
-            std::array<int64_t, 4> rec_shape = {1, 3, rec_pre.height, rec_pre.padded_width};
-            Ort::Value rec_input = Ort::Value::CreateTensor<float>(
-                mem_info, rec_pre.tensor.data(), rec_pre.tensor.size(), rec_shape.data(), rec_shape.size());
+        int64_t columns = 0;
+        for (const Line &line : lines)
+        {
+            columns += line.pre.width;
+        }
+        const bool gpu = rec_gpu_session_ && columns >= gpu_min_rec_columns_;
+        result.rec_columns = columns;
+        result.rec_on_gpu = gpu;
+        Ort::Session &rec_session = gpu ? *rec_gpu_session_ : *rec_session_;
 
-            auto rec_input_name = rec_session_->GetInputNameAllocated(0, allocator);
-            auto rec_output_name = rec_session_->GetOutputNameAllocated(0, allocator);
-            const char *rec_in_names[] = {rec_input_name.get()};
-            const char *rec_out_names[] = {rec_output_name.get()};
+        // Lines of similar width share a batch, so little of it is padding.
+        std::vector<std::size_t> order(lines.size());
+        std::iota(order.begin(), order.end(), std::size_t{0});
+        std::stable_sort(order.begin(), order.end(),
+                         [&lines](std::size_t a, std::size_t b) { return lines[a].pre.width < lines[b].pre.width; });
 
-            // Run recognition
-            auto rec_outputs =
-                rec_session_->Run(Ort::RunOptions{nullptr}, rec_in_names, &rec_input, 1, rec_out_names, 1);
+        const std::size_t batchSize = gpu ? kGpuRecBatch : 1;
+        std::vector<RecResult> recognised(lines.size());
+        for (std::size_t first = 0; first < order.size(); first += batchSize)
+        {
+            const std::size_t count = (std::min)(batchSize, order.size() - first);
+            int32_t batchWidth = 0;
+            for (std::size_t k = 0; k < count; ++k)
+            {
+                batchWidth = (std::max)(batchWidth, lines[order[first + k]].pre.width);
+            }
 
-            // Parse recognition output [1, seq_len, num_chars]
+            // [count, 3, rec_height, batchWidth]; each line's rows copied in,
+            // the rest left zero (mid grey after normalisation).
+            const std::size_t rows = static_cast<std::size_t>(3) * static_cast<std::size_t>(config_.rec_height);
+            const std::size_t slot = rows * static_cast<std::size_t>(batchWidth);
+            std::vector<float> batch(count * slot, 0.f);
+            for (std::size_t k = 0; k < count; ++k)
+            {
+                const RecPreResult &pre = lines[order[first + k]].pre;
+                const auto width = static_cast<std::size_t>(pre.width);
+                for (std::size_t row = 0; row < rows; ++row)
+                {
+                    std::copy_n(pre.tensor.begin() + static_cast<std::ptrdiff_t>(row * width), width,
+                                batch.begin() +
+                                    static_cast<std::ptrdiff_t>(k * slot + row * static_cast<std::size_t>(batchWidth)));
+                }
+            }
+            std::array<int64_t, 4> rec_shape = {static_cast<int64_t>(count), 3, config_.rec_height, batchWidth};
+            Ort::Value rec_input = Ort::Value::CreateTensor<float>(mem_info, batch.data(), batch.size(),
+                                                                   rec_shape.data(), rec_shape.size());
+            auto rec_outputs = run(rec_session, gpu, rec_input);
+
+            // [count, seq_len, num_chars]. A line decodes only the frames over
+            // its own pixels, not those over the batch's padding.
             const float *rec_data = rec_outputs[0].GetTensorData<float>();
-            auto rec_info = rec_outputs[0].GetTensorTypeAndShapeInfo();
-            auto rec_dims = rec_info.GetShape();
-            int32_t seq_len = static_cast<int32_t>(rec_dims.size() > 1 ? rec_dims[1] : 1);
-            int32_t num_chars = static_cast<int32_t>(rec_dims.size() > 2 ? rec_dims[2] : 1);
+            const auto rec_dims = rec_outputs[0].GetTensorTypeAndShapeInfo().GetShape();
+            const int32_t seq_len = static_cast<int32_t>(rec_dims.size() > 1 ? rec_dims[1] : 1);
+            const int32_t num_chars = static_cast<int32_t>(rec_dims.size() > 2 ? rec_dims[2] : 1);
+            for (std::size_t k = 0; k < count; ++k)
+            {
+                const Line &line = lines[order[first + k]];
+                const int32_t frames =
+                    (std::min)(seq_len, static_cast<int32_t>(
+                                            std::ceil(static_cast<float>(seq_len) * static_cast<float>(line.pre.width) /
+                                                      static_cast<float>(batchWidth))));
+                recognised[order[first + k]] = recPostprocess(rec_data + k * static_cast<std::size_t>(seq_len) *
+                                                                             static_cast<std::size_t>(num_chars),
+                                                              frames, num_chars, dictionary_);
+            }
+        }
 
-            auto rec_result = recPostprocess(rec_data, seq_len, num_chars, dictionary_);
-
+        for (std::size_t i = 0; i < lines.size(); ++i)
+        {
+            const Line &line = lines[i];
+            RecResult &rec_result = recognised[i];
             LOG_DEBUG("PaddleOCR rec region: {}x{} (cropped) → text=\"{}\" conf={:.3f} thresh={:.3f}{}\n",
-                      cropped.width, cropped.height, rec_result.text, rec_result.confidence, rec_thresh,
-                      verticalRotated ? " [vertical]" : "");
+                      line.cropWidth, line.cropHeight, rec_result.text, rec_result.confidence, rec_thresh,
+                      line.vertical ? " [vertical]" : "");
 
             if (!rec_result.text.empty() && rec_result.confidence >= rec_thresh)
             {
                 OCRTextResult item;
                 item.text = std::move(rec_result.text);
                 item.confidence = rec_result.confidence;
-                item.vertical = verticalRotated;
-                item.glyph_size = glyphSize;
-                item.polygon.reserve(box.polygon.size());
-                for (auto &p : box.polygon)
+                item.vertical = line.vertical;
+                item.glyph_size = line.glyphSize;
+                item.polygon.reserve(line.box->polygon.size());
+                for (auto &p : line.box->polygon)
                 {
                     item.polygon.push_back({p.x, p.y});
                 }
@@ -525,6 +615,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
 
         auto t_rec_end = std::chrono::high_resolution_clock::now();
         double rec_ms = std::chrono::duration<double, std::milli>(t_rec_end - t_rec_start).count();
+        result.rec_ms = rec_ms;
         LOG_DEBUG("PaddleOCR recognition: {} texts in {:.1f}ms ({} regions)\n", result.items.size(), rec_ms,
                   boxes.size());
 

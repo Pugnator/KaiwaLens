@@ -36,9 +36,7 @@ std::unique_ptr<IOCREngine> createEngine(const std::string &engineName, const Se
             Settings::resolveShippedFile(settings.getString("ocr.paddleocr.rec_model", "models/ppocr/rec.onnx"));
         cfg.dict_path =
             Settings::resolveShippedFile(settings.getString("ocr.paddleocr.rec_dict", "models/ppocr/japan_dict.txt"));
-        cfg.use_gpu = settings.getBool("ocr.paddleocr.use_gpu", false);
-        cfg.execution_provider =
-            settings.getString("ocr.paddleocr.execution_provider", cfg.use_gpu ? "directml" : "cpu");
+        cfg.execution_provider = settings.getString("ocr.paddleocr.execution_provider", "auto");
         // Physical cores, not logical, and not a fixed 4 (#380).
         //
         // Measured with kaiwa_bench on an i7-7700 (4 physical / 8 logical),
