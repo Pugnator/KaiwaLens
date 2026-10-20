@@ -32,6 +32,11 @@ add_library(kaiwa_ocr STATIC
   "${_ocr_dir}/path_utils.cc"
   "${_ocr_dir}/ocr_engine_factory.cc"
   "${_ocr_dir}/ocr_manager.cc"
+  # Spec 067: the screen text cache's core: change tracking, the line store
+  # and the job queue. No OS and no window, so the tests link it here.
+  "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/tile_grid.cc"
+  "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/text_cache.cc"
+  "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/jobs.cc"
 )
 
 target_include_directories(kaiwa_ocr PUBLIC
