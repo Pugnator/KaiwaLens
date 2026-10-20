@@ -172,3 +172,38 @@ TEST(MovingArea, APausedPictureBecomesOrdinaryScreenAgainAfterTwoSeconds)
     EXPECT_FALSE(p.areas.moving(tile));
     EXPECT_TRUE(p.areas.areas().empty());
 }
+
+// A caption burned into a video: its own pixels hold still, the picture behind
+// and around them moves. No tile of it is bit for bit unchanged.
+TEST(MovingArea, ACaptionWithAMovingPictureBehindItIsStillFoundAsAnOverlay)
+{
+    TileGrid grid;
+    MovingAreas areas;
+    const auto t0 = Clock::now();
+    std::vector<Rect> overlays;
+    for (int32_t frame = 0; frame < 24; ++frame)
+    {
+        auto image = screen(320, 160, static_cast<uint8_t>(10 + frame * 9), 200);
+        // The caption's tiles: every other column is the caption's own ink,
+        // the columns between are the picture showing through, changing.
+        for (int32_t y = 160; y < 192; ++y)
+        {
+            for (int32_t x = 128; x < 256; ++x)
+            {
+                image.pixels[static_cast<std::size_t>(y) * image.stride + static_cast<std::size_t>(x) * 4] =
+                    (x % 2 == 0) ? 200 : static_cast<uint8_t>(10 + frame * 9);
+            }
+        }
+        const auto now = t0 + std::chrono::milliseconds(100 * frame);
+        grid.update(image, std::nullopt, now);
+        const auto c = areas.update(grid, now);
+        overlays.insert(overlays.end(), c.overlays.begin(), c.overlays.end());
+    }
+    ASSERT_FALSE(areas.areas().empty());
+    bool onCaption = false;
+    for (const Rect &o : overlays)
+    {
+        onCaption = onCaption || intersects(o, Rect{128, 160, 128, 32});
+    }
+    EXPECT_TRUE(onCaption);
+}

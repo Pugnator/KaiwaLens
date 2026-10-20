@@ -120,7 +120,7 @@ int32_t JobQueue::noteChange(const Rect &changed, Clock::time_point now, std::ch
     std::vector<Rect> redo;
     for (Job &job : m_jobs)
     {
-        if (!intersects(job.rect, changed))
+        if (!intersects(job.rect, changed) || job.reason == JobReason::Overlay)
         {
             continue;
         }

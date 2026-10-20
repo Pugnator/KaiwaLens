@@ -1071,6 +1071,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     # renderer-free (cpp_tests compiles it the same way), so the bench can
     # time the card build - the stage the baseline never had.
     add_executable(kaiwa_bench src/kaiwa_bench/main.cc
+      src/kaiwa_bench/screen_text_replay.cc
       src/kaiwa_app/kaiwa_snippet.cc
       src/kaiwa_app/popup_text.cc)
 

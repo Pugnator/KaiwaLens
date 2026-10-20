@@ -26,6 +26,26 @@ constexpr double kMovingShare = 0.6;
 constexpr int32_t kMovingMinWidth = 160;
 constexpr int32_t kMovingMinHeight = 90;
 
+/// A moving tile whose own pixels hold still this many frames is a caption
+/// over the picture: 300 ms at ten frames a second [H].
+constexpr int32_t kOverlayFrames = 3;
+
+/// A tile's caption is handed out again no sooner than this many frames after
+/// the last time, whatever the picture behind it does: one second [H].
+constexpr int32_t kOverlayReissueFrames = 10;
+
+/// A caption's tiles are joined across gaps this wide (the spaces between
+/// glyphs hold little ink) so a line is read whole, not in fragments [H].
+constexpr int32_t kOverlayJoinColumns = 2;
+constexpr int32_t kOverlayJoinRows = 1;
+
+/// The same caption is not read again within this many frames [H].
+constexpr int32_t kOverlaySameFrames = 20;
+
+/// A caption is a line or two: a still group taller than this is a panel of
+/// the picture, not text to read again and again [H].
+constexpr int32_t kOverlayMaxHeight = 4 * kTile;
+
 /// Frames to see before judging: one second at ten frames a second [H].
 constexpr int32_t kMovingMinFrames = 10;
 
@@ -75,6 +95,14 @@ class MovingAreas
     std::vector<Area> m_areas;
     std::vector<bool> m_moving;                    ///< per tile
     std::vector<Clock::time_point> m_overlayReadAt; ///< per tile: when it was last handed out as an overlay
+    std::vector<int32_t> m_runHandedOut;            ///< per tile: the still run last handed out
+    std::vector<int32_t> m_handedAtFrame;           ///< per tile: the frame it was last handed out in
+    struct Handed
+    {
+        Rect rect;
+        int32_t frame = 0;
+    };
+    std::vector<Handed> m_recent; ///< overlays handed out lately, to not hand the same one out again
     int32_t m_tiles = 0;
 };
 

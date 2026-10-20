@@ -66,6 +66,9 @@ void MovingAreas::clear()
     m_areas.clear();
     m_moving.clear();
     m_overlayReadAt.clear();
+    m_runHandedOut.clear();
+    m_handedAtFrame.clear();
+    m_recent.clear();
     m_tiles = 0;
 }
 
@@ -83,6 +86,8 @@ MovingAreas::Change MovingAreas::update(const TileGrid &grid, Clock::time_point 
         m_tiles = grid.tileCount();
         m_moving.assign(static_cast<std::size_t>(m_tiles), false);
         m_overlayReadAt.assign(static_cast<std::size_t>(m_tiles), Clock::time_point{});
+        m_runHandedOut.assign(static_cast<std::size_t>(m_tiles), -1);
+        m_handedAtFrame.assign(static_cast<std::size_t>(m_tiles), -kOverlayReissueFrames);
     }
     if (m_tiles == 0)
     {
@@ -178,22 +183,95 @@ MovingAreas::Change MovingAreas::update(const TileGrid &grid, Clock::time_point 
     {
         auto overlay = [&](int32_t t)
         {
-            if (m_moving[static_cast<std::size_t>(t)] || grid.masked(t) ||
-                !intersects(grid.tileRect(t), area.bounds))
+            if (grid.masked(t) || !intersects(grid.tileRect(t), area.bounds))
             {
                 return false;
             }
             const auto at = grid.changedAt(t);
+            if (m_moving[static_cast<std::size_t>(t)])
+            {
+                // A caption over the picture: the tile changes, but its own
+                // pixels hold still, and the same run is handed out once.
+                return grid.stillRun(t) >= kOverlayFrames &&
+                       m_runHandedOut[static_cast<std::size_t>(t)] != grid.stillRunStart(t) &&
+                       grid.framesSeen() - m_handedAtFrame[static_cast<std::size_t>(t)] >= kOverlayReissueFrames;
+            }
+            // An opaque caption or a HUD: the tile does not change at all.
             return at.has_value() && now - *at >= kOverlayStill && m_overlayReadAt[static_cast<std::size_t>(t)] < *at;
         };
-        for (auto &group : groups(grid, overlay))
+        // The tiles that qualify, joined across the gaps between glyphs into
+        // lines; each line is one group, bounded by the tiles that qualified.
+        std::vector<bool> qualifies(static_cast<std::size_t>(grid.tileCount()), false);
+        std::vector<bool> near(static_cast<std::size_t>(grid.tileCount()), false);
+        for (int32_t t = 0; t < grid.tileCount(); ++t)
         {
+            if (!overlay(t))
+            {
+                continue;
+            }
+            qualifies[static_cast<std::size_t>(t)] = true;
+            const int32_t col = t % grid.columns();
+            const int32_t row = t / grid.columns();
+            for (int32_t r = std::max(0, row - kOverlayJoinRows); r <= std::min(grid.rows() - 1, row + kOverlayJoinRows); ++r)
+            {
+                for (int32_t c = std::max(0, col - kOverlayJoinColumns);
+                     c <= std::min(grid.columns() - 1, col + kOverlayJoinColumns); ++c)
+                {
+                    near[static_cast<std::size_t>(r * grid.columns() + c)] = true;
+                }
+            }
+        }
+        for (auto &joined : groups(grid, [&](int32_t t) { return near[static_cast<std::size_t>(t)]; }))
+        {
+            std::vector<int32_t> group;
+            for (int32_t t : joined)
+            {
+                if (qualifies[static_cast<std::size_t>(t)])
+                {
+                    group.push_back(t);
+                }
+            }
+            if (group.empty())
+            {
+                continue;
+            }
+            const Rect rect = boundsOf(grid, group);
+            auto spokenFor = [&]
+            {
+                for (int32_t t : group)
+                {
+                    m_overlayReadAt[static_cast<std::size_t>(t)] = now;
+                    m_runHandedOut[static_cast<std::size_t>(t)] = grid.stillRunStart(t);
+                }
+            };
+            if (rect.height > kOverlayMaxHeight)
+            {
+                spokenFor(); // a panel of the picture: not offered again until its run changes
+                continue;
+            }
+            // The same caption, seen through slightly different tiles each
+            // frame, is one caption: not again within the gap.
+            const int32_t frame = grid.framesSeen();
+            const bool again = std::any_of(m_recent.begin(), m_recent.end(),
+                                           [&](const Handed &h)
+                                           {
+                                               // Already read: this line lies inside one handed out lately. A
+                                               // line that grew past it (the caption filling in) is new.
+                                               return frame - h.frame < kOverlaySameFrames && contains(grow(h.rect, kTile / 2), rect);
+                                           });
+            if (again)
+            {
+                continue; // offered again next frame, until the gap has passed
+            }
+            spokenFor();
             for (int32_t t : group)
             {
-                m_overlayReadAt[static_cast<std::size_t>(t)] = now;
+                m_handedAtFrame[static_cast<std::size_t>(t)] = frame;
             }
-            change.overlays.push_back(boundsOf(grid, group));
+            m_recent.push_back({rect, frame});
+            change.overlays.push_back(rect);
         }
+        std::erase_if(m_recent, [&](const Handed &h) { return grid.framesSeen() - h.frame > 3 * kOverlaySameFrames; });
     }
     return change;
 }

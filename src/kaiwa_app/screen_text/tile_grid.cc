@@ -4,6 +4,7 @@
 #include "screen_text/tile_grid.hh"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 namespace Kaiwa::ScreenText
@@ -32,6 +33,8 @@ void TileGrid::reset(const Platform::Image &image)
     m_previous.assign(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(image.height), 0);
     m_changedAt.assign(static_cast<std::size_t>(tileCount()), std::nullopt);
     m_history.assign(static_cast<std::size_t>(tileCount()), 0u);
+    m_stillRun.assign(static_cast<std::size_t>(tileCount()), 0);
+    m_stillStart.assign(static_cast<std::size_t>(tileCount()), 0);
     m_masked.assign(static_cast<std::size_t>(tileCount()), false);
     m_framesSeen = 0;
     setMasked(m_maskAreas);
@@ -95,6 +98,16 @@ uint32_t TileGrid::history(int32_t index) const
     return (index >= 0 && index < tileCount()) ? m_history[static_cast<std::size_t>(index)] : 0u;
 }
 
+int32_t TileGrid::stillRun(int32_t index) const
+{
+    return (index >= 0 && index < tileCount()) ? m_stillRun[static_cast<std::size_t>(index)] : 0;
+}
+
+int32_t TileGrid::stillRunStart(int32_t index) const
+{
+    return (index >= 0 && index < tileCount()) ? m_stillStart[static_cast<std::size_t>(index)] : 0;
+}
+
 int32_t TileGrid::changesInWindow(int32_t index) const
 {
     uint32_t bits = history(index) & kHistoryMask;
@@ -155,6 +168,12 @@ std::vector<int32_t> TileGrid::update(const Platform::Image &image, const std::o
         h = (h << 1) & kHistoryMask;
     }
     ++m_framesSeen;
+    // Every tile is taken to be still this frame unless the comparison below says
+    // otherwise; a tile no report named is, by the system's word.
+    for (int32_t i = 0; i < tileCount(); ++i)
+    {
+        ++m_stillRun[static_cast<std::size_t>(i)];
+    }
 
     const int32_t tilePx = pixelTile();
     for (int32_t index : candidates)
@@ -184,6 +203,29 @@ std::vector<int32_t> TileGrid::update(const Platform::Image &image, const std::o
         if (!differs)
         {
             continue;
+        }
+        // How much of it did not move? A caption's own pixels hold still
+        // while the picture behind them changes (spec 067 R5).
+        int64_t still = 0;
+        const int64_t total = static_cast<int64_t>(x1 - x0) * (y1 - y0);
+        for (int32_t y = y0; y < y1; ++y)
+        {
+            const std::size_t offset =
+                static_cast<std::size_t>(y) * image.stride + static_cast<std::size_t>(x0) * kBytesPerPixel;
+            const std::uint8_t *now = image.pixels.data() + offset;
+            const std::uint8_t *was = m_previous.data() + offset;
+            for (int32_t x = 0; x < x1 - x0; ++x, now += kBytesPerPixel, was += kBytesPerPixel)
+            {
+                const int32_t d0 = std::abs(static_cast<int32_t>(now[0]) - was[0]);
+                const int32_t d1 = std::abs(static_cast<int32_t>(now[1]) - was[1]);
+                const int32_t d2 = std::abs(static_cast<int32_t>(now[2]) - was[2]);
+                still += (d0 <= kStillTolerance && d1 <= kStillTolerance && d2 <= kStillTolerance) ? 1 : 0;
+            }
+        }
+        if (fresh || static_cast<double>(still) < kStillShare * static_cast<double>(total))
+        {
+            m_stillRun[static_cast<std::size_t>(index)] = 0;
+            m_stillStart[static_cast<std::size_t>(index)] = m_framesSeen;
         }
         for (int32_t y = y0; y < y1; ++y)
         {

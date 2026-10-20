@@ -24,6 +24,14 @@ constexpr int32_t kTile = 32;
 /// Frames of history kept per tile: 3 s at 10 frames a second [H].
 constexpr int32_t kHistoryFrames = 30;
 
+/// A pixel counts as unchanged when no channel moved by more than this: a
+/// compressed video's caption is not bit for bit the same from frame to frame [H].
+constexpr int32_t kStillTolerance = 3;
+
+/// A tile is "still" in a frame when at least this share of its pixels are
+/// unchanged: the glyphs and outline of a caption over a moving picture [H].
+constexpr double kStillShare = 0.25;
+
 class TileGrid
 {
   public:
@@ -69,6 +77,14 @@ class TileGrid
     /// Frames among the last kHistoryFrames in which the tile changed.
     int32_t changesInWindow(int32_t index) const;
 
+    /// Consecutive frames in which the tile was still (kStillShare of its
+    /// pixels unchanged), counting the frames the system reported nothing in.
+    int32_t stillRun(int32_t index) const;
+
+    /// The frame number at which the tile's current still run began; a new
+    /// value is a new run, so a caption that changed is told from one that did not.
+    int32_t stillRunStart(int32_t index) const;
+
     /// Frames compared since the grid was made or reset, so the history can be
     /// judged by the frames it covers.
     int32_t framesSeen() const
@@ -95,6 +111,8 @@ class TileGrid
     std::vector<std::uint8_t> m_previous;
     std::vector<std::optional<Clock::time_point>> m_changedAt;
     std::vector<uint32_t> m_history;
+    std::vector<int32_t> m_stillRun;
+    std::vector<int32_t> m_stillStart;
     std::vector<bool> m_masked;
     std::vector<Rect> m_maskAreas;
 };

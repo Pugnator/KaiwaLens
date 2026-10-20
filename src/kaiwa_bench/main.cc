@@ -48,6 +48,8 @@
 #include <string>
 #include <vector>
 
+#include "screen_text_replay.hh"
+
 namespace
 {
 namespace fs = std::filesystem;
@@ -256,7 +258,9 @@ void printUsage()
                 "  --text            print each region's recognised text, in reading order\n"
                 "  --japanese-only   score and tokenize Japanese regions only (Watch path)\n"
                 "  --det PATH        detection model instead of the bundled one\n"
-                "  --rec PATH        recognition model instead of the bundled one (same dictionary)\n");
+                "  --rec PATH        recognition model instead of the bundled one (same dictionary)\n"
+                "  --screen-text-replay VIDEO  play a video into the screen text cache and report (with\n"
+                "                    --srt FILE, --start S, --seconds S, --windowed, --size WxH)\n");
 }
 } // namespace
 
@@ -282,6 +286,9 @@ int main(int32_t argc, char **argv)
     // server models, #399) is measured on the same corpus the same way.
     std::string detModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/det.onnx";
     std::string recModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/rec.onnx";
+    // Spec 067 T038: a video played into the screen text cache instead of the corpus.
+    Kaiwa::Bench::ReplayOptions replay;
+    bool replaying = false;
 
     for (int32_t i = 1; i < argc; ++i)
     {
@@ -348,6 +355,31 @@ int main(int32_t argc, char **argv)
         {
             recModel = next();
         }
+        else if (arg == "--screen-text-replay")
+        {
+            replay.video = next();
+            replaying = true;
+        }
+        else if (arg == "--srt")
+        {
+            replay.srt = next();
+        }
+        else if (arg == "--seconds")
+        {
+            replay.seconds = std::atof(next().c_str());
+        }
+        else if (arg == "--start")
+        {
+            replay.startAt = std::atof(next().c_str());
+        }
+        else if (arg == "--windowed")
+        {
+            replay.windowed = true;
+        }
+        else if (arg == "--size")
+        {
+            std::sscanf(next().c_str(), "%dx%d", &replay.width, &replay.height);
+        }
         else
         {
             printUsage();
@@ -387,6 +419,11 @@ int main(int32_t argc, char **argv)
         Kaiwa::OCR::Raster::Image warm(320, 96, 3);
         std::fill(warm.px.begin(), warm.px.end(), uint8_t{255});
         (void)engine.recognize(warm.view());
+    }
+
+    if (replaying)
+    {
+        return Kaiwa::Bench::replayScreenText(replay, engine);
     }
 
     auto search = Search::DictSearch::sharedInstance();

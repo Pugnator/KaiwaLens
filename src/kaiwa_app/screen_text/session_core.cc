@@ -109,8 +109,14 @@ void SessionCore::onFrame(Platform::ScreenStream::Frame frame, Clock::time_point
         // A caption over a video is overwritten by a new one: it stops being
         // true at once. The picture itself is never read, so a moving tile
         // makes no job.
-        m_cache.markStale(tile);
-        if (m_moving.moving(index))
+        const bool inPicture = m_moving.moving(index);
+        // A caption over a video keeps its own pixels while the picture
+        // around it changes: its line stays true until the caption does.
+        if (!(inPicture && m_grid.stillRun(index) >= kOverlayFrames))
+        {
+            m_cache.markStale(tile);
+        }
+        if (inPicture)
         {
             continue;
         }
