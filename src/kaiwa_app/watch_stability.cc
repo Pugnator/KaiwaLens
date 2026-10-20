@@ -3,9 +3,45 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <vector>
+#include <string>
 
 namespace KaiwaUI::Watch
 {
+bool sameLine(const std::string &a, const std::string &b)
+{
+    auto points = [](const std::string &s)
+    {
+        std::vector<std::string> out;
+        for (std::size_t i = 0; i < s.size();)
+        {
+            const unsigned char c = static_cast<unsigned char>(s[i]);
+            const std::size_t len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+            out.push_back(s.substr(i, len));
+            i += len;
+        }
+        return out;
+    };
+    const auto pa = points(a);
+    auto rest = points(b);
+    const std::size_t longer = std::max(pa.size(), rest.size());
+    if (longer == 0)
+    {
+        return true;
+    }
+    std::size_t common = 0;
+    for (const std::string &p : pa)
+    {
+        const auto it = std::find(rest.begin(), rest.end(), p);
+        if (it != rest.end())
+        {
+            rest.erase(it);
+            ++common;
+        }
+    }
+    return static_cast<double>(common) >= 0.7 * static_cast<double>(longer);
+}
+
 bool Stability::observe(Observation next, double now, const StabilityPolicy &policy)
 {
     RECORD_CALL();
@@ -86,6 +122,13 @@ bool Stability::observe(Observation next, double now, const StabilityPolicy &pol
         candidate_.text.empty() ? std::max(policy.holdSeconds, policy.blankSeconds) : policy.holdSeconds;
     if (confirmations_ >= std::max(1, policy.confirmations) && now - candidateSince_ >= hold)
     {
+        // The same subtitle read again with a glyph different: its size is the
+        // size already shown, not the new read's, which moves with the picture
+        // behind it (the readings would pulse).
+        if (accepted_.glyphSize > 0 && !accepted_.text.empty() && sameLine(accepted_.text, candidate_.text))
+        {
+            candidate_.glyphSize = accepted_.glyphSize;
+        }
         accepted_ = std::move(candidate_);
         missing_ = accepted_.text.empty();
         confirmations_ = 0;

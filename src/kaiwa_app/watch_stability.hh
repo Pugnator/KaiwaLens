@@ -25,6 +25,11 @@ struct StabilityPolicy
     /// misread of that first capture is corrected by the next ones.
     bool showFirstAtOnce = false;
 };
+/// Whether two readings are the same line give or take a misread character:
+/// at least 70% of the longer one's characters are in both. Reading the same
+/// subtitle again over a moving picture often differs in one or two glyphs.
+bool sameLine(const std::string &a, const std::string &b);
+
 class Stability
 {
   public:

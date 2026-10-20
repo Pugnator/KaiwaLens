@@ -1139,6 +1139,8 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       tests/cpp/ocr/tst_char_spans.cc
       tests/cpp/ocr/tst_moving_areas.cc
       tests/cpp/ocr/tst_watch_cadence.cc
+      tests/cpp/ocr/tst_watch_size.cc
+      src/kaiwa_app/watch_stability.cc
     )
 
     add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})

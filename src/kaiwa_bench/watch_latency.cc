@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cmath>
 #include <cstdio>
 #include <sstream>
 #include <string>
@@ -188,8 +189,10 @@ void simulate(const Config &config, const std::vector<std::string> &frames, int3
             (truth[i].appeared ? appear : replace).push_back(found * 1000.0);
         }
     }
-    std::printf("  %-34s %3zu change(s), %2d missed | appear: median %4.0f p90 %4.0f ms (%zu) | replace: median %4.0f p90 %4.0f ms (%zu) | %d looks\n",
-                config.name, truth.size(), missed, percentile(appear, 0.5), percentile(appear, 0.9), appear.size(),
+    // How many times the strip was rebuilt, against how many real changes
+    // there were: the surplus is flicker, a misread shown before it corrects.
+    std::printf("  %-34s %3zu change(s), %3zu shown, %2d missed | appear: median %4.0f p90 %4.0f ms (%zu) | replace: median %4.0f p90 %4.0f ms (%zu) | %d looks\n",
+                config.name, truth.size(), shown.size(), missed, percentile(appear, 0.5), percentile(appear, 0.9), appear.size(),
                 percentile(replace, 0.5), percentile(replace, 0.9), replace.size(), looks);
 }
 
@@ -221,6 +224,10 @@ int measureWatchLatency(const WatchLatencyOptions &o, Kaiwa::OCR::PaddleOCREngin
     std::vector<std::uint8_t> previousBand;
     std::string previousText;
     std::vector<double> readMs;
+    std::vector<float> sizes;   // the glyph size each frame's read reported (0: none)
+    std::vector<float> heights; // and the height of its first box
+    float previousSize = 0.0f;
+    float previousHeight = 0.0f;
 
     while (std::fread(raw.data(), 1, frameBytes, pipe) == frameBytes)
     {
@@ -239,6 +246,8 @@ int measureWatchLatency(const WatchLatencyOptions &o, Kaiwa::OCR::PaddleOCREngin
         if (!previousBand.empty() && previousBand == band.pixels)
         {
             frames.push_back(previousText);
+            sizes.push_back(previousSize);
+            heights.push_back(previousHeight);
             continue;
         }
         previousBand = band.pixels;
@@ -255,6 +264,24 @@ int measureWatchLatency(const WatchLatencyOptions &o, Kaiwa::OCR::PaddleOCREngin
         }
         previousText = joined;
         frames.push_back(joined);
+        std::vector<float> glyphs;
+        float boxHeight = 0.0f;
+        for (const auto &item : result.items)
+        {
+            if (item.confidence >= 0.3f && item.glyph_size > 0.0f)
+            {
+                glyphs.push_back(item.glyph_size);
+                if (boxHeight == 0.0f && item.polygon.size() >= 4)
+                {
+                    boxHeight = std::abs(item.polygon[3].y - item.polygon[0].y);
+                }
+            }
+        }
+        std::sort(glyphs.begin(), glyphs.end());
+        previousSize = glyphs.empty() ? 0.0f : glyphs[glyphs.size() / 2];
+        previousHeight = boxHeight;
+        sizes.push_back(previousSize);
+        heights.push_back(previousHeight);
     }
 #ifdef _WIN32
     _pclose(pipe);
@@ -290,6 +317,30 @@ int measureWatchLatency(const WatchLatencyOptions &o, Kaiwa::OCR::PaddleOCREngin
     std::printf("[watch] %zu frames at %d a second, band from %.0f%% down, %zu read(s), median read %.0f ms\n", frames.size(),
                 o.fps, o.bandTop * 100.0, readMs.size(), ocr * 1000.0);
     std::printf("[watch] captions that held for three frames: %zu\n", truth.size());
+    {
+        // The same caption read again and again: how much does its measured
+        // size move from one read to the next? (The strip sizes its words from it.)
+        std::vector<double> sizeMoves, heightMoves;
+        for (std::size_t i = 1; i < frames.size(); ++i)
+        {
+            if (alike(frames[i], frames[i - 1]) && frames[i].size() >= 9 && sizes[i] > 0 && sizes[i - 1] > 0)
+            {
+                sizeMoves.push_back(std::abs(sizes[i] - sizes[i - 1]) / sizes[i - 1] * 100.0);
+                if (heights[i] > 0 && heights[i - 1] > 0)
+                {
+                    heightMoves.push_back(std::abs(heights[i] - heights[i - 1]) / heights[i - 1] * 100.0);
+                }
+            }
+        }
+        std::size_t big = 0;
+        for (double m : sizeMoves)
+        {
+            big += m > 10.0 ? 1 : 0;
+        }
+        std::printf("[watch] the same caption read twice running: glyph size moves median %.1f%%, p90 %.1f%%, over 10%% in %zu of %zu; box height moves median %.1f%%, p90 %.1f%%\n",
+                    percentile(sizeMoves, 0.5), percentile(sizeMoves, 0.9), big, sizeMoves.size(),
+                    percentile(heightMoves, 0.5), percentile(heightMoves, 0.9));
+    }
     std::printf("[watch] time from a caption being there to Watch showing it:\n");
 
     const Config configs[] = {
@@ -298,6 +349,7 @@ int measureWatchLatency(const WatchLatencyOptions &o, Kaiwa::OCR::PaddleOCREngin
         {"  look every 200 ms", 0.2, 0.3, false, ocr},
         {"  look every 150 ms", 0.15, 0.3, false, ocr},
         {"  look every 150 ms + confirm at once", 0.15, 0.3, true, ocr},
+        {"  400 ms, hold 200 + confirm at once", 0.4, 0.2, true, ocr},
         {"  400 ms, hold 120", 0.4, 0.12, false, ocr},
         {"  400 ms, hold 120 + confirm at once", 0.4, 0.12, true, ocr},
         {"  200 ms, hold 120", 0.2, 0.12, false, ocr},
