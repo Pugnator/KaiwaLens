@@ -198,7 +198,8 @@ TEST(PPOCRSmoke, CoreMlMatchesCpu)
     const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
 
-    const auto run = [&](const char *provider, std::string &active) {
+    const auto run = [&](const char *provider, std::string &active)
+    {
         Kaiwa::OCR::PaddleOCRConfig cfg;
         cfg.det_model_path = kDetModel;
         cfg.rec_model_path = kRecModel;
@@ -210,7 +211,9 @@ TEST(PPOCRSmoke, CoreMlMatchesCpu)
         active = engine.executionProvider();
         std::vector<std::string> texts;
         for (const auto &item : engine.recognize(img.view()).items)
+        {
             texts.push_back(item.text);
+        }
         std::sort(texts.begin(), texts.end());
         return texts;
     };
@@ -220,7 +223,9 @@ TEST(PPOCRSmoke, CoreMlMatchesCpu)
     const auto coreml = run("coreml", coremlActive);
     std::cout << "[  INFO  ] CoreML request ran on: " << coremlActive << "\n";
     if (coremlActive != "CoreML")
+    {
         GTEST_SKIP() << "runtime has no CoreML provider (" << coremlActive << ")";
+    }
     ASSERT_FALSE(cpu.empty());
     EXPECT_EQ(coreml, cpu);
 #endif
@@ -240,7 +245,8 @@ TEST(PPOCRSmoke, OpenVinoMatchesCpu)
     const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
     ASSERT_FALSE(img.empty());
 
-    const auto run = [&](const char *provider, std::string &active) {
+    const auto run = [&](const char *provider, std::string &active)
+    {
         Kaiwa::OCR::PaddleOCRConfig cfg;
         cfg.det_model_path = kDetModel;
         cfg.rec_model_path = kRecModel;
@@ -252,7 +258,9 @@ TEST(PPOCRSmoke, OpenVinoMatchesCpu)
         active = engine.executionProvider();
         std::vector<std::string> texts;
         for (const auto &item : engine.recognize(img.view()).items)
+        {
             texts.push_back(item.text);
+        }
         std::sort(texts.begin(), texts.end());
         return texts;
     };
@@ -262,7 +270,9 @@ TEST(PPOCRSmoke, OpenVinoMatchesCpu)
     const auto openvino = run("openvino", openvinoActive);
     std::cout << "[  INFO  ] OpenVINO request ran on: " << openvinoActive << "\n";
     if (openvinoActive != "OpenVINO")
+    {
         GTEST_SKIP() << "runtime has no OpenVINO provider (" << openvinoActive << ")";
+    }
     ASSERT_FALSE(cpu.empty());
     EXPECT_EQ(openvino, cpu);
 #endif

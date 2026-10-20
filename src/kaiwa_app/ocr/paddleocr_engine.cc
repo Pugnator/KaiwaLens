@@ -98,7 +98,8 @@ bool PaddleOCREngine::loadModels()
 
     try
     {
-        const auto configureOptions = [this](Ort::SessionOptions &options, bool directml, bool coreml, bool openvino) {
+        const auto configureOptions = [this](Ort::SessionOptions &options, bool directml, bool coreml, bool openvino)
+        {
             options.SetIntraOpNumThreads(config_.cpu_threads);
             options.AddConfigEntry("session.intra_op.allow_spinning", config_.allow_spinning ? "1" : "0");
             options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
@@ -135,9 +136,8 @@ bool PaddleOCREngine::loadModels()
         const bool requestedCoreml = config_.execution_provider == "coreml";
         const auto availableProviders = Ort::GetAvailableProviders();
         const bool directmlAvailable = std::any_of(
-            availableProviders.begin(), availableProviders.end(), [](const std::string &name) {
-                return name == "DmlExecutionProvider" || name == "DirectMLExecutionProvider" || name == "DML";
-            });
+            availableProviders.begin(), availableProviders.end(), [](const std::string &name)
+            { return name == "DmlExecutionProvider" || name == "DirectMLExecutionProvider" || name == "DML"; });
 #if defined(KAIWA_HAS_DML_FACTORY)
         const bool useDirectml = requestedDirectml;
         const bool dmlCapability = true;
@@ -145,17 +145,15 @@ bool PaddleOCREngine::loadModels()
         const bool useDirectml = requestedDirectml && directmlAvailable;
         const bool dmlCapability = directmlAvailable;
 #endif
-        const bool coremlAvailable = std::any_of(
-            availableProviders.begin(), availableProviders.end(), [](const std::string &name) {
-                return name == "CoreMLExecutionProvider" || name == "CoreML";
-            });
+        const bool coremlAvailable =
+            std::any_of(availableProviders.begin(), availableProviders.end(),
+                        [](const std::string &name) { return name == "CoreMLExecutionProvider" || name == "CoreML"; });
         const bool useCoreml = requestedCoreml && coremlAvailable;
         const bool coremlCapability = coremlAvailable;
         const bool requestedOpenvino = config_.execution_provider == "openvino";
-        const bool openvinoAvailable = std::any_of(
-            availableProviders.begin(), availableProviders.end(), [](const std::string &name) {
-                return name == "OpenVINOExecutionProvider" || name == "OpenVINO";
-            });
+        const bool openvinoAvailable =
+            std::any_of(availableProviders.begin(), availableProviders.end(), [](const std::string &name)
+                        { return name == "OpenVINOExecutionProvider" || name == "OpenVINO"; });
         const bool useOpenvino = requestedOpenvino && openvinoAvailable;
         if (requestedDirectml && !dmlCapability)
         {
@@ -196,7 +194,7 @@ bool PaddleOCREngine::loadModels()
             det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
             rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
             active_provider_ = useOpenvino ? "CPU (OpenVINO fallback)"
-                               : (useCoreml ? "CPU (CoreML fallback)" : "CPU (DirectML fallback)");
+                                           : (useCoreml ? "CPU (CoreML fallback)" : "CPU (DirectML fallback)");
             LOG_INFO("PaddleOCR execution provider: {}\n", active_provider_);
         }
 

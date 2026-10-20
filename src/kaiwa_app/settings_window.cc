@@ -814,43 +814,33 @@ void drawTextRecognition()
     }
     kaiwaHint(ui::tr("settings.recognition.speed.tip"));
 
-    const std::string provider = sm.getString("ocr.paddleocr.execution_provider", "cpu");
-    const char *providerLabel = provider == "cpu" ? ui::tr("settings.recognition.provider.cpu")
-                                                    : ui::tr("settings.recognition.provider.gpu");
-    if (ImGui::BeginCombo(ui::label("settings.recognition.provider"), providerLabel))
-    {
-        if (ImGui::Selectable(ui::tr("settings.recognition.provider.cpu"), provider == "cpu"))
-        {
-            sm.setString("ocr.paddleocr.execution_provider", "cpu");
-            sm.setBool("ocr.paddleocr.use_gpu", false);
-            ocrMgr.requestEngineReload();
-            KaiwaUI::Tasks::saveSettings();
-        }
+    // The accelerator this platform's runtime offers, after the CPU; without
+    // one the list is the CPU alone.
 #if defined(_WIN32)
-        if (ImGui::Selectable(ui::tr("settings.recognition.provider.gpu"), provider == "directml"))
-        {
-            sm.setString("ocr.paddleocr.execution_provider", "directml");
-            sm.setBool("ocr.paddleocr.use_gpu", true);
-            ocrMgr.requestEngineReload();
-            KaiwaUI::Tasks::saveSettings();
-        }
+    const std::array<const char *, 2> providers = {"cpu", "directml"};
 #elif defined(__APPLE__)
-        if (ImGui::Selectable(ui::tr("settings.recognition.provider.gpu"), provider == "coreml"))
-        {
-            sm.setString("ocr.paddleocr.execution_provider", "coreml");
-            sm.setBool("ocr.paddleocr.use_gpu", true);
-            ocrMgr.requestEngineReload();
-            KaiwaUI::Tasks::saveSettings();
-        }
+    const std::array<const char *, 2> providers = {"cpu", "coreml"};
 #elif defined(KAIWA_WITH_OPENVINO)
-        if (ImGui::Selectable(ui::tr("settings.recognition.provider.gpu"), provider == "openvino"))
-        {
-            sm.setString("ocr.paddleocr.execution_provider", "openvino");
-            sm.setBool("ocr.paddleocr.use_gpu", true);
-            ocrMgr.requestEngineReload();
-            KaiwaUI::Tasks::saveSettings();
-        }
+    const std::array<const char *, 2> providers = {"cpu", "openvino"};
+#else
+    const std::array<const char *, 1> providers = {"cpu"};
 #endif
+    const std::array<const char *, 2> providerLabels = {ui::key("settings.recognition.provider.cpu"),
+                                                        ui::key("settings.recognition.provider.gpu")};
+    const std::string provider = sm.getString("ocr.paddleocr.execution_provider", "cpu");
+    const size_t selectedProvider = provider == providers[0] ? 0 : 1;
+    if (ImGui::BeginCombo(ui::label("settings.recognition.provider"), ui::tr(providerLabels[selectedProvider])))
+    {
+        for (size_t i = 0; i < providers.size(); ++i)
+        {
+            if (ImGui::Selectable(ui::tr(providerLabels[i]), i == selectedProvider))
+            {
+                sm.setString("ocr.paddleocr.execution_provider", providers[i]);
+                sm.setBool("ocr.paddleocr.use_gpu", i != 0);
+                ocrMgr.requestEngineReload();
+                KaiwaUI::Tasks::saveSettings();
+            }
+        }
         ImGui::EndCombo();
     }
     kaiwaHint(ui::tr("settings.recognition.provider.hint"));

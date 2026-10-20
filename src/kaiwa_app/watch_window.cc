@@ -386,8 +386,8 @@ struct WatchCapture
 /// tokenizer.  Only collapse boxes that substantially cover one another and
 /// whose text is equal (or one is a truncated copy of the other); neighbouring
 /// words remain independent.
-bool duplicateRecognition(const PopupText::TextBox &left, const std::string &leftText,
-                          const PopupText::TextBox &right, const std::string &rightText)
+bool duplicateRecognition(const PopupText::TextBox &left, const std::string &leftText, const PopupText::TextBox &right,
+                          const std::string &rightText)
 {
     if (leftText.empty() || rightText.empty())
     {
@@ -405,10 +405,9 @@ bool duplicateRecognition(const PopupText::TextBox &left, const std::string &lef
     {
         return false;
     }
-    const float overlapWidth = std::max(0.0f, std::min(left.x + left.w, right.x + right.w) -
-                                                   std::max(left.x, right.x));
-    const float overlapHeight = std::max(0.0f, std::min(left.y + left.h, right.y + right.h) -
-                                                    std::max(left.y, right.y));
+    const float overlapWidth = std::max(0.0f, std::min(left.x + left.w, right.x + right.w) - std::max(left.x, right.x));
+    const float overlapHeight =
+        std::max(0.0f, std::min(left.y + left.h, right.y + right.h) - std::max(left.y, right.y));
     const float overlap = overlapWidth * overlapHeight;
     return overlap / std::min(leftArea, rightArea) >= 0.65f;
 }
@@ -620,7 +619,8 @@ void readWatchRegion()
     const double threshold = g_watch.diffThreshold;
     const Kaiwa::Platform::Rect area{static_cast<int32_t>(g_watch.x), static_cast<int32_t>(g_watch.y),
                                      static_cast<int32_t>(g_watch.w), static_cast<int32_t>(g_watch.h)};
-    const auto safeInt = [](double value, int fallback = 0) -> int32_t {
+    const auto safeInt = [](double value, int fallback = 0) -> int32_t
+    {
         if (!std::isfinite(value))
         {
             return fallback;
@@ -682,12 +682,12 @@ void readWatchRegion()
                             // offset in the crop below.
                             const int x0 = std::clamp(textArea.x, 0, frame.width);
                             const int y0 = std::clamp(textArea.y, 0, frame.height);
-                            const int x1 = static_cast<int>(std::clamp(
-                                static_cast<long long>(textArea.x) + std::max(0, textArea.width), 0LL,
-                                static_cast<long long>(frame.width)));
-                            const int y1 = static_cast<int>(std::clamp(
-                                static_cast<long long>(textArea.y) + std::max(0, textArea.height), 0LL,
-                                static_cast<long long>(frame.height)));
+                            const int x1 = static_cast<int>(
+                                std::clamp(static_cast<long long>(textArea.x) + std::max(0, textArea.width), 0LL,
+                                           static_cast<long long>(frame.width)));
+                            const int y1 = static_cast<int>(
+                                std::clamp(static_cast<long long>(textArea.y) + std::max(0, textArea.height), 0LL,
+                                           static_cast<long long>(frame.height)));
                             if (x1 <= x0 || y1 <= y0)
                             {
                                 continue;
@@ -729,7 +729,8 @@ void readWatchRegion()
                             top = std::clamp(centre - minimumBand / 2, 0, frame.height - minimumBand);
                             bottom = top + minimumBand;
                         }
-                        if (right > left && bottom > top && (left > 0 || right < frame.width || top > 0 || bottom < frame.height))
+                        if (right > left && bottom > top &&
+                            (left > 0 || right < frame.width || top > 0 || bottom < frame.height))
                         {
                             Kaiwa::OCR::Raster::Image band(right - left, bottom - top, frame.channels);
                             for (int y = 0; y < band.height; ++y)
@@ -754,7 +755,8 @@ void readWatchRegion()
             }
             const auto captureEnd = std::chrono::steady_clock::now();
             g_watch.captureMicros.fetch_add(
-                static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(captureEnd - captureStart).count()),
+                static_cast<uint64_t>(
+                    std::chrono::duration_cast<std::chrono::microseconds>(captureEnd - captureStart).count()),
                 std::memory_order_relaxed);
             // Moved, not copied: the frame's pixels are the image's own now,
             // not a reference-counted cv::Mat (spec 019).
