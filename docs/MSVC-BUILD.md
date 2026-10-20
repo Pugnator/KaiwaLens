@@ -47,6 +47,10 @@ cmake --build build --target BuildInstaller
 cmake --build build --target BuildMSIX
 ```
 
+Only the configure needs the developer environment. It records the
+environment's `INCLUDE` and `LIB` in the cache, so a later
+`cmake --build build` works from an ordinary PowerShell as well.
+
 Inno Setup is required for `BuildInstaller`; the Windows SDK provides MakeAppx
 for `BuildMSIX`. Both package the selected build directory. Installer and MSIX
 candidates appear under `build/bin`, separate from the GCC release
