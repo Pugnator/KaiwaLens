@@ -158,6 +158,7 @@ void Session::loop()
     Point pointer{0, 0};
     bool wasPaused = false;
     auto lastLog = Clock::now();
+    auto lastFrameAt = Clock::now() - std::chrono::hours(1);
 
     while (m_running.load(std::memory_order_acquire))
     {
@@ -191,8 +192,19 @@ void Session::loop()
             continue;
         }
 
+        // At most one frame per interval (SC-003): the stream keeps adding
+        // up what changed meanwhile, so nothing is lost by not asking yet.
+        const auto sinceFrame = Clock::now() - lastFrameAt;
+        if (sinceFrame < std::chrono::milliseconds(intervalMs))
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(intervalMs) - sinceFrame);
+        }
         auto frame = Platform::ScreenStream::next(lastSequence, std::chrono::milliseconds(intervalMs));
         const auto now = Clock::now();
+        if (frame.has_value())
+        {
+            lastFrameAt = now;
+        }
         {
             std::lock_guard<std::mutex> lock(m_mutex);
             if (m_resume.exchange(false, std::memory_order_acq_rel))
