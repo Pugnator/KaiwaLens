@@ -240,7 +240,7 @@ void printUsage()
                 "  --case NAME       run one case only\n"
                 "  --iterations N    timed repeats per stage (default 10)\n"
                 "  --threads N       OCR CPU threads (default 4, the app's own default)\n"
-                "  --provider NAME   execution provider: cpu, directml, or coreml\n"
+                "  --provider NAME   execution provider: cpu, directml, coreml, or openvino\n"
                 "  --max-side N      detector longest side (default 960)\n"
                 "  --json PATH       write the results as JSON\n"
                 "  --text            print each region's recognised text, in reading order\n"
@@ -298,9 +298,9 @@ int main(int32_t argc, char **argv)
         else if (arg == "--provider")
         {
             provider = next();
-            if (provider != "cpu" && provider != "directml" && provider != "coreml")
+            if (provider != "cpu" && provider != "directml" && provider != "coreml" && provider != "openvino")
             {
-                std::printf("kaiwa_bench: --provider must be cpu, directml, or coreml\n");
+                std::printf("kaiwa_bench: --provider must be cpu, directml, coreml, or openvino\n");
                 return 2;
             }
         }

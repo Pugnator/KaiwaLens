@@ -227,6 +227,48 @@ TEST(PPOCRSmoke, CoreMlMatchesCpu)
 }
 
 // ──────────────────────────────────────────────────────────────────────
+// Test: the OpenVINO provider (Linux, Intel CPU or GPU) recognises the same
+// text as the CPU provider. Skips where the runtime has no OpenVINO.
+// ──────────────────────────────────────────────────────────────────────
+TEST(PPOCRSmoke, OpenVinoMatchesCpu)
+{
+    SKIP_IF_NO_MODELS();
+    SKIP_IF_NO_IMAGE();
+#if !defined(__linux__)
+    GTEST_SKIP() << "OpenVINO is a Linux provider";
+#else
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
+    ASSERT_FALSE(img.empty());
+
+    const auto run = [&](const char *provider, std::string &active) {
+        Kaiwa::OCR::PaddleOCRConfig cfg;
+        cfg.det_model_path = kDetModel;
+        cfg.rec_model_path = kRecModel;
+        cfg.dict_path = kDict;
+        cfg.cpu_threads = 2;
+        cfg.execution_provider = provider;
+        Kaiwa::OCR::PaddleOCREngine engine(cfg);
+        EXPECT_TRUE(engine.init());
+        active = engine.executionProvider();
+        std::vector<std::string> texts;
+        for (const auto &item : engine.recognize(img.view()).items)
+            texts.push_back(item.text);
+        std::sort(texts.begin(), texts.end());
+        return texts;
+    };
+
+    std::string cpuActive, openvinoActive;
+    const auto cpu = run("cpu", cpuActive);
+    const auto openvino = run("openvino", openvinoActive);
+    std::cout << "[  INFO  ] OpenVINO request ran on: " << openvinoActive << "\n";
+    if (openvinoActive != "OpenVINO")
+        GTEST_SKIP() << "runtime has no OpenVINO provider (" << openvinoActive << ")";
+    ASSERT_FALSE(cpu.empty());
+    EXPECT_EQ(openvino, cpu);
+#endif
+}
+
+// ──────────────────────────────────────────────────────────────────────
 // Test: full recognition pipeline produces correct Japanese text.
 //
 // Test image: "東京スカイツリー!　行ったことがある" with furigana

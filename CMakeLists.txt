@@ -147,6 +147,13 @@ option(KAIWA_WITH_COREML "Bundle the experimental macOS ONNX Runtime CoreML prov
 if(KAIWA_WITH_COREML)
   add_compile_definitions(KAIWA_WITH_COREML=1)
 endif()
+# OpenVINO (Intel CPU and integrated GPU) likewise needs an ONNX Runtime built
+# with its provider; Microsoft's Linux archive has none, so enabling this
+# builds the runtime from source (tools/build_onnxruntime_linux.sh).
+option(KAIWA_WITH_OPENVINO "Bundle the experimental Linux ONNX Runtime OpenVINO provider" OFF)
+if(KAIWA_WITH_OPENVINO)
+  add_compile_definitions(KAIWA_WITH_OPENVINO=1)
+endif()
 # Per-call-site timing. ON by default since 2026-09-25 (owner's decision,
 # #380): a recorded call costs about 110 ns and no lock, so every build -
 # the shipped one included - writes metrics.txt / metrics.csv beside
@@ -616,6 +623,9 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
   if(KAIWA_WITH_COREML AND NOT APPLE)
     message(FATAL_ERROR "KAIWA_WITH_COREML is supported only on macOS")
   endif()
+  if(KAIWA_WITH_OPENVINO AND NOT (UNIX AND NOT APPLE))
+    message(FATAL_ERROR "KAIWA_WITH_OPENVINO is supported only on Linux")
+  endif()
   include(cmake/onnxruntime.cmake)
   # The runtime's licence and its bundled third-party notices (protobuf, ONNX,
   # Eigen under MPL-2.0 ...) travel with it, and with the licence texts of the
@@ -635,6 +645,17 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
   # DirectML packages also carry the shared provider support DLL. Keep it
   # beside every OCR executable so a provider can be loaded at runtime.
   function(kaiwa_copy_onnxruntime_provider target)
+    if(KAIWA_WITH_OPENVINO)
+      # The source build keeps the OpenVINO provider in shared objects that
+      # ONNX Runtime loads from beside libonnxruntime.so.
+      foreach(_so libonnxruntime_providers_shared.so libonnxruntime_providers_openvino.so)
+        add_custom_command(TARGET ${target} POST_BUILD
+          COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${ONNXRUNTIME_DIR}/lib/${_so}"
+            "$<TARGET_FILE_DIR:${target}>/${_so}"
+          COMMENT "Copying ${_so} for ${target}")
+      endforeach()
+    endif()
     if(WIN32 AND ONNXRUNTIME_PROVIDER_SHARED_DLL_PATH)
       add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

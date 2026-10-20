@@ -63,6 +63,7 @@ All cache variables.
 | `KAIWA_LENS_WITH_CMDTOOL` | `ON` | Build the CLI front-end. |
 | `KAIWA_LENS_WITH_TESTS` | `ON` | Enable the GoogleTest targets and the interface-test host. |
 | `KAIWA_WITH_PADDLEOCR` | `ON` (desktop) | Native OCR inference through ONNX Runtime. |
+| `KAIWA_WITH_OPENVINO` | `OFF` | Experimental Linux OpenVINO provider (Intel CPU and integrated GPU); builds ONNX Runtime from source. |
 | `KAIWA_WITH_COREML` | `OFF` | Experimental macOS CoreML provider (requires an ONNX Runtime package built with CoreML). |
 | `KAIWA_REQUIRE_OCR` | `OFF` | Fail the configure when OCR cannot be built. Release builds and CI set it, so a package can never ship an application that cannot read. |
 | `KAIWA_LENS_WITH_INSTALLER` | `ON` (Windows) | Build the Inno Setup installer target. |
@@ -226,6 +227,31 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
 ```
 
 `kaiwa_ui_tests` needs a corpus with JMdict and exits 77 without one.
+
+**OpenVINO (experimental).** On a machine with an Intel CPU or integrated GPU,
+`-DKAIWA_WITH_OPENVINO=ON` builds ONNX Runtime 1.28.2 from source with its
+OpenVINO provider (`tools/build_onnxruntime_linux.sh`, 20-60 minutes, once;
+the result stays in `build/externals/onnxruntime`), because Microsoft's Linux
+archive has none. It needs the OpenVINO toolkit installed (its `setupvars.sh`
+under `/opt/intel/openvino*`, or `INTEL_OPENVINO_DIR` set) and Python 3.10+.
+The settings then offer `GPU (experimental)`, which runs on `AUTO:GPU,CPU`
+and falls back to the CPU provider when OpenVINO is absent at run time. The
+runtime needs the OpenVINO libraries on the loader path (`setupvars.sh`).
+`OpenVinoMatchesCpu` in the OCR smoke tests checks it reads the same text as
+the CPU, and skips without the provider. The GPU also needs the compute
+runtime (`sudo apt install intel-opencl-icd libze-intel-gpu1 libze1`).
+
+Measured 2026-10-20 (i7-10510U with its UHD iGPU, `kaiwa_bench`, 4 threads,
+10 iterations), it is **not faster than the CPU** and is not a recommendation:
+
+| case (max side) | CPU OCR p50 | OpenVINO OCR p50 | CER CPU / OpenVINO |
+|---|---|---|---|
+| `subtitle_line` (320) | 66 ms | 162 ms (p95 4.5 s) | 0% / 0% |
+| `large_text` (960) | 1149 ms | 1516 ms (p95 7.6 s) | 4% / 32% |
+| `article_dense` (960) | 1157 ms | 1092 ms (p95 5.3 s) | 0% / 0% |
+
+The p95 spikes are the first run at each new input size; `large_text` also
+lost a region. Treat it as a way to try the provider, not a default.
 
 ## macOS: a developer build
 

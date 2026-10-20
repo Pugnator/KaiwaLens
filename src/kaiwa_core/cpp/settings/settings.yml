@@ -162,7 +162,7 @@ ocr:
     rec_model: "models/ppocr/rec.onnx"
     rec_dict: "models/ppocr/japan_dict.txt"
     use_gpu: false
-    # cpu, directml, or coreml. Accelerators are optional and unavailable
+    # cpu, directml, coreml, or openvino. Accelerators are optional and unavailable
     # providers fall back to CPU automatically.
     execution_provider: "cpu"
     cpu_threads: 4

@@ -842,6 +842,14 @@ void drawTextRecognition()
             ocrMgr.requestEngineReload();
             KaiwaUI::Tasks::saveSettings();
         }
+#elif defined(KAIWA_WITH_OPENVINO)
+        if (ImGui::Selectable(ui::tr("settings.recognition.provider.gpu"), provider == "openvino"))
+        {
+            sm.setString("ocr.paddleocr.execution_provider", "openvino");
+            sm.setBool("ocr.paddleocr.use_gpu", true);
+            ocrMgr.requestEngineReload();
+            KaiwaUI::Tasks::saveSettings();
+        }
 #endif
         ImGui::EndCombo();
     }

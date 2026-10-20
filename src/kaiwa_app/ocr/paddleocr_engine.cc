@@ -98,7 +98,7 @@ bool PaddleOCREngine::loadModels()
 
     try
     {
-        const auto configureOptions = [this](Ort::SessionOptions &options, bool directml, bool coreml) {
+        const auto configureOptions = [this](Ort::SessionOptions &options, bool directml, bool coreml, bool openvino) {
             options.SetIntraOpNumThreads(config_.cpu_threads);
             options.AddConfigEntry("session.intra_op.allow_spinning", config_.allow_spinning ? "1" : "0");
             options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
@@ -123,6 +123,13 @@ bool PaddleOCREngine::loadModels()
                 // unsupported graph nodes on its CPU provider.
                 options.AppendExecutionProvider("CoreML", {});
             }
+            if (openvino)
+            {
+                // AUTO picks the Intel GPU when the runtime sees one and keeps
+                // the CPU as the second device; ORT keeps unsupported nodes on
+                // its own CPU provider.
+                options.AppendExecutionProvider("OpenVINO", {{"device_type", "AUTO:GPU,CPU"}});
+            }
         };
         const bool requestedDirectml = config_.execution_provider == "directml";
         const bool requestedCoreml = config_.execution_provider == "coreml";
@@ -144,6 +151,12 @@ bool PaddleOCREngine::loadModels()
             });
         const bool useCoreml = requestedCoreml && coremlAvailable;
         const bool coremlCapability = coremlAvailable;
+        const bool requestedOpenvino = config_.execution_provider == "openvino";
+        const bool openvinoAvailable = std::any_of(
+            availableProviders.begin(), availableProviders.end(), [](const std::string &name) {
+                return name == "OpenVINOExecutionProvider" || name == "OpenVINO";
+            });
+        const bool useOpenvino = requestedOpenvino && openvinoAvailable;
         if (requestedDirectml && !dmlCapability)
         {
             LOG_WARN("DirectML provider is not installed; using CPU\n");
@@ -152,20 +165,24 @@ bool PaddleOCREngine::loadModels()
         {
             LOG_WARN("CoreML provider is not installed; using CPU\n");
         }
+        if (requestedOpenvino && !openvinoAvailable)
+        {
+            LOG_WARN("OpenVINO provider is not installed; using CPU\n");
+        }
         try
         {
             Ort::SessionOptions det_opts;
             Ort::SessionOptions rec_opts;
-            configureOptions(det_opts, useDirectml, useCoreml);
-            configureOptions(rec_opts, useDirectml, useCoreml);
+            configureOptions(det_opts, useDirectml, useCoreml, useOpenvino);
+            configureOptions(rec_opts, useDirectml, useCoreml, useOpenvino);
             det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
             rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
-            active_provider_ = useDirectml ? "DirectML" : (useCoreml ? "CoreML" : "CPU");
+            active_provider_ = useDirectml ? "DirectML" : (useCoreml ? "CoreML" : (useOpenvino ? "OpenVINO" : "CPU"));
             LOG_INFO("PaddleOCR execution provider: {}\n", active_provider_);
         }
         catch (const Ort::Exception &providerError)
         {
-            if (!useDirectml && !useCoreml)
+            if (!useDirectml && !useCoreml && !useOpenvino)
             {
                 throw;
             }
@@ -174,11 +191,12 @@ bool PaddleOCREngine::loadModels()
             rec_session_.reset();
             Ort::SessionOptions det_opts;
             Ort::SessionOptions rec_opts;
-            configureOptions(det_opts, false, false);
-            configureOptions(rec_opts, false, false);
+            configureOptions(det_opts, false, false, false);
+            configureOptions(rec_opts, false, false, false);
             det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
             rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
-            active_provider_ = useCoreml ? "CPU (CoreML fallback)" : "CPU (DirectML fallback)";
+            active_provider_ = useOpenvino ? "CPU (OpenVINO fallback)"
+                               : (useCoreml ? "CPU (CoreML fallback)" : "CPU (DirectML fallback)");
             LOG_INFO("PaddleOCR execution provider: {}\n", active_provider_);
         }
 

@@ -92,8 +92,8 @@ class IOCREngine
     /// Human-readable engine name for logging / UI.
     virtual std::string name() const = 0;
 
-    /// Actual inference provider after initialization (for example CPU or
-    /// DirectML). Engines that have no provider distinction return empty.
+    /// Actual inference provider after initialization (for example CPU,
+    /// DirectML, CoreML or OpenVINO). Engines that have no provider distinction return empty.
     virtual std::string executionProvider() const
     {
         return {};

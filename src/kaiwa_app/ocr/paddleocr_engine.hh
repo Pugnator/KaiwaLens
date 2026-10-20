@@ -24,7 +24,7 @@ struct PaddleOCRConfig
     std::string rec_model_path; ///< Path to rec.onnx
     std::string dict_path;      ///< Path to japan_dict.txt
     bool use_gpu = false;
-    /// Execution provider: "cpu", "directml", or "coreml". Accelerators
+    /// Execution provider: "cpu", "directml", "coreml", or "openvino". Accelerators
     /// are optional and fall back to CPU when unavailable.
     std::string execution_provider = "cpu";
     int32_t cpu_threads = 4;

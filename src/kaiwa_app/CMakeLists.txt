@@ -212,7 +212,7 @@ if(KAIWA_WITH_PADDLEOCR)
   target_link_libraries(KAIWA_APP PUBLIC kaiwa_ocr onnxruntime::onnxruntime)
   target_compile_definitions(KAIWA_APP PRIVATE KAIWA_HAS_PADDLEOCR)
   # Copy the ONNX Runtime library beside the binary: onnxruntime.dll, or on
-  # Linux libonnxruntime.so.<version>, found there through $ORIGIN.
+  # Linux libonnxruntime.so.<major>, found there through $ORIGIN.
   add_custom_command(TARGET KAIWA_APP POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       "${ONNXRUNTIME_DLL_PATH}"

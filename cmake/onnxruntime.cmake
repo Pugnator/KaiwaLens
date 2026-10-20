@@ -1,12 +1,13 @@
 # cmake/onnxruntime.cmake
 # Auto-download and configure ONNX Runtime: Windows x64 (MinGW/GCC
-# compatible), Linux x64 (spec 026 T033), and macOS arm64. macOS Intel still
+# compatible), Linux x64 (spec 026 T033), and macOS arm64. Linux with
+# KAIWA_WITH_OPENVINO builds the runtime from source instead. macOS Intel still
 # needs a source-built runtime because Microsoft no longer publishes an Intel
 # archive; the CoreML provider is selected when the runtime exposes its API.
 #
 # Creates imported target: onnxruntime::onnxruntime
 # Sets ONNXRUNTIME_DIR, ONNXRUNTIME_DLL_PATH (the runtime library to ship
-# beside the binaries: onnxruntime.dll, libonnxruntime.so.<version> by its
+# beside the binaries: onnxruntime.dll, libonnxruntime.so.<major> by its
 # soname, or libonnxruntime.<version>.dylib by its install name) and
 # ONNXRUNTIME_RUNTIME_NAME (the file name it ships under).
 
@@ -82,6 +83,20 @@ elseif(APPLE)
             message(FATAL_ERROR "ONNX Runtime ${ONNXRUNTIME_VERSION} for macOS has no pinned SHA-256 in cmake/onnxruntime.cmake")
         endif()
     endif()
+elseif(KAIWA_WITH_OPENVINO)
+    # Microsoft's Linux archive has no OpenVINO provider: build it from source
+    # against an installed OpenVINO toolkit (20-60 minutes, once).
+    if(NOT EXISTS "${ONNXRUNTIME_DIR}/include/onnxruntime_cxx_api.h")
+        message(STATUS "Building ONNX Runtime ${ONNXRUNTIME_VERSION} (Linux, OpenVINO) from source; this takes a while ...")
+        execute_process(
+            COMMAND "${CMAKE_SOURCE_DIR}/tools/build_onnxruntime_linux.sh"
+                    "${ONNXRUNTIME_VERSION}" "${ONNXRUNTIME_DIR}"
+            RESULT_VARIABLE _ort_build_rc)
+        if(NOT _ort_build_rc EQUAL 0)
+            message(FATAL_ERROR "Building ONNX Runtime from source failed (rc=${_ort_build_rc})")
+        endif()
+    endif()
+    set(_ORT_FROM_SOURCE TRUE)
 else()
     set(_ORT_ZIP_NAME "onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}")
     set(_ORT_ARCHIVE_EXT "tgz")
@@ -226,17 +241,22 @@ if(NOT WIN32)
     # Linux: the shared object by its soname, which is what a binary asks the
     # loader for. It ships in bin/ beside the binaries, found through their
     # $ORIGIN rpath (kaiwa_use_bundled_onnxruntime below).
+    # The library's own soname is libonnxruntime.so.<major> (the archive and the
+    # source build agree), and the linker records that in every binary's
+    # NEEDED, so the copy beside the binaries must carry it.
+    string(REGEX REPLACE "^([0-9]+)\\..*" "\\1" _ORT_SO_MAJOR "${ONNXRUNTIME_VERSION}")
+    set(_ORT_SONAME "libonnxruntime.so.${_ORT_SO_MAJOR}")
     set(_ORT_SO "${ONNXRUNTIME_DIR}/lib/libonnxruntime.so.${ONNXRUNTIME_VERSION}")
     if(NOT TARGET onnxruntime::onnxruntime)
         add_library(onnxruntime::onnxruntime SHARED IMPORTED GLOBAL)
         set_target_properties(onnxruntime::onnxruntime PROPERTIES
             IMPORTED_LOCATION "${_ORT_SO}"
-            IMPORTED_SONAME "libonnxruntime.so.${ONNXRUNTIME_VERSION}"
+            IMPORTED_SONAME "${_ORT_SONAME}"
             INTERFACE_INCLUDE_DIRECTORIES "${ONNXRUNTIME_DIR}/include"
         )
     endif()
     set(ONNXRUNTIME_DLL_PATH "${_ORT_SO}" CACHE FILEPATH "The ONNX Runtime library to ship" FORCE)
-    set(ONNXRUNTIME_RUNTIME_NAME "libonnxruntime.so.${ONNXRUNTIME_VERSION}" CACHE STRING "" FORCE)
+    set(ONNXRUNTIME_RUNTIME_NAME "${_ORT_SONAME}" CACHE STRING "" FORCE)
     message(STATUS "ONNX Runtime: ${ONNXRUNTIME_DIR} (${_ORT_SO})")
     return()
 endif()
