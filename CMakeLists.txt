@@ -1132,6 +1132,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       # Spec 067: the screen text cache's core, on synthetic frames.
       tests/cpp/ocr/tst_tile_grid.cc
       tests/cpp/ocr/tst_screen_text_cache.cc
+      tests/cpp/ocr/tst_ocr_manager_lanes.cc
     )
 
     add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})

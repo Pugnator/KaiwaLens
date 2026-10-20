@@ -7,6 +7,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <deque>
 #include <functional>
 #include <future>
 #include <memory>
@@ -66,10 +67,20 @@ template <typename T> class SharedSlot
 class OCRManager
 {
   public:
+    /// Capture region info (for overlay positioning).
+    struct CaptureRegion
+    {
+        double x = 0, y = 0, w = 0, h = 0;
+    };
+
     static OCRManager &get();
 
     /// Start the worker thread and create the engine from settings.
     void start(const Settings::SettingsManager &settings);
+
+    /// Start with a given engine instead of one made from settings. For
+    /// tests, which supply an engine that records what it is asked.
+    void startWithEngine(std::shared_ptr<IOCREngine> engine, int32_t timeoutMs);
 
     /// Signal the worker thread to stop and join it.
     void stop();
@@ -77,6 +88,22 @@ class OCRManager
 #ifdef KAIWA_HAS_PADDLEOCR
     /// Submit a captured image for OCR processing.
     void submitCapture(Raster::Image image, double x, double y, double w, double h);
+
+    /// The background lane (spec 067 R7): reads for the screen text cache.
+    /// A background job runs only when the foreground slot is empty, checked
+    /// between runs, so it delays a capture or a Watch frame by at most the
+    /// run in progress and never replaces either. Jobs run in the order they
+    /// were submitted; @p id comes back with the result.
+    void submitBackground(uint64_t id, Raster::Image image, double x, double y, double w, double h);
+
+    /// Withdraws a background job that has not started. False when it already
+    /// started or finished.
+    bool withdrawBackground(uint64_t id);
+
+    /// Called on the worker thread with each finished background job, already
+    /// post-processed. The job's text is never logged here (FR-017).
+    using BackgroundCallback = std::function<void(uint64_t id, OCREngineResult &&result, const CaptureRegion &region)>;
+    void setBackgroundCallback(BackgroundCallback cb);
 #endif
 
     /// Whether a result is available for the UI to consume.
@@ -88,11 +115,6 @@ class OCRManager
     /// Pop the latest result (clears the stored result).
     OCREngineResult popResult();
 
-    /// Capture region info (for overlay positioning).
-    struct CaptureRegion
-    {
-        double x = 0, y = 0, w = 0, h = 0;
-    };
     CaptureRegion lastCaptureRegion() const;
 
     /// Engine status queries.
@@ -157,6 +179,14 @@ class OCRManager
     OCRManager &operator=(const OCRManager &) = delete;
 
     void workerLoop();
+    void launch(std::shared_ptr<IOCREngine> engine, int32_t timeoutMs);
+
+#ifdef KAIWA_HAS_PADDLEOCR
+    /// One inference with the deadline and abandonment rules, for both lanes.
+    /// @p honourCancel: the foreground's cancel() discards its own result; a
+    /// background job is discarded only when the manager stops.
+    OCREngineResult infer(Raster::Image image, bool honourCancel);
+#endif
 
     // Engine. shared_ptr so an abandoned (timed-out) inference thread keeps
     // the engine alive until it finishes — stop()/reload must not free it
@@ -187,6 +217,19 @@ class OCRManager
 #endif
     CaptureRegion pending_region_;
     bool has_pending_ = false;
+
+    // Background lane (spec 067 R7): jobs in submission order.
+#ifdef KAIWA_HAS_PADDLEOCR
+    struct BackgroundJob
+    {
+        uint64_t id = 0;
+        Raster::Image image;
+        CaptureRegion region;
+    };
+    std::deque<BackgroundJob> background_;
+    BackgroundCallback on_background_;
+    void runBackground(BackgroundJob job, const BackgroundCallback &deliver);
+#endif
 
     // Result
     OCREngineResult result_;
