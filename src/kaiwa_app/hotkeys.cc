@@ -2,6 +2,8 @@
 #include "kaiwa_app.hh"
 #include "watch_hearing.hh"
 #include "screen_text/session.hh"
+#include "tray.hh"
+#include "kaiwa/platform/tray.hh"
 #include "watch_tuning.hh"
 #include "ui_text.hh"
 #include "logger/log.hpp"
@@ -375,6 +377,7 @@ void onHotkeyPressed(int32_t id)
         {
             LOG_INFO("Screen text: {}\n", Kaiwa::ScreenText::Session::get().why());
         }
+        Kaiwa::Platform::Tray::setTooltip(KaiwaTray::tooltip());
         break;
     default:
         break;

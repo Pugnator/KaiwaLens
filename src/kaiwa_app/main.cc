@@ -10,6 +10,7 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 #include "rc.hh"
+#include "screen_text/badge.hh"
 #include "screen_text/own_windows.hh"
 #include "screen_text/session.hh"
 #include "logger/log.hpp"
@@ -732,6 +733,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     while (isAppRunning)
     {
         Kaiwa::ScreenText::OwnWindows::update(); // spec 067 R6: the cache never reads KaiwaLens itself
+        Kaiwa::ScreenText::Badge::update();      // spec 067 FR-013: the learner can see it is on
         // `kaiwa_app --capture` with nothing running: this copy started, and
         // captures as the hotkey would once it is idle.
         if (captureOnStart && kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
@@ -1068,6 +1070,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         KaiwaUI::Popups::frame();
         // So does the capture toast (spec 026 T081), drawing only while shown.
         CaptureToast::frame();
+        Kaiwa::ScreenText::Badge::frame();
     }
 
     escapeWatching.store(false, std::memory_order_relaxed);
@@ -1082,6 +1085,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     shutdownHear();
     KaiwaUI::PopupHost::shutdown();
     CaptureToast::shutdown();
+    Kaiwa::ScreenText::Badge::shutdown();
 
     // Stop background threads FIRST so they don't touch torn-down resources.
     stopHotkeyListener();

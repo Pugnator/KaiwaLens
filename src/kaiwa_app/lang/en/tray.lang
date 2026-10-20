@@ -5,6 +5,8 @@
 # Only while a dictionary is missing: opens the setup screen again after it was put off.
 tray.install_dictionaries = Install the dictionaries
 tray.settings = Settings
+# The mode that keeps the text on the screen read (spec 067); a check mark while it is on.
+tray.screen_text = Auto Text Tracking
 tray.show_tour = Show me around
 tray.anki = Anki Deck Browser
 tray.check_updates = Check for updates
@@ -24,6 +26,8 @@ tray.desktop_entry_removed = Removed from the applications menu. KaiwaLens will 
 tray.desktop_entry_not_removed = Could not remove KaiwaLens from the applications menu: {reason}
 # The notification-area tooltip: the name and the running version.
 tray.tip.title = KaiwaLens {version}
+# Under the line above while the mode is on.
+tray.tip.screen_text_on = Auto Text Tracking is on
 tray.hotkey_unavailable.title = KaiwaLens: a keyboard shortcut is unavailable
 tray.hotkey_unavailable.body = Already used by another application:
 # One line per shortcut: {shortcut} as Windows writes it, {action} what it does.

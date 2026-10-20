@@ -1,0 +1,11 @@
+# screen_text: translated from lang/en/screen_text.lang. Each phrase sits under the English it translates.
+# Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
+# read the whole file (specs/024-ui-localization/contracts/lang-file.md).
+
+# en: Auto Text Tracking
+screen_text.name = Авто подстрочник
+
+# en: Key to hold over a word
+screen_text.lookup_key = Клавиша над словом
+# en: While Auto Text Tracking is on, hold it over a word to open its card.
+screen_text.lookup_key.hint = Пока включён Авто подстрочник, удерживайте её над словом, чтобы открыть его карточку.

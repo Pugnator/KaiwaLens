@@ -97,6 +97,7 @@ set(CPPSRC
   # Spec 067: the screen text cache's mode (its core is in kaiwa_ocr).
   screen_text/session.cc
   screen_text/own_windows.cc
+  screen_text/badge.cc
   welcome_window.cc
   # The tour's step machine and the setting keys its captions name.
   tour_model.cc

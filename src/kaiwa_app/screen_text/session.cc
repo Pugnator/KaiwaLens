@@ -350,7 +350,6 @@ std::optional<Spot> spotAt(const SessionCore &core, Point p)
 void Session::pollLoop()
 {
     LookupGesture gesture;
-    const auto modifier = lookupModifier();
     std::optional<Point> restingAt; // where the pointer sits while the key is held over unread text
     auto restingSince = Clock::now();
     bool asked = false;
@@ -358,6 +357,7 @@ void Session::pollLoop()
     while (m_running.load(std::memory_order_acquire))
     {
         std::this_thread::sleep_for(33ms);
+        const auto modifier = lookupModifier();
         if (state() != SessionState::Reading)
         {
             gesture.update(false, std::nullopt, Clock::now());

@@ -1,0 +1,9 @@
+# Auto Text Tracking: the screen's text kept read, so a word answers at once (spec 067).
+# Keys in this file begin with "screen_text.".
+
+# The badge in the corner of the screen being read, and nothing else on it.
+screen_text.name = Auto Text Tracking
+
+# Settings, Shortcuts: the key held over a word.
+screen_text.lookup_key = Key to hold over a word
+screen_text.lookup_key.hint = While Auto Text Tracking is on, hold it over a word to open its card.

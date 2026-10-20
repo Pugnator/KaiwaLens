@@ -6,6 +6,10 @@
 tray.install_dictionaries = Установить словари
 # en: Settings
 tray.settings = Настройки
+# en: Auto Text Tracking
+tray.screen_text = Авто подстрочник
+# en: Auto Text Tracking is on
+tray.tip.screen_text_on = Авто подстрочник включён
 # en: Show me around
 tray.show_tour = Пройти экскурсию
 # en: Anki Deck Browser

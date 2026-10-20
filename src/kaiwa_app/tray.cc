@@ -16,6 +16,8 @@
 #include "metrics/profiler.hh"
 #include "window_show.hh"
 
+#include "screen_text/session.hh"
+
 namespace KaiwaTray
 {
 
@@ -34,7 +36,8 @@ enum Item : int32_t
     // owner, 2026-09-29). The report is still written at exit.
     kRemoveDesktopEntry = 9, ///< Linux AppImage: out of the applications menu (FR-019)
     kInstallDictionaries = 10,
-    kShowTour = 11 ///< The tour, where the learner is in it (spec 031 T039)
+    kShowTour = 11, ///< The tour, where the learner is in it (spec 031 T039)
+    kScreenText = 12 ///< Auto Text Tracking, on or off (spec 067)
 };
 
 void raiseOverlay(KaiwaMode mode)
@@ -67,6 +70,9 @@ Kaiwa::Platform::TrayMenu buildMenu()
         item(kInstallDictionaries, KaiwaUI::Text::key("tray.install_dictionaries"));
     }
     item(kShowTour, KaiwaUI::Text::key("tray.show_tour"));
+    item(kScreenText, KaiwaUI::Text::key("tray.screen_text"));
+    menu.items.back().checkable = true;
+    menu.items.back().checked = Kaiwa::ScreenText::Session::get().on();
     item(kSettings, KaiwaUI::Text::key("tray.settings"));
     item(kAnki, KaiwaUI::Text::key("tray.anki"));
     if (appUpdatesOffered())
@@ -112,6 +118,9 @@ void onCommand(int32_t id)
     case kShowTour:
         LOG_DEBUG("Show me around clicked\n");
         Tour::Window::startWhereLeft();
+        break;
+    case kScreenText:
+        onHotkeyPressed(HOTKEY_SCREEN_TEXT); // the same as its shortcut
         break;
     case kSettings:
         LOG_DEBUG("Settings clicked\n");
@@ -174,7 +183,13 @@ std::string tooltip()
     // question any bug report has to answer, and before this the tooltip
     // said "KaiwaLens" and nothing else. Only the version: the text
     // recognition's status line under it went (owner, 2026-10-07).
-    return KaiwaUI::Text::fill("tray.tip.title", {{"version", KAIWA_VERSION}});
+    std::string tip = KaiwaUI::Text::fill("tray.tip.title", {{"version", KAIWA_VERSION}});
+    if (Kaiwa::ScreenText::Session::get().on())
+    {
+        tip += '\n';
+        tip += KaiwaUI::Text::tr("tray.tip.screen_text_on");
+    }
+    return tip;
 }
 
 } // namespace KaiwaTray

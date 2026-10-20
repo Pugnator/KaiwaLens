@@ -2,6 +2,9 @@
 # Uncomment a line to translate it; add 'reviewed = <name>, <date>' once a fluent speaker has
 # read the whole file (specs/024-ui-localization/contracts/lang-file.md).
 
+# en: turn Auto Text Tracking on or off
+hotkeys.does.screen_text = включить или выключить Авто подстрочник
+
 # en: capture text
 hotkeys.does.capture = прочитать текст на экране
 # en: search the dictionary

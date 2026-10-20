@@ -1448,6 +1448,46 @@ void drawHotkeys()
     {
         kaiwaHint(ui::tr("settings.hotkeys.restart"));
     }
+
+    // The key held over a word while Auto Text Tracking is on: one modifier,
+    // not a combination (spec 067), and applied at once.
+    ImGui::Spacing();
+    kaiwaSectionHeader(ui::tr("screen_text.lookup_key"), 1.0f);
+    {
+        struct Choice
+        {
+            const char *value;
+            const char *label;
+        };
+        static const Choice kChoices[] = {{"Shift", "settings.hotkeys.shift"},
+                                          {"Ctrl", "settings.hotkeys.ctrl"},
+                                          {"Alt", "settings.hotkeys.alt"},
+                                          {"Super", "settings.hotkeys.win"}};
+        auto &settings = Settings::SettingsManager::get();
+        const std::string current = settings.getString("hotkeys.screen_text_lookup", "Shift");
+        const Choice *shown = &kChoices[0];
+        for (const Choice &c : kChoices)
+        {
+            if (current == c.value)
+            {
+                shown = &c;
+            }
+        }
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
+        if (ImGui::BeginCombo("##screen_text_lookup", ui::tr(shown->label)))
+        {
+            for (const Choice &c : kChoices)
+            {
+                if (ImGui::Selectable(ui::tr(c.label), current == c.value))
+                {
+                    settings.setString("hotkeys.screen_text_lookup", c.value);
+                    KaiwaUI::Tasks::saveSettings();
+                }
+            }
+            ImGui::EndCombo();
+        }
+        kaiwaHint(ui::tr("screen_text.lookup_key.hint"));
+    }
 }
 
 /// Both screens are shown once and then never again by design, which makes

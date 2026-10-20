@@ -13,5 +13,4 @@ hotkeys.does.watch_screenshot = save a Watch screenshot
 
 hotkeys.does.watch_tuning = open Watch tuning
 hotkeys.does.hear = turn Hear on or off
-# Placeholder until the owner names the mode (spec 067 D5).
-hotkeys.does.screen_text = turn screen reading on or off
+hotkeys.does.screen_text = turn Auto Text Tracking on or off
