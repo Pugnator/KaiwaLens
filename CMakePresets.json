@@ -66,7 +66,8 @@
         "KAIWA_REQUIRE_OCR": "ON",
         "KAIWA_LENS_WITH_APP": "ON",
         "KAIWA_LENS_WITH_INSTALLER": "ON",
-        "KAIWA_WITH_ASR": "ON"
+        "KAIWA_WITH_ASR": "ON",
+        "KAIWA_WITH_DIRECTML": "ON"
       }
     },
     {

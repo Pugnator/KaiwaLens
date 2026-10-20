@@ -10,6 +10,7 @@
 #include <atomic>
 #include <algorithm>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 #include <onnxruntime_cxx_api.h>
@@ -138,6 +139,11 @@ class PaddleOCREngine : public IOCREngine
     std::atomic<float> rec_thresh_{0.3f};
     std::atomic<int32_t> max_side_{960};
     std::string active_provider_ = "CPU";
+    /// DirectML takes one Run() at a time on a session, and OCRManager can
+    /// start a capture while an abandoned one still runs; on DirectML the
+    /// recognitions take turns.
+    std::atomic<bool> serialize_runs_{false};
+    std::mutex run_mutex_;
     /// Read from the UI thread (status indicator, tray tooltip) while the
     /// OCR worker thread performs the load.
     std::atomic<bool> ready_{false};

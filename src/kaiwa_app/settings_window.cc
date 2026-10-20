@@ -814,8 +814,9 @@ void drawTextRecognition()
     }
     kaiwaHint(ui::tr("settings.recognition.speed.tip"));
 
-    // The GPU is offered only when the runtime has a provider for it; the
-    // Windows runtime has none until DirectML ships on ONNX Runtime 1.28.
+    // The GPU is offered only when the runtime has a provider for it:
+    // DirectML in a Windows build with KAIWA_WITH_DIRECTML, CoreML or OpenVINO
+    // where those runtimes are built.
     const std::string gpuProvider = ocrMgr.gpuProvider();
     if (!gpuProvider.empty())
     {

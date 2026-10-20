@@ -84,7 +84,6 @@ jobs:
         cmake -B build -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
           -DKAIWA_WITH_PADDLEOCR=ON \
-          -DKAIWA_WITH_DIRECTML=ON \
           -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
         cmake --build build
     

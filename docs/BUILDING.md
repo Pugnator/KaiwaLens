@@ -63,6 +63,7 @@ All cache variables.
 | `KAIWA_LENS_WITH_CMDTOOL` | `ON` | Build the CLI front-end. |
 | `KAIWA_LENS_WITH_TESTS` | `ON` | Enable the GoogleTest targets and the interface-test host. |
 | `KAIWA_WITH_PADDLEOCR` | `ON` (desktop) | Native OCR inference through ONNX Runtime. |
+| `KAIWA_WITH_DIRECTML` | `OFF` (`ON` in `msvc-full`) | Windows DirectML provider: OCR on any Direct3D 12 GPU. Builds ONNX Runtime from source; see "GPU on Windows" below. |
 | `KAIWA_WITH_OPENVINO` | `OFF` | Experimental Linux OpenVINO provider (Intel CPU and integrated GPU); builds ONNX Runtime from source. |
 | `KAIWA_WITH_COREML` | `OFF` | Experimental macOS CoreML provider (requires an ONNX Runtime package built with CoreML). |
 | `KAIWA_REQUIRE_OCR` | `OFF` | Fail the configure when OCR cannot be built. Release builds and CI set it, so a package can never ship an application that cannot read. |
@@ -81,6 +82,37 @@ download needs a GitHub token in `GH_TOKEN`. Turn the flag off for offline
 environments and stage the assets by hand. The Lua 5.4.8 tarball is checked
 against its pinned SHA-256; the identical file is also Ubuntu's
 `lua5.4_5.4.8.orig.tar.gz`, if lua.org cannot be reached.
+
+**GPU on Windows.** `KAIWA_WITH_DIRECTML=ON` (the `msvc-full` preset sets
+it) builds ONNX Runtime 1.28.2 from source with the DirectML provider
+(`tools/build_onnxruntime_windows.ps1`, about an hour on four cores, once):
+Microsoft's DirectML package stops at 1.24.4, and Hear runs sherpa-onnx on the
+application's own `onnxruntime.dll`, which asks for API 28 and refuses 1.24.
+The source and its build live in `%LOCALAPPDATA%\kaiwa-ort` (or
+`KAIWA_ORT_WORK`), outside the repository; the staged result is kept there, so
+another build tree copies it in seconds. The build uses the newest Visual
+Studio 2022 toolset, at least 14.40 (the provider does not compile on 14.38),
+and runs without MSYS2 in its environment. `DirectML.dll` 1.15.4 ships beside
+`onnxruntime.dll` with its licence in `licenses/directml`; Windows' own copy in
+System32 is too old. An existing build tree needs `-DKAIWA_WITH_DIRECTML=ON`
+once, since a preset reaches only a fresh cache. Settings then offers the GPU;
+the CPU stays the default. `DirectMlMatchesCpu` in the OCR smoke tests checks
+the GPU reads the same text as the CPU.
+
+Measured 2026-10-20 on a GTX 1650 SUPER (`kaiwa_bench`, 4 threads, two
+alternating rounds; the PC was busy, so the times are comparative):
+
+| | Microsoft 1.28.2, CPU | source 1.28.2, CPU | source 1.28.2, DirectML |
+| --- | --- | --- | --- |
+| Built-in corpus, recognised text | reference | identical | identical |
+| `article_dense` (a full page), p50 | 691 ms | 682 ms | 273 ms |
+| `subtitle_line`, p50 | 156 ms | 124 ms | 140 ms |
+| Video subtitle cues (75), text | reference | identical | identical |
+| Video cues, median p50 per video | 160-181 ms | 165-176 ms | 199-279 ms |
+| Hear, 75 subtitle-aligned cues | CER 72.67 %, 36.7 s | identical errors on 75 of 75, 33.8 s | (Hear runs on the CPU) |
+
+The GPU pays off on large captures and costs a little on small subtitle crops,
+which is why it is an option and not the default.
 
 ## Tests
 

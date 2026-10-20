@@ -136,10 +136,11 @@ option(KAIWA_USE_CCACHE "Use ccache to speed up rebuilds when available" ON)
 # program. The shipping presets turn it on; a build without it says so when
 # Hear is used.
 option(KAIWA_WITH_ASR "Build Hear's speech recognizer (specs 065, 066)" OFF)
-# Windows builds may use Microsoft's DirectML ONNX Runtime package. It is
-# optional because the CPU runtime remains the portable default on every
-# platform; enabling this downloads the matching Windows DirectML runtime.
-option(KAIWA_WITH_DIRECTML "Bundle the experimental Windows ONNX Runtime DirectML provider" OFF)
+# Windows builds may give OCR the GPU through DirectML: ONNX Runtime is then
+# built from source with it (tools/build_onnxruntime_windows.ps1), at the
+# version Hear's sherpa-onnx needs, since Microsoft's DirectML package stops at
+# 1.24. The msvc-full preset, which releases use, turns it on.
+option(KAIWA_WITH_DIRECTML "Build ONNX Runtime with the DirectML provider on Windows" OFF)
 # CoreML requires an ONNX Runtime build made with the Apple provider. The
 # prebuilt arm64 archive remains the default; source-built CoreML support is
 # enabled explicitly for macOS workstations and release builds.
@@ -632,6 +633,14 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
   # other components kept in licenses/ (cmake/onnxruntime.cmake sets the dir).
   file(COPY "${ONNXRUNTIME_DIR}/LICENSE" "${ONNXRUNTIME_DIR}/ThirdPartyNotices.txt"
        DESTINATION "${CMAKE_BINARY_DIR}/bin/licenses/onnxruntime")
+  # DirectML's redistribution licence travels with DirectML.dll.
+  if(EXISTS "${ONNXRUNTIME_DIR}/DirectML-LICENSE.txt")
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bin/licenses/directml")
+    file(COPY_FILE "${ONNXRUNTIME_DIR}/DirectML-LICENSE.txt"
+         "${CMAKE_BINARY_DIR}/bin/licenses/directml/LICENSE.txt")
+  else()
+    file(REMOVE_RECURSE "${CMAKE_BINARY_DIR}/bin/licenses/directml")
+  endif()
   file(COPY "${CMAKE_SOURCE_DIR}/licenses/" DESTINATION "${CMAKE_BINARY_DIR}/bin/licenses")
   include(cmake/ppocr_models.cmake)
   # onnxruntime.dll is MSVC-built and pulls in the MSVC runtime, which a clean
@@ -662,6 +671,13 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
           "${ONNXRUNTIME_PROVIDER_SHARED_DLL_PATH}"
           "$<TARGET_FILE_DIR:${target}>/onnxruntime_providers_shared.dll"
         COMMENT "Copying ONNX Runtime shared providers for ${target}")
+    endif()
+    if(WIN32 AND ONNXRUNTIME_DIRECTML_DLL_PATH)
+      add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${ONNXRUNTIME_DIRECTML_DLL_PATH}"
+          "$<TARGET_FILE_DIR:${target}>/DirectML.dll"
+        COMMENT "Copying DirectML for ${target}")
     endif()
   endfunction()
 endif()

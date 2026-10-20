@@ -16,15 +16,6 @@
 #include "ocr/ocr_log.hh"
 #include "metrics/profiler.hh"
 
-// The DirectML NuGet runtime exposes an explicit provider factory. It is
-// optional so CPU-only and non-Windows builds remain portable.
-#if defined(_WIN32) && defined(__has_include)
-#if __has_include(<dml_provider_factory.h>)
-#include <dml_provider_factory.h>
-#define KAIWA_HAS_DML_FACTORY 1
-#endif
-#endif
-
 namespace Kaiwa::OCR
 {
 
@@ -136,16 +127,14 @@ bool PaddleOCREngine::loadModels()
             options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
             if (directml)
             {
-#if defined(KAIWA_HAS_DML_FACTORY)
-                // The matching DirectML runtime exports this factory. It is
-                // needed by the Microsoft NuGet package, where DML is bundled
-                // into onnxruntime.dll rather than a separate provider DLL.
-                Ort::ThrowOnError(OrtSessionOptionsAppendExecutionProvider_DML(options, 0));
-#else
-                // Newer provider packages may expose the generic API and a
-                // side-by-side provider DLL.
+                // DirectML supports neither memory patterns nor parallel
+                // execution of a graph's nodes.
+                options.DisableMemPattern();
+                options.SetExecutionMode(ExecutionMode::ORT_SEQUENTIAL);
+                // The generic API, not OrtSessionOptionsAppendExecutionProvider_DML:
+                // importing that factory would keep the program from starting
+                // beside a CPU-only onnxruntime.dll.
                 options.AppendExecutionProvider("DML", {});
-#endif
             }
             if (coreml)
             {
@@ -167,20 +156,14 @@ bool PaddleOCREngine::loadModels()
         const bool requestedCoreml = config_.execution_provider == "coreml";
         const auto availableProviders = Ort::GetAvailableProviders();
         const bool directmlAvailable = runtimeHas(availableProviders, kDirectmlNames);
-#if defined(KAIWA_HAS_DML_FACTORY)
-        const bool useDirectml = requestedDirectml;
-        const bool dmlCapability = true;
-#else
         const bool useDirectml = requestedDirectml && directmlAvailable;
-        const bool dmlCapability = directmlAvailable;
-#endif
         const bool coremlAvailable = runtimeHas(availableProviders, kCoremlNames);
         const bool useCoreml = requestedCoreml && coremlAvailable;
         const bool coremlCapability = coremlAvailable;
         const bool requestedOpenvino = config_.execution_provider == "openvino";
         const bool openvinoAvailable = runtimeHas(availableProviders, kOpenvinoNames);
         const bool useOpenvino = requestedOpenvino && openvinoAvailable;
-        if (requestedDirectml && !dmlCapability)
+        if (requestedDirectml && !directmlAvailable)
         {
             LOG_WARN("DirectML provider is not installed; using CPU\n");
         }
@@ -201,6 +184,7 @@ bool PaddleOCREngine::loadModels()
             det_session_ = std::make_unique<Ort::Session>(env_, detPath.c_str(), det_opts);
             rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
             active_provider_ = useDirectml ? "DirectML" : (useCoreml ? "CoreML" : (useOpenvino ? "OpenVINO" : "CPU"));
+            serialize_runs_.store(useDirectml, std::memory_order_release);
             LOG_INFO("PaddleOCR execution provider: {}\n", active_provider_);
         }
         catch (const Ort::Exception &providerError)
@@ -220,6 +204,7 @@ bool PaddleOCREngine::loadModels()
             rec_session_ = std::make_unique<Ort::Session>(env_, recPath.c_str(), rec_opts);
             active_provider_ = useOpenvino ? "CPU (OpenVINO fallback)"
                                            : (useCoreml ? "CPU (CoreML fallback)" : "CPU (DirectML fallback)");
+            serialize_runs_.store(false, std::memory_order_release);
             LOG_INFO("PaddleOCR execution provider: {}\n", active_provider_);
         }
 
@@ -382,6 +367,12 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
     {
         LOG_WARN("PaddleOCR: empty input image\n");
         return result;
+    }
+
+    std::unique_lock<std::mutex> turn(run_mutex_, std::defer_lock);
+    if (serialize_runs_.load(std::memory_order_acquire))
+    {
+        turn.lock();
     }
 
     auto t_start = std::chrono::high_resolution_clock::now();

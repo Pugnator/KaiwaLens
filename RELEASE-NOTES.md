@@ -19,6 +19,10 @@ on screen.
 
 ---
 
+## 0.91.12 - Read the text with the graphics card
+
+- Settings can read the text with the GPU. Large pages are read faster; small subtitles can be faster on the CPU, which stays the default.
+
 ## 0.91.11 - A smaller installer
 
 - The installer is a quarter of the size again: Hear downloads its speech model the first time you use it.

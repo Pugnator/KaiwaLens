@@ -32,6 +32,7 @@ from pathlib import Path
 # and API-set stubs; the rest are core OS libraries this code touches.
 # shcore is Windows 8.1's per-monitor DPI library (GetDpiForMonitor, used by
 # the practice page); System32 has it on every Windows this app supports.
+# d3d12 is Direct3D 12, which DirectML runs on: part of Windows 10 and 11.
 SYSTEM_PATTERNS = [
     re.compile(r"^api-ms-win-", re.I),
     re.compile(r"^ext-ms-", re.I),
@@ -41,7 +42,7 @@ SYSTEM_PATTERNS = [
         r"setupapi|cfgmgr32|crypt32|secur32|bcrypt|ncrypt|wintrust|"
         r"dwmapi|uxtheme|opengl32|glu32|dbghelp|psapi|userenv|netapi32|"
         r"iphlpapi|dnsapi|rpcrt4|msvcrt|ntdll|powrprof|propsys|"
-        r"wtsapi32|sapi|msimg32|mpr|d3d9|d3d11|dxgi|mf|mfplat|mfreadwrite|"
+        r"wtsapi32|sapi|msimg32|mpr|d3d9|d3d11|d3d12|dxgi|mf|mfplat|mfreadwrite|"
         r"mfuuid|avicap32|avifil32|msvfw32|oleacc|windowscodecs|urlmon|"
         r"wininet|winhttp|cryptui|authz|sspicli|combase|coredll|shcore|mmdevapi|audioses)\.dll$",
         re.I,

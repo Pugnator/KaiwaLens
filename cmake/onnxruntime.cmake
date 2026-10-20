@@ -1,7 +1,8 @@
 # cmake/onnxruntime.cmake
 # Auto-download and configure ONNX Runtime: Windows x64 (MinGW/GCC
 # compatible), Linux x64 (spec 026 T033), and macOS arm64. Linux with
-# KAIWA_WITH_OPENVINO builds the runtime from source instead. macOS Intel still
+# KAIWA_WITH_OPENVINO, and Windows with KAIWA_WITH_DIRECTML, build the runtime
+# from source instead. macOS Intel still
 # needs a source-built runtime because Microsoft no longer publishes an Intel
 # archive; the CoreML provider is selected when the runtime exposes its API.
 #
@@ -15,15 +16,31 @@ set(ONNXRUNTIME_VERSION "1.28.2" CACHE STRING "ONNX Runtime version to download"
 set(ONNXRUNTIME_DIR "${CMAKE_BINARY_DIR}/externals/onnxruntime" CACHE PATH "ONNX Runtime extracted directory")
 
 if(WIN32)
+    # What is staged decides, not a stamp: a tree holding the CPU archive is
+    # restaged when DirectML is turned on, and the other way round.
+    if(KAIWA_WITH_DIRECTML AND NOT EXISTS "${ONNXRUNTIME_DIR}/lib/DirectML.dll")
+        file(REMOVE_RECURSE "${ONNXRUNTIME_DIR}")
+    elseif(NOT KAIWA_WITH_DIRECTML AND EXISTS "${ONNXRUNTIME_DIR}/lib/DirectML.dll")
+        file(REMOVE_RECURSE "${ONNXRUNTIME_DIR}")
+    endif()
     if(KAIWA_WITH_DIRECTML)
-        # Microsoft publishes DirectML as a NuGet package rather than an
-        # ONNX Runtime release archive. 1.24.4 is the current package that
-        # contains the explicit DML factory and matching runtime DLL.
-        set(_ORT_DML_VERSION "1.24.4")
-        set(_ORT_ZIP_NAME "microsoft.ml.onnxruntime.directml.${_ORT_DML_VERSION}")
-        set(_ORT_ARCHIVE_EXT "nupkg")
-        set(_ORT_HASH_ARGS EXPECTED_HASH SHA256=57E9F11B73437BEF7A309496135D4C1F96B1A8E9DDBA60013FA27BFC1D788681)
-        set(_ORT_URL "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/${_ORT_DML_VERSION}/${_ORT_ZIP_NAME}.nupkg")
+        # Microsoft's DirectML package stops at 1.24.4, and Hear's sherpa-onnx
+        # runs on this same onnxruntime.dll and asks for API 28, so the GPU
+        # runtime is built from source at the version Hear needs, with the
+        # DirectML redistributable beside it (an hour the first time; the
+        # result is kept in %LOCALAPPDATA%\kaiwa-ort for other build trees).
+        if(NOT EXISTS "${ONNXRUNTIME_DIR}/include/onnxruntime_cxx_api.h")
+            message(STATUS "Staging ONNX Runtime ${ONNXRUNTIME_VERSION} (x64, DirectML); built from source the first time, which takes a while ...")
+            execute_process(
+                COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+                        -File "${CMAKE_SOURCE_DIR}/tools/build_onnxruntime_windows.ps1"
+                        "${ONNXRUNTIME_VERSION}" "${ONNXRUNTIME_DIR}"
+                RESULT_VARIABLE _ort_build_rc)
+            if(NOT _ort_build_rc EQUAL 0)
+                message(FATAL_ERROR "Building ONNX Runtime from source failed (rc=${_ort_build_rc})")
+            endif()
+        endif()
+        set(_ORT_FROM_SOURCE TRUE)
     else()
         set(_ORT_ZIP_NAME "onnxruntime-win-x64-${ONNXRUNTIME_VERSION}")
         set(_ORT_ARCHIVE_EXT "zip")
@@ -145,16 +162,7 @@ if(NOT EXISTS "${_ORT_MARKER}" AND NOT _ORT_FROM_SOURCE)
     file(REMOVE_RECURSE "${_ORT_EXTRACT}")
     file(ARCHIVE_EXTRACT INPUT "${_ORT_ZIP}" DESTINATION "${_ORT_EXTRACT}")
 
-    if(KAIWA_WITH_DIRECTML AND WIN32)
-        # A NuGet package has a different layout from the release archives;
-        # normalize it to the layout consumed by the rest of this module.
-        file(REMOVE_RECURSE "${ONNXRUNTIME_DIR}")
-        file(MAKE_DIRECTORY "${ONNXRUNTIME_DIR}/include" "${ONNXRUNTIME_DIR}/lib")
-        file(COPY "${_ORT_EXTRACT}/build/native/include/" DESTINATION "${ONNXRUNTIME_DIR}/include")
-        file(COPY "${_ORT_EXTRACT}/runtimes/win-x64/native/" DESTINATION "${ONNXRUNTIME_DIR}/lib")
-        file(COPY "${_ORT_EXTRACT}/LICENSE" "${_ORT_EXTRACT}/ThirdPartyNotices.txt"
-             DESTINATION "${ONNXRUNTIME_DIR}")
-    elseif(EXISTS "${_ORT_EXTRACT}/${_ORT_ZIP_NAME}")
+    if(EXISTS "${_ORT_EXTRACT}/${_ORT_ZIP_NAME}")
         file(REMOVE_RECURSE "${ONNXRUNTIME_DIR}")
         file(RENAME "${_ORT_EXTRACT}/${_ORT_ZIP_NAME}" "${ONNXRUNTIME_DIR}")
     else()
@@ -276,6 +284,14 @@ if(EXISTS "${ONNXRUNTIME_DIR}/lib/onnxruntime_providers_shared.dll")
     set(ONNXRUNTIME_PROVIDER_SHARED_DLL_PATH
         "${ONNXRUNTIME_DIR}/lib/onnxruntime_providers_shared.dll"
         CACHE FILEPATH "Optional ONNX Runtime shared provider DLL" FORCE)
+endif()
+# The DirectML redistributable of a DirectML build: it ships beside
+# onnxruntime.dll, which loads it from there before System32's older copy.
+if(EXISTS "${ONNXRUNTIME_DIR}/lib/DirectML.dll")
+    set(ONNXRUNTIME_DIRECTML_DLL_PATH "${ONNXRUNTIME_DIR}/lib/DirectML.dll"
+        CACHE FILEPATH "The DirectML redistributable of a DirectML build" FORCE)
+else()
+    unset(ONNXRUNTIME_DIRECTML_DLL_PATH CACHE)
 endif()
 
 message(STATUS "ONNX Runtime: ${ONNXRUNTIME_DIR} (implib: ${_ORT_IMPLIB})")

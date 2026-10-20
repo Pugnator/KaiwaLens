@@ -279,6 +279,54 @@ TEST(PPOCRSmoke, OpenVinoMatchesCpu)
 }
 
 // ──────────────────────────────────────────────────────────────────────
+// Test: the DirectML provider (Windows, any Direct3D 12 GPU) recognises the
+// same text as the CPU provider. Skips where the runtime has no DirectML or
+// the machine has no GPU it can use.
+// ──────────────────────────────────────────────────────────────────────
+TEST(PPOCRSmoke, DirectMlMatchesCpu)
+{
+    SKIP_IF_NO_MODELS();
+    SKIP_IF_NO_IMAGE();
+#if !defined(_WIN32)
+    GTEST_SKIP() << "DirectML is a Windows provider";
+#else
+    const Kaiwa::OCR::Raster::Image img = Kaiwa::OCR::readPngAsBgr(kTestImage);
+    ASSERT_FALSE(img.empty());
+
+    const auto run = [&](const char *provider, std::string &active)
+    {
+        Kaiwa::OCR::PaddleOCRConfig cfg;
+        cfg.det_model_path = kDetModel;
+        cfg.rec_model_path = kRecModel;
+        cfg.dict_path = kDict;
+        cfg.cpu_threads = 2;
+        cfg.execution_provider = provider;
+        Kaiwa::OCR::PaddleOCREngine engine(cfg);
+        EXPECT_TRUE(engine.init());
+        active = engine.executionProvider();
+        std::vector<std::string> texts;
+        for (const auto &item : engine.recognize(img.view()).items)
+        {
+            texts.push_back(item.text);
+        }
+        std::sort(texts.begin(), texts.end());
+        return texts;
+    };
+
+    std::string cpuActive, directmlActive;
+    const auto cpu = run("cpu", cpuActive);
+    const auto directml = run("directml", directmlActive);
+    std::cout << "[  INFO  ] DirectML request ran on: " << directmlActive << "\n";
+    if (directmlActive != "DirectML")
+    {
+        GTEST_SKIP() << "runtime or machine has no DirectML (" << directmlActive << ")";
+    }
+    ASSERT_FALSE(cpu.empty());
+    EXPECT_EQ(directml, cpu);
+#endif
+}
+
+// ──────────────────────────────────────────────────────────────────────
 // Test: full recognition pipeline produces correct Japanese text.
 //
 // Test image: "東京スカイツリー!　行ったことがある" with furigana
