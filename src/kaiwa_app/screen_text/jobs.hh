@@ -80,6 +80,9 @@ class JobQueue
     /// once. Returns the new rectangle to read again, or nullopt.
     std::optional<Rect> regrow(uint64_t id, const Rect &box, const Rect &monitor);
 
+    /// The job with this id, finished or not, until the next take() sweeps it.
+    const Job *find(uint64_t id) const;
+
     /// Withdraws everything (monitor change, stop).
     void clear();
 

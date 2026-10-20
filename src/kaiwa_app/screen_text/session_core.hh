@@ -1,0 +1,139 @@
+/// @file session_core.hh
+/// @brief What the screen text cache does with each frame, apart from the
+/// threads, the stream and the recogniser (spec 067 T016, research R4).
+///
+/// Frames in, reads out, results back in: the driver (session.cc) owns the
+/// stream loop and the recogniser lane and calls this. Keeping the decisions
+/// here means synthetic frames can prove them.
+#pragma once
+
+#include "screen_text/jobs.hh"
+#include "screen_text/text_cache.hh"
+#include "screen_text/tile_grid.hh"
+
+#include <chrono>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace Kaiwa::OCR
+{
+struct OCRTextResult;
+}
+
+namespace Kaiwa::ScreenText
+{
+
+/// One read to hand to the recogniser: a crop of the frame the job was cut
+/// from, BGRA, with its place on the desktop.
+struct Read
+{
+    uint64_t jobId = 0;
+    JobReason reason = JobReason::Damage;
+    Platform::Image crop; ///< originX/Y: desktop coordinates of its first pixel
+    std::chrono::steady_clock::time_point waitedSince{};
+};
+
+/// What the engine reported for a read, for the log (R12): numbers only.
+struct ReadStats
+{
+    double readMs = 0.0;
+    bool detOnGpu = false;
+    bool recOnGpu = false;
+};
+
+class SessionCore
+{
+  public:
+    using Clock = std::chrono::steady_clock;
+
+    /// @p still: how long a tile must stay unchanged before its job is read.
+    explicit SessionCore(std::chrono::milliseconds still = std::chrono::milliseconds(100)) : m_still(still)
+    {
+    }
+
+    /// A frame from the stream. @p pointer is where the pointer is.
+    void onFrame(Platform::ScreenStream::Frame frame, Clock::time_point now);
+
+    /// The next job that is due, cropped from the newest frame: a lookup
+    /// first, then the one nearest @p pointer.
+    std::optional<Read> nextRead(Point pointer, Clock::time_point now);
+
+    /// A read finished. The lines arrive in desktop units. A job that saw a
+    /// change meanwhile is dropped and its result discarded. Returns whether
+    /// the lines were kept.
+    bool onResult(uint64_t jobId, std::vector<CacheLine> lines, const ReadStats &stats, Clock::time_point now);
+
+    /// Converts a recogniser result for a crop that started at desktop
+    /// (originX, originY) with @p scale pixels per desktop unit. Drops lines
+    /// the capture path drops: confidence below 0.3 (the rest of its filter is
+    /// shared with it in T013).
+    static std::vector<CacheLine> linesFrom(const std::vector<Kaiwa::OCR::OCRTextResult> &items, double originX,
+                                            double originY, double scale, Clock::time_point now);
+
+    /// The learner asked for a word on text that is stale or unread: read a
+    /// rectangle around @p p before anything else.
+    void lookupAt(Point p, Clock::time_point now);
+
+    /// Unlock: what happened while locked is unknown, so everything is read
+    /// again (FR-015).
+    void resume(Clock::time_point now);
+
+    /// Tiles under KaiwaLens's own windows and Watch's band.
+    void setMasked(const std::vector<Rect> &areas)
+    {
+        m_grid.setMasked(areas);
+    }
+
+    TextCache &cache()
+    {
+        return m_cache;
+    }
+    const TextCache &cache() const
+    {
+        return m_cache;
+    }
+    const TileGrid &grid() const
+    {
+        return m_grid;
+    }
+    const JobQueue &jobs() const
+    {
+        return m_jobs;
+    }
+    Rect monitor() const
+    {
+        return m_grid.monitor();
+    }
+    bool hasFrame() const
+    {
+        return !m_frame.empty();
+    }
+
+    /// Frames, tiles compared, jobs read and dropped since the last call:
+    /// the per-minute line of the log.
+    struct Counters
+    {
+        int64_t frames = 0;
+        int64_t tilesChanged = 0;
+        int64_t jobsRead = 0;
+        int64_t jobsDropped = 0;
+        double readMs = 0.0;
+    };
+    Counters takeCounters();
+
+  private:
+    void readEverything(Clock::time_point now, JobReason why);
+
+    std::chrono::milliseconds m_still;
+    TileGrid m_grid;
+    TextCache m_cache;
+    JobQueue m_jobs;
+    Platform::Image m_frame;
+    uint64_t m_sequence = 0;
+    Rect m_monitor;
+    Counters m_counters;
+};
+
+} // namespace Kaiwa::ScreenText

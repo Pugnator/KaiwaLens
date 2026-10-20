@@ -207,6 +207,18 @@ std::optional<Rect> JobQueue::regrow(uint64_t id, const Rect &box, const Rect &m
     return std::nullopt;
 }
 
+const Job *JobQueue::find(uint64_t id) const
+{
+    for (const Job &job : m_jobs)
+    {
+        if (job.id == id)
+        {
+            return &job;
+        }
+    }
+    return nullptr;
+}
+
 void JobQueue::clear()
 {
     m_jobs.clear();

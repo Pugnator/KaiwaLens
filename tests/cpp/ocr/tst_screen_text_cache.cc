@@ -6,11 +6,14 @@
 
 #include <gtest/gtest.h>
 
+#include "ocr/ocr_engine.hh"
 #include "screen_text/jobs.hh"
+#include "screen_text/session_core.hh"
 #include "screen_text/text_cache.hh"
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -209,4 +212,156 @@ TEST(ScreenTextCache, ABoxTouchingTheMonitorEdgeDoesNotGrowTheJob)
     const uint64_t id = queue.add(job, JobReason::Damage, t0);
     queue.take({0, 0}, t0, 1);
     EXPECT_FALSE(queue.regrow(id, {1600, 105, 320, 30}, kMonitor).has_value());
+}
+
+// ---- The session core: frames in, reads out, results back (T016) ----
+
+namespace
+{
+
+using Kaiwa::Platform::ScreenStream::Frame;
+
+Frame frameOf(int32_t w, int32_t h, uint64_t sequence, std::optional<std::vector<Rect>> damage = std::nullopt,
+              uint8_t shade = 0)
+{
+    Frame f;
+    f.image.width = w;
+    f.image.height = h;
+    f.image.stride = w * 4;
+    f.image.scale = 1.0f;
+    f.image.pixels.assign(static_cast<std::size_t>(f.image.stride) * static_cast<std::size_t>(h), shade);
+    f.sequence = sequence;
+    f.damage = std::move(damage);
+    return f;
+}
+
+/// Reads and finishes every job that is due, with one line each.
+void drain(SessionCore &core, Point pointer, Clock::time_point now, int32_t &reads)
+{
+    while (auto read = core.nextRead(pointer, now))
+    {
+        ++reads;
+        CacheLine l;
+        l.bounds = {read->crop.originX + 5, read->crop.originY + 5, 60, 20};
+        l.text = "x";
+        core.onResult(read->jobId, {l}, {}, now);
+    }
+}
+
+} // namespace
+
+TEST(ScreenTextSession, TheFirstFrameReadsTheWholeMonitorNearestThePointerFirst)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(frameOf(640, 800, 1), t0);
+
+    auto first = core.nextRead({100, 700}, t0);
+    ASSERT_TRUE(first.has_value());
+    EXPECT_EQ(first->reason, JobReason::MonitorEntered);
+    EXPECT_GE(first->crop.originY + first->crop.height, 700); // the band holding the pointer
+
+    int32_t reads = 1;
+    core.onResult(first->jobId, {}, {}, t0);
+    drain(core, {100, 700}, t0, reads);
+    EXPECT_GE(reads, 3); // 800 high, in bands
+}
+
+TEST(ScreenTextSession, AStillScreenQueuesNothing)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(frameOf(640, 480, 1), t0);
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0, reads);
+
+    core.onFrame(frameOf(640, 480, 2, std::vector<Rect>{{0, 0, 640, 480}}), t0 + 100ms); // over-reported
+    EXPECT_FALSE(core.nextRead({0, 0}, t0 + 1s).has_value());
+}
+
+TEST(ScreenTextSession, AChangeIsReadOnceItHasSettledAndReplacesTheStaleLine)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(frameOf(640, 480, 1), t0);
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0, reads);
+    ASSERT_NE(core.cache().lineAt({10, 10}), nullptr);
+
+    core.onFrame(frameOf(640, 480, 2, std::nullopt, 7), t0 + 200ms); // everything changes
+    EXPECT_EQ(core.cache().lineAt({10, 10}), nullptr);               // stale at once
+    EXPECT_FALSE(core.nextRead({0, 0}, t0 + 250ms).has_value());     // not settled yet
+
+    reads = 0;
+    drain(core, {0, 0}, t0 + 400ms, reads);
+    EXPECT_GE(reads, 1);
+    EXPECT_NE(core.cache().lineAt({10, 10}), nullptr);
+}
+
+TEST(ScreenTextSession, ATileChangingMidReadDropsTheResultAndReadsAgain)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(frameOf(640, 270, 1), t0);
+    auto read = core.nextRead({0, 0}, t0);
+    ASSERT_TRUE(read.has_value());
+
+    core.onFrame(frameOf(640, 270, 2, std::nullopt, 9), t0 + 50ms);
+    CacheLine l;
+    l.bounds = {10, 10, 50, 20};
+    EXPECT_FALSE(core.onResult(read->jobId, {l}, {}, t0 + 60ms));
+    EXPECT_EQ(core.cache().size(), 0u);
+    EXPECT_TRUE(core.nextRead({0, 0}, t0 + 500ms).has_value()); // the area is read again
+}
+
+TEST(ScreenTextSession, ABlockThatMovedKeepsItsLinesWithoutAReadingThemAgain)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(frameOf(640, 270, 1), t0);
+    auto read = core.nextRead({0, 0}, t0);
+    ASSERT_TRUE(read.has_value());
+    CacheLine l;
+    l.bounds = {32, 128, 64, 32};
+    l.text = "moved";
+    core.onResult(read->jobId, {l}, {}, t0);
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0, reads);
+
+    // The screen scrolled up by 64: the block at y 128..192 now sits at 64..128.
+    Frame f = frameOf(640, 270, 2, std::vector<Rect>{{0, 0, 640, 270}}, 3);
+    f.moves.push_back({Rect{0, 128, 640, 100}, 0, -64});
+    core.onFrame(std::move(f), t0 + 200ms);
+    ASSERT_NE(core.cache().lineAt({40, 70}), nullptr);
+    EXPECT_EQ(core.cache().lineAt({40, 70})->text, "moved");
+}
+
+TEST(ScreenTextSession, ALookupOnUnreadTextIsReadBeforeAnythingElse)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(frameOf(640, 800, 1), t0);
+    core.lookupAt({300, 700}, t0);
+    auto first = core.nextRead({0, 0}, t0);
+    ASSERT_TRUE(first.has_value());
+    EXPECT_EQ(first->reason, JobReason::Lookup);
+}
+
+TEST(ScreenTextSession, ResultsAreMappedToDesktopUnitsAndLowConfidenceIsDropped)
+{
+    std::vector<Kaiwa::OCR::OCRTextResult> items(2);
+    items[0].text = "keep";
+    items[0].confidence = 0.9f;
+    items[0].polygon = {{20, 10}, {120, 10}, {120, 50}, {20, 50}};
+    items[1].text = "drop";
+    items[1].confidence = 0.1f;
+    items[1].polygon = {{0, 0}, {10, 0}, {10, 10}, {0, 10}};
+
+    // A crop that starts at (1000, 500) read at twice the desktop scale.
+    const auto lines = SessionCore::linesFrom(items, 1000, 500, 2.0, Clock::now());
+    ASSERT_EQ(lines.size(), 1u);
+    EXPECT_EQ(lines[0].bounds.x, 1010);
+    EXPECT_EQ(lines[0].bounds.y, 505);
+    EXPECT_EQ(lines[0].bounds.width, 50);
+    EXPECT_EQ(lines[0].bounds.height, 20);
 }
