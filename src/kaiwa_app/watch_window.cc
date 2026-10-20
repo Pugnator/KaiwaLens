@@ -39,6 +39,7 @@
 #include "ui_tasks.hh"
 #include "watch_window.hh"
 #include "watch_screenshot.hh"
+#include "watch_cadence.hh"
 #include "watch_stability.hh"
 #include "watch_words.hh"
 #include "watch_frames.hh"
@@ -1798,8 +1799,9 @@ void drawKaiwa_watchWindow()
     {
         g_watch.lastCaptureTime = 0.0; // unlocked (spec 032 T020): look at once
     }
-    if (!watchPausedForLock() && now - g_watch.lastCaptureTime >= g_watch.intervalSec && g_watch.w >= 1.0 &&
-        g_watch.h >= 1.0)
+    if (!watchPausedForLock() &&
+        now - g_watch.lastCaptureTime >= KaiwaUI::Watch::lookDelay(g_watch.intervalSec, g_stability.pending()) &&
+        g_watch.w >= 1.0 && g_watch.h >= 1.0)
     {
         g_watch.lastCaptureTime = now;
 

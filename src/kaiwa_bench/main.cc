@@ -49,6 +49,7 @@
 #include <vector>
 
 #include "screen_text_replay.hh"
+#include "watch_latency.hh"
 
 namespace
 {
@@ -289,6 +290,11 @@ int main(int32_t argc, char **argv)
     // Spec 067 T038: a video played into the screen text cache instead of the corpus.
     Kaiwa::Bench::ReplayOptions replay;
     bool replaying = false;
+    // How soon Watch shows a subtitle that appeared or changed, at several settings.
+    std::string watchLatencyVideo;
+    double watchBand = 0.70;
+    double watchLeft = 0.0;
+    double watchRight = 1.0;
 
     for (int32_t i = 1; i < argc; ++i)
     {
@@ -360,6 +366,18 @@ int main(int32_t argc, char **argv)
             replay.video = next();
             replaying = true;
         }
+        else if (arg == "--watch-latency")
+        {
+            watchLatencyVideo = next();
+        }
+        else if (arg == "--band")
+        {
+            watchBand = std::atof(next().c_str());
+        }
+        else if (arg == "--band-x")
+        {
+            std::sscanf(next().c_str(), "%lf,%lf", &watchLeft, &watchRight);
+        }
         else if (arg == "--srt")
         {
             replay.srt = next();
@@ -421,6 +439,19 @@ int main(int32_t argc, char **argv)
         (void)engine.recognize(warm.view());
     }
 
+    if (!watchLatencyVideo.empty())
+    {
+        Kaiwa::Bench::WatchLatencyOptions latency;
+        latency.video = watchLatencyVideo;
+        latency.bandTop = watchBand;
+        latency.bandLeft = watchLeft;
+        latency.bandRight = watchRight;
+        latency.startAt = replay.startAt;
+        latency.seconds = replay.seconds;
+        latency.width = replay.width;
+        latency.height = replay.height;
+        return Kaiwa::Bench::measureWatchLatency(latency, engine);
+    }
     if (replaying)
     {
         return Kaiwa::Bench::replayScreenText(replay, engine);

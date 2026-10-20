@@ -1072,6 +1072,8 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     # time the card build - the stage the baseline never had.
     add_executable(kaiwa_bench src/kaiwa_bench/main.cc
       src/kaiwa_bench/screen_text_replay.cc
+      src/kaiwa_bench/watch_latency.cc
+      src/kaiwa_app/watch_stability.cc
       src/kaiwa_app/kaiwa_snippet.cc
       src/kaiwa_app/popup_text.cc)
 
@@ -1136,6 +1138,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       tests/cpp/ocr/tst_ocr_manager_lanes.cc
       tests/cpp/ocr/tst_char_spans.cc
       tests/cpp/ocr/tst_moving_areas.cc
+      tests/cpp/ocr/tst_watch_cadence.cc
     )
 
     add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})
