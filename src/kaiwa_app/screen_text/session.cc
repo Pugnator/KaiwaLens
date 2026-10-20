@@ -266,8 +266,8 @@ void Session::onBackgroundResult(uint64_t id, Kaiwa::OCR::OCREngineResult &&resu
 
     ReadStats stats;
     stats.readMs = result.elapsed_ms;
-    // det_on_gpu / rec_on_gpu join the log with the Auto routing work, which
-    // adds them to the engine's result and is not on this branch yet.
+    stats.detOnGpu = result.det_on_gpu;
+    stats.recOnGpu = result.rec_on_gpu;
     auto lines = SessionCore::linesFrom(result.items, flight.originX, flight.originY, flight.scale, now);
     m_core.onResult(id, std::move(lines), stats, now);
 }

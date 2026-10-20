@@ -98,6 +98,9 @@ hotkeys:
   grammar: "Ctrl+Alt+G"
   watch: "Ctrl+Alt+W"
   hear: "Ctrl+Alt+H"
+  screen_text: "Ctrl+Alt+C"
+  # The held key that looks a word up while the screen is being read (spec 067).
+  screen_text_lookup: "Shift"
 
 ui:
   # The interface language (spec 024): "" follows Windows' display
@@ -155,6 +158,9 @@ strip:
 
 ocr:
   engine: "paddleocr"
+  screen_text:
+    # The shortest time between screen frames looked at, in ms (spec 067) [H].
+    interval_ms: 100
   confidence_threshold: 0.5
   timeout_ms: 5000
   paddleocr:
