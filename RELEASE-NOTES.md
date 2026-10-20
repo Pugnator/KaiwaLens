@@ -19,6 +19,14 @@ on screen.
 
 ---
 
+## 0.91.10 - Readings stay while you look up a word
+
+- In Watch, the readings stay on screen while a word card is open, and Watch goes on behind the card.
+- The Esc that closes a word card no longer hides the readings too.
+- Hear it reads words aloud again.
+- Watch uses less of the processor.
+- The programs say KaiwaLens, in English, in their file properties.
+
 ## 0.91.9 - Faster readings, calmer Hear
 
 - Watch shows readings sooner: new subtitles are read at first sight and the screen is checked four times a second.
