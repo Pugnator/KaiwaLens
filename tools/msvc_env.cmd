@@ -13,8 +13,9 @@ REM    - MSYS2 leaves PATH first, so its python, cmake, ninja and DLLs are
 REM      not picked up in place of the native ones (a release check run with
 REM      MSYS2's python had no fontTools; a DLL audit with MSYS2 on PATH
 REM      resolved what the payload lacked: 0.40.24);
-REM    - then vcvars64.bat, from the newest Visual Studio with the x64 C++
-REM      tools, as vswhere reports it;
+REM    - then vcvars64.bat, from Visual Studio 2022 with the x64 C++ tools,
+REM      as vswhere reports it; not VS 18, whose newer STL headers reject
+REM      the 2022 cl.exe that build was configured with (STL1001);
 REM    - then vcpkg: VCPKG_ROOT as it was set BEFORE vcvars64.bat, else
 REM      build\vcpkg. vcvars64.bat points VCPKG_ROOT at Visual
 REM      Studio's own vcpkg, which lacks the manifest's pinned baseline and
@@ -35,9 +36,9 @@ if not exist "%_MSVC_INSTALLER%\vswhere.exe" (
     goto :fail
 )
 set "_MSVC_VS="
-for /f "usebackq delims=" %%i in (`"%_MSVC_INSTALLER%\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "_MSVC_VS=%%i"
+for /f "usebackq delims=" %%i in (`"%_MSVC_INSTALLER%\vswhere.exe" -latest -version [17.0^,18.0^) -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "_MSVC_VS=%%i"
 if not defined _MSVC_VS (
-    echo ERROR: no Visual Studio with the x64 C++ tools was found.
+    echo ERROR: no Visual Studio 2022 with the x64 C++ tools was found.
     goto :fail
 )
 
