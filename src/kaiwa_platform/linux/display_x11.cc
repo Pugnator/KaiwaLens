@@ -144,6 +144,11 @@ bool otherInputDown()
 {
     return false; // the keyboard of other programs is not ours to read
 }
+
+std::optional<bool> modifierHeld(Modifier)
+{
+    return std::nullopt; // LNX-X05 (spec 067): the XQueryPointer mask
+}
 } // namespace Display
 
 ServiceChoice Linux::displayChoice()

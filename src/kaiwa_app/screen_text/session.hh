@@ -7,6 +7,7 @@
 /// FR-014). The mode is started only by the learner (D2).
 #pragma once
 
+#include "screen_text/lookup_gesture.hh"
 #include "screen_text/session_core.hh"
 
 #include <atomic>
@@ -77,6 +78,7 @@ class Session
   private:
     Session() = default;
     void loop();
+    void pollLoop();
     void onBackgroundResult(uint64_t id, Kaiwa::OCR::OCREngineResult &&result);
 
     struct Inflight
@@ -91,11 +93,20 @@ class Session
     mutable std::mutex m_mutex;
     SessionCore m_core;
     std::optional<Inflight> m_inflight;
+
+    /// A lookup that found stale or unread text and waits for its read.
+    struct Pending
+    {
+        Point point;
+        SessionCore::Clock::time_point since;
+    };
+    std::optional<Pending> m_pending;
     std::atomic<SessionState> m_state{SessionState::Off};
     std::atomic<bool> m_running{false};
     std::atomic<bool> m_locked{false};
     std::atomic<bool> m_resume{false};
     std::thread m_thread;
+    std::thread m_pollThread; ///< the held key, about 30 times a second
     std::string m_why;
 };
 

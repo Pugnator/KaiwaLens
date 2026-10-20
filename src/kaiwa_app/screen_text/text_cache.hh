@@ -9,6 +9,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,12 @@ struct CacheLine
     std::chrono::steady_clock::time_point readAt{};
     LineSource source = LineSource::Screen;
 };
+
+/// The byte offset in @p line's text of the character under @p p, or nothing
+/// when @p p is outside the line. From the line's spans; a line without them
+/// is split evenly by character (R8's fallback). Vertical lines run top to
+/// bottom.
+std::optional<uint32_t> byteOffsetAt(const CacheLine &line, Point p);
 
 class TextCache
 {

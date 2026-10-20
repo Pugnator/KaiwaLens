@@ -3,10 +3,46 @@
 
 #include "screen_text/text_cache.hh"
 
+#include <algorithm>
 #include <utility>
 
 namespace Kaiwa::ScreenText
 {
+
+std::optional<uint32_t> byteOffsetAt(const CacheLine &line, Point p)
+{
+    if (!contains(line.bounds, p) || line.text.empty())
+    {
+        return std::nullopt;
+    }
+    const double along =
+        line.vertical ? (static_cast<double>(p.y - line.bounds.y) + 0.5) / static_cast<double>(line.bounds.height)
+                      : (static_cast<double>(p.x - line.bounds.x) + 0.5) / static_cast<double>(line.bounds.width);
+
+    if (!line.spans.empty())
+    {
+        for (const CharSpan &span : line.spans)
+        {
+            if (along >= span.start && along < span.end)
+            {
+                return span.byteOffset;
+            }
+        }
+        return line.spans.back().byteOffset; // at the very end
+    }
+
+    // No spans: an even split by character.
+    std::vector<uint32_t> starts;
+    for (std::size_t i = 0; i < line.text.size(); ++i)
+    {
+        if ((static_cast<unsigned char>(line.text[i]) & 0xC0) != 0x80)
+        {
+            starts.push_back(static_cast<uint32_t>(i));
+        }
+    }
+    const auto index = std::min(starts.size() - 1, static_cast<std::size_t>(along * static_cast<double>(starts.size())));
+    return starts[index];
+}
 
 void TextCache::replace(const Rect &area, std::vector<CacheLine> lines)
 {

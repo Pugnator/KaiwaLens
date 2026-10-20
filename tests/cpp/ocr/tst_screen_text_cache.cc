@@ -8,6 +8,7 @@
 
 #include "ocr/ocr_engine.hh"
 #include "screen_text/jobs.hh"
+#include "screen_text/lookup_gesture.hh"
 #include "screen_text/session_core.hh"
 #include "screen_text/text_cache.hh"
 
@@ -364,4 +365,88 @@ TEST(ScreenTextSession, ResultsAreMappedToDesktopUnitsAndLowConfidenceIsDropped)
     EXPECT_EQ(lines[0].bounds.y, 505);
     EXPECT_EQ(lines[0].bounds.width, 50);
     EXPECT_EQ(lines[0].bounds.height, 20);
+}
+
+// ---- Which character is under the pointer, and when the held key fires (T024, T025) ----
+
+TEST(ScreenTextLookup, ThePointerMapsToTheCharacterWhoseSpanHoldsIt)
+{
+    CacheLine l;
+    l.bounds = {100, 100, 300, 30};
+    l.text = "あいう"; // three bytes each
+    l.spans = {{0, 0.0f, 0.2f}, {3, 0.2f, 0.7f}, {6, 0.7f, 1.0f}};
+    EXPECT_EQ(byteOffsetAt(l, {110, 110}), 0u); // 10 / 300: the first fifth
+    EXPECT_EQ(byteOffsetAt(l, {200, 110}), 3u); // a third in
+    EXPECT_EQ(byteOffsetAt(l, {390, 110}), 6u);
+    EXPECT_FALSE(byteOffsetAt(l, {50, 110}).has_value());
+    EXPECT_FALSE(byteOffsetAt(l, {200, 500}).has_value());
+}
+
+TEST(ScreenTextLookup, ALineWithoutSpansIsSplitEvenlyByCharacter)
+{
+    CacheLine l;
+    l.bounds = {0, 0, 300, 30};
+    l.text = "あいう";
+    EXPECT_EQ(byteOffsetAt(l, {10, 10}), 0u);
+    EXPECT_EQ(byteOffsetAt(l, {150, 10}), 3u);
+    EXPECT_EQ(byteOffsetAt(l, {290, 10}), 6u);
+}
+
+TEST(ScreenTextLookup, AVerticalLineRunsTopToBottom)
+{
+    CacheLine l;
+    l.bounds = {50, 0, 30, 300};
+    l.vertical = true;
+    l.text = "あいう";
+    l.spans = {{0, 0.0f, 0.5f}, {3, 0.5f, 0.8f}, {6, 0.8f, 1.0f}};
+    EXPECT_EQ(byteOffsetAt(l, {60, 10}), 0u);
+    EXPECT_EQ(byteOffsetAt(l, {60, 200}), 3u);
+    EXPECT_EQ(byteOffsetAt(l, {60, 290}), 6u);
+}
+
+TEST(ScreenTextLookup, TheKeyFiresOnceAfterThePointerHasRested)
+{
+    LookupGesture g;
+    const auto t0 = Clock::now();
+    const LookupGesture::Target here{1, 3};
+    EXPECT_FALSE(g.update(true, here, t0));
+    EXPECT_FALSE(g.update(true, here, t0 + 100ms));
+    EXPECT_TRUE(g.update(true, here, t0 + 160ms));
+    EXPECT_FALSE(g.update(true, here, t0 + 400ms)); // once per rest
+}
+
+TEST(ScreenTextLookup, CrossingTextDoesNotFireAndAnotherCharacterArmsItAgain)
+{
+    LookupGesture g;
+    const auto t0 = Clock::now();
+    EXPECT_FALSE(g.update(true, LookupGesture::Target{1, 0}, t0));
+    EXPECT_FALSE(g.update(true, LookupGesture::Target{1, 3}, t0 + 100ms)); // moved on before resting
+    EXPECT_FALSE(g.update(true, LookupGesture::Target{1, 6}, t0 + 200ms));
+    EXPECT_FALSE(g.update(true, LookupGesture::Target{1, 6}, t0 + 300ms));
+    EXPECT_TRUE(g.update(true, LookupGesture::Target{1, 6}, t0 + 360ms));
+}
+
+TEST(ScreenTextLookup, ReleasingTheKeyOrLeavingTheTextResets)
+{
+    LookupGesture g;
+    const auto t0 = Clock::now();
+    const LookupGesture::Target here{1, 3};
+    g.update(true, here, t0);
+    EXPECT_TRUE(g.update(true, here, t0 + 200ms));
+    EXPECT_FALSE(g.update(false, here, t0 + 250ms)); // the key let go
+    EXPECT_FALSE(g.update(true, here, t0 + 300ms));  // pressed again: the rest starts over
+    EXPECT_TRUE(g.update(true, here, t0 + 460ms));
+
+    EXPECT_FALSE(g.update(true, std::nullopt, t0 + 500ms)); // off the text
+    EXPECT_FALSE(g.update(true, here, t0 + 520ms));
+}
+
+TEST(ScreenTextLookup, WithTheKeyUpNothingEverFires)
+{
+    LookupGesture g;
+    const auto t0 = Clock::now();
+    for (int32_t i = 0; i < 20; ++i)
+    {
+        EXPECT_FALSE(g.update(false, LookupGesture::Target{1, 3}, t0 + std::chrono::milliseconds(i * 50)));
+    }
 }

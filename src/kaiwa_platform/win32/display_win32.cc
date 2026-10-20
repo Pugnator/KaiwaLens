@@ -102,6 +102,27 @@ bool escapeDown()
     return (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
 }
 
+std::optional<bool> modifierHeld(Modifier m)
+{
+    int32_t key = VK_SHIFT;
+    switch (m)
+    {
+    case Modifier::Shift:
+        key = VK_SHIFT;
+        break;
+    case Modifier::Ctrl:
+        key = VK_CONTROL;
+        break;
+    case Modifier::Alt:
+        key = VK_MENU;
+        break;
+    case Modifier::Super:
+        // Either Windows key.
+        return (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0 || (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
+    }
+    return (GetAsyncKeyState(key) & 0x8000) != 0;
+}
+
 bool otherInputDown()
 {
     // Virtual keys 1-254; the first few are the mouse buttons.

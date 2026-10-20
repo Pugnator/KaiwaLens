@@ -39,6 +39,12 @@ void present(std::vector<Model> models);
 /// Remove every popup and hide the host.
 void clear();
 
+/// The word card for the word that starts @p fromPoint (the line's text from
+/// the character under the pointer to its end), as hovering a word opens it:
+/// the scan resolves verb chains whole. @p context is the line, for the
+/// lookup history. Used by the screen text cache's held key (spec 067).
+void lookupFromScreenText(std::string fromPoint, std::string context);
+
 bool any();
 
 /// One frame: the host window's ImGui frame with every popup drawn, and

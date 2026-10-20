@@ -49,4 +49,17 @@ bool escapeDown();
 /// window has it: the learner is doing something. Where escapeDown() is.
 bool otherInputDown();
 
+/// The modifier keys the lookup key can be (spec 067, contracts/lookup-input.md).
+enum class Modifier : uint8_t
+{
+    Shift,
+    Ctrl,
+    Alt,
+    Super
+};
+
+/// Whether @p m is held right now, wherever the keyboard focus is. nullopt:
+/// this session cannot tell (Wayland, outside KaiwaLens's own windows).
+std::optional<bool> modifierHeld(Modifier m);
+
 } // namespace Kaiwa::Platform::Display

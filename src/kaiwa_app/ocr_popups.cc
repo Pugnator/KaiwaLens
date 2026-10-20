@@ -299,6 +299,31 @@ std::vector<PopupHost::Rect> drawAll(const ImVec2 &origin)
 
 } // namespace
 
+void lookupFromScreenText(std::string fromPoint, std::string context)
+{
+    RECORD_CALL();
+    if (fromPoint.empty())
+    {
+        return;
+    }
+    Tasks::run(
+        [text = std::move(fromPoint), context = std::move(context)]
+        {
+            std::string resolved = Grammar::scanLookupPrefix(text);
+            Tasks::post(
+                [resolved = std::move(resolved), context]
+                {
+                    if (resolved.empty())
+                    {
+                        return;
+                    }
+                    requestWordInfo(resolved, context);
+                    // Escape goes back to nothing: there is no capture result behind this card.
+                    kaiwaLookupReturnMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+                });
+        });
+}
+
 void setHeadless(bool headless)
 {
     g_headless = headless;

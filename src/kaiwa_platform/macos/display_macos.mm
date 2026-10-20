@@ -117,6 +117,11 @@ bool otherInputDown()
 {
     return false; // the same permission
 }
+
+std::optional<bool> modifierHeld(Modifier)
+{
+    return std::nullopt; // MAC-06 (spec 067): NSEvent.modifierFlags
+}
 } // namespace Display
 
 ServiceChoice MacOS::displayChoice()

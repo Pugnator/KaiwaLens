@@ -38,6 +38,7 @@ add_library(kaiwa_ocr STATIC
   "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/text_cache.cc"
   "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/jobs.cc"
   "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/session_core.cc"
+  "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/lookup_gesture.cc"
 )
 
 target_include_directories(kaiwa_ocr PUBLIC

@@ -4,6 +4,7 @@
 #include "screen_text/session.hh"
 
 #include "kaiwa/platform/display.hh"
+#include "ocr_popups.hh"
 #include "kaiwa/platform/screen_stream.hh"
 #include "ocr/image_utils.hh"
 #include "ocr/ocr_engine.hh"
@@ -101,6 +102,7 @@ bool Session::start()
     m_state.store(SessionState::Starting, std::memory_order_release);
     m_running.store(true);
     m_thread = std::thread(&Session::loop, this);
+    m_pollThread = std::thread(&Session::pollLoop, this);
     LOG_INFO("[screen text] on\n");
     return true;
 }
@@ -116,6 +118,10 @@ void Session::stop()
     {
         m_thread.join();
     }
+    if (m_pollThread.joinable())
+    {
+        m_pollThread.join();
+    }
     auto &ocr = Kaiwa::OCR::OCRManager::get();
     ocr.setBackgroundCallback(nullptr);
     Platform::ScreenStream::stop();
@@ -124,6 +130,7 @@ void Session::stop()
         std::lock_guard<std::mutex> lock(m_mutex);
         m_core = SessionCore();
         m_inflight.reset();
+        m_pending.reset();
     }
     m_state.store(SessionState::Off, std::memory_order_release);
     LOG_INFO("[screen text] off, everything forgotten\n");
@@ -253,6 +260,116 @@ void Session::loop()
     }
 }
 
+namespace
+{
+/// The modifier the learner chose for looking a word up (Settings, spec 067).
+Platform::Display::Modifier lookupModifier()
+{
+    const std::string name = Settings::SettingsManager::get().getString("hotkeys.screen_text_lookup", "Shift");
+    if (name == "Ctrl")
+    {
+        return Platform::Display::Modifier::Ctrl;
+    }
+    if (name == "Alt")
+    {
+        return Platform::Display::Modifier::Alt;
+    }
+    if (name == "Super" || name == "Cmd")
+    {
+        return Platform::Display::Modifier::Super;
+    }
+    return Platform::Display::Modifier::Shift;
+}
+
+/// What a lookup needs of the line under the pointer, copied out of the cache.
+struct Spot
+{
+    LookupGesture::Target target;
+    std::string fromPoint;
+    std::string line;
+};
+
+std::optional<Spot> spotAt(const SessionCore &core, Point p)
+{
+    const CacheLine *line = core.cache().lineAt(p);
+    if (line == nullptr)
+    {
+        return std::nullopt;
+    }
+    const auto offset = byteOffsetAt(*line, p);
+    if (!offset.has_value())
+    {
+        return std::nullopt;
+    }
+    return Spot{{line->id, *offset}, line->text.substr(*offset), line->text};
+}
+} // namespace
+
+void Session::pollLoop()
+{
+    LookupGesture gesture;
+    const auto modifier = lookupModifier();
+    std::optional<Point> restingAt; // where the pointer sits while the key is held over unread text
+    auto restingSince = Clock::now();
+    bool asked = false;
+
+    while (m_running.load(std::memory_order_acquire))
+    {
+        std::this_thread::sleep_for(33ms);
+        if (state() != SessionState::Reading)
+        {
+            gesture.update(false, std::nullopt, Clock::now());
+            continue;
+        }
+        // Where the system cannot say whether the key is held, nothing looks
+        // anything up from the keyboard (Wayland has its own gesture, US4).
+        const bool held = Platform::Display::modifierHeld(modifier).value_or(false);
+        const auto at = Platform::Display::pointer();
+        if (!held || !at)
+        {
+            gesture.update(false, std::nullopt, Clock::now());
+            restingAt.reset();
+            asked = false;
+            continue;
+        }
+        const Point p{at->first, at->second};
+        const auto now = Clock::now();
+
+        std::optional<Spot> spot;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            spot = spotAt(m_core, p);
+        }
+        if (spot.has_value())
+        {
+            restingAt.reset();
+            asked = false;
+            if (gesture.update(true, spot->target, now))
+            {
+                KaiwaUI::Popups::lookupFromScreenText(std::move(spot->fromPoint), std::move(spot->line));
+            }
+            continue;
+        }
+
+        // Over text that is stale or not read yet: read around the pointer
+        // first, and open the card when that read lands (FR-010).
+        gesture.update(true, std::nullopt, now);
+        if (!restingAt || restingAt->x != p.x || restingAt->y != p.y)
+        {
+            restingAt = p;
+            restingSince = now;
+            asked = false;
+        }
+        else if (!asked && now - restingSince >= LookupGesture::kRest)
+        {
+            asked = true;
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_core.lookupAt(p, now);
+            m_pending = Pending{p, now};
+        }
+    }
+}
+
 void Session::onBackgroundResult(uint64_t id, Kaiwa::OCR::OCREngineResult &&result)
 {
     const auto now = Clock::now();
@@ -270,6 +387,20 @@ void Session::onBackgroundResult(uint64_t id, Kaiwa::OCR::OCREngineResult &&resu
     stats.recOnGpu = result.rec_on_gpu;
     auto lines = SessionCore::linesFrom(result.items, flight.originX, flight.originY, flight.scale, now);
     m_core.onResult(id, std::move(lines), stats, now);
+
+    // A lookup waited for this read: answer it now the line is there.
+    if (m_pending && now - m_pending->since > 3s)
+    {
+        m_pending.reset();
+    }
+    if (m_pending)
+    {
+        if (auto spot = spotAt(m_core, m_pending->point))
+        {
+            KaiwaUI::Popups::lookupFromScreenText(std::move(spot->fromPoint), std::move(spot->line));
+            m_pending.reset();
+        }
+    }
 }
 
 } // namespace Kaiwa::ScreenText
