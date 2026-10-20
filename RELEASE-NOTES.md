@@ -19,6 +19,11 @@ on screen.
 
 ---
 
+## 0.91.11 - A smaller installer
+
+- The installer is a quarter of the size again: Hear downloads its speech model the first time you use it.
+- Settings offers the GPU for reading text only where KaiwaLens can use it.
+
 ## 0.91.10 - Readings stay while you look up a word
 
 - In Watch, the readings stay on screen while a word card is open, and Watch goes on behind the card.

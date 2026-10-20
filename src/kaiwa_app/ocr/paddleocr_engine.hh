@@ -112,10 +112,11 @@ class PaddleOCREngine : public IOCREngine
     {
         return max_side_.load(std::memory_order_relaxed);
     }
-    std::string executionProvider() const
+    std::string executionProvider() const override
     {
         return active_provider_;
     }
+    std::string gpuProvider() const override;
 
   private:
     bool loadModels();

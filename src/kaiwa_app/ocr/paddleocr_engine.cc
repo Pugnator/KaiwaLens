@@ -11,6 +11,8 @@
 #include "path_utils.hh"
 #include <chrono>
 #include <filesystem>
+#include <initializer_list>
+#include <string_view>
 #include "ocr/ocr_log.hh"
 #include "metrics/profiler.hh"
 
@@ -27,6 +29,35 @@ namespace Kaiwa::OCR
 {
 
 namespace fs = std::filesystem;
+
+namespace
+{
+
+// The names each accelerator goes by in Ort::GetAvailableProviders().
+const std::initializer_list<std::string_view> kDirectmlNames = {"DmlExecutionProvider", "DirectMLExecutionProvider",
+                                                                "DML"};
+const std::initializer_list<std::string_view> kCoremlNames = {"CoreMLExecutionProvider", "CoreML"};
+const std::initializer_list<std::string_view> kOpenvinoNames = {"OpenVINOExecutionProvider", "OpenVINO"};
+
+bool runtimeHas(const std::vector<std::string> &available, std::initializer_list<std::string_view> names)
+{
+    return std::any_of(available.begin(), available.end(), [&](const std::string &name)
+                       { return std::find(names.begin(), names.end(), name) != names.end(); });
+}
+
+} // namespace
+
+std::string PaddleOCREngine::gpuProvider() const
+{
+    const auto available = Ort::GetAvailableProviders();
+#if defined(_WIN32)
+    return runtimeHas(available, kDirectmlNames) ? "directml" : "";
+#elif defined(__APPLE__)
+    return runtimeHas(available, kCoremlNames) ? "coreml" : "";
+#else
+    return runtimeHas(available, kOpenvinoNames) ? "openvino" : "";
+#endif
+}
 
 PaddleOCREngine::PaddleOCREngine(const PaddleOCRConfig &config) : config_(config)
 {
@@ -135,9 +166,7 @@ bool PaddleOCREngine::loadModels()
         const bool requestedDirectml = config_.execution_provider == "directml";
         const bool requestedCoreml = config_.execution_provider == "coreml";
         const auto availableProviders = Ort::GetAvailableProviders();
-        const bool directmlAvailable = std::any_of(
-            availableProviders.begin(), availableProviders.end(), [](const std::string &name)
-            { return name == "DmlExecutionProvider" || name == "DirectMLExecutionProvider" || name == "DML"; });
+        const bool directmlAvailable = runtimeHas(availableProviders, kDirectmlNames);
 #if defined(KAIWA_HAS_DML_FACTORY)
         const bool useDirectml = requestedDirectml;
         const bool dmlCapability = true;
@@ -145,15 +174,11 @@ bool PaddleOCREngine::loadModels()
         const bool useDirectml = requestedDirectml && directmlAvailable;
         const bool dmlCapability = directmlAvailable;
 #endif
-        const bool coremlAvailable =
-            std::any_of(availableProviders.begin(), availableProviders.end(),
-                        [](const std::string &name) { return name == "CoreMLExecutionProvider" || name == "CoreML"; });
+        const bool coremlAvailable = runtimeHas(availableProviders, kCoremlNames);
         const bool useCoreml = requestedCoreml && coremlAvailable;
         const bool coremlCapability = coremlAvailable;
         const bool requestedOpenvino = config_.execution_provider == "openvino";
-        const bool openvinoAvailable =
-            std::any_of(availableProviders.begin(), availableProviders.end(), [](const std::string &name)
-                        { return name == "OpenVINOExecutionProvider" || name == "OpenVINO"; });
+        const bool openvinoAvailable = runtimeHas(availableProviders, kOpenvinoNames);
         const bool useOpenvino = requestedOpenvino && openvinoAvailable;
         if (requestedDirectml && !dmlCapability)
         {

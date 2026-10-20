@@ -99,6 +99,14 @@ class IOCREngine
         return {};
     }
 
+    /// The GPU provider this engine's runtime has, as the
+    /// ocr.paddleocr.execution_provider setting names it (directml, coreml or
+    /// openvino); empty when it has none and the CPU is the only choice.
+    virtual std::string gpuProvider() const
+    {
+        return {};
+    }
+
     /// Whether the engine is ready (models loaded, etc.).
     virtual bool isReady() const = 0;
 

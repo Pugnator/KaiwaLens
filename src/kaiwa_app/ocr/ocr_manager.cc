@@ -171,6 +171,12 @@ std::string OCRManager::executionProvider() const
     return engine ? engine->executionProvider() : "none";
 }
 
+std::string OCRManager::gpuProvider() const
+{
+    auto engine = engine_.load();
+    return engine ? engine->gpuProvider() : std::string();
+}
+
 bool OCRManager::isReady() const
 {
     auto engine = engine_.load();

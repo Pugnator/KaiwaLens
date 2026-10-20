@@ -98,6 +98,7 @@ class OCRManager
     /// Engine status queries.
     std::string engineName() const;
     std::string executionProvider() const;
+    std::string gpuProvider() const;
     bool isReady() const;
     bool isProcessing() const
     {

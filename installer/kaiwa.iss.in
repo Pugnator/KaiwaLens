@@ -109,7 +109,10 @@ Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\*.dll"; DestDir: "{app}"; Flags: ignor
 ; OCR / ML models.
 ; NOTE: no skipifsourcedoesntexist — an installer built without models yields
 ; an app that silently cannot OCR. Missing models must fail the build (#294).
-Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\models\*"; DestDir: "{app}\models"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Hear's speech model is downloaded by the learner, into {app}\models\asr: a
+; developer's download lands in the build tree's models\asr, and 0.91.10
+; shipped it, 153 MB, to everyone. It never travels in the installer.
+Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\models\*"; DestDir: "{app}\models"; Excludes: "\asr"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Config & data
 Source: "@KAIWA_INSTALLER_BINARY_DIR@\settings.yml"; DestDir: "{app}"; Flags: ignoreversion
 Source: "@KAIWA_INSTALLER_BINARY_DIR@\dicts\*"; DestDir: "{app}\dicts"; Excludes: "cmake_install.cmake"; Flags: ignoreversion recursesubdirs createallsubdirs

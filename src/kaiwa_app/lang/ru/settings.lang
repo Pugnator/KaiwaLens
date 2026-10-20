@@ -150,9 +150,10 @@ settings.recognition.max_side = Наибольшая сторона (пикс.)
 settings.recognition.max_side.tip = Больше: лучше читает мелкий текст, но медленнее.\nМеньше: быстрее, но может пропустить мелкий текст.
 settings.recognition.provider = Устройство инференса
 settings.recognition.provider.cpu = CPU (по умолчанию)
-settings.recognition.provider.gpu = GPU (экспериментальный)
-# en: GPU acceleration is experimental. If it is unavailable, KaiwaLens reads the text on the CPU.
-settings.recognition.provider.hint = Ускорение GPU — экспериментальная функция. Если оно недоступно, KaiwaLens распознаёт текст на CPU.
+# en: GPU
+settings.recognition.provider.gpu = GPU
+# en: If the GPU cannot be used, KaiwaLens reads the text on the CPU.
+settings.recognition.provider.hint = Если GPU недоступен, KaiwaLens распознаёт текст на CPU.
 settings.recognition.provider.active = Активный провайдер
 # en: Time limit (ms)
 settings.recognition.timeout = Лимит времени (мс)
