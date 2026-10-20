@@ -386,6 +386,12 @@ bool stepWatchWord(int32_t step);
 ///   takes focus either way - Escape is the global dismiss hotkey (#278).
 void presentOcrResult(bool takeFocus);
 
+#ifdef KAIWA_HAS_PADDLEOCR
+/// A capture the screen text cache answered (spec 067): presented as a read
+/// capture is, from the same place, without the recogniser.
+void submitCachedCapture(Kaiwa::OCR::OCREngineResult result, double x, double y, double w, double h);
+#endif
+
 /// Watch mode (issue #273): remember the selected screen region and reset the
 /// change detector; the per-frame tick then re-captures it on an interval.
 void setWatchRegion(double x, double y, double w, double h);

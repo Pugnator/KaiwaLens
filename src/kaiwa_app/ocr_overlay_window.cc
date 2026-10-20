@@ -407,18 +407,46 @@ static void createPopupFromBox(float originX, float originY, float p0x, float p0
                                               text, displayText, constructions, isVertical));
 }
 
+#ifdef KAIWA_HAS_PADDLEOCR
+namespace
+{
+/// A capture the screen text cache answered (spec 067): shown the next time
+/// the results are presented, as a read capture's result is.
+std::optional<std::pair<Kaiwa::OCR::OCREngineResult, Kaiwa::OCR::OCRManager::CaptureRegion>> g_cacheAnswer;
+} // namespace
+
+void submitCachedCapture(Kaiwa::OCR::OCREngineResult result, double x, double y, double w, double h)
+{
+    RECORD_CALL();
+    g_cacheAnswer.emplace(std::move(result), Kaiwa::OCR::OCRManager::CaptureRegion{x, y, w, h});
+    g_awaitingResult = true;
+    g_statusStartedAt = glfwGetTime();
+    kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+}
+#endif
+
 void presentOcrResult(bool takeFocus)
 {
     RECORD_CALL();
 #ifdef KAIWA_HAS_PADDLEOCR
     auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
-    if (!ocrMgr.hasResult())
+    Kaiwa::OCR::OCRManager::CaptureRegion region;
+    Kaiwa::OCR::OCREngineResult result;
+    if (g_cacheAnswer.has_value())
     {
-        return;
+        region = g_cacheAnswer->second;
+        result = std::move(g_cacheAnswer->first);
+        g_cacheAnswer.reset();
     }
-
-    const auto region = ocrMgr.lastCaptureRegion();
-    auto result = ocrMgr.popResult();
+    else
+    {
+        if (!ocrMgr.hasResult())
+        {
+            return;
+        }
+        region = ocrMgr.lastCaptureRegion();
+        result = ocrMgr.popResult();
+    }
 
     // Watch mode re-OCRs the same frame content whenever pixel noise trips the
     // change gate; identical text must not rebuild the windows (flicker).

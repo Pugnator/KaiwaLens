@@ -1,5 +1,6 @@
 #include "kaiwa_app.hh"
 #include "ui_text.hh"
+#include "screen_text/session.hh"
 
 #include <cstdint>
 #include <algorithm>
@@ -91,6 +92,13 @@ void readSelection(double x, double y, double w, double h)
     const bool redrawFirst = Kaiwa::Platform::session().system == Kaiwa::Platform::System::Linux;
     const Kaiwa::Platform::Rect area{static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w),
                                      static_cast<int32_t>(h)};
+    // With the screen text cache on and every part of the selection known,
+    // the answer is already there: no grab, no read (spec 067 D3).
+    if (auto known = Kaiwa::ScreenText::Session::get().answerCapture(area))
+    {
+        submitCachedCapture(std::move(*known), x, y, w, h);
+        return;
+    }
     KaiwaUI::ScreenReads::run(
         [redrawFirst, area, x, y, w, h]
         {

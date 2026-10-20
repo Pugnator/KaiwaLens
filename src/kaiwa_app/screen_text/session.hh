@@ -73,6 +73,12 @@ class Session
         return fn(m_core);
     }
 
+    /// A capture of @p area, answered from the cache when every part of it
+    /// is known (spec 067 D3): the lines as a recogniser result, polygons
+    /// relative to @p area's corner as a capture's are. Nothing when the mode
+    /// is off or any part is stale or unread.
+    std::optional<Kaiwa::OCR::OCREngineResult> answerCapture(const Rect &area);
+
     /// KaiwaLens's own windows, which are never read (R6): their tiles are
     /// left out of the comparison.
     void setMasked(const std::vector<Rect> &areas);

@@ -72,6 +72,12 @@ class SessionCore
     static std::vector<CacheLine> linesFrom(const std::vector<Kaiwa::OCR::OCRTextResult> &items, double originX,
                                             double originY, double scale, Clock::time_point now);
 
+    /// Whether a capture of @p area can be answered from what is known: the
+    /// area is on the monitor read, every part of it has been read (no read
+    /// waiting or running over it, nothing stale in it) and there is text in
+    /// it. Otherwise the capture reads the screen itself, as without the mode.
+    bool canAnswer(const Rect &area) const;
+
     /// The learner asked for a word on text that is stale or unread: read a
     /// rectangle around @p p before anything else.
     void lookupAt(Point p, Clock::time_point now);

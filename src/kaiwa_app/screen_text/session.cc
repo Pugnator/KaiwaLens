@@ -39,6 +39,38 @@ std::string Session::why() const
     return m_why;
 }
 
+std::optional<Kaiwa::OCR::OCREngineResult> Session::answerCapture(const Rect &area)
+{
+    if (state() != SessionState::Reading)
+    {
+        return std::nullopt;
+    }
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (!m_core.canAnswer(area))
+    {
+        return std::nullopt;
+    }
+    Kaiwa::OCR::OCREngineResult result;
+    for (const CacheLine *line : m_core.cache().linesIn(area))
+    {
+        Kaiwa::OCR::OCRTextResult item;
+        item.text = line->text;
+        item.display_text = line->displayText;
+        item.constructions = line->constructions;
+        item.confidence = line->confidence;
+        item.vertical = line->vertical;
+        item.glyph_size = line->glyphSize;
+        item.spans = line->spans;
+        for (const Point &p : line->polygon)
+        {
+            item.polygon.push_back({static_cast<float>(p.x - area.x), static_cast<float>(p.y - area.y)});
+        }
+        result.items.push_back(std::move(item));
+    }
+    LOG_INFO("[screen text] capture answered from what is known: {} line(s)\n", result.items.size());
+    return result;
+}
+
 void Session::setMasked(const std::vector<Rect> &areas)
 {
     std::lock_guard<std::mutex> lock(m_mutex);

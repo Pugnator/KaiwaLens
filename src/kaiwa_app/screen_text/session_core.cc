@@ -212,6 +212,7 @@ std::vector<CacheLine> SessionCore::linesFrom(const std::vector<Kaiwa::OCR::OCRT
         line.glyphSize = item.glyph_size / static_cast<float>(scale);
         line.confidence = item.confidence;
         line.spans = item.spans;
+        line.constructions = item.constructions;
         line.readAt = now;
         int32_t minX = std::numeric_limits<int32_t>::max();
         int32_t minY = minX;
@@ -231,6 +232,22 @@ std::vector<CacheLine> SessionCore::linesFrom(const std::vector<Kaiwa::OCR::OCRT
         lines.push_back(std::move(line));
     }
     return lines;
+}
+
+bool SessionCore::canAnswer(const Rect &area) const
+{
+    if (m_frame.empty() || area.empty() || clip(area, m_monitor) != area)
+    {
+        return false;
+    }
+    for (const Job &job : m_jobs.jobs())
+    {
+        if ((job.state == JobState::Waiting || job.state == JobState::Reading) && intersects(job.rect, area))
+        {
+            return false; // still to be read, or being read
+        }
+    }
+    return !m_cache.anyStaleIn(area) && !m_cache.linesIn(area).empty();
 }
 
 void SessionCore::lookupAt(Point p, Clock::time_point now)

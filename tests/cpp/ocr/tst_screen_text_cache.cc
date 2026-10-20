@@ -450,3 +450,45 @@ TEST(ScreenTextLookup, WithTheKeyUpNothingEverFires)
         EXPECT_FALSE(g.update(false, LookupGesture::Target{1, 3}, t0 + std::chrono::milliseconds(i * 50)));
     }
 }
+
+// ---- A capture answered from the cache (T026) ----
+
+TEST(ScreenTextCapture, IsAnsweredOnlyWhenEveryPartOfTheAreaHasBeenRead)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(frameOf(640, 270, 1), t0);
+    const Rect area{10, 10, 300, 100};
+    EXPECT_FALSE(core.canAnswer(area)); // nothing read yet
+
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0, reads); // the read finds one line near the corner
+    EXPECT_TRUE(core.canAnswer(area));
+}
+
+TEST(ScreenTextCapture, IsNotAnsweredOverStaleOrUnreadTextOrOffTheMonitor)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(frameOf(640, 270, 1), t0);
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0, reads);
+    const Rect area{10, 10, 300, 100};
+    ASSERT_TRUE(core.canAnswer(area));
+
+    core.onFrame(frameOf(640, 270, 2, std::nullopt, 5), t0 + 200ms); // the page changed
+    EXPECT_FALSE(core.canAnswer(area));                              // stale, and a read is waiting
+    EXPECT_FALSE(core.canAnswer({600, 10, 300, 100}));               // sticks out of the monitor
+}
+
+TEST(ScreenTextCapture, NeedsSomeTextToAnswerWith)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(frameOf(640, 270, 1), t0);
+    while (auto read = core.nextRead({0, 0}, t0))
+    {
+        core.onResult(read->jobId, {}, {}, t0); // everything read, nothing found
+    }
+    EXPECT_FALSE(core.canAnswer({10, 10, 300, 100})); // a capture reads the screen itself
+}

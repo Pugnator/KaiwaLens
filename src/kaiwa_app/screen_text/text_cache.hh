@@ -4,6 +4,7 @@
 #pragma once
 
 #include "ocr/char_span.hh"
+#include "ocr/ocr_engine.hh"
 #include "screen_text/rect_ops.hh"
 
 #include <array>
@@ -40,6 +41,7 @@ struct CacheLine
     bool vertical = false;
     float glyphSize = 0.0f;
     std::vector<CharSpan> spans;
+    std::vector<Kaiwa::OCR::OCRConstruction> constructions; ///< as the post-processor found them
     float confidence = 0.0f;
     LineState state = LineState::Current;
     std::chrono::steady_clock::time_point readAt{};
