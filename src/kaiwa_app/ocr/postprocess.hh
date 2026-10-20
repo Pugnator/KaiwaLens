@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "char_span.hh"
 #include "geometry.hh"
 #include "raster.hh"
 
@@ -86,6 +87,9 @@ struct RecResult
 {
     std::string text;
     float confidence = 0.f;
+    /// One per character of @c text (spec 067 R8): where along the line the
+    /// frames of that character lie, the spans tiling 0..1.
+    std::vector<CharSpan> spans;
 };
 
 RecResult recPostprocess(const float *output, int32_t seq_len, int32_t num_chars,

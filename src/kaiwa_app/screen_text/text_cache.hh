@@ -3,6 +3,7 @@
 /// true (spec 067, data-model CacheLine).
 #pragma once
 
+#include "ocr/char_span.hh"
 #include "screen_text/rect_ops.hh"
 
 #include <array>
@@ -26,13 +27,7 @@ enum class LineSource : uint8_t
     Overlay, ///< a still overlay inside a moving area (a subtitle)
 };
 
-/// Where one character sits along its line, 0..1 of the line's length (R8).
-struct CharSpan
-{
-    uint32_t byteOffset = 0;
-    float start = 0.0f;
-    float end = 0.0f;
-};
+using CharSpan = Kaiwa::OCR::CharSpan; ///< along its line, 0..1 (R8)
 
 struct CacheLine
 {

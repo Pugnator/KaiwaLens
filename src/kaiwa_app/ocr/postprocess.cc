@@ -469,6 +469,10 @@ RecResult recPostprocess(const float *output, int32_t seq_len, int32_t num_chars
     // Greedy decode: argmax at each time step
     std::vector<int32_t> indices;
     std::vector<float> confidences;
+    // The frames each emitted character holds (spec 067 R8): first and last
+    // frame of its run of the same argmax.
+    std::vector<int32_t> firstFrame;
+    std::vector<int32_t> lastFrame;
     int32_t prev_idx = 0; // blank
 
     for (int32_t t = 0; t < seq_len; ++t)
@@ -503,6 +507,12 @@ RecResult recPostprocess(const float *output, int32_t seq_len, int32_t num_chars
             }
             indices.push_back(best_idx);
             confidences.push_back(prob);
+            firstFrame.push_back(t);
+            lastFrame.push_back(t);
+        }
+        else if (best_idx != 0 && best_idx == prev_idx && !lastFrame.empty())
+        {
+            lastFrame.back() = t; // the same character goes on
         }
         prev_idx = best_idx;
     }
@@ -510,13 +520,25 @@ RecResult recPostprocess(const float *output, int32_t seq_len, int32_t num_chars
     // Map indices to characters
     // Dictionary index 0 = blank, characters start at index 1
     // japan_dict.txt has characters starting from line 0 → dictionary[0] maps to index 1
-    for (int32_t idx : indices)
+    std::vector<float> centres; // of the characters that made it into the text
+    for (std::size_t i = 0; i < indices.size(); ++i)
     {
-        int32_t dict_idx = idx - 1; // Offset by 1 (blank is index 0)
+        int32_t dict_idx = indices[i] - 1; // Offset by 1 (blank is index 0)
         if (dict_idx >= 0 && dict_idx < static_cast<int32_t>(dictionary.size()))
         {
+            CharSpan span;
+            span.byteOffset = static_cast<uint32_t>(res.text.size());
+            res.spans.push_back(span);
+            centres.push_back(0.5f * static_cast<float>(firstFrame[i] + lastFrame[i] + 1) / static_cast<float>(seq_len));
             res.text += dictionary[static_cast<std::size_t>(dict_idx)];
         }
+    }
+    // The spans tile the line: each character reaches halfway to its
+    // neighbours' centres, the first to the line's start, the last to its end.
+    for (std::size_t i = 0; i < res.spans.size(); ++i)
+    {
+        res.spans[i].start = (i == 0) ? 0.0f : 0.5f * (centres[i - 1] + centres[i]);
+        res.spans[i].end = (i + 1 == res.spans.size()) ? 1.0f : 0.5f * (centres[i] + centres[i + 1]);
     }
 
     // Average confidence

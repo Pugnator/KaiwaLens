@@ -7,6 +7,7 @@
 #include <vector>
 
 #ifdef KAIWA_HAS_PADDLEOCR
+#include "char_span.hh"
 #include "raster.hh"
 #endif
 
@@ -54,6 +55,9 @@ struct OCRTextResult
     /// measured. The box itself is padded by the detector, so it is not
     /// this; what KaiwaLens draws at the source's size is sized from this.
     float glyph_size = 0.f;
+    /// One per character of @ref text: where it sits along the line (spec
+    /// 067 R8). Empty when the engine cannot say.
+    std::vector<CharSpan> spans{};
 };
 
 /// The one rule for "this region is a column": taller than 1.5x its width.

@@ -1133,6 +1133,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       tests/cpp/ocr/tst_tile_grid.cc
       tests/cpp/ocr/tst_screen_text_cache.cc
       tests/cpp/ocr/tst_ocr_manager_lanes.cc
+      tests/cpp/ocr/tst_char_spans.cc
     )
 
     add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})

@@ -604,6 +604,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
                 item.confidence = rec_result.confidence;
                 item.vertical = line.vertical;
                 item.glyph_size = line.glyphSize;
+                item.spans = std::move(rec_result.spans);
                 item.polygon.reserve(line.box->polygon.size());
                 for (auto &p : line.box->polygon)
                 {

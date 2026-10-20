@@ -211,6 +211,7 @@ std::vector<CacheLine> SessionCore::linesFrom(const std::vector<Kaiwa::OCR::OCRT
         line.vertical = item.vertical;
         line.glyphSize = item.glyph_size / static_cast<float>(scale);
         line.confidence = item.confidence;
+        line.spans = item.spans;
         line.readAt = now;
         int32_t minX = std::numeric_limits<int32_t>::max();
         int32_t minY = minX;
