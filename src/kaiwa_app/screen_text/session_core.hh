@@ -8,6 +8,7 @@
 #pragma once
 
 #include "screen_text/jobs.hh"
+#include "screen_text/moving_areas.hh"
 #include "screen_text/text_cache.hh"
 #include "screen_text/tile_grid.hh"
 
@@ -60,6 +61,10 @@ class SessionCore
     /// first, then the one nearest @p pointer.
     std::optional<Read> nextRead(Point pointer, Clock::time_point now);
 
+    /// Called on ticks without a frame too: a paused video sends none, and
+    /// its stopping, like a caption holding still, is noticed by the clock.
+    void tick(Clock::time_point now);
+
     /// A read finished. The lines arrive in desktop units. A job that saw a
     /// change meanwhile is dropped and its result discarded. Returns whether
     /// the lines were kept.
@@ -104,6 +109,10 @@ class SessionCore
     {
         return m_grid;
     }
+    const MovingAreas &movingAreas() const
+    {
+        return m_moving;
+    }
     const JobQueue &jobs() const
     {
         return m_jobs;
@@ -131,11 +140,13 @@ class SessionCore
 
   private:
     void readEverything(Clock::time_point now, JobReason why);
+    void applyMoving(Clock::time_point now);
 
     std::chrono::milliseconds m_still;
     TileGrid m_grid;
     TextCache m_cache;
     JobQueue m_jobs;
+    MovingAreas m_moving;
     Platform::Image m_frame;
     uint64_t m_sequence = 0;
     Rect m_monitor;

@@ -33,6 +33,7 @@ void TileGrid::reset(const Platform::Image &image)
     m_changedAt.assign(static_cast<std::size_t>(tileCount()), std::nullopt);
     m_history.assign(static_cast<std::size_t>(tileCount()), 0u);
     m_masked.assign(static_cast<std::size_t>(tileCount()), false);
+    m_framesSeen = 0;
     setMasked(m_maskAreas);
 }
 
@@ -153,6 +154,7 @@ std::vector<int32_t> TileGrid::update(const Platform::Image &image, const std::o
     {
         h = (h << 1) & kHistoryMask;
     }
+    ++m_framesSeen;
 
     const int32_t tilePx = pixelTile();
     for (int32_t index : candidates)

@@ -83,6 +83,10 @@ class JobQueue
     /// The job with this id, finished or not, until the next take() sweeps it.
     const Job *find(uint64_t id) const;
 
+    /// Withdraws the waiting damage jobs over @p area (it became a moving
+    /// picture, which is not read). Returns how many.
+    int32_t withdrawWithin(const Rect &area);
+
     /// Withdraws everything (monitor change, stop).
     void clear();
 

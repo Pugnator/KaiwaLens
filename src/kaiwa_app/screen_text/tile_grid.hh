@@ -69,6 +69,13 @@ class TileGrid
     /// Frames among the last kHistoryFrames in which the tile changed.
     int32_t changesInWindow(int32_t index) const;
 
+    /// Frames compared since the grid was made or reset, so the history can be
+    /// judged by the frames it covers.
+    int32_t framesSeen() const
+    {
+        return m_framesSeen;
+    }
+
     Rect monitor() const
     {
         return m_monitor;
@@ -82,6 +89,7 @@ class TileGrid
     float m_scale = 0.0f;
     int32_t m_columns = 0;
     int32_t m_rows = 0;
+    int32_t m_framesSeen = 0;
     int32_t m_width = 0; ///< image size in pixels
     int32_t m_height = 0;
     std::vector<std::uint8_t> m_previous;

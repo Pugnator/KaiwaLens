@@ -262,6 +262,10 @@ void Session::loop()
                 m_core.onFrame(std::move(*frame), now);
                 m_state.store(SessionState::Reading, std::memory_order_release);
             }
+            else
+            {
+                m_core.tick(now); // a paused picture, a caption holding still
+            }
 
             // One read at a time: the next is chosen when the last is back, so
             // the one nearest the pointer goes first (FR-005).

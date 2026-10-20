@@ -492,3 +492,109 @@ TEST(ScreenTextCapture, NeedsSomeTextToAnswerWith)
     }
     EXPECT_FALSE(core.canAnswer({10, 10, 300, 100})); // a capture reads the screen itself
 }
+
+// ---- A playing video through the session core (T037) ----
+
+namespace
+{
+
+/// A 640x360 monitor with a picture at (64,64) 320x160 that changes every
+/// frame and a caption at (128,160) 128x32 that holds still.
+Frame videoFrame(uint64_t sequence, uint8_t picture, uint8_t caption)
+{
+    Frame f = frameOf(640, 360, sequence);
+    auto paint = [&](int32_t x0, int32_t y0, int32_t w, int32_t h, uint8_t v)
+    {
+        for (int32_t y = y0; y < y0 + h; ++y)
+        {
+            for (int32_t x = x0; x < x0 + w; ++x)
+            {
+                f.image.pixels[static_cast<std::size_t>(y) * f.image.stride + static_cast<std::size_t>(x) * 4] = v;
+            }
+        }
+    };
+    paint(64, 64, 320, 160, picture);
+    paint(128, 160, 128, 32, caption);
+    return f;
+}
+
+} // namespace
+
+TEST(ScreenTextVideo, AMovingPictureIsNotReadButItsStillCaptionIs)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(videoFrame(1, 10, 200), t0);
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0 + 50ms, reads);
+
+    bool sawOverlay = false;
+    for (int32_t i = 1; i <= 20; ++i)
+    {
+        const auto now = t0 + std::chrono::milliseconds(100 * i);
+        core.onFrame(videoFrame(static_cast<uint64_t>(i + 1), static_cast<uint8_t>(10 + i * 9), 200), now);
+        while (auto read = core.nextRead({0, 0}, now))
+        {
+            sawOverlay = sawOverlay || read->reason == JobReason::Overlay;
+            // Nothing may be read from inside the picture itself.
+            if (read->reason == JobReason::Damage)
+            {
+                EXPECT_FALSE(contains(Rect{64, 64, 320, 160}, Rect{read->crop.originX, read->crop.originY, read->crop.width,
+                                                                   read->crop.height}));
+            }
+            CacheLine l;
+            l.bounds = {read->crop.originX + 5, read->crop.originY + 5, 40, 20};
+            l.text = "caption";
+            core.onResult(read->jobId, {l}, {}, now);
+        }
+    }
+    EXPECT_FALSE(core.movingAreas().areas().empty());
+    EXPECT_TRUE(sawOverlay);
+}
+
+TEST(ScreenTextVideo, ALineReadFromAnOverlayJobIsKeptAsAnOverlay)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(videoFrame(1, 10, 200), t0);
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0 + 50ms, reads);
+    for (int32_t i = 1; i <= 20; ++i)
+    {
+        const auto now = t0 + std::chrono::milliseconds(100 * i);
+        core.onFrame(videoFrame(static_cast<uint64_t>(i + 1), static_cast<uint8_t>(10 + i * 9), 200), now);
+        while (auto read = core.nextRead({0, 0}, now))
+        {
+            CacheLine l;
+            l.bounds = {140, 165, 100, 20};
+            l.text = "caption";
+            core.onResult(read->jobId, {l}, {}, now);
+        }
+    }
+    const CacheLine *caption = core.cache().lineAt({150, 170});
+    ASSERT_NE(caption, nullptr);
+    EXPECT_EQ(caption->source, LineSource::Overlay);
+}
+
+TEST(ScreenTextVideo, APausedPictureIsReadWholeOnceItStops)
+{
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(videoFrame(1, 10, 200), t0);
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0 + 50ms, reads);
+    for (int32_t i = 1; i <= 14; ++i)
+    {
+        core.onFrame(videoFrame(static_cast<uint64_t>(i + 1), static_cast<uint8_t>(10 + i * 9), 200),
+                     t0 + std::chrono::milliseconds(100 * i));
+    }
+    ASSERT_FALSE(core.movingAreas().areas().empty());
+    // Drain what was queued, then let the clock run with no frames at all.
+    auto last = t0 + 1500ms;
+    while (core.nextRead({0, 0}, last).has_value())
+    {
+    }
+    core.tick(t0 + 4500ms);
+    EXPECT_TRUE(core.movingAreas().areas().empty());
+    EXPECT_TRUE(core.nextRead({0, 0}, t0 + 5000ms).has_value()); // read whole once
+}

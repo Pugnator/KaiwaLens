@@ -47,6 +47,7 @@ void SessionCore::readEverything(Clock::time_point now, JobReason why)
 {
     m_cache.clear();
     m_jobs.clear();
+    m_moving.clear();
     // In bands, so the one nearest the pointer is read first (FR-005).
     for (int32_t y = m_monitor.y; y < bottom(m_monitor); y += kBandHeight)
     {
@@ -92,6 +93,10 @@ void SessionCore::onFrame(Platform::ScreenStream::Frame frame, Clock::time_point
         }
     }
 
+    // Moving pictures first, so the tiles of a video that just began playing
+    // are already known as such when they are looked at below.
+    applyMoving(now);
+
     std::vector<Rect> rects;
     for (int32_t index : changed)
     {
@@ -101,8 +106,15 @@ void SessionCore::onFrame(Platform::ScreenStream::Frame frame, Clock::time_point
         {
             continue;
         }
-        rects.push_back(tile);
+        // A caption over a video is overwritten by a new one: it stops being
+        // true at once. The picture itself is never read, so a moving tile
+        // makes no job.
         m_cache.markStale(tile);
+        if (m_moving.moving(index))
+        {
+            continue;
+        }
+        rects.push_back(tile);
         m_jobs.noteChange(tile, now, m_still);
     }
     m_counters.tilesChanged += static_cast<int64_t>(rects.size());
@@ -110,6 +122,43 @@ void SessionCore::onFrame(Platform::ScreenStream::Frame frame, Clock::time_point
 
     m_frame = std::move(frame.image);
     m_sequence = frame.sequence;
+}
+
+void SessionCore::applyMoving(Clock::time_point now)
+{
+    const auto change = m_moving.update(m_grid, now);
+    for (const Rect &area : change.started)
+    {
+        // A picture is not text: what was read there is forgotten and no
+        // reading of it is left waiting.
+        m_cache.erase(area);
+        m_jobs.withdrawWithin(area);
+        LOG_INFO("[screen text] moving picture at ({},{} {}x{}): left alone, its still overlays are read\n", area.x, area.y,
+                 area.width, area.height);
+    }
+    for (const Rect &area : change.stopped)
+    {
+        // It stopped (paused): ordinary screen again, read whole once.
+        m_jobs.add(clip(grow(area, kLineHeight), m_monitor), JobReason::Damage, now + m_still);
+        LOG_INFO("[screen text] picture at ({},{} {}x{}) stopped: read again\n", area.x, area.y, area.width, area.height);
+    }
+    for (const Rect &overlay : change.overlays)
+    {
+        // A caption that holds still over the picture, read as it is.
+        const Rect wanted = clip(grow(overlay, kLineHeight), m_monitor);
+        if (!wanted.empty())
+        {
+            m_jobs.add(wanted, JobReason::Overlay, now);
+        }
+    }
+}
+
+void SessionCore::tick(Clock::time_point now)
+{
+    if (!m_frame.empty())
+    {
+        applyMoving(now);
+    }
 }
 
 std::optional<Read> SessionCore::nextRead(Point pointer, Clock::time_point now)
@@ -172,6 +221,7 @@ bool SessionCore::onResult(uint64_t jobId, std::vector<CacheLine> lines, const R
     (void)now;
     const Job *job = m_jobs.find(jobId);
     const Rect area = job != nullptr ? job->rect : Rect{};
+    const bool overlay = job != nullptr && job->reason == JobReason::Overlay;
     const bool kept = m_jobs.finish(jobId);
     if (!kept || job == nullptr)
     {
@@ -182,6 +232,27 @@ bool SessionCore::onResult(uint64_t jobId, std::vector<CacheLine> lines, const R
 
     ++m_counters.jobsRead;
     m_counters.readMs += stats.readMs;
+    for (CacheLine &line : lines)
+    {
+        line.source = overlay ? LineSource::Overlay : LineSource::Screen;
+    }
+    if (!overlay)
+    {
+        // What a read finds inside a picture that began moving meanwhile is
+        // the picture, not text.
+        std::erase_if(lines,
+                      [&](const CacheLine &l)
+                      {
+                          for (const auto &moving : m_moving.areas())
+                          {
+                              if (contains(moving.bounds, l.bounds))
+                              {
+                                  return true;
+                              }
+                          }
+                          return false;
+                      });
+    }
     const std::size_t count = lines.size();
     // A box touching a side of the job that is not the monitor's: the line
     // goes on, once (R4). The new job reads again over a larger area.

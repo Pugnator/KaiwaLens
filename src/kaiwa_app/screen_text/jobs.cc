@@ -207,6 +207,15 @@ std::optional<Rect> JobQueue::regrow(uint64_t id, const Rect &box, const Rect &m
     return std::nullopt;
 }
 
+int32_t JobQueue::withdrawWithin(const Rect &area)
+{
+    return static_cast<int32_t>(std::erase_if(m_jobs,
+                                              [&](const Job &j) {
+                                                  return j.state == JobState::Waiting && j.reason == JobReason::Damage &&
+                                                         intersects(j.rect, area);
+                                              }));
+}
+
 const Job *JobQueue::find(uint64_t id) const
 {
     for (const Job &job : m_jobs)
