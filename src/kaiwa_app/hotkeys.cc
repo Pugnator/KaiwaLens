@@ -1,6 +1,7 @@
 #include "tour/tour_window.hh"
 #include "kaiwa_app.hh"
 #include "watch_hearing.hh"
+#include "screen_text/session.hh"
 #include "watch_tuning.hh"
 #include "ui_text.hh"
 #include "logger/log.hpp"
@@ -57,6 +58,7 @@ const HotkeyDef kHotkeys[] = {
     {HOTKEY_CAPTURE_SCREEN, "hotkeys.capture", "Ctrl+Alt+X", KaiwaUI::Text::key("hotkeys.does.capture")},
     {HOTKEY_WATCH, "hotkeys.watch", "Ctrl+Alt+W", KaiwaUI::Text::key("hotkeys.does.watch")},
     {HOTKEY_HEAR, "hotkeys.hear", "Ctrl+Alt+H", KaiwaUI::Text::key("hotkeys.does.hear")},
+    {HOTKEY_SCREEN_TEXT, "hotkeys.screen_text", "Ctrl+Alt+C", KaiwaUI::Text::key("hotkeys.does.screen_text")},
     {HOTKEY_DICTIONARY, "hotkeys.dictionary", "Ctrl+Alt+D", KaiwaUI::Text::key("hotkeys.does.dictionary")},
     {HOTKEY_GRAMMAR, "hotkeys.grammar", "Ctrl+Alt+G", KaiwaUI::Text::key("hotkeys.does.grammar")},
     {HOTKEY_WATCH_TUNING, "hotkeys.watch_tuning", "Ctrl+Alt+T", KaiwaUI::Text::key("hotkeys.does.watch_tuning")},
@@ -362,6 +364,17 @@ void onHotkeyPressed(int32_t id)
         break;
     case HOTKEY_HEAR:
         toggleWatchOrHear(/*hear=*/true);
+        break;
+    case HOTKEY_SCREEN_TEXT:
+        // The learner starts and stops it, and nothing else does (spec 067 D2).
+        if (!Kaiwa::ScreenText::Session::get().on() && !ensureScreenPermission())
+        {
+            break; // macOS: explained, or told where to allow it
+        }
+        if (!Kaiwa::ScreenText::Session::get().toggle())
+        {
+            LOG_INFO("Screen text: {}\n", Kaiwa::ScreenText::Session::get().why());
+        }
         break;
     default:
         break;

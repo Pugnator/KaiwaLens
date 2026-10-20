@@ -67,6 +67,7 @@ void holdWatch();
 #define HOTKEY_WATCH_SCREENSHOT 7
 #define HOTKEY_WATCH_TUNING 8
 #define HOTKEY_HEAR 9
+#define HOTKEY_SCREEN_TEXT 10
 
 extern std::atomic<bool> isAppRunning;
 extern GLFWwindow *overlayWindow;

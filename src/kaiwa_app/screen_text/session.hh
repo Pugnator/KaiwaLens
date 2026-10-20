@@ -1,0 +1,102 @@
+/// @file session.hh
+/// @brief The screen text cache as a mode the learner turns on (spec 067
+/// T016, data-model CacheSession): the stream loop, the recogniser's
+/// background lane, and what happens on lock and on stop.
+///
+/// Off means nothing runs: no stream, no thread, no memory held (FR-012,
+/// FR-014). The mode is started only by the learner (D2).
+#pragma once
+
+#include "screen_text/session_core.hh"
+
+#include <atomic>
+#include <cstdint>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+
+namespace Kaiwa::OCR
+{
+struct OCREngineResult;
+}
+
+namespace Kaiwa::ScreenText
+{
+
+enum class SessionState : uint8_t
+{
+    Off,
+    Starting, ///< permission asked, stream opening, no frame yet
+    Reading,
+    Paused, ///< the session is locked (FR-015)
+};
+
+class Session
+{
+  public:
+    static Session &get();
+
+    /// Starts reading the monitor under the pointer. False, with why(), when
+    /// the recogniser is not ready or the system refuses the screen (FR-018);
+    /// the mode then stays off.
+    bool start();
+
+    /// Stops, and forgets everything: lines, jobs, the stream's buffers.
+    void stop();
+
+    bool toggle();
+
+    SessionState state() const
+    {
+        return m_state.load(std::memory_order_acquire);
+    }
+    bool on() const
+    {
+        return state() != SessionState::Off;
+    }
+
+    /// In the learner's words; empty when nothing went wrong.
+    std::string why() const;
+
+    /// The session was locked or unlocked (events.hh). A locked session reads
+    /// nothing; unlocking reads everything again.
+    void onLock(bool locked);
+
+    /// Runs @p fn on the core with the lock held: the one way the rest of the
+    /// application reads the cache (lookups, capture from the cache).
+    template <typename Fn> auto withCore(Fn &&fn)
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        return fn(m_core);
+    }
+
+    /// The monitor being read, in desktop units; empty before the first frame.
+    Rect monitor() const;
+
+  private:
+    Session() = default;
+    void loop();
+    void onBackgroundResult(uint64_t id, Kaiwa::OCR::OCREngineResult &&result);
+
+    struct Inflight
+    {
+        uint64_t id = 0;
+        double originX = 0;
+        double originY = 0;
+        double scale = 1.0;
+        SessionCore::Clock::time_point since{};
+    };
+
+    mutable std::mutex m_mutex;
+    SessionCore m_core;
+    std::optional<Inflight> m_inflight;
+    std::atomic<SessionState> m_state{SessionState::Off};
+    std::atomic<bool> m_running{false};
+    std::atomic<bool> m_locked{false};
+    std::atomic<bool> m_resume{false};
+    std::thread m_thread;
+    std::string m_why;
+};
+
+} // namespace Kaiwa::ScreenText

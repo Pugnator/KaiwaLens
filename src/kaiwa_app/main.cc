@@ -10,6 +10,7 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 #include "rc.hh"
+#include "screen_text/session.hh"
 #include "logger/log.hpp"
 #include "kaiwalens.hh"
 #include <curl/curl.h>
@@ -159,10 +160,12 @@ void handlePlatformEvent(const Kaiwa::Platform::Event &event)
     else if (std::holds_alternative<SessionLocked>(event))
     {
         onSessionLock(true); // Watch waits for the learner (spec 032 T020)
+        Kaiwa::ScreenText::Session::get().onLock(true);
     }
     else if (std::holds_alternative<SessionUnlocked>(event))
     {
         onSessionLock(false);
+        Kaiwa::ScreenText::Session::get().onLock(false);
     }
     else if (std::holds_alternative<QuitRequested>(event))
     {
