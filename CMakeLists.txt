@@ -55,34 +55,6 @@ if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   endif()
 endif()
 
-# ─── The MSVC developer environment, kept with the build tree ───────────
-#
-# cl.exe and link.exe find the C++ library, the CRT and the Windows SDK only
-# through INCLUDE and LIB, which a Visual Studio developer shell sets and an
-# ordinary one does not. The cache holds cl.exe's full path, so
-# `cmake --build build` from a plain PowerShell found the compiler and then
-# failed on <string> (C1083, 2026-10-20). The configure runs in the developer
-# environment (tools/msvc_build.ps1 enters it), so it records both here and
-# the build no longer depends on the shell that starts it. A reconfigure from
-# a plain shell - Ninja reruns CMake when a glob or a CMakeLists changes -
-# finds them empty and keeps what the cache recorded.
-if(MSVC AND CMAKE_GENERATOR MATCHES "Ninja")
-  if(NOT "$ENV{INCLUDE}" STREQUAL "")
-    set(KAIWA_MSVC_INCLUDE "$ENV{INCLUDE}" CACHE INTERNAL "INCLUDE of the configuring developer shell")
-    set(KAIWA_MSVC_LIB "$ENV{LIB}" CACHE INTERNAL "LIB of the configuring developer shell")
-  endif()
-  file(TO_CMAKE_PATH "${KAIWA_MSVC_INCLUDE}" _kaiwa_msvc_include)
-  file(TO_CMAKE_PATH "${KAIWA_MSVC_LIB}" _kaiwa_msvc_lib)
-  list(REMOVE_ITEM _kaiwa_msvc_include "")
-  list(REMOVE_ITEM _kaiwa_msvc_lib "")
-  foreach(_kaiwa_lang C CXX RC)
-    set(CMAKE_${_kaiwa_lang}_STANDARD_INCLUDE_DIRECTORIES ${_kaiwa_msvc_include})
-  endforeach()
-  foreach(_kaiwa_dir IN LISTS _kaiwa_msvc_lib)
-    add_link_options("/LIBPATH:${_kaiwa_dir}")
-  endforeach()
-endif()
-
 # ─── The Mac release (owner, 2026-10-07) ─────────────────────────────────
 #
 # One disk image for Apple Silicon and Intel, macOS 15 and later: the
