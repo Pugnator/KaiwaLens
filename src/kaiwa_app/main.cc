@@ -10,6 +10,7 @@
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
 #include "rc.hh"
+#include "screen_text/own_windows.hh"
 #include "screen_text/session.hh"
 #include "logger/log.hpp"
 #include "kaiwalens.hh"
@@ -730,6 +731,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     std::uint32_t nativeTextGeneration = KaiwaUI::Text::generation();
     while (isAppRunning)
     {
+        Kaiwa::ScreenText::OwnWindows::update(); // spec 067 R6: the cache never reads KaiwaLens itself
         // `kaiwa_app --capture` with nothing running: this copy started, and
         // captures as the hotkey would once it is idle.
         if (captureOnStart && kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)

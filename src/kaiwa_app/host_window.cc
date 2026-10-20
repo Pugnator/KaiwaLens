@@ -21,9 +21,22 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <mutex>
 
 namespace KaiwaUI
 {
+
+namespace
+{
+std::mutex g_existingMutex;
+std::vector<HostWindow *> g_existing;
+} // namespace
+
+std::vector<HostWindow *> HostWindow::existing()
+{
+    std::lock_guard<std::mutex> lock(g_existingMutex);
+    return g_existing;
+}
 
 HostWindow::HostWindow(Options options) : m_options(options)
 {
@@ -94,6 +107,10 @@ bool HostWindow::create()
         return false;
     }
     glfwSetWindowUserPointer(m_window, this);
+    {
+        std::lock_guard<std::mutex> lock(g_existingMutex);
+        g_existing.push_back(this);
+    }
     glfwSetMouseButtonCallback(m_window, onMouseButton);
     glfwSetCursorPosCallback(m_window, onCursorPos);
     glfwSetCursorEnterCallback(m_window, onCursorEnter);

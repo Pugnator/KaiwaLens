@@ -158,6 +158,11 @@ bool create()
 
 } // namespace
 
+GLFWwindow *window()
+{
+    return g_window;
+}
+
 bool show(const Rect &area)
 {
     RECORD_CALL();

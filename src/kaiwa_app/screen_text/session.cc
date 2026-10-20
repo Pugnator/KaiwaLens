@@ -39,6 +39,12 @@ std::string Session::why() const
     return m_why;
 }
 
+void Session::setMasked(const std::vector<Rect> &areas)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_core.setMasked(areas);
+}
+
 Rect Session::monitor() const
 {
     std::lock_guard<std::mutex> lock(m_mutex);

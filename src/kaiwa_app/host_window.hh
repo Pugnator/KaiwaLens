@@ -89,6 +89,10 @@ class HostWindow
     ImFont *font() const;
     GLFWwindow *window() const;
 
+    /// Every host window that exists now (created and not destroyed), for the
+    /// screen text cache to leave out of what it reads (spec 067 R6).
+    static std::vector<HostWindow *> existing();
+
     /// Run @p fn with this window's ImGui context current - to measure text
     /// with its font outside a frame. Restores the caller's context.
     void withContext(const std::function<void()> &fn);

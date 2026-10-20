@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace Kaiwa::OCR
 {
@@ -71,6 +72,10 @@ class Session
         std::lock_guard<std::mutex> lock(m_mutex);
         return fn(m_core);
     }
+
+    /// KaiwaLens's own windows, which are never read (R6): their tiles are
+    /// left out of the comparison.
+    void setMasked(const std::vector<Rect> &areas);
 
     /// The monitor being read, in desktop units; empty before the first frame.
     Rect monitor() const;

@@ -34,8 +34,13 @@
 #include <functional>
 #include <vector>
 
+struct GLFWwindow;
+
 namespace KaiwaUI::PopupHost
 {
+
+/// The host's native window, or nullptr before it is made.
+GLFWwindow *window();
 
 /// A screen rectangle in pixels, inclusive-exclusive.
 struct Rect
