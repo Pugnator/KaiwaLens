@@ -88,10 +88,19 @@ bool Stability::observe(Observation next, double now, const StabilityPolicy &pol
                 }
                 else if (jump <= extent * 2.0f)
                 {
-                    target.box.x = old.box.x + (target.box.x - old.box.x) * alpha;
-                    target.box.y = old.box.y + (target.box.y - old.box.y) * alpha;
-                    target.box.w = old.box.w + (target.box.w - old.box.w) * alpha;
-                    target.box.h = old.box.h + (target.box.h - old.box.h) * alpha;
+                    // Each side on its own: a read whose width wobbles by a few
+                    // pixels must not drag the position along with it (the
+                    // readings would drift while the subtitle stands still).
+                    auto ease = [&](float from, float to)
+                    {
+                        return policy.smoothing > 0 && std::abs(to - from) <= policy.deadband
+                                   ? from
+                                   : from + (to - from) * alpha;
+                    };
+                    target.box.x = ease(old.box.x, target.box.x);
+                    target.box.y = ease(old.box.y, target.box.y);
+                    target.box.w = ease(old.box.w, target.box.w);
+                    target.box.h = ease(old.box.h, target.box.h);
                 }
             }
         }

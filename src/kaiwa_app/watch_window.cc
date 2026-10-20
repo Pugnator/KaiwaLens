@@ -1908,7 +1908,7 @@ void drawKaiwa_watchWindow()
         // pixels even when the text is unchanged. Keep that jitter inside the
         // accepted geometry deadband; larger moves still pass through the
         // configured exponential smoothing above.
-        policy.deadband = std::max(3.0f, g_strip.glyphSize * 0.04f);
+        policy.deadband = std::max(4.0f, g_strip.glyphSize * 0.08f);
         policy.showFirstAtOnce = stabilize;
         const auto rawText = observed.text;
         const bool changed = g_stability.observe(std::move(observed), now, policy);

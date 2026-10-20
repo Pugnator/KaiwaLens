@@ -51,6 +51,33 @@ TEST(WatchSize, AMisreadVariantOfTheShownLineKeepsTheSizeAlreadyShown)
     EXPECT_FLOAT_EQ(s.current().glyphSize, 40.0f);
 }
 
+TEST(WatchSize, AWidthWobbleDoesNotMoveThePosition)
+{
+    auto withBox = [](float x, float y, float w, float h)
+    {
+        Observation o = seen("あいうえお", 40.0f);
+        KaiwaUI::Strip::SourceLine line;
+        line.beginCp = 0;
+        line.endCp = 5;
+        line.box.x = x;
+        line.box.y = y;
+        line.box.w = w;
+        line.box.h = h;
+        o.sourceLines.push_back(line);
+        return o;
+    };
+    Stability s;
+    auto p = policy();
+    p.smoothing = 0.75f;
+    p.deadband = 4.0f;
+    s.observe(withBox(100, 200, 300, 40), 0.0, p);
+    // The width reads 9 px wider; x and y read the same: they must stay put.
+    s.observe(withBox(100, 200, 309, 40), 0.4, p);
+    const auto &box = s.current().sourceLines[0].box;
+    EXPECT_FLOAT_EQ(box.x, 100.0f);
+    EXPECT_FLOAT_EQ(box.y, 200.0f);
+}
+
 TEST(WatchSize, ANewLineTakesItsOwnSize)
 {
     Stability s;
