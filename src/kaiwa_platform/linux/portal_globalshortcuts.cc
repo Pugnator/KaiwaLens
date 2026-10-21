@@ -29,6 +29,14 @@ constexpr auto kSettle = std::chrono::milliseconds(300);
 
 std::mutex g_mutex;
 std::string g_handle;
+/// The session whose Activated signals count. Read by the signal handler
+/// without g_mutex (the handler runs while the bus is pumped under it).
+std::mutex g_activeMutex;
+std::string g_activeHandle;
+/// A bind request has been answered with success on g_handle. GNOME refuses
+/// a second BindShortcuts on the same session (seen on GNOME 50: the answer
+/// is "refused" within 15 ms), so a changed set goes to a fresh session.
+bool g_everBound = false;
 std::map<int32_t, Combo> g_bindings;
 bool g_dirty = false;
 std::chrono::steady_clock::time_point g_lastBind;
@@ -164,10 +172,16 @@ bool requestBind(DBus::Connection &connection, const std::string &handle,
     return true;
 }
 
-void watchActivated(DBus::Connection &connection, const std::string &handle)
+void setActiveHandle(const std::string &handle)
+{
+    std::lock_guard lock(g_activeMutex);
+    g_activeHandle = handle;
+}
+
+void watchActivated(DBus::Connection &connection)
 {
     connection.addMatch("type='signal',interface='org.freedesktop.portal.GlobalShortcuts',member='Activated'",
-                        [handle](DBusMessage *message)
+                        [](DBusMessage *message)
                         {
                             const char *interface = dbus_message_get_interface(message);
                             const char *member = dbus_message_get_member(message);
@@ -179,9 +193,12 @@ void watchActivated(DBus::Connection &connection, const std::string &handle)
                             DBus::Reader args(message);
                             const std::string session = args.str();
                             const std::string shortcut = args.str();
-                            if (session != handle)
                             {
-                                return false;
+                                std::lock_guard lock(g_activeMutex);
+                                if (session != g_activeHandle)
+                                {
+                                    return false;
+                                }
                             }
                             const int32_t id = idOf(shortcut);
                             if (id < 0)
@@ -216,9 +233,10 @@ void start()
         LOG_INFO("Hotkeys (portal): {}\n", error);
         return;
     }
+    setActiveHandle(g_handle);
     if (!g_watching)
     {
-        watchActivated(*connection, g_handle);
+        watchActivated(*connection);
         g_watching = true;
     }
     g_state = ServiceState::WaitingPermission;
@@ -282,6 +300,7 @@ void flush()
         g_pendingRequest.clear();
         if (response.code == 0)
         {
+            g_everBound = true;
             g_state = ServiceState::Ready;
             g_lastRefusal.clear();
             LOG_INFO("Hotkeys (portal): {} shortcuts bound\n", g_bindings.size());
@@ -303,6 +322,27 @@ void flush()
     g_dirty = false;
     std::vector<std::pair<int32_t, Combo>> bindings(g_bindings.begin(), g_bindings.end());
     std::string error;
+    if (g_everBound)
+    {
+        // A changed set (the screen text mode comes on or goes off): the old
+        // session is closed and a new one takes the whole set, because the
+        // desktop refuses a second BindShortcuts on one session.
+        connection->send(DBus::Message::methodCall(Portal::kBusName, g_handle.c_str(),
+                                                   "org.freedesktop.portal.Session", "Close"));
+        g_handle.clear();
+        g_everBound = false;
+        setActiveHandle({});
+        if (!createSession(*connection, g_handle, error))
+        {
+            g_state = ServiceState::Unavailable;
+            g_lastRefusal = error;
+            LOG_ERROR("Hotkeys (portal): {}\n", error);
+            post(ServiceStateChanged{"Hotkeys", g_state, g_lastRefusal});
+            return;
+        }
+        setActiveHandle(g_handle);
+        LOG_INFO("Hotkeys (portal): a new GlobalShortcuts session {} for the changed set\n", g_handle);
+    }
     if (!requestBind(*connection, g_handle, bindings, g_pendingRequest, error))
     {
         g_pendingRequest.clear();
@@ -337,6 +377,8 @@ void stop()
         g_pendingRequest.clear();
     }
     g_handle.clear();
+    setActiveHandle({});
+    g_everBound = false;
     g_bindings.clear();
     g_dirty = false;
     g_state = ServiceState::Unavailable;
