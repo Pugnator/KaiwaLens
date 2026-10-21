@@ -7,6 +7,7 @@
 #include "kaiwa/platform/capture_mapping.hh"
 #include "kaiwa/platform/locations.hh"
 #include "kaiwa/platform/platform.hh"
+#include "kaiwa/platform/screen_stream.hh"
 #include "linux_internal.hh"
 #include "pipewire_stream.hh"
 
@@ -21,6 +22,7 @@
 #include <fstream>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 namespace Kaiwa::Platform::PortalCapture
@@ -180,9 +182,13 @@ bool startSession(DBus::Connection &bus, int32_t portalVersion, const std::strin
     }
     out.handle = handle->second;
 
-    // Monitors only, all of them, the cursor left out (cursor_mode 1, hidden:
-    // it would stand in front of the text to be read), remembered for next
-    // time.
+    // Monitors only, all of them, the cursor left out of the pixels (it would
+    // stand in front of the text to be read), remembered for next time. As
+    // metadata (4) when the desktop offers that, so the stream can say where
+    // the pointer is (spec 067); else hidden (1).
+    const int64_t cursorModes =
+        DBus::propertyInt(bus, Portal::kBusName, Portal::kObjectPath, kInterface, "AvailableCursorModes");
+    const uint32_t cursorMode = cursorModes >= 0 && (cursorModes & 4) != 0 ? 4u : 1u;
     if (!request(
             bus, "SelectSources",
             [&](DBus::Writer &args, const std::string &token)
@@ -194,7 +200,7 @@ bool startSession(DBus::Connection &bus, int32_t portalVersion, const std::strin
                                options.entry("handle_token", "s", [&](DBus::Writer &v) { v.str(token); });
                                options.entry("types", "u", [](DBus::Writer &v) { v.u32(1); });
                                options.entry("multiple", "b", [](DBus::Writer &v) { v.boolean(true); });
-                               options.entry("cursor_mode", "u", [](DBus::Writer &v) { v.u32(1); });
+                               options.entry("cursor_mode", "u", [cursorMode](DBus::Writer &v) { v.u32(cursorMode); });
                                if (portalVersion >= 4)
                                {
                                    options.entry("persist_mode", "u", [](DBus::Writer &v) { v.u32(2); });
@@ -331,26 +337,18 @@ int32_t streamFor(const std::vector<Portal::Stream> &streams, const Rect &area)
     return best;
 }
 
-Image grab(const Rect &area)
+
+/// The portal session and its PipeWire streams, opened if they are not: with
+/// the sharing dialog when the token does not cover it. Under g_mutex. False
+/// with g_lastError (or g_state Refused after a refusal, said once).
+static bool ensureOpen(DBus::Connection &bus, int32_t portalVersion)
 {
-    std::lock_guard lock(g_mutex);
-    if (area.empty())
-    {
-        return fail("an empty area was asked for");
-    }
-    DBus::Connection *bus = DBus::Connection::session();
-    const auto portal = session().portals.find("ScreenCast");
-    if (bus == nullptr || portal == session().portals.end())
-    {
-        g_state = ServiceState::Unavailable;
-        return fail("this desktop offers no ScreenCast portal");
-    }
     if (!g_streams.isOpen() && !g_ask.mayAsk())
     {
         // Refused or revoked: asked again only on the learner's next action,
         // never by a Watch tick (contracts/refusal-codes.md rule 2).
         g_state = ServiceState::Refused;
-        return {};
+        return false;
     }
     if (!g_streams.isOpen())
     {
@@ -358,18 +356,20 @@ Image grab(const Rect &area)
         if (!PipeWire::available(reason))
         {
             g_state = ServiceState::Unavailable;
-            return fail(reason);
+            fail(reason);
+            return false;
         }
         Session fresh;
         std::string error;
         g_state = ServiceState::WaitingPermission;
-        if (!startSession(*bus, portal->second, readToken(), kDialogTimeoutMs, fresh, g_state, error))
+        if (!startSession(bus, portalVersion, readToken(), kDialogTimeoutMs, fresh, g_state, error))
         {
             if (g_state == ServiceState::Refused)
             {
                 g_ask.refused();
             }
-            return fail(error);
+            fail(error);
+            return false;
         }
         if (!fresh.restoreToken.empty())
         {
@@ -384,13 +384,35 @@ Image grab(const Rect &area)
         }
         if (!g_streams.open(fresh.pipewireFd, nodes, error))
         {
-            closeSession(*bus, fresh.handle);
+            closeSession(bus, fresh.handle);
             g_state = ServiceState::Unavailable;
-            return fail(error);
+            fail(error);
+            return false;
         }
         g_session = fresh;
         g_state = ServiceState::Ready;
         g_hadFrame = false;
+    }
+    return true;
+}
+
+Image grab(const Rect &area)
+{
+    std::lock_guard lock(g_mutex);
+    if (area.empty())
+    {
+        return fail("an empty area was asked for");
+    }
+    DBus::Connection *bus = DBus::Connection::session();
+    const auto portal = session().portals.find("ScreenCast");
+    if (bus == nullptr || portal == session().portals.end())
+    {
+        g_state = ServiceState::Unavailable;
+        return fail("this desktop offers no ScreenCast portal");
+    }
+    if (!ensureOpen(*bus, portal->second))
+    {
+        return {};
     }
     g_lastGrab = std::chrono::steady_clock::now();
 
@@ -474,6 +496,213 @@ Image grab(const Rect &area)
               stream.nodeId, image.width, image.height, image.originX, image.originY);
     g_lastError.clear();
     return image;
+}
+
+namespace
+{
+/// The streams' bounding box in the portal's logical layout, and the factor
+/// from it to XWayland's coordinates (the same sums grab() makes).
+struct Layout
+{
+    Rect box;
+    float factor = 1.0f;
+    bool scaled() const
+    {
+        return std::abs(factor - 1.0f) >= 0.01f;
+    }
+};
+
+Layout currentLayout()
+{
+    std::vector<Rect> rects;
+    for (const Portal::Stream &s : g_session.streams)
+    {
+        rects.push_back({s.x, s.y, s.width, s.height});
+    }
+    Layout layout;
+    layout.box = boundingBox(rects);
+    if (int32_t rootWidth = 0, rootHeight = 0; !layout.box.empty() && xRootSize(rootWidth, rootHeight))
+    {
+        layout.factor = static_cast<float>(rootWidth) / static_cast<float>(layout.box.width);
+    }
+    return layout;
+}
+
+Rect toDesktop(const Rect &logical, const Layout &layout)
+{
+    return layout.scaled() ? fromLogical(logical, layout.box, layout.factor) : logical;
+}
+
+/// The stream being followed (its index in g_session.streams), -1 for none,
+/// and the last PipeWire sequence taken from it.
+int32_t g_followed = -1;
+uint64_t g_followedSequence = 0;
+uint64_t g_outSequence = 0;
+
+/// The portal-layout rectangle of the desktop point @p point.
+Rect toLogicalPoint(ScreenStream::Point point, const Layout &layout)
+{
+    const Rect one{point.x, point.y, 1, 1};
+    return layout.scaled() ? toLogical(one, layout.box, layout.factor) : one;
+}
+
+Rect streamRect(const Portal::Stream &stream)
+{
+    return Rect{stream.x, stream.y, stream.width, stream.height};
+}
+} // namespace
+
+bool streamFollow(ScreenStream::Point point)
+{
+    std::lock_guard lock(g_mutex);
+    DBus::Connection *bus = DBus::Connection::session();
+    const auto portal = session().portals.find("ScreenCast");
+    if (bus == nullptr || portal == session().portals.end())
+    {
+        g_state = ServiceState::Unavailable;
+        fail("This desktop cannot share the screen.");
+        return false;
+    }
+    if (!ensureOpen(*bus, portal->second))
+    {
+        if (g_lastError.empty())
+        {
+            g_lastError = "Screen sharing was refused.";
+        }
+        return false;
+    }
+    g_lastGrab = std::chrono::steady_clock::now();
+    const Layout layout = currentLayout();
+    const Rect logical = toLogicalPoint(point, layout);
+    const int32_t index = streamFor(g_session.streams, logical);
+    if (index < 0)
+    {
+        g_lastError = "This screen isn't shared.";
+        return false;
+    }
+    if (index != g_followed)
+    {
+        g_followed = index;
+        g_followedSequence = 0;
+        LOG_INFO("[screen text] portal stream on node {}\n", g_session.streams[static_cast<std::size_t>(index)].nodeId);
+    }
+    g_lastError.clear();
+    return true;
+}
+
+std::optional<ScreenStream::Frame> streamNext(uint64_t, std::chrono::milliseconds wait)
+{
+    std::lock_guard lock(g_mutex);
+    if (!g_streams.isOpen())
+    {
+        g_followed = -1; // released (a quiet spell, a stop): follow() starts the count again
+    }
+    if (g_followed < 0 || g_followed >= static_cast<int32_t>(g_session.streams.size()))
+    {
+        return std::nullopt;
+    }
+    g_lastGrab = std::chrono::steady_clock::now();
+    const Portal::Stream &stream = g_session.streams[static_cast<std::size_t>(g_followed)];
+    PipeWire::StreamFrame got;
+    std::string error;
+    if (!g_streams.nextFrame(stream.nodeId, g_followedSequence, static_cast<int32_t>(wait.count()), got, error))
+    {
+        if (!error.empty())
+        {
+            // The desktop's "stop sharing": released, and not asked for again
+            // until the learner acts (spec 032 T021).
+            release(DBus::Connection::session());
+            g_followed = -1;
+            g_state = ServiceState::Refused;
+            g_ask.refused();
+            fail(Refusal::withCode(Refusal::ScreenRevoked, "the desktop stopped sharing the screen (" + error + ")"));
+        }
+        return std::nullopt;
+    }
+    g_followedSequence = got.sequence;
+    g_hadFrame = true;
+
+    const Layout layout = currentLayout();
+    const Rect monitor = stream.width > 0 && stream.height > 0 ? streamRect(stream)
+                                                               : Rect{stream.x, stream.y, got.image.width, got.image.height};
+    const Rect desktop = toDesktop(monitor, layout);
+    ScreenStream::Frame frame;
+    frame.sequence = ++g_outSequence;
+    // The same pixels grab() gives: one per desktop unit (G4).
+    frame.image = layout.scaled() ? resampled(got.image, desktop.width, desktop.height) : std::move(got.image);
+    frame.image.originX = desktop.x;
+    frame.image.originY = desktop.y;
+    frame.image.scale = 1.0f;
+    const int32_t imageWidth = got.image.width > 0 ? got.image.width : frame.image.width;
+    const int32_t imageHeight = got.image.height > 0 ? got.image.height : frame.image.height;
+    if (got.damageKnown)
+    {
+        std::vector<Rect> rects;
+        for (const Rect &r : got.damage)
+        {
+            Rect d = toDesktop(mapImageToArea(r, monitor, imageWidth, imageHeight), layout);
+            // One unit more each side: rounding must not under-report (G2).
+            d.x -= 1;
+            d.y -= 1;
+            d.width += 2;
+            d.height += 2;
+            const int32_t x0 = std::max(d.x, desktop.x);
+            const int32_t y0 = std::max(d.y, desktop.y);
+            const int32_t x1 = std::min(d.x + d.width, desktop.x + desktop.width);
+            const int32_t y1 = std::min(d.y + d.height, desktop.y + desktop.height);
+            if (x1 > x0 && y1 > y0)
+            {
+                rects.push_back(Rect{x0, y0, x1 - x0, y1 - y0});
+            }
+        }
+        frame.damage = std::move(rects);
+    }
+    if (got.cursorKnown)
+    {
+        const Rect at = toDesktop(mapImageToArea(Rect{got.cursorX, got.cursorY, 1, 1}, monitor, imageWidth, imageHeight), layout);
+        if (at.x >= desktop.x && at.x < desktop.x + desktop.width && at.y >= desktop.y && at.y < desktop.y + desktop.height)
+        {
+            frame.pointer = ScreenStream::Point{at.x, at.y};
+        }
+    }
+    // Geometry and time only (FR-017); what LNX-W01 measures from the log.
+    int64_t damaged = 0;
+    for (const Rect &r : got.damage)
+    {
+        damaged += static_cast<int64_t>(r.width) * r.height;
+    }
+    LOG_DEBUG("[screen text] portal frame {}: damage {} ({} rects, {} of {} px), pointer {}\n", frame.sequence,
+              got.damageKnown ? "reported" : "none", got.damage.size(), damaged,
+              static_cast<int64_t>(imageWidth) * imageHeight, got.cursorKnown ? "on this screen" : "not on it");
+    g_lastError.clear();
+    return frame;
+}
+
+void streamStop()
+{
+    std::lock_guard lock(g_mutex);
+    g_followed = -1;
+    g_followedSequence = 0;
+    release(DBus::Connection::session());
+}
+
+std::vector<Rect> streamMonitors()
+{
+    std::lock_guard lock(g_mutex);
+    std::vector<Rect> out;
+    if (!g_streams.isOpen())
+    {
+        return out;
+    }
+    const Layout layout = currentLayout();
+    for (const Portal::Stream &stream : g_session.streams)
+    {
+        if (stream.width > 0 && stream.height > 0)
+        {
+            out.push_back(toDesktop(streamRect(stream), layout));
+        }
+    }
+    return out;
 }
 
 void learnerAsked()

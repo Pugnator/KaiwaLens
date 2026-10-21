@@ -11,11 +11,14 @@
 #pragma once
 
 #include "kaiwa/platform/capture.hh"
+#include "kaiwa/platform/screen_stream.hh"
 #include "kaiwa/platform/session.hh"
 #include "dbus.hh"
 #include "portal.hh"
 
+#include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -78,6 +81,15 @@ Image grab(const Rect &area);
 std::string lastError();
 ServiceState state();
 ServiceChoice choice();
+
+/// The screen stream on a Wayland session (spec 067, screen_stream_x11.cc
+/// dispatches here): the same portal session and restore token as grab().
+/// streamFollow opens the session (the sharing dialog when the token does
+/// not cover it) and picks the shared screen under @p point.
+bool streamFollow(ScreenStream::Point point);
+std::optional<ScreenStream::Frame> streamNext(uint64_t after, std::chrono::milliseconds wait);
+void streamStop();
+std::vector<Rect> streamMonitors();
 
 /// From Platform::pump(): release the streams after a quiet spell.
 void idle();

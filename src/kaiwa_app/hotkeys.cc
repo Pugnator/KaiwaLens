@@ -8,6 +8,7 @@
 #include "ui_text.hh"
 #include "logger/log.hpp"
 #include "settings/manager.hh"
+#include "kaiwa/platform/display.hh"
 #include "kaiwa/platform/hotkeys.hh"
 #include "kaiwa/platform/platform.hh"
 
@@ -97,6 +98,36 @@ void recordFailure(const std::string &combo, const char *description)
 bool listening()
 {
     return Platform::Hotkeys::state() == Platform::ServiceState::Ready;
+}
+
+/// Where the desktop cannot say whether the lookup key is held (Wayland),
+/// the lookup is a shortcut of its own, bound only while the mode is on
+/// (spec 067 D6). Elsewhere there is nothing to bind.
+void syncScreenTextLookupShortcut()
+{
+    static bool bound = false;
+    const bool wanted = Kaiwa::ScreenText::Session::get().on() &&
+                        !Platform::Display::modifierHeld(Platform::Display::Modifier::Shift).has_value();
+    if (wanted == bound)
+    {
+        return;
+    }
+    if (!wanted)
+    {
+        Platform::Hotkeys::unbind(HOTKEY_SCREEN_TEXT_LOOKUP);
+        bound = false;
+        return;
+    }
+    const std::string text =
+        Settings::SettingsManager::get().getString("hotkeys.screen_text_lookup_wayland", "Ctrl+Alt+Z");
+    const auto parsed = Platform::parseCombo(text);
+    if (!parsed || !Platform::Hotkeys::bind(HOTKEY_SCREEN_TEXT_LOOKUP, *parsed))
+    {
+        LOG_WARN("[screen text] the lookup shortcut {} could not be bound\n", text);
+        return;
+    }
+    bound = true;
+    LOG_INFO("[screen text] lookup key: the shortcut {} (this desktop cannot tell when a key is held)\n", text);
 }
 
 void applyDismiss(bool wanted)
@@ -367,6 +398,9 @@ void onHotkeyPressed(int32_t id)
     case HOTKEY_HEAR:
         toggleWatchOrHear(/*hear=*/true);
         break;
+    case HOTKEY_SCREEN_TEXT_LOOKUP:
+        Kaiwa::ScreenText::Session::get().lookupAtPointer();
+        break;
     case HOTKEY_SCREEN_TEXT:
         // The learner starts and stops it, and nothing else does (spec 067 D2).
         if (!Kaiwa::ScreenText::Session::get().on() && !ensureScreenPermission())
@@ -377,6 +411,7 @@ void onHotkeyPressed(int32_t id)
         {
             LOG_INFO("Screen text: {}\n", Kaiwa::ScreenText::Session::get().why());
         }
+        syncScreenTextLookupShortcut();
         Kaiwa::Platform::Tray::setTooltip(KaiwaTray::tooltip());
         break;
     default:

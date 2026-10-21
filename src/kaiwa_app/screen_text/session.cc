@@ -259,6 +259,12 @@ void Session::loop()
             if (frame.has_value())
             {
                 lastSequence = frame->sequence;
+                if (frame->pointer)
+                {
+                    // Where nothing else says it (Wayland): the stream does.
+                    pointer = Point{frame->pointer->x, frame->pointer->y};
+                    m_streamPointer = pointer;
+                }
                 m_core.onFrame(std::move(*frame), now);
                 m_state.store(SessionState::Reading, std::memory_order_release);
             }
@@ -346,6 +352,43 @@ std::optional<Spot> spotAt(const SessionCore &core, Point p)
     return Spot{{line->id, *offset}, line->text.substr(*offset), line->text};
 }
 } // namespace
+
+void Session::lookupAtPointer()
+{
+    if (state() != SessionState::Reading)
+    {
+        return;
+    }
+    Point p;
+    if (const auto at = Platform::Display::pointer())
+    {
+        p = Point{at->first, at->second};
+    }
+    const auto now = Clock::now();
+    std::optional<Spot> spot;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (!Platform::Display::pointer())
+        {
+            if (!m_streamPointer)
+            {
+                return; // the pointer is not on a screen being read
+            }
+            p = *m_streamPointer;
+        }
+        spot = spotAt(m_core, p);
+        if (!spot.has_value())
+        {
+            // Stale or unread: read around the pointer, and answer when it lands.
+            m_core.lookupAt(p, now);
+            m_pending = Pending{p, now};
+        }
+    }
+    if (spot.has_value())
+    {
+        KaiwaUI::Popups::lookupFromScreenText(std::move(spot->fromPoint), std::move(spot->line));
+    }
+}
 
 void Session::pollLoop()
 {

@@ -2,7 +2,7 @@
 /// @brief The screen as a stream of changes on Linux (spec 067, tasks T041
 /// and T043). On X11: XDamage on the root window says which rectangles
 /// changed, and one SHM segment is read over those rectangles only (R1).
-/// A Wayland session goes to the portal's stream (screen_stream_portal.cc).
+/// A Wayland session goes to the portal's stream (portal_screencast.cc).
 ///
 /// A connection of its own, under a lock, as x11_capture.cc keeps: GLFW's
 /// belongs to the main thread. libXdamage and libXrandr are opened at run
@@ -13,6 +13,7 @@
 
 #include "kaiwa/platform/platform.hh"
 #include "linux_internal.hh"
+#include "portal_screencast.hh"
 #include "x11_internal.hh"
 
 #include "logger/log.hpp"
@@ -356,6 +357,10 @@ namespace ScreenStream
 {
 bool follow(Point point)
 {
+    if (session().session == SessionType::Wayland)
+    {
+        return PortalCapture::streamFollow(point);
+    }
     if (session().session != SessionType::X11)
     {
         return false;
@@ -403,6 +408,10 @@ bool follow(Point point)
 
 std::optional<Frame> next(uint64_t, std::chrono::milliseconds wait)
 {
+    if (session().session == SessionType::Wayland)
+    {
+        return PortalCapture::streamNext(0, wait);
+    }
     std::lock_guard lock(g_mutex);
     if (!g_following)
     {
@@ -449,12 +458,21 @@ std::optional<Frame> next(uint64_t, std::chrono::milliseconds wait)
 
 void stop()
 {
+    if (session().session == SessionType::Wayland)
+    {
+        PortalCapture::streamStop();
+        return;
+    }
     std::lock_guard lock(g_mutex);
     closeAll();
 }
 
 ServiceState state()
 {
+    if (session().session == SessionType::Wayland)
+    {
+        return PortalCapture::state();
+    }
     if (session().session != SessionType::X11)
     {
         return ServiceState::Unavailable;
@@ -465,21 +483,35 @@ ServiceState state()
 
 std::string lastError()
 {
+    if (session().session == SessionType::Wayland)
+    {
+        return PortalCapture::lastError();
+    }
     std::lock_guard lock(g_mutex);
     return g_lastError;
 }
 
 bool permitted()
 {
-    return session().session == SessionType::X11; // X11 guards nothing
+    // X11 guards nothing; on Wayland the sharing dialog comes inside follow(),
+    // as it does inside ScreenCapture::grab().
+    return session().session == SessionType::X11 || session().session == SessionType::Wayland;
 }
 
 void askPermission()
 {
+    if (session().session == SessionType::Wayland)
+    {
+        PortalCapture::learnerAsked();
+    }
 }
 
 std::vector<Rect> followableMonitors()
 {
+    if (session().session == SessionType::Wayland)
+    {
+        return PortalCapture::streamMonitors();
+    }
     std::vector<Rect> out;
     if (session().session != SessionType::X11)
     {

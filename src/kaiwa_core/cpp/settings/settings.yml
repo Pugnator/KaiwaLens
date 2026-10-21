@@ -101,6 +101,10 @@ hotkeys:
   screen_text: "Ctrl+Alt+C"
   # The held key that looks a word up while the screen is being read (spec 067).
   screen_text_lookup: "Shift"
+  # Where the desktop cannot say whether a key is held (Wayland), the lookup
+  # is this shortcut instead, one lookup at the pointer; bound only while the
+  # mode is on (spec 067 D6).
+  screen_text_lookup_wayland: "Ctrl+Alt+Z"
 
 ui:
   # The interface language (spec 024): "" follows Windows' display

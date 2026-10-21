@@ -86,6 +86,12 @@ class Session
     /// The monitor being read, in desktop units; empty before the first frame.
     Rect monitor() const;
 
+    /// One lookup at the pointer, as the held key makes: for the desktops
+    /// that cannot say whether a key is held, where a shortcut asks for it
+    /// instead (spec 067 D6). The pointer is the system's, else the one the
+    /// stream last reported.
+    void lookupAtPointer();
+
   private:
     Session() = default;
     void loop();
@@ -112,6 +118,7 @@ class Session
         SessionCore::Clock::time_point since;
     };
     std::optional<Pending> m_pending;
+    std::optional<Point> m_streamPointer; ///< where the stream last saw the pointer (Wayland)
     std::atomic<SessionState> m_state{SessionState::Off};
     std::atomic<bool> m_running{false};
     std::atomic<bool> m_locked{false};

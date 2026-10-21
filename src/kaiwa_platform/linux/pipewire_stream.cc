@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <pipewire/pipewire.h>
+#include <spa/buffer/meta.h>
 #include <spa/param/buffers.h>
 #include <spa/param/format-utils.h>
 #include <spa/param/video/format-utils.h>
@@ -157,6 +158,14 @@ struct StreamState
     Image latest;
     bool haveFrame = false;
     std::string error;
+    // Spec 067: what the compositor said about the frames since the last
+    // nextFrame(). Starts as "everything changed".
+    std::uint64_t sequence = 0;
+    bool wholeDamage = true;
+    std::vector<Rect> damage;
+    bool cursorKnown = false;
+    int32_t cursorX = 0;
+    int32_t cursorY = 0;
 };
 } // namespace
 
@@ -170,6 +179,7 @@ class Streams::Impl
 
     bool open(int32_t fd, const std::vector<std::uint32_t> &nodes, std::string &error);
     bool latestFrame(std::uint32_t node, Image &out, int32_t waitMs, std::string &error);
+    bool nextFrame(std::uint32_t node, std::uint64_t after, int32_t waitMs, StreamFrame &out, std::string &error);
     void close();
     bool isOpen() const
     {
@@ -261,82 +271,167 @@ void Streams::Impl::onParamChanged(void *data, std::uint32_t id, const spa_pod *
     spa_pod_builder_add(&builder, SPA_PARAM_BUFFERS_buffers, SPA_POD_CHOICE_RANGE_Int(4, 2, 8),
                         SPA_PARAM_BUFFERS_blocks, SPA_POD_Int(1), SPA_PARAM_BUFFERS_dataType,
                         SPA_POD_CHOICE_FLAGS_Int((1 << SPA_DATA_MemPtr) | (1 << SPA_DATA_MemFd)), 0);
-    const spa_pod *params[1] = {static_cast<const spa_pod *>(spa_pod_builder_pop(&builder, &frame))};
-    self->owner->api->streamUpdateParams(self->stream, params, 1);
+    const spa_pod *buffers = static_cast<const spa_pod *>(spa_pod_builder_pop(&builder, &frame));
+
+    // What changed and where the pointer is (spec 067): asked for beside the
+    // buffers; a compositor that has neither simply sends none.
+    std::uint8_t metaStorage[512];
+    spa_pod_builder metaBuilder{};
+    spa_pod_builder_init(&metaBuilder, metaStorage, sizeof(metaStorage));
+    spa_pod_frame metaFrame{};
+    spa_pod_builder_push_object(&metaBuilder, &metaFrame, SPA_TYPE_OBJECT_ParamMeta, SPA_PARAM_Meta);
+    spa_pod_builder_add(&metaBuilder, SPA_PARAM_META_type, SPA_POD_Id(SPA_META_VideoDamage), SPA_PARAM_META_size,
+                        SPA_POD_CHOICE_RANGE_Int(static_cast<int32_t>(sizeof(spa_meta_region)) * 16,
+                                                 static_cast<int32_t>(sizeof(spa_meta_region)),
+                                                 static_cast<int32_t>(sizeof(spa_meta_region)) * 16),
+                        0);
+    const spa_pod *damageMeta = static_cast<const spa_pod *>(spa_pod_builder_pop(&metaBuilder, &metaFrame));
+    std::uint8_t cursorStorage[512];
+    spa_pod_builder cursorBuilder{};
+    spa_pod_builder_init(&cursorBuilder, cursorStorage, sizeof(cursorStorage));
+    spa_pod_frame cursorFrame{};
+    const auto cursorSize = [](int32_t side)
+    { return static_cast<int32_t>(sizeof(spa_meta_cursor) + sizeof(spa_meta_bitmap)) + side * side * 4; };
+    spa_pod_builder_push_object(&cursorBuilder, &cursorFrame, SPA_TYPE_OBJECT_ParamMeta, SPA_PARAM_Meta);
+    spa_pod_builder_add(&cursorBuilder, SPA_PARAM_META_type, SPA_POD_Id(SPA_META_Cursor), SPA_PARAM_META_size,
+                        SPA_POD_CHOICE_RANGE_Int(cursorSize(64), cursorSize(1), cursorSize(256)), 0);
+    const spa_pod *cursorMeta = static_cast<const spa_pod *>(spa_pod_builder_pop(&cursorBuilder, &cursorFrame));
+
+    const spa_pod *params[3] = {buffers, damageMeta, cursorMeta};
+    self->owner->api->streamUpdateParams(self->stream, params, 3);
 }
 
 void Streams::Impl::copyFrame(StreamState &state, const spa_buffer *buffer)
 {
-    const spa_data &data = buffer->datas[0];
-    if (data.data == nullptr || data.chunk == nullptr || data.chunk->size == 0 || !state.haveFormat)
+    // What the compositor said (spec 067): the changed regions, in the
+    // buffer's pixels, and where the pointer is. A damage list with no
+    // valid region says nothing, which is read as "all of it".
+    std::vector<Rect> damage;
+    if (const spa_meta *meta = spa_buffer_find_meta(buffer, SPA_META_VideoDamage); meta != nullptr)
     {
-        return;
+        const auto *region = static_cast<const spa_meta_region *>(meta->data);
+        for (; spa_meta_check(region, meta) && spa_meta_region_is_valid(region); ++region)
+        {
+            damage.push_back(Rect{region->region.position.x, region->region.position.y,
+                                  static_cast<int32_t>(region->region.size.width),
+                                  static_cast<int32_t>(region->region.size.height)});
+        }
     }
+    bool cursorSeen = false;
+    bool cursorOn = false;
+    int32_t cursorX = 0;
+    int32_t cursorY = 0;
+    if (const spa_meta *meta = spa_buffer_find_meta(buffer, SPA_META_Cursor); meta != nullptr)
+    {
+        const auto *cursor = static_cast<const spa_meta_cursor *>(meta->data);
+        if (spa_meta_check(cursor, meta))
+        {
+            cursorSeen = true;
+            cursorOn = spa_meta_cursor_is_valid(cursor);
+            cursorX = cursor->position.x;
+            cursorY = cursor->position.y;
+        }
+    }
+
+    const spa_data &data = buffer->datas[0];
     int32_t width = static_cast<int32_t>(state.format.size.width);
     int32_t height = static_cast<int32_t>(state.format.size.height);
-    if (width <= 0 || height <= 0)
-    {
-        return;
-    }
-    const int32_t sourceStride =
-        data.chunk->stride > 0 ? data.chunk->stride : static_cast<int32_t>(data.chunk->size) / height;
     int32_t cropX = 0;
     int32_t cropY = 0;
-    // The compositor may share a larger buffer and say which part is the
-    // screen.
-    if (const auto *crop = static_cast<const spa_meta_region *>(
-            spa_buffer_find_meta_data(buffer, SPA_META_VideoCrop, sizeof(spa_meta_region)));
-        crop != nullptr && crop->region.size.width > 0 && crop->region.size.height > 0 &&
-        static_cast<int32_t>(crop->region.size.width) <= width &&
-        static_cast<int32_t>(crop->region.size.height) <= height)
+    Image image;
+    bool havePixels = false;
+    if (data.data != nullptr && data.chunk != nullptr && data.chunk->size != 0 && state.haveFormat && width > 0 &&
+        height > 0)
     {
-        cropX = crop->region.position.x;
-        cropY = crop->region.position.y;
-        width = static_cast<int32_t>(crop->region.size.width);
-        height = static_cast<int32_t>(crop->region.size.height);
+        const int32_t sourceStride =
+            data.chunk->stride > 0 ? data.chunk->stride : static_cast<int32_t>(data.chunk->size) / height;
+        // The compositor may share a larger buffer and say which part is the
+        // screen.
+        if (const auto *crop = static_cast<const spa_meta_region *>(
+                spa_buffer_find_meta_data(buffer, SPA_META_VideoCrop, sizeof(spa_meta_region)));
+            crop != nullptr && crop->region.size.width > 0 && crop->region.size.height > 0 &&
+            static_cast<int32_t>(crop->region.size.width) <= width &&
+            static_cast<int32_t>(crop->region.size.height) <= height)
+        {
+            cropX = crop->region.position.x;
+            cropY = crop->region.position.y;
+            width = static_cast<int32_t>(crop->region.size.width);
+            height = static_cast<int32_t>(crop->region.size.height);
+        }
+        const auto *source = static_cast<const std::uint8_t *>(data.data);
+        const std::size_t available = static_cast<std::size_t>(data.chunk->offset) + data.chunk->size;
+        if (static_cast<std::size_t>(cropY + height) * static_cast<std::size_t>(sourceStride) <= available)
+        {
+            source += data.chunk->offset;
+            image.width = width;
+            image.height = height;
+            image.stride = width * 4;
+            image.pixels.resize(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(height));
+            const bool swapRedBlue =
+                state.format.format == SPA_VIDEO_FORMAT_RGBx || state.format.format == SPA_VIDEO_FORMAT_RGBA;
+            for (int32_t y = 0; y < height; ++y)
+            {
+                const std::uint8_t *in = source + static_cast<std::size_t>(cropY + y) * static_cast<std::size_t>(sourceStride) +
+                                         static_cast<std::size_t>(cropX) * 4;
+                std::uint8_t *out =
+                    image.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride);
+                if (swapRedBlue)
+                {
+                    for (int32_t x = 0; x < width; ++x)
+                    {
+                        out[x * 4 + 0] = in[x * 4 + 2];
+                        out[x * 4 + 1] = in[x * 4 + 1];
+                        out[x * 4 + 2] = in[x * 4 + 0];
+                        out[x * 4 + 3] = 255;
+                    }
+                }
+                else
+                {
+                    std::memcpy(out, in, static_cast<std::size_t>(image.stride));
+                    for (int32_t x = 0; x < width; ++x)
+                    {
+                        out[x * 4 + 3] = 255;
+                    }
+                }
+            }
+            havePixels = true;
+        }
     }
-    const auto *source = static_cast<const std::uint8_t *>(data.data);
-    const std::size_t available = static_cast<std::size_t>(data.chunk->offset) + data.chunk->size;
-    if (static_cast<std::size_t>(cropY + height) * static_cast<std::size_t>(sourceStride) > available)
+    if (!havePixels && !cursorSeen)
     {
         return;
     }
-    source += data.chunk->offset;
-
-    Image image;
-    image.width = width;
-    image.height = height;
-    image.stride = width * 4;
-    image.pixels.resize(static_cast<std::size_t>(image.stride) * static_cast<std::size_t>(height));
-    const bool swapRedBlue =
-        state.format.format == SPA_VIDEO_FORMAT_RGBx || state.format.format == SPA_VIDEO_FORMAT_RGBA;
-    for (int32_t y = 0; y < height; ++y)
+    std::lock_guard lock(state.owner->mutex);
+    if (havePixels)
     {
-        const std::uint8_t *in = source + static_cast<std::size_t>(cropY + y) * static_cast<std::size_t>(sourceStride) +
-                                 static_cast<std::size_t>(cropX) * 4;
-        std::uint8_t *out = image.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride);
-        if (swapRedBlue)
+        state.latest = std::move(image);
+        state.haveFrame = true;
+        if (damage.empty())
         {
-            for (int32_t x = 0; x < width; ++x)
-            {
-                out[x * 4 + 0] = in[x * 4 + 2];
-                out[x * 4 + 1] = in[x * 4 + 1];
-                out[x * 4 + 2] = in[x * 4 + 0];
-                out[x * 4 + 3] = 255;
-            }
+            state.wholeDamage = true;
         }
-        else
+        else if (!state.wholeDamage)
         {
-            std::memcpy(out, in, static_cast<std::size_t>(image.stride));
-            for (int32_t x = 0; x < width; ++x)
+            for (Rect r : damage)
             {
-                out[x * 4 + 3] = 255;
+                r.x -= cropX;
+                r.y -= cropY;
+                state.damage.push_back(r);
+            }
+            if (state.damage.size() > 64)
+            {
+                state.wholeDamage = true; // too many to keep apart
+                state.damage.clear();
             }
         }
     }
-    std::lock_guard lock(state.owner->mutex);
-    state.latest = std::move(image);
-    state.haveFrame = true;
+    if (cursorSeen)
+    {
+        state.cursorKnown = cursorOn;
+        state.cursorX = cursorX - cropX;
+        state.cursorY = cursorY - cropY;
+    }
+    ++state.sequence;
     state.owner->frames.notify_all();
 }
 
@@ -483,6 +578,47 @@ bool Streams::Impl::latestFrame(std::uint32_t node, Image &out, int32_t waitMs, 
     return true;
 }
 
+bool Streams::Impl::nextFrame(std::uint32_t node, std::uint64_t after, int32_t waitMs, StreamFrame &out,
+                              std::string &error)
+{
+    error.clear();
+    StreamState *found = nullptr;
+    for (const auto &state : streams_)
+    {
+        if (state->node == node)
+        {
+            found = state.get();
+        }
+    }
+    if (found == nullptr)
+    {
+        error = "no stream for PipeWire node " + std::to_string(node);
+        return false;
+    }
+    std::unique_lock lock(mutex);
+    frames.wait_for(lock, std::chrono::milliseconds(waitMs),
+                    [found, after] { return (found->haveFrame && found->sequence > after) || !found->error.empty(); });
+    if (!found->error.empty())
+    {
+        error = found->error;
+        return false;
+    }
+    if (!found->haveFrame || found->sequence <= after)
+    {
+        return false; // nothing changed: the screen is still
+    }
+    out.image = found->latest;
+    out.sequence = found->sequence;
+    out.damageKnown = !found->wholeDamage;
+    out.damage = std::move(found->damage);
+    out.cursorKnown = found->cursorKnown;
+    out.cursorX = found->cursorX;
+    out.cursorY = found->cursorY;
+    found->damage.clear();
+    found->wholeDamage = false;
+    return true;
+}
+
 void Streams::Impl::close()
 {
     if (api == nullptr)
@@ -531,6 +667,11 @@ bool Streams::open(int32_t fd, const std::vector<std::uint32_t> &nodes, std::str
 bool Streams::latestFrame(std::uint32_t node, Image &out, int32_t waitMs, std::string &error)
 {
     return impl_->latestFrame(node, out, waitMs, error);
+}
+
+bool Streams::nextFrame(std::uint32_t node, std::uint64_t after, int32_t waitMs, StreamFrame &out, std::string &error)
+{
+    return impl_->nextFrame(node, after, waitMs, out, error);
 }
 
 bool Streams::isOpen() const
