@@ -189,6 +189,7 @@ bool startSession(DBus::Connection &bus, int32_t portalVersion, const std::strin
     const int64_t cursorModes =
         DBus::propertyInt(bus, Portal::kBusName, Portal::kObjectPath, kInterface, "AvailableCursorModes");
     const uint32_t cursorMode = cursorModes >= 0 && (cursorModes & 4) != 0 ? 4u : 1u;
+    LOG_INFO("ScreenCapture (portal): AvailableCursorModes {}, asking for cursor_mode {}\n", cursorModes, cursorMode);
     if (!request(
             bus, "SelectSources",
             [&](DBus::Writer &args, const std::string &token)
@@ -535,6 +536,9 @@ Rect toDesktop(const Rect &logical, const Layout &layout)
 
 /// The stream being followed (its index in g_session.streams), -1 for none,
 /// and the last PipeWire sequence taken from it.
+Image g_desktopImage; ///< the followed monitor in desktop units, kept current
+int32_t g_nativeWidth = 0;
+int32_t g_nativeHeight = 0;
 int32_t g_followed = -1;
 uint64_t g_followedSequence = 0;
 uint64_t g_outSequence = 0;
@@ -584,6 +588,7 @@ bool streamFollow(ScreenStream::Point point)
     {
         g_followed = index;
         g_followedSequence = 0;
+        g_desktopImage = Image{};
         LOG_INFO("[screen text] portal stream on node {}\n", g_session.streams[static_cast<std::size_t>(index)].nodeId);
     }
     g_lastError.clear();
@@ -596,6 +601,7 @@ std::optional<ScreenStream::Frame> streamNext(uint64_t, std::chrono::millisecond
     if (!g_streams.isOpen())
     {
         g_followed = -1; // released (a quiet spell, a stop): follow() starts the count again
+        g_desktopImage = Image{};
     }
     if (g_followed < 0 || g_followed >= static_cast<int32_t>(g_session.streams.size()))
     {
@@ -628,24 +634,59 @@ std::optional<ScreenStream::Frame> streamNext(uint64_t, std::chrono::millisecond
     const Rect desktop = toDesktop(monitor, layout);
     ScreenStream::Frame frame;
     frame.sequence = ++g_outSequence;
-    // The same pixels grab() gives: one per desktop unit (G4).
-    frame.image = layout.scaled() ? resampled(got.image, desktop.width, desktop.height) : std::move(got.image);
-    frame.image.originX = desktop.x;
-    frame.image.originY = desktop.y;
-    frame.image.scale = 1.0f;
-    const int32_t imageWidth = got.image.width > 0 ? got.image.width : frame.image.width;
-    const int32_t imageHeight = got.image.height > 0 ? got.image.height : frame.image.height;
+    const int32_t imageWidth = got.image.width;
+    const int32_t imageHeight = got.image.height;
+    // How far a change in the stream's pixels reaches in desktop units: a
+    // pixel of the stream is this many units wide, and the bilinear rule
+    // looks one more stream pixel out.
+    const int32_t reach = layout.scaled() ? static_cast<int32_t>(std::ceil(static_cast<double>(desktop.width) /
+                                                                          std::max(imageWidth, 1))) +
+                                                1
+                                          : 1;
+    // The same pixels grab() gives: one per desktop unit (G4). The desktop-sized
+    // image is kept, and only what the compositor said changed is resampled
+    // again: the whole-frame resample was most of the processor a still screen
+    // cost.
+    const bool geometryChanged = g_desktopImage.width != desktop.width || g_desktopImage.height != desktop.height ||
+                                 g_nativeWidth != imageWidth || g_nativeHeight != imageHeight;
+    const bool whole = !got.damageKnown || geometryChanged || g_desktopImage.empty();
+    if (!layout.scaled())
+    {
+        g_desktopImage = std::move(got.image);
+    }
+    else
+    {
+        if (geometryChanged || g_desktopImage.empty())
+        {
+            g_desktopImage = Image{};
+            g_desktopImage.width = desktop.width;
+            g_desktopImage.height = desktop.height;
+            g_desktopImage.stride = desktop.width * 4;
+            g_desktopImage.pixels.resize(static_cast<std::size_t>(g_desktopImage.stride) *
+                                         static_cast<std::size_t>(desktop.height));
+        }
+        if (whole)
+        {
+            resampleRegion(got.image, g_desktopImage, Rect{0, 0, desktop.width, desktop.height});
+        }
+    }
+    g_nativeWidth = imageWidth;
+    g_nativeHeight = imageHeight;
+    g_desktopImage.originX = desktop.x;
+    g_desktopImage.originY = desktop.y;
+    g_desktopImage.scale = 1.0f;
     if (got.damageKnown)
     {
         std::vector<Rect> rects;
         for (const Rect &r : got.damage)
         {
             Rect d = toDesktop(mapImageToArea(r, monitor, imageWidth, imageHeight), layout);
-            // One unit more each side: rounding must not under-report (G2).
-            d.x -= 1;
-            d.y -= 1;
-            d.width += 2;
-            d.height += 2;
+            // The reach of the resampling each side: rounding must not
+            // under-report (G2), and what was resampled must be what is reported.
+            d.x -= reach;
+            d.y -= reach;
+            d.width += 2 * reach;
+            d.height += 2 * reach;
             const int32_t x0 = std::max(d.x, desktop.x);
             const int32_t y0 = std::max(d.y, desktop.y);
             const int32_t x1 = std::min(d.x + d.width, desktop.x + desktop.width);
@@ -653,9 +694,26 @@ std::optional<ScreenStream::Frame> streamNext(uint64_t, std::chrono::millisecond
             if (x1 > x0 && y1 > y0)
             {
                 rects.push_back(Rect{x0, y0, x1 - x0, y1 - y0});
+                if (layout.scaled() && !whole)
+                {
+                    resampleRegion(got.image, g_desktopImage, Rect{x0 - desktop.x, y0 - desktop.y, x1 - x0, y1 - y0});
+                }
             }
         }
         frame.damage = std::move(rects);
+    }
+    frame.image = g_desktopImage;
+    static bool saidPointer = false;
+    static uint64_t framesSeen = 0;
+    ++framesSeen;
+    if (got.cursorKnown && !saidPointer)
+    {
+        saidPointer = true;
+        LOG_INFO("[screen text] the stream reports the pointer (frame {})\n", framesSeen);
+    }
+    else if (!got.cursorKnown && !saidPointer && framesSeen == 60)
+    {
+        LOG_INFO("[screen text] no pointer position from the stream in the first 60 frames\n");
     }
     if (got.cursorKnown)
     {
@@ -683,6 +741,7 @@ void streamStop()
     std::lock_guard lock(g_mutex);
     g_followed = -1;
     g_followedSequence = 0;
+    g_desktopImage = Image{}; // nothing that held screen pixels stays (G6)
     release(DBus::Connection::session());
 }
 

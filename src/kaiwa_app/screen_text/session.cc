@@ -355,6 +355,8 @@ std::optional<Spot> spotAt(const SessionCore &core, Point p)
 
 void Session::lookupAtPointer()
 {
+    LOG_INFO("[screen text] lookup shortcut pressed (mode {})\n",
+             state() == SessionState::Reading ? "reading" : "not reading");
     if (state() != SessionState::Reading)
     {
         return;
@@ -372,11 +374,14 @@ void Session::lookupAtPointer()
         {
             if (!m_streamPointer)
             {
+                LOG_INFO("[screen text] lookup shortcut: the stream has not said where the pointer is\n");
                 return; // the pointer is not on a screen being read
             }
             p = *m_streamPointer;
         }
         spot = spotAt(m_core, p);
+        LOG_INFO("[screen text] lookup shortcut at the pointer: {}\n",
+                 spot.has_value() ? "a line is there" : "no current line, reading around it");
         if (!spot.has_value())
         {
             // Stale or unread: read around the pointer, and answer when it lands.
