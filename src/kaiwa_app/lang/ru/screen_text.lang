@@ -30,6 +30,8 @@ screen_text.lens.familiarity = Цвет слов по тому, наскольк
 screen_text.lens.grammar = Грамматические конструкции
 # en: Hide readings of words I know
 screen_text.lens.hide_known = Скрывать чтения знакомых слов
+# en: Lens Mode cannot draw over this screen. Hold Shift on a word to open its card.
+screen_text.lens.cannot_draw = Режим линзы не может рисовать поверх этого экрана. Удерживайте Shift над словом, чтобы открыть его карточку.
 # en: Card on hover
 screen_text.hover = Карточка при наведении
 # en: %d ms

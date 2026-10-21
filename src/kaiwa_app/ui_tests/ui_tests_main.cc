@@ -952,6 +952,69 @@ void registerTests(ImGuiTestEngine *engine)
         restHost();
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "lens_annotation_time");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // Spec 068 T006 (research T-R5): how long describing a line takes, over
+        // every line of the OCR corpus's expected texts, on the Local lane as
+        // in the app. A measurement: printed, with a loose bound only.
+        const std::filesystem::path corpus = std::filesystem::path(KAIWA_JTEXT_DATA_DIR).parent_path() / "ocr";
+        std::vector<std::string> lines;
+        std::error_code ec;
+        for (const auto &dir : std::filesystem::directory_iterator(corpus, ec))
+        {
+            std::ifstream in(dir.path() / "expected.txt");
+            std::string line;
+            while (std::getline(in, line))
+            {
+                if (!line.empty() && line.back() == '\r')
+                {
+                    line.pop_back();
+                }
+                if (!line.empty())
+                {
+                    lines.push_back(line);
+                }
+            }
+        }
+        IM_CHECK(!lines.empty());
+        auto done = std::make_shared<std::atomic<bool>>(false);
+        auto times = std::make_shared<std::vector<double>>();
+        KaiwaUI::Tasks::run(
+            [lines, done, times]
+            {
+                (void)Kaiwa::ScreenText::annotate(0, lines.front(), KaiwaUI::FamiliarityRule{}, {}); // warm
+                for (const std::string &line : lines)
+                {
+                    const auto t0 = std::chrono::steady_clock::now();
+                    (void)Kaiwa::ScreenText::annotate(1, line, KaiwaUI::FamiliarityRule{}, {});
+                    times->push_back(
+                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+                }
+                done->store(true);
+            });
+        const auto start = std::chrono::steady_clock::now();
+        while (!done->load() && std::chrono::steady_clock::now() - start < std::chrono::seconds(120))
+        {
+            ctx->Yield();
+        }
+        IM_CHECK(done->load());
+        std::vector<double> sorted = *times;
+        std::sort(sorted.begin(), sorted.end());
+        double sum = 0.0;
+        for (const double t : sorted)
+        {
+            sum += t;
+        }
+        const double mean = sum / static_cast<double>(sorted.size());
+        const double median = sorted[sorted.size() / 2];
+        const double p95 = sorted[std::min(sorted.size() - 1, sorted.size() * 95 / 100)];
+        std::printf("[lens] annotation time over %zu corpus lines: median %.1f ms, mean %.1f ms, p95 %.1f ms, "
+                    "max %.1f ms; a 40-line page at the mean: %.0f ms\n",
+                    sorted.size(), median, mean, p95, sorted.back(), mean * 40.0);
+        IM_CHECK(median < 100.0);
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_tour_window_opens_and_leaves");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

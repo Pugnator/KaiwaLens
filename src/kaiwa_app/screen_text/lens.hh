@@ -7,6 +7,11 @@
 
 #include "screen_text/lens_layout.hh"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+
 struct GLFWwindow;
 
 namespace Kaiwa::ScreenText::Lens
@@ -33,5 +38,12 @@ LayerChoice layers();
 /// Settings changed a layer, the key or the hover rest: read them again now
 /// (FR-016), not at the next periodic look.
 void reloadSettings();
+
+/// Where the word holding character @p cp of line @p lineId begins, as the
+/// engine divided the line for the lens, when that line (with this @p text) has
+/// been described: a lookup at the pointer then starts at the word the lens
+/// marks, so the card and the lens name the same word (US3 scenario 2). Any
+/// thread.
+std::optional<std::size_t> wordStart(uint64_t lineId, const std::string &text, std::size_t cp);
 
 } // namespace Kaiwa::ScreenText::Lens

@@ -3,6 +3,8 @@
 
 #include "screen_text/session.hh"
 
+#include "screen_text/lens.hh"
+
 #include "kaiwa/platform/display.hh"
 #include "ocr_popups.hh"
 #include "kaiwa/platform/screen_stream.hh"
@@ -460,7 +462,31 @@ std::optional<Spot> spotAt(const SessionCore &core, Point p)
     {
         return std::nullopt;
     }
-    return Spot{{line->id, *offset}, line->text.substr(*offset), line->text};
+    // The lookup starts at the word the lens marks there, when the line has
+    // been described: resting on 強 of 勉強 asks for 勉強 (spec 068 US3).
+    uint32_t from = *offset;
+    std::size_t cp = 0;
+    for (std::size_t i = 0; i < line->text.size() && i < *offset; ++i)
+    {
+        cp += (static_cast<unsigned char>(line->text[i]) & 0xC0) != 0x80 ? 1 : 0;
+    }
+    if (const auto begin = Lens::wordStart(line->id, line->text, cp))
+    {
+        std::size_t seen = 0;
+        for (std::size_t i = 0; i < line->text.size(); ++i)
+        {
+            if ((static_cast<unsigned char>(line->text[i]) & 0xC0) != 0x80)
+            {
+                if (seen == *begin)
+                {
+                    from = static_cast<uint32_t>(i);
+                    break;
+                }
+                ++seen;
+            }
+        }
+    }
+    return Spot{{line->id, *offset}, line->text.substr(from), line->text};
 }
 } // namespace
 

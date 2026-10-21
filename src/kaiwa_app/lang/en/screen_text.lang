@@ -21,6 +21,9 @@ screen_text.lens.boundaries = Where each word begins and ends
 screen_text.lens.familiarity = Colour words by how well I know them
 screen_text.lens.grammar = Grammar patterns
 screen_text.lens.hide_known = Hide readings of words I know
+# When the lens cannot be drawn over the screen (its window could not be made).
+screen_text.lens.cannot_draw = Lens Mode cannot draw over this screen. Hold Shift on a word to open its card.
+
 # The card that opens when the pointer rests on a word, with no key held.
 screen_text.hover = Card on hover
 # The slider's value, in milliseconds: %d is the number. Keep %d.

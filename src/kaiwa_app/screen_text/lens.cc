@@ -3,6 +3,7 @@
 
 #include "screen_text/lens.hh"
 
+#include "capture_toast.hh"
 #include "host_window.hh"
 #include "kaiwa_app.hh"
 #include "kaiwa/platform/display.hh"
@@ -14,6 +15,10 @@
 #include "screen_text/session.hh"
 #include "settings/manager.hh"
 #include "ui_tasks.hh"
+#include "ui_text.hh"
+
+#include <mutex>
+#include <optional>
 
 #include <GLFW/glfw3.h>
 
@@ -65,10 +70,37 @@ struct State
     bool outside = false;
     Clock::time_point hoverCardAt{}; ///< when it was asked for
     bool hoverCardSeenUp = false;    ///< the card has been up since
+    bool toldCannotDraw = false;     ///< FR-020 said for this press
 };
 State g;
 
 constexpr auto kHoverCardLinger = std::chrono::milliseconds(300); ///< [H] research R4
+
+/// The words of each described line, for lookups from the poll thread.
+struct WordSpans
+{
+    std::string text;
+    std::vector<std::pair<std::size_t, std::size_t>> words; ///< begin, end (code points)
+};
+std::mutex g_wordsMutex;
+std::unordered_map<uint64_t, WordSpans> g_words;
+
+void publishWords()
+{
+    std::unordered_map<uint64_t, WordSpans> words;
+    for (const auto &[id, ann] : g.annotations)
+    {
+        WordSpans spans;
+        spans.text = ann.text;
+        for (const WordMark &w : ann.words)
+        {
+            spans.words.emplace_back(w.beginCp, w.endCp);
+        }
+        words.emplace(id, std::move(spans));
+    }
+    std::lock_guard<std::mutex> lock(g_wordsMutex);
+    g_words = std::move(words);
+}
 
 bool inside(const Platform::Rect &r, int32_t x, int32_t y)
 {
@@ -175,6 +207,10 @@ void readSettings()
 
 void forgetEverything()
 {
+    {
+        std::lock_guard<std::mutex> lock(g_wordsMutex);
+        g_words.clear();
+    }
     ++g.epoch;
     g.generation = UINT64_MAX;
     g.lines.clear();
@@ -256,6 +292,7 @@ void askForAnnotations()
                         g.asked.erase(a.lineId);
                         g.annotations[a.lineId] = std::move(a);
                     }
+                    publishWords();
                     g.dirty = true;
                 });
         });
@@ -288,6 +325,15 @@ void place(const Platform::Rect &monitor)
 {
     if (!g_host.create())
     {
+        // FR-020: said once per press, with what still works; the log says why.
+        if (!g.toldCannotDraw)
+        {
+            g.toldCannotDraw = true;
+            const auto at = Platform::Display::pointer();
+            CaptureToast::show(KaiwaUI::Text::tr("screen_text.lens.cannot_draw"), /*error=*/true,
+                               at ? at->first : monitor.x + monitor.width / 2,
+                               at ? at->second : monitor.y + monitor.height / 2);
+        }
         return;
     }
     if (!(monitor == g.placedOn) || !g_host.visible())
@@ -451,6 +497,24 @@ void reloadSettings()
     readSettings();
 }
 
+std::optional<std::size_t> wordStart(uint64_t lineId, const std::string &text, std::size_t cp)
+{
+    std::lock_guard<std::mutex> lock(g_wordsMutex);
+    const auto found = g_words.find(lineId);
+    if (found == g_words.end() || found->second.text != text)
+    {
+        return std::nullopt;
+    }
+    for (const auto &[begin, end] : found->second.words)
+    {
+        if (cp >= begin && cp < end)
+        {
+            return begin;
+        }
+    }
+    return std::nullopt;
+}
+
 void update()
 {
     RECORD_CALL();
@@ -480,6 +544,7 @@ void update()
         g.lines = session.currentLines();
         g.generation = generation;
         prune();
+        publishWords();
         g.dirty = true;
     }
     askForAnnotations();
@@ -493,6 +558,7 @@ void update()
         {
             g.shownAt = Clock::now();
             g.loggedShow = false;
+            g.toldCannotDraw = false;
         }
         else if (g_host.visible())
         {
