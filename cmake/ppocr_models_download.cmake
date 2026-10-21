@@ -33,13 +33,9 @@ endif()
 # ---------------------------------------------------------------------------
 # Helper: download one asset with SHA256 verification.
 #
-# The model release lives in a private repository, so the primary route is
-# `gh release download` (authenticated via the developer's gh login or the
-# CI GITHUB_TOKEN). The anonymous URL is kept as a fallback for a public
-# repository. Either way the SHA256 pin is enforced afterwards.
+# The files are hosted on kaiwalens.org (Apache 2.0, with their LICENSE and
+# NOTICE beside them); the SHA256 pin is enforced after the download.
 # ---------------------------------------------------------------------------
-find_program(_GH_CLI gh)
-
 function(fetch_model_asset ASSET_NAME SHA256 OUTPUT_FILE)
     if(EXISTS "${OUTPUT_FILE}")
         file(SHA256 "${OUTPUT_FILE}" _existing_hash)
@@ -51,22 +47,6 @@ function(fetch_model_asset ASSET_NAME SHA256 OUTPUT_FILE)
     endif()
 
     message(STATUS "Downloading ${ASSET_NAME} ...")
-    if(_GH_CLI)
-        get_filename_component(_out_dir "${OUTPUT_FILE}" DIRECTORY)
-        execute_process(
-            COMMAND "${_GH_CLI}" release download "${PPOCR_RELEASE_TAG}"
-                --repo "${PPOCR_RELEASE_REPO}"
-                --pattern "${ASSET_NAME}"
-                --output "${OUTPUT_FILE}"
-                --clobber
-            RESULT_VARIABLE _gh_rc
-            ERROR_VARIABLE _gh_err
-            TIMEOUT 600)
-        if(NOT _gh_rc EQUAL 0)
-            message(STATUS "gh download failed (${_gh_err}); trying anonymous URL")
-        endif()
-    endif()
-
     if(NOT EXISTS "${OUTPUT_FILE}")
         file(DOWNLOAD
             "${PPOCR_RELEASE_BASE}/${ASSET_NAME}"

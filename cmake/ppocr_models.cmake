@@ -1,8 +1,8 @@
 # cmake/ppocr_models.cmake
-# Fetch pre-converted PP-OCRv5 ONNX models from the project's model release.
+# Fetch pre-converted PP-OCRv5 ONNX models from the project's site (kaiwalens.org).
 #
 # Models are converted ONCE per generation (see tools/convert_ppocrv5_models.sh)
-# and published as checksummed GitHub release assets — the build no longer
+# and published as checksummed files on kaiwalens.org — the build no longer
 # compiles protobuf + paddle2onnx just to convert models it downloads anyway
 # (issues #281/#282: Paddle 3.x PIR models cannot be converted by the old C++
 # converter, and the Python converter needs a full paddle environment).
@@ -17,10 +17,7 @@
 set(PPOCR_MODELS_DIR "${CMAKE_BINARY_DIR}/models/ppocr" CACHE PATH "PP-OCR ONNX models directory")
 
 set(PPOCR_MODELS_VERSION "ppocrv5-mobile-r1")
-set(_PPOCR_RELEASE_REPO "Pugnator/KaiwaLens")
-set(_PPOCR_RELEASE_TAG "models-ppocrv5-r1")
-set(_PPOCR_RELEASE_BASE
-    "https://github.com/${_PPOCR_RELEASE_REPO}/releases/download/${_PPOCR_RELEASE_TAG}")
+set(_PPOCR_RELEASE_BASE "https://kaiwalens.org/downloads/models/ppocrv5-mobile-r1")
 
 # Asset name / on-disk name / SHA256. On-disk names keep their historical
 # values (det.onnx / rec.onnx / japan_dict.txt) so existing user configs keep
@@ -43,8 +40,6 @@ add_custom_target(PaddleOCRModels
     COMMAND ${CMAKE_COMMAND}
         -DPPOCR_MODELS_DIR=${PPOCR_MODELS_DIR}
         -DPPOCR_MODELS_VERSION=${PPOCR_MODELS_VERSION}
-        -DPPOCR_RELEASE_REPO=${_PPOCR_RELEASE_REPO}
-        -DPPOCR_RELEASE_TAG=${_PPOCR_RELEASE_TAG}
         -DPPOCR_RELEASE_BASE=${_PPOCR_RELEASE_BASE}
         -DPPOCR_DET_ASSET=${_PPOCR_DET_ASSET}
         -DPPOCR_DET_SHA256=${_PPOCR_DET_SHA256}
