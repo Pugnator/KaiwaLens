@@ -917,6 +917,12 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
                     Kaiwa::Platform::Overlay::setNoActivate(overlayWindow, false);
                 }
             }
+            if (selecting != wasSelecting)
+            {
+                // The selection overlay covers the screen: the screen text
+                // cache must neither read it nor re-read the page after it.
+                Kaiwa::ScreenText::Session::get().holdFrames(selecting);
+            }
             wasSelecting = selecting;
             if (selecting)
             {

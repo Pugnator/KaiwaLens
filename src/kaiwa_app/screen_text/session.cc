@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <limits>
 
 namespace Kaiwa::ScreenText
 {
@@ -22,6 +23,11 @@ namespace
 {
 using Clock = SessionCore::Clock;
 using namespace std::chrono_literals;
+
+int64_t nowMs()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
+}
 
 constexpr int32_t kDefaultIntervalMs = 100; ///< ocr.screen_text.interval_ms [H]
 constexpr auto kMinuteLog = 60s;
@@ -265,7 +271,12 @@ void Session::loop()
                     pointer = Point{frame->pointer->x, frame->pointer->y};
                     m_streamPointer = pointer;
                 }
-                m_core.onFrame(std::move(*frame), now);
+                // A selection overlay is up (or just went): its pixels are not
+                // the page, and the page has not changed.
+                if (nowMs() >= m_holdUntilMs.load(std::memory_order_acquire))
+                {
+                    m_core.onFrame(std::move(*frame), now);
+                }
                 m_state.store(SessionState::Reading, std::memory_order_release);
             }
             else
@@ -352,6 +363,20 @@ std::optional<Spot> spotAt(const SessionCore &core, Point p)
     return Spot{{line->id, *offset}, line->text.substr(*offset), line->text};
 }
 } // namespace
+
+void Session::holdFrames(bool hold)
+{
+    if (hold)
+    {
+        m_holdUntilMs.store(std::numeric_limits<int64_t>::max(), std::memory_order_release);
+    }
+    else if (m_holdUntilMs.load(std::memory_order_acquire) == std::numeric_limits<int64_t>::max())
+    {
+        // The overlay is gone but the compositor is still repainting what was
+        // under it: a moment before the frames count again.
+        m_holdUntilMs.store(nowMs() + 600, std::memory_order_release);
+    }
+}
 
 bool Session::lookupAtPointer()
 {

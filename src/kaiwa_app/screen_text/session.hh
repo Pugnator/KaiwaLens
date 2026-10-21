@@ -95,6 +95,12 @@ class Session
     /// calls lookupAt() with the click.
     bool lookupAtPointer();
 
+    /// The cache holds still while a selection overlay of KaiwaLens covers the
+    /// screen: frames are dropped, so the overlay (dimmed pixels) is never
+    /// read as the page, and nothing is read again when it goes. Released with
+    /// false, after a short settle.
+    void holdFrames(bool hold);
+
     /// One lookup at @p p, in desktop units: the card from the cache, or a
     /// read around it first.
     void lookupAt(Point p);
@@ -130,6 +136,9 @@ class Session
     std::atomic<bool> m_running{false};
     std::atomic<bool> m_locked{false};
     std::atomic<bool> m_resume{false};
+    /// Frames are dropped until this time (steady clock, milliseconds);
+    /// INT64_MAX while the overlay is up.
+    std::atomic<int64_t> m_holdUntilMs{0};
     std::thread m_thread;
     std::thread m_pollThread; ///< the held key, about 30 times a second
     std::string m_why;
