@@ -162,6 +162,17 @@ endif()
 # 2026-09-29: a developer's tool, not a learner's.) Nothing defined PROFILER_ENABLED before #380, so 663
 # RECORD_CALL() sites had produced no data for the life of the project.
 option(KAIWA_PROFILING "Record per-call-site timing (RECORD_CALL)" ON)
+# Process telemetry: CPU, memory, handles, threads and GPU, read through PDH
+# on Windows once a second into telemetry.csv beside log.txt (kaiwa_app/
+# telemetry.hh). Debug builds always; ON adds it to any build being measured.
+# A learner's build has none of it: the code is behind KAIWA_TELEMETRY, which
+# only the platform library and the application are compiled with.
+option(KAIWA_TELEMETRY "Sample process telemetry in every configuration, not only Debug" OFF)
+if(KAIWA_TELEMETRY)
+  set(KAIWA_TELEMETRY_DEFINITION KAIWA_TELEMETRY)
+else()
+  set(KAIWA_TELEMETRY_DEFINITION $<$<CONFIG:Debug>:KAIWA_TELEMETRY>)
+endif()
 if(KAIWA_USE_CCACHE)
   find_program(KAIWA_CCACHE_PROGRAM ccache)
   if(KAIWA_CCACHE_PROGRAM)

@@ -56,6 +56,7 @@
 #include "app_fonts.hh"
 #include "tour/tour_window.hh"
 #include "metrics/profiler.hh"
+#include "telemetry.hh"
 #include "watch_tuning.hh"
 #include "tray.hh"
 #include "menu_window.hh"
@@ -427,6 +428,9 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         }
         return 0;
     }
+#if defined(KAIWA_TELEMETRY)
+    KaiwaUI::Telemetry::start(); // Debug builds: telemetry.csv beside log.txt
+#endif
     // The command channel: a second start's --capture, --menu, --quit.
     Kaiwa::Platform::Instance::listen();
     // An AppImage puts itself in the desktop's menus (FR-019); elsewhere
@@ -1141,6 +1145,9 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     glfwDestroyWindow(overlayWindow);
     glfwTerminate();
     Kaiwa::Platform::shutdown();
+#if defined(KAIWA_TELEMETRY)
+    KaiwaUI::Telemetry::stop(); // its peaks go in the log, which still works here
+#endif
     LOG_DEBUG("Exiting...\n");
     // While logging still works: after main() the atexit safety net logs
     // nothing (kaiwa_runtime.cc, afterMain).

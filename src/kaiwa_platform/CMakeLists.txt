@@ -107,11 +107,13 @@ if(KAIWA_LENS_WITH_APP)
         win32/prompt_win32.cc
         win32/icon_win32.cc
         win32/crashdump_win32.cc
+        win32/telemetry_win32.cc
         common/session_report.cc
     )
     # dwmapi: hearing tells a window on another virtual desktop by DWMWA_CLOAKED;
     # mmdevapi: its ActivateAudioInterfaceAsync (process loopback).
-    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi dbghelp dwmapi mmdevapi d3d11 dxgi)
+    # pdh: telemetry_win32.cc, Debug builds only; a build without it imports nothing from pdh.dll.
+    set(KAIWA_PLATFORM_OS_LIBS user32 gdi32 shell32 wtsapi32 comctl32 ole32 sapi dbghelp dwmapi mmdevapi d3d11 dxgi pdh)
   elseif(UNIX AND NOT APPLE AND NOT ANDROID)
     # X11 (US3): key grabs, XShm capture, XShape click-through, the
     # pointer. Wayland (US4): the ScreenCast and GlobalShortcuts portals
@@ -139,6 +141,7 @@ if(KAIWA_LENS_WITH_APP)
         linux/prompt_linux.cc
         posix/crashdump_posix.cc
         common/session_report.cc
+        common/telemetry_unsupported.cc
         # Needs the application's kEmbeddedIcons: kaiwa_embed_icon().
         linux/icon_linux.cc
     )
@@ -163,6 +166,7 @@ if(KAIWA_LENS_WITH_APP)
         macos/icon_macos.cc
         posix/crashdump_posix.cc
         common/session_report.cc
+        common/telemetry_unsupported.cc
     )
     set_source_files_properties(${KAIWA_PLATFORM_OS} PROPERTIES COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
     find_library(KAIWA_APPKIT AppKit REQUIRED)
@@ -198,6 +202,7 @@ if(KAIWA_LENS_WITH_APP)
     # glfw by name: its target is defined by src/kaiwa_app, after this
     # directory; CMake resolves the name when it generates.
     target_link_libraries(kaiwa_platform PUBLIC kaiwa_platform_core PRIVATE glfw tinyLog ${KAIWA_PLATFORM_OS_LIBS})
+    target_compile_definitions(kaiwa_platform PRIVATE ${KAIWA_TELEMETRY_DEFINITION})
     target_include_directories(kaiwa_platform SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/externals)
     if(PIPEWIRE_FOUND)
       target_include_directories(kaiwa_platform SYSTEM PRIVATE ${PIPEWIRE_INCLUDE_DIRS})

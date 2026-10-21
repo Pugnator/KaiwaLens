@@ -130,6 +130,7 @@ set(CPPSRC
   watch_stability.cc
   watch_tuning.cc
   watch_screenshot.cc
+  telemetry.cc
   speech.cc
   speech_system.cc
   familiarity.cc
@@ -233,6 +234,7 @@ if(KAIWA_WITH_PADDLEOCR)
 endif()
 
 target_compile_definitions(KAIWA_APP PRIVATE
+  ${KAIWA_TELEMETRY_DEFINITION}
   $<$<CONFIG:Debug>:KAIWA_APP_DEBUG>
   $<$<NOT:$<CONFIG:Debug>>:KAIWA_APP_RELEASE>)
 

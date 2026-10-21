@@ -69,6 +69,7 @@ All cache variables.
 | `KAIWA_REQUIRE_OCR` | `OFF` | Fail the configure when OCR cannot be built. Release builds and CI set it, so a package can never ship an application that cannot read. |
 | `KAIWA_LENS_WITH_INSTALLER` | `ON` (Windows) | Build the Inno Setup installer target. |
 | `KAIWA_PROFILING` | `ON` | Record per-call-site timing (`RECORD_CALL`). |
+| `KAIWA_TELEMETRY` | `OFF` (always on in Debug) | Process telemetry: CPU, memory, handles, threads, GDI/USER objects and GPU, read through PDH on Windows once a second into `telemetry.csv` beside `log.txt`, with a `[telemetry]` line in the log every 30 s and the run's peaks at exit. `ON` adds it to a Release build being measured. Behind the `KAIWA_TELEMETRY` define, so a learner's build has none of it; Linux and macOS have no reader yet. |
 | `KAIWA_USE_CCACHE` | `ON` | Use ccache when it is installed. |
 | `KAIWA_WERROR` | `OFF` | Warnings in in-house code are errors. CI and the release builds set it. |
 | `KAIWA_BUILD_NUMBER` | the highest tag `v<major>.<minor>.<n>`, else 99999 | The third part of the version; `tools/release_upload.cmd` passes the number it tags. |
