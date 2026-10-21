@@ -155,10 +155,42 @@ void resetForTests()
 }
 } // namespace Logind
 
+namespace
+{
+/// A screen saver or a blank screen is a lock for what the screen text mode
+/// reads (spec 067 FR-015): GNOME's shield says so on org.gnome.ScreenSaver
+/// (logind's LockedHint can stay false while it is up), KDE and others on
+/// org.freedesktop.ScreenSaver. The same pause as a lock.
+void watchScreenSaver()
+{
+    DBus::Connection *session = DBus::Connection::session();
+    if (session == nullptr)
+    {
+        return;
+    }
+    for (const char *interface : {"org.gnome.ScreenSaver", "org.freedesktop.ScreenSaver"})
+    {
+        session->addMatch(std::string("type='signal',interface='") + interface + "',member='ActiveChanged'",
+                          [](DBusMessage *message)
+                          {
+                              const char *member = dbus_message_get_member(message);
+                              if (member == nullptr || std::string(member) != "ActiveChanged")
+                              {
+                                  return false;
+                              }
+                              report(DBus::Reader(message).boolean());
+                              return true;
+                          });
+    }
+    LOG_INFO("SessionLock: watching the screen saver's ActiveChanged\n");
+}
+} // namespace
+
 namespace SessionLock
 {
 void watch()
 {
+    watchScreenSaver();
     DBus::Connection *bus = DBus::Connection::system();
     if (bus == nullptr)
     {
