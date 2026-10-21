@@ -145,9 +145,32 @@ bool otherInputDown()
     return false; // the keyboard of other programs is not ours to read
 }
 
-std::optional<bool> modifierHeld(Modifier)
+std::optional<bool> modifierHeld(Modifier m)
 {
-    return std::nullopt; // LNX-X05 (spec 067): the XQueryPointer mask
+    int32_t x = 0;
+    int32_t y = 0;
+    uint32_t mask = 0;
+    if (!queryPointer(x, y, mask))
+    {
+        return std::nullopt; // a Wayland session: the server cannot tell
+    }
+    uint32_t bit = 0;
+    switch (m)
+    {
+    case Modifier::Shift:
+        bit = ShiftMask;
+        break;
+    case Modifier::Ctrl:
+        bit = ControlMask;
+        break;
+    case Modifier::Alt:
+        bit = Mod1Mask;
+        break;
+    case Modifier::Super:
+        bit = Mod4Mask;
+        break;
+    }
+    return (mask & bit) != 0;
 }
 } // namespace Display
 
