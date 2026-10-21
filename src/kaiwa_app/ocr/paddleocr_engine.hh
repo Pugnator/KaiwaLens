@@ -9,8 +9,12 @@
 #include "postprocess.hh"
 #include <atomic>
 #include <algorithm>
+#include <condition_variable>
+#include <functional>
 #include <memory>
 #include <mutex>
+#include <thread>
+#include <utility>
 #include <string>
 #include <vector>
 #include <onnxruntime_cxx_api.h>
@@ -135,7 +139,8 @@ class PaddleOCREngine : public IOCREngine
 
     /// One Run of a single-input, single-output model. A Run on DirectML
     /// takes its turn.
-    std::vector<Ort::Value> run(Ort::Session &session, bool gpu, Ort::Value &input);
+    std::vector<Ort::Value> run(Ort::Session &session, bool gpu, Ort::Value &input,
+                                const Ort::RunOptions &options = Ort::RunOptions{nullptr});
 
     /// Run detection once, at one scale. Returns boxes in source-image
     /// coordinates; the first pass's size and device go into @p stats.
@@ -148,7 +153,38 @@ class PaddleOCREngine : public IOCREngine
     std::vector<DetectedBox> detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh,
                                         OCREngineResult &stats);
 
+    /// Auto mode, on a stage the GPU would take: the CPU and the GPU both run it
+    /// and the first answer wins. A GPU that is slow on this machine (a
+    /// software adapter, a remote session, a weak integrated chip) then costs
+    /// power, not time: the CPU answers, and after a few CPU wins in a row the
+    /// GPU is left alone for a while. Returns the answer and whether the GPU
+    /// gave it.
+    /// Each takes the RunOptions its Run must use: the loser's is terminated as soon as
+    /// the other answers, so it stops using the device.
+    template <typename T>
+    std::pair<T, bool> race(std::function<T(const Ort::RunOptions &)> cpu,
+                            std::function<T(const Ort::RunOptions &)> gpu);
+
+    /// False while a GPU run is still going (a loser of an earlier race, which
+    /// cannot be stopped) or while the GPU is being left alone.
+    bool mayRaceGpu() const;
+
+    /// Waits for the losers of earlier races: before the sessions go away.
+    void joinStragglers();
+
+    struct Straggler
+    {
+        std::thread thread;
+        std::shared_ptr<std::atomic<bool>> finished;
+    };
+
     PaddleOCRConfig config_;
+    bool auto_mode_ = false;
+    std::atomic<int32_t> gpu_in_flight_{0};       ///< GPU runs started by races and not yet finished
+    std::atomic<int32_t> gpu_losses_{0};          ///< races the CPU won in a row
+    std::atomic<int64_t> gpu_paused_until_ms_{0}; ///< steady-clock milliseconds
+    std::mutex straggler_mutex_;
+    std::vector<Straggler> stragglers_;
     /// The live-tunable subset of config_, held separately because the
     /// settings window writes them from the UI thread while an inference
     /// reads them on another (#F03). Seeded from config_ by the constructor

@@ -19,6 +19,10 @@ on screen.
 
 ---
 
+## 0.93.2 - Text reading no longer stalls on a slow graphics card
+
+- Where the graphics card is slow, such as over a remote desktop, reading text no longer takes half a minute. The processor and the card both read, and the first answer is used.
+
 ## 0.93.1 - Auto Text Tracking, and small text read better
 
 - Auto Text Tracking keeps the text under your pointer read ahead. Hold Shift over a word and its card opens at once. Turn it on from the tray.

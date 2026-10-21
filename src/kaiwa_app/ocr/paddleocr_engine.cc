@@ -9,8 +9,13 @@
 #include "preprocess.hh"
 #include "postprocess.hh"
 #include "path_utils.hh"
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <condition_variable>
+#include <exception>
+#include <optional>
 #include <filesystem>
 #include <initializer_list>
 #include <numeric>
@@ -74,7 +79,207 @@ PaddleOCREngine::PaddleOCREngine(const PaddleOCRConfig &config) : config_(config
     max_side_.store((std::max)(480, config.max_side), std::memory_order_relaxed);
 }
 
-PaddleOCREngine::~PaddleOCREngine() = default;
+PaddleOCREngine::~PaddleOCREngine()
+{
+    joinStragglers();
+}
+
+void PaddleOCREngine::joinStragglers()
+{
+    std::vector<Straggler> waiting;
+    {
+        std::lock_guard<std::mutex> lock(straggler_mutex_);
+        waiting.swap(stragglers_);
+    }
+    for (auto &straggler : waiting)
+    {
+        if (straggler.thread.joinable())
+        {
+            straggler.thread.join();
+        }
+    }
+}
+
+bool PaddleOCREngine::mayRaceGpu() const
+{
+    if (gpu_in_flight_.load(std::memory_order_acquire) > 0)
+    {
+        return false;
+    }
+    const auto now =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    return now >= gpu_paused_until_ms_.load(std::memory_order_acquire);
+}
+
+template <typename T>
+std::pair<T, bool> PaddleOCREngine::race(std::function<T(const Ort::RunOptions &)> cpu,
+                                         std::function<T(const Ort::RunOptions &)> gpu)
+{
+    struct State
+    {
+        std::mutex mutex;
+        std::condition_variable changed;
+        std::optional<T> value[2];
+        std::exception_ptr error[2];
+        bool done[2] = {false, false};
+        int winner = -1;
+    };
+    auto state = std::make_shared<State>();
+    std::array<std::shared_ptr<std::atomic<bool>>, 2> finished = {std::make_shared<std::atomic<bool>>(false),
+                                                                  std::make_shared<std::atomic<bool>>(false)};
+    gpu_in_flight_.fetch_add(1, std::memory_order_acq_rel);
+    const std::array<std::shared_ptr<Ort::RunOptions>, 2> options = {std::make_shared<Ort::RunOptions>(),
+                                                                     std::make_shared<Ort::RunOptions>()};
+    const auto start = [&](int which, std::function<T(const Ort::RunOptions &)> work)
+    {
+        auto flag = finished[static_cast<std::size_t>(which)];
+        auto runOptions = options[static_cast<std::size_t>(which)];
+        return std::thread(
+            [this, state, flag, which, runOptions, work = std::move(work)]()
+            {
+                std::optional<T> value;
+                std::exception_ptr error;
+                try
+                {
+                    value = work(*runOptions);
+                }
+                catch (...)
+                {
+                    error = std::current_exception();
+                }
+                {
+                    std::lock_guard<std::mutex> lock(state->mutex);
+                    if (value && state->winner < 0)
+                    {
+                        state->winner = which;
+                        state->value[which] = std::move(value);
+                    }
+                    state->error[which] = error;
+                    state->done[which] = true;
+                }
+                if (which == 1)
+                {
+                    gpu_in_flight_.fetch_sub(1, std::memory_order_acq_rel);
+                }
+                state->changed.notify_all();
+                flag->store(true, std::memory_order_release);
+            });
+    };
+    // The GPU starts alone, and answers within a few hundred milliseconds on
+    // a machine where it is a real GPU: the CPU, competing for the same cores,
+    // would only slow it. The CPU joins when the GPU has not answered by
+    // then, or at once while the GPU has been losing.
+    constexpr int64_t kHedgeMs = 300;
+    std::array<std::thread, 2> threads;
+    threads[1] = start(1, std::move(gpu));
+    {
+        std::unique_lock<std::mutex> lock(state->mutex);
+        if (gpu_losses_.load(std::memory_order_acquire) == 0)
+        {
+            state->changed.wait_for(lock, std::chrono::milliseconds(kHedgeMs),
+                                    [&] { return state->winner >= 0 || state->done[1]; });
+        }
+    }
+    bool cpuStarted = false;
+    {
+        std::lock_guard<std::mutex> lock(state->mutex);
+        cpuStarted = state->winner < 0;
+    }
+    if (cpuStarted)
+    {
+        threads[0] = start(0, std::move(cpu));
+    }
+    else
+    {
+        state->done[0] = true;
+        finished[0]->store(true, std::memory_order_release);
+    }
+
+    int winner = -1;
+    std::exception_ptr failure;
+    {
+        std::unique_lock<std::mutex> lock(state->mutex);
+        state->changed.wait(lock, [&] { return state->winner >= 0 || (state->done[0] && state->done[1]); });
+        winner = state->winner;
+        if (winner < 0)
+        {
+            failure = state->error[0] ? state->error[0] : state->error[1];
+        }
+    }
+    // The loser is told to stop, so it lets go of the device and the cores.
+    if (winner >= 0)
+    {
+        options[static_cast<std::size_t>(1 - winner)]->SetTerminate();
+    }
+    // The winner is joined at once; a loser still running is left to finish,
+    // and the next race waits for it (mayRaceGpu).
+    for (int which = 0; which < 2; ++which)
+    {
+        auto &thread = threads[static_cast<std::size_t>(which)];
+        if (!thread.joinable())
+        {
+            continue;
+        }
+        if (which == winner || finished[static_cast<std::size_t>(which)]->load(std::memory_order_acquire))
+        {
+            thread.join();
+        }
+        else
+        {
+            std::lock_guard<std::mutex> lock(straggler_mutex_);
+            stragglers_.push_back({std::move(thread), finished[static_cast<std::size_t>(which)]});
+        }
+    }
+    {
+        // Reap the losers that have finished since.
+        std::vector<Straggler> done;
+        {
+            std::lock_guard<std::mutex> lock(straggler_mutex_);
+            for (auto it = stragglers_.begin(); it != stragglers_.end();)
+            {
+                if (it->finished->load(std::memory_order_acquire))
+                {
+                    done.push_back(std::move(*it));
+                    it = stragglers_.erase(it);
+                }
+                else
+                {
+                    ++it;
+                }
+            }
+        }
+        for (auto &straggler : done)
+        {
+            straggler.thread.join();
+        }
+    }
+    if (winner < 0)
+    {
+        std::rethrow_exception(failure);
+    }
+
+    // The GPU is kept while it keeps up; three CPU wins in a row leave it
+    // alone for five minutes, then it is tried again.
+    constexpr int32_t kLossesToPause = 3;
+    constexpr int64_t kPauseMs = 5 * 60 * 1000;
+    if (winner == 1)
+    {
+        gpu_losses_.store(0, std::memory_order_release);
+    }
+    else if (gpu_losses_.fetch_add(1, std::memory_order_acq_rel) + 1 >= kLossesToPause)
+    {
+        gpu_losses_.store(0, std::memory_order_release);
+        const auto now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+                .count();
+        gpu_paused_until_ms_.store(now + kPauseMs, std::memory_order_release);
+        LOG_INFO("PaddleOCR: the CPU answered before the GPU {} times in a row; GPU left alone for 5 minutes\n",
+                 kLossesToPause);
+    }
+    std::lock_guard<std::mutex> lock(state->mutex);
+    return {std::move(*state->value[winner]), winner == 1};
+}
 
 bool PaddleOCREngine::init()
 {
@@ -84,6 +289,7 @@ bool PaddleOCREngine::init()
 
 bool PaddleOCREngine::reinitialize(const PaddleOCRConfig &config)
 {
+    joinStragglers();
     config_ = config;
     det_thresh_.store(config.det_thresh, std::memory_order_relaxed);
     rec_thresh_.store(config.rec_thresh, std::memory_order_relaxed);
@@ -181,6 +387,7 @@ bool PaddleOCREngine::loadModels()
         // the CPU alone when it has none; a provider named outright takes
         // every capture.
         const bool autoMode = config_.execution_provider == "auto";
+        auto_mode_ = autoMode;
         const std::string requested = autoMode ? gpuProvider() : config_.execution_provider;
         const auto availableProviders = Ort::GetAvailableProviders();
         const bool useDirectml = requested == "directml" && runtimeHas(availableProviders, kDirectmlNames);
@@ -305,7 +512,8 @@ bool PaddleOCREngine::loadModels()
     return ready_;
 }
 
-std::vector<Ort::Value> PaddleOCREngine::run(Ort::Session &session, bool gpu, Ort::Value &input)
+std::vector<Ort::Value> PaddleOCREngine::run(Ort::Session &session, bool gpu, Ort::Value &input,
+                                             const Ort::RunOptions &options)
 {
     Ort::AllocatorWithDefaultOptions allocator;
     auto input_name = session.GetInputNameAllocated(0, allocator);
@@ -317,7 +525,7 @@ std::vector<Ort::Value> PaddleOCREngine::run(Ort::Session &session, bool gpu, Or
     {
         turn.lock();
     }
-    return session.Run(Ort::RunOptions{nullptr}, in_names, &input, 1, out_names, 1);
+    return session.Run(options, in_names, &input, 1, out_names, 1);
 }
 
 std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView &image, int32_t max_side,
@@ -331,31 +539,51 @@ std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView 
         return {};
     }
 
-    // Create input tensor [1, 3, H, W]
-    std::array<int64_t, 4> det_shape = {1, 3, det_pre.height, det_pre.width};
-    Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-    Ort::Value det_input = Ort::Value::CreateTensor<float>(mem_info, det_pre.tensor.data(), det_pre.tensor.size(),
-                                                           det_shape.data(), det_shape.size());
-
     // Each pass is routed on its own size: a re-detection at a coarser scale
-    // can go to the CPU when the first pass went to the GPU.
+    // can go to the CPU when the first pass went to the GPU. In auto mode a
+    // pass the GPU would take is raced against the CPU.
     const int64_t pixels = static_cast<int64_t>(det_pre.height) * det_pre.width;
-    const bool gpu = det_gpu_session_ && pixels >= gpu_min_det_pixels_;
+    const bool wantGpu = det_gpu_session_ && pixels >= gpu_min_det_pixels_;
+    const bool racing = wantGpu && auto_mode_ && mayRaceGpu();
+    const bool gpu = wantGpu && (!auto_mode_ || racing);
+    auto pre = std::make_shared<decltype(det_pre)>(std::move(det_pre));
+    const auto detect = [this, pre, det_thresh](bool onGpu, const Ort::RunOptions &options) -> std::vector<DetectedBox>
+    {
+        // Create input tensor [1, 3, H, W]
+        std::array<int64_t, 4> det_shape = {1, 3, pre->height, pre->width};
+        Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+        Ort::Value det_input = Ort::Value::CreateTensor<float>(mem_info, pre->tensor.data(), pre->tensor.size(),
+                                                               det_shape.data(), det_shape.size());
+        auto det_outputs = run(onGpu ? *det_gpu_session_ : *det_session_, onGpu, det_input, options);
+
+        // Parse detection output [1, 1, H, W]
+        const float *det_data = det_outputs[0].GetTensorData<float>();
+        auto det_info = det_outputs[0].GetTensorTypeAndShapeInfo();
+        auto det_dims = det_info.GetShape();
+        int32_t out_h = static_cast<int32_t>(det_dims.size() > 2 ? det_dims[2] : pre->height);
+        int32_t out_w = static_cast<int32_t>(det_dims.size() > 3 ? det_dims[3] : pre->width);
+
+        return detPostprocess(det_data, out_h, out_w, pre->ratio_h, pre->ratio_w, det_thresh);
+    };
+    bool onGpu = gpu;
+    std::vector<DetectedBox> found;
+    if (racing)
+    {
+        auto answer = race<std::vector<DetectedBox>>([detect](const Ort::RunOptions &o) { return detect(false, o); },
+                                                     [detect](const Ort::RunOptions &o) { return detect(true, o); });
+        found = std::move(answer.first);
+        onGpu = answer.second;
+    }
+    else
+    {
+        found = detect(gpu, Ort::RunOptions{nullptr});
+    }
     if (stats.det_pixels == 0)
     {
         stats.det_pixels = pixels;
-        stats.det_on_gpu = gpu;
+        stats.det_on_gpu = onGpu;
     }
-    auto det_outputs = run(gpu ? *det_gpu_session_ : *det_session_, gpu, det_input);
-
-    // Parse detection output [1, 1, H, W]
-    const float *det_data = det_outputs[0].GetTensorData<float>();
-    auto det_info = det_outputs[0].GetTensorTypeAndShapeInfo();
-    auto det_dims = det_info.GetShape();
-    int32_t out_h = static_cast<int32_t>(det_dims.size() > 2 ? det_dims[2] : det_pre.height);
-    int32_t out_w = static_cast<int32_t>(det_dims.size() > 3 ? det_dims[3] : det_pre.width);
-
-    return detPostprocess(det_data, out_h, out_w, det_pre.ratio_h, det_pre.ratio_w, det_thresh);
+    return found;
 }
 
 std::vector<DetectedBox> PaddleOCREngine::detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh,
@@ -481,7 +709,8 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
             int32_t cropHeight = 0;
             RecPreResult pre;
         };
-        std::vector<Line> lines;
+        auto linesPtr = std::make_shared<std::vector<Line>>();
+        std::vector<Line> &lines = *linesPtr;
         lines.reserve(boxes.size());
         for (auto &box : boxes)
         {
@@ -531,67 +760,90 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         {
             columns += line.pre.width;
         }
-        const bool gpu = rec_gpu_session_ && columns >= gpu_min_rec_columns_;
+        const bool wantGpu = rec_gpu_session_ && columns >= gpu_min_rec_columns_;
+        const bool racing = wantGpu && auto_mode_ && mayRaceGpu();
+        const bool gpu = wantGpu && (!auto_mode_ || racing);
         result.rec_columns = columns;
-        result.rec_on_gpu = gpu;
-        Ort::Session &rec_session = gpu ? *rec_gpu_session_ : *rec_session_;
 
-        // Lines of similar width share a batch, so little of it is padding.
-        std::vector<std::size_t> order(lines.size());
-        std::iota(order.begin(), order.end(), std::size_t{0});
-        std::stable_sort(order.begin(), order.end(),
-                         [&lines](std::size_t a, std::size_t b) { return lines[a].pre.width < lines[b].pre.width; });
-
-        const std::size_t batchSize = gpu ? kGpuRecBatch : 1;
-        std::vector<RecResult> recognised(lines.size());
-        for (std::size_t first = 0; first < order.size(); first += batchSize)
+        const auto recognise = [this, linesPtr](bool onGpu, const Ort::RunOptions &options) -> std::vector<RecResult>
         {
-            const std::size_t count = (std::min)(batchSize, order.size() - first);
-            int32_t batchWidth = 0;
-            for (std::size_t k = 0; k < count; ++k)
-            {
-                batchWidth = (std::max)(batchWidth, lines[order[first + k]].pre.width);
-            }
+            const std::vector<Line> &lines = *linesPtr;
+            Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+            Ort::Session &rec_session = onGpu ? *rec_gpu_session_ : *rec_session_;
 
-            // [count, 3, rec_height, batchWidth]; each line's rows copied in,
-            // the rest left zero (mid grey after normalisation).
-            const std::size_t rows = static_cast<std::size_t>(3) * static_cast<std::size_t>(config_.rec_height);
-            const std::size_t slot = rows * static_cast<std::size_t>(batchWidth);
-            std::vector<float> batch(count * slot, 0.f);
-            for (std::size_t k = 0; k < count; ++k)
+            // Lines of similar width share a batch, so little of it is padding.
+            std::vector<std::size_t> order(lines.size());
+            std::iota(order.begin(), order.end(), std::size_t{0});
+            std::stable_sort(order.begin(), order.end(), [&lines](std::size_t a, std::size_t b)
+                             { return lines[a].pre.width < lines[b].pre.width; });
+
+            const std::size_t batchSize = onGpu ? kGpuRecBatch : 1;
+            std::vector<RecResult> recognised(lines.size());
+            for (std::size_t first = 0; first < order.size(); first += batchSize)
             {
-                const RecPreResult &pre = lines[order[first + k]].pre;
-                const auto width = static_cast<std::size_t>(pre.width);
-                for (std::size_t row = 0; row < rows; ++row)
+                const std::size_t count = (std::min)(batchSize, order.size() - first);
+                int32_t batchWidth = 0;
+                for (std::size_t k = 0; k < count; ++k)
                 {
-                    std::copy_n(pre.tensor.begin() + static_cast<std::ptrdiff_t>(row * width), width,
-                                batch.begin() +
-                                    static_cast<std::ptrdiff_t>(k * slot + row * static_cast<std::size_t>(batchWidth)));
+                    batchWidth = (std::max)(batchWidth, lines[order[first + k]].pre.width);
+                }
+
+                // [count, 3, rec_height, batchWidth]; each line's rows copied in,
+                // the rest left zero (mid grey after normalisation).
+                const std::size_t rows = static_cast<std::size_t>(3) * static_cast<std::size_t>(config_.rec_height);
+                const std::size_t slot = rows * static_cast<std::size_t>(batchWidth);
+                std::vector<float> batch(count * slot, 0.f);
+                for (std::size_t k = 0; k < count; ++k)
+                {
+                    const RecPreResult &pre = lines[order[first + k]].pre;
+                    const auto width = static_cast<std::size_t>(pre.width);
+                    for (std::size_t row = 0; row < rows; ++row)
+                    {
+                        std::copy_n(pre.tensor.begin() + static_cast<std::ptrdiff_t>(row * width), width,
+                                    batch.begin() + static_cast<std::ptrdiff_t>(
+                                                        k * slot + row * static_cast<std::size_t>(batchWidth)));
+                    }
+                }
+                std::array<int64_t, 4> rec_shape = {static_cast<int64_t>(count), 3, config_.rec_height, batchWidth};
+                Ort::Value rec_input = Ort::Value::CreateTensor<float>(mem_info, batch.data(), batch.size(),
+                                                                       rec_shape.data(), rec_shape.size());
+                auto rec_outputs = run(rec_session, onGpu, rec_input, options);
+
+                // [count, seq_len, num_chars]. A line decodes only the frames over
+                // its own pixels, not those over the batch's padding.
+                const float *rec_data = rec_outputs[0].GetTensorData<float>();
+                const auto rec_dims = rec_outputs[0].GetTensorTypeAndShapeInfo().GetShape();
+                const int32_t seq_len = static_cast<int32_t>(rec_dims.size() > 1 ? rec_dims[1] : 1);
+                const int32_t num_chars = static_cast<int32_t>(rec_dims.size() > 2 ? rec_dims[2] : 1);
+                for (std::size_t k = 0; k < count; ++k)
+                {
+                    const Line &line = lines[order[first + k]];
+                    const int32_t frames =
+                        (std::min)(seq_len, static_cast<int32_t>(std::ceil(static_cast<float>(seq_len) *
+                                                                           static_cast<float>(line.pre.width) /
+                                                                           static_cast<float>(batchWidth))));
+                    recognised[order[first + k]] = recPostprocess(rec_data + k * static_cast<std::size_t>(seq_len) *
+                                                                                 static_cast<std::size_t>(num_chars),
+                                                                  frames, num_chars, dictionary_);
                 }
             }
-            std::array<int64_t, 4> rec_shape = {static_cast<int64_t>(count), 3, config_.rec_height, batchWidth};
-            Ort::Value rec_input = Ort::Value::CreateTensor<float>(mem_info, batch.data(), batch.size(),
-                                                                   rec_shape.data(), rec_shape.size());
-            auto rec_outputs = run(rec_session, gpu, rec_input);
-
-            // [count, seq_len, num_chars]. A line decodes only the frames over
-            // its own pixels, not those over the batch's padding.
-            const float *rec_data = rec_outputs[0].GetTensorData<float>();
-            const auto rec_dims = rec_outputs[0].GetTensorTypeAndShapeInfo().GetShape();
-            const int32_t seq_len = static_cast<int32_t>(rec_dims.size() > 1 ? rec_dims[1] : 1);
-            const int32_t num_chars = static_cast<int32_t>(rec_dims.size() > 2 ? rec_dims[2] : 1);
-            for (std::size_t k = 0; k < count; ++k)
-            {
-                const Line &line = lines[order[first + k]];
-                const int32_t frames =
-                    (std::min)(seq_len, static_cast<int32_t>(
-                                            std::ceil(static_cast<float>(seq_len) * static_cast<float>(line.pre.width) /
-                                                      static_cast<float>(batchWidth))));
-                recognised[order[first + k]] = recPostprocess(rec_data + k * static_cast<std::size_t>(seq_len) *
-                                                                             static_cast<std::size_t>(num_chars),
-                                                              frames, num_chars, dictionary_);
-            }
+            return recognised;
+        };
+        bool recOnGpu = gpu;
+        std::vector<RecResult> recognised;
+        if (racing)
+        {
+            auto answer =
+                race<std::vector<RecResult>>([recognise](const Ort::RunOptions &o) { return recognise(false, o); },
+                                             [recognise](const Ort::RunOptions &o) { return recognise(true, o); });
+            recognised = std::move(answer.first);
+            recOnGpu = answer.second;
         }
+        else
+        {
+            recognised = recognise(gpu, Ort::RunOptions{nullptr});
+        }
+        result.rec_on_gpu = recOnGpu;
 
         for (std::size_t i = 0; i < lines.size(); ++i)
         {
