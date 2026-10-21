@@ -1065,7 +1065,8 @@ void withHalo(float radius, uint32_t textRgb, const std::function<void()> &draw)
 
 /// The strip's one line from the transcript: the sentences of the page, the
 /// unfinished one fainter. When they no longer fit the rectangle at the chosen
-/// size, the page is cleared and begins again with the newest. Inside an ImGui
+/// size, the page is cleared and begins again with the newest, and a sentence
+/// too tall for the rectangle alone turns pages of its own. Inside an ImGui
 /// frame, since it measures.
 void composeHear()
 {
@@ -1129,6 +1130,38 @@ void composeHear()
     }
     KaiwaUI::Strip::Line line = build(dropped);
     g_hear.history.erase(g_hear.history.begin(), g_hear.history.begin() + static_cast<std::ptrdiff_t>(dropped));
+    if (!line.tokens.empty() && KaiwaUI::Strip::desiredSize(line, width).h > height)
+    {
+        // A sentence taller than the area on its own (a long run of talk is
+        // one sentence until the recognizer cuts it): it turns its own pages,
+        // and the page with its newest words is shown, rather than running on
+        // below the area.
+        const auto fitsFrom = [&](std::size_t start, std::size_t count)
+        {
+            KaiwaUI::Strip::Line page = line;
+            page.tokens.assign(line.tokens.begin() + static_cast<std::ptrdiff_t>(start),
+                               line.tokens.begin() + static_cast<std::ptrdiff_t>(start + count));
+            return KaiwaUI::Strip::desiredSize(page, width).h <= height;
+        };
+        std::size_t start = 0;
+        while (start < line.tokens.size() && !fitsFrom(start, line.tokens.size() - start))
+        {
+            std::size_t most = 1; // a page holds at least one word
+            std::size_t over = line.tokens.size() - start;
+            while (most + 1 < over)
+            {
+                const std::size_t middle = most + (over - most) / 2;
+                (fitsFrom(start, middle) ? most : over) = middle;
+            }
+            start += most;
+        }
+        line.tokens.erase(line.tokens.begin(), line.tokens.begin() + static_cast<std::ptrdiff_t>(start));
+        line.text.clear();
+        for (const KaiwaUI::Strip::Token &token : line.tokens)
+        {
+            line.text += token.surface;
+        }
+    }
     if (line.tokens.empty())
     {
         KaiwaUI::Strip::clearLine();

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -28,17 +29,46 @@ constexpr double kWholeLimitSeconds = 30.0;
 // utterances with silence around them. [H] length.
 constexpr double kSegmentPaddingSeconds = 0.3;
 
-// An unfinished line decodes at most this much of the speech so far, the most
-// recent: a long run of talk is not decoded again from its start every time.
-// [H] until the experiment (spec 066 T013) says.
-constexpr double kPartialWindowSeconds = 6.0;
+// The unfinished line decodes the run of talk from where it began, so each
+// one grows from the same start and two agree. The detector's pauses make the
+// final lines. A run it does not cut (a monologue, a song) is cut by the
+// recogniser once it is kCommitAfterSeconds long, at its longest gap of at
+// least kGapSeconds no earlier than kCutEarliestSeconds into it, and at its
+// longest quiet stretch there whatever its length once it reaches
+// kHardCapSeconds. What came before the cut becomes a final line and the
+// unfinished line goes on from it.
+//
+// Why: the unfinished line used to decode the newest 6 s, sliding along with
+// the talk, so it began somewhere else each time; no two agreed, and nothing
+// was shown until the detector's final line, 20 s of it at once (the owner's
+// trial, 2026-10-21). Why so seldom: every cut risks a phrase. A clip that
+// begins inside a phrase loses the whole phrase (reazonspeech-k2-v2 on the
+// gameplay commentary: a cut 60 ms into a stop dropped "応援アイテムもゲット
+// できます", one in the silence of a small っ, as long as many pauses between
+// phrases, dropped "できるみたいで"), and cuts every 5-10 s lost a phrase in
+// most of them, where the detector's 20 s lines lost none. The cost: on two
+// threads a 10 s clip decodes in about 0.4 s and 15-20 s in 1-1.6 s, and the
+// next unfinished line waits twice that. [H] lengths.
+constexpr double kCommitAfterSeconds = 20.0;
+constexpr double kHardCapSeconds = 25.0;
+constexpr double kCutEarliestSeconds = 12.0;
+constexpr double kGapSeconds = 0.1;
+// A gap is frames this long whose level is below kGapLevel times the median
+// frame level of the run of talk; one closer than kGapMarginSeconds to either
+// end is not taken (the start was cut already; at the end, speech may not
+// have resumed).
+constexpr double kGapFrameSeconds = 0.02;
+constexpr double kGapLevel = 0.2;
+constexpr double kGapMarginSeconds = 1.0;
 // The detector flags speech a little after it began; the unfinished line starts
 // this far before the flag.
 constexpr double kPartialLookbackSeconds = 0.5;
 // Audio kept for the unfinished line. It is trimmed back to this once it has
 // grown by kRecentSlackSeconds, so the oldest audio is cut off in one piece now
 // and then and not on every 100 ms chunk (the whole buffer was moved each time).
-constexpr double kRecentSeconds = 20.0;
+// More than kHardCapSeconds, so a run is never decoded from anywhere but its
+// start.
+constexpr double kRecentSeconds = kWholeLimitSeconds;
 constexpr double kRecentSlackSeconds = 2.0;
 // The next unfinished line waits at least this many times as long as the last
 // took to decode: a slow machine, or a long sentence, is not asked for more
@@ -248,8 +278,11 @@ class OfflineRecognizer final : public Recognizer
         // The wait is the interval, or longer when the last decode was slow.
         const double lastDecode = lastDecodeSeconds_.load(std::memory_order_relaxed);
         nextPartial_ = now + std::max(interval, static_cast<std::size_t>(kPartialBackoff * lastDecode * kSampleRate));
-        const std::size_t window = static_cast<std::size_t>(kPartialWindowSeconds * kSampleRate);
-        std::size_t from = std::max({speechStart_, finalEnd_, now > window ? now - window : 0, recentBase_});
+        std::size_t from = std::max({speechStart_, finalEnd_, recentBase_});
+        if (const auto cut = cutAt(from, now))
+        {
+            from = commitThrough(*cut, from);
+        }
         if (from >= now)
         {
             return;
@@ -266,6 +299,99 @@ class OfflineRecognizer final : public Recognizer
             hasJob_ = true;
         }
         jobReady_.notify_one();
+    }
+
+    /// Where to cut the run of talk from @p from to @p now (both inside
+    /// recent_), or nothing yet: the middle of its longest gap between
+    /// phrases once it is long enough, or of its longest quiet stretch at the
+    /// cap.
+    std::optional<std::size_t> cutAt(std::size_t from, std::size_t now) const
+    {
+        const auto samples = [](double seconds) { return static_cast<std::size_t>(seconds * kSampleRate); };
+        if (now <= from || now - from < samples(kCommitAfterSeconds))
+        {
+            return std::nullopt;
+        }
+        const std::size_t frame = samples(kGapFrameSeconds);
+        std::vector<double> level;
+        level.reserve((now - from) / frame);
+        for (std::size_t at = from; at + frame <= now; at += frame)
+        {
+            double energy = 0.0;
+            for (std::size_t i = at; i < at + frame; ++i)
+            {
+                const double sample = recent_[i - recentBase_];
+                energy += sample * sample;
+            }
+            level.push_back(energy);
+        }
+        std::vector<double> sorted = level;
+        std::nth_element(sorted.begin(), sorted.begin() + static_cast<std::ptrdiff_t>(sorted.size() / 2), sorted.end());
+        // Energy, so the level ratio is squared.
+        const double quiet = sorted[sorted.size() / 2] * kGapLevel * kGapLevel;
+        const std::size_t margin = samples(kGapMarginSeconds) / frame;
+        const std::size_t gapFrames = std::max<std::size_t>(1, samples(kGapSeconds) / frame);
+        std::size_t longestStart = 0;
+        std::size_t longest = 0;
+        std::size_t runStart = 0;
+        std::size_t run = 0;
+        const std::size_t earliest = std::max(margin, samples(kCutEarliestSeconds) / frame);
+        for (std::size_t k = earliest; k + margin < level.size(); ++k)
+        {
+            if (level[k] < quiet)
+            {
+                runStart = run == 0 ? k : runStart;
+                ++run;
+                continue;
+            }
+            if (run > longest)
+            {
+                longest = run;
+                longestStart = runStart;
+            }
+            run = 0;
+        }
+        if (longest < gapFrames && now - from < samples(kHardCapSeconds))
+        {
+            return std::nullopt;
+        }
+        if (longest == 0)
+        {
+            // Not one quiet frame where a cut may go: the quietest one, then.
+            const auto least = std::min_element(level.begin() + static_cast<std::ptrdiff_t>(earliest),
+                                                level.end() - static_cast<std::ptrdiff_t>(margin));
+            return from + static_cast<std::size_t>(least - level.begin()) * frame + frame / 2;
+        }
+        return from + (longestStart * frame) + (longest * frame) / 2;
+    }
+
+    /// Makes the speech from @p from to @p cut a final line, decoded now,
+    /// and returns where the unfinished line goes on from (@p cut). The
+    /// detector's own final line for this speech later starts at @p cut
+    /// (drain()).
+    std::size_t commitThrough(std::size_t cut, std::size_t from)
+    {
+        const std::size_t pad = static_cast<std::size_t>(kSegmentPaddingSeconds * kSampleRate);
+        std::vector<float> padded(pad + (cut - from) + pad, 0.0f);
+        std::copy(recent_.begin() + static_cast<std::ptrdiff_t>(from - recentBase_),
+                  recent_.begin() + static_cast<std::ptrdiff_t>(cut - recentBase_),
+                  padded.begin() + static_cast<std::ptrdiff_t>(pad));
+        const std::string text = decode(padded.data(), padded.size());
+        finalEnd_ = cut;
+        speechStart_ = cut;
+        const std::lock_guard<std::mutex> lock(emitMutex_);
+        ++generation_;
+        lastPartial_.clear();
+        {
+            const std::lock_guard<std::mutex> jobLock(jobMutex_);
+            hasJob_ = false;
+        }
+        if (!text.empty())
+        {
+            emit({static_cast<double>(from) / kSampleRate, static_cast<double>(cut) / kSampleRate, text, true,
+                  static_cast<double>(clock()) / kSampleRate});
+        }
+        return cut;
     }
 
     /// The unfinished-line thread: decodes the newest window, and says it only
@@ -328,13 +454,22 @@ class OfflineRecognizer final : public Recognizer
         while (SherpaOnnxVoiceActivityDetectorEmpty(vad_) == 0)
         {
             const SherpaOnnxSpeechSegment *segment = SherpaOnnxVoiceActivityDetectorFront(vad_);
-            const std::size_t count = static_cast<std::size_t>(segment->n);
-            const double t0 = static_cast<double>(base_ + static_cast<std::size_t>(segment->start)) / kSampleRate;
+            const std::size_t start = base_ + static_cast<std::size_t>(segment->start);
+            const std::size_t whole = static_cast<std::size_t>(segment->n);
+            // What a cut in a long run already said is not said again.
+            const std::size_t said = finalEnd_ > start ? std::min(finalEnd_ - start, whole) : 0;
+            const std::size_t count = whole - said;
+            const double t0 = static_cast<double>(start + said) / kSampleRate;
             const std::size_t pad = static_cast<std::size_t>(kSegmentPaddingSeconds * kSampleRate);
             std::vector<float> padded(pad + count + pad, 0.0f);
-            std::copy(segment->samples, segment->samples + count, padded.begin() + static_cast<std::ptrdiff_t>(pad));
-            const std::string text = decode(padded.data(), padded.size());
-            finalEnd_ = base_ + static_cast<std::size_t>(segment->start) + count;
+            std::copy(segment->samples + said, segment->samples + whole,
+                      padded.begin() + static_cast<std::ptrdiff_t>(pad));
+            // A few samples left after a cut are not decoded: the models make
+            // words out of nothing.
+            const std::string text = count >= static_cast<std::size_t>(kSegmentPaddingSeconds * kSampleRate)
+                                         ? decode(padded.data(), padded.size())
+                                         : std::string();
+            finalEnd_ = std::max(finalEnd_, start + whole);
             SherpaOnnxDestroySpeechSegment(segment);
             SherpaOnnxVoiceActivityDetectorPop(vad_);
             {
