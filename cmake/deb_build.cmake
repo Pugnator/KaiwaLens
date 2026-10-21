@@ -179,7 +179,7 @@ endif()
 set(_depends "${CMAKE_MATCH_1}")
 # And what the screen stream opens at run time (spec 067, screen_stream_x11.cc
 # dlopens libXdamage and libXrandr), which dpkg-shlibdeps cannot see.
-string(APPEND _depends ", libxdamage1, libxrandr2")
+string(APPEND _depends ", libxdamage1, libxrandr2, libtbb12")
 
 # ── The control file ──────────────────────────────────────────────────
 execute_process(COMMAND du -sk "${_root}/usr" OUTPUT_VARIABLE _du)

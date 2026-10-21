@@ -205,6 +205,23 @@ void watchActivated(DBus::Connection &connection)
                             {
                                 return false;
                             }
+                            // A held key repeats Activated; one press is one toggle.
+                            static std::mutex repeatMutex;
+                            static std::map<int32_t, std::chrono::steady_clock::time_point> lastPress;
+                            {
+                                std::lock_guard lock(repeatMutex);
+                                const auto now = std::chrono::steady_clock::now();
+                                auto [it, fresh] = lastPress.try_emplace(id, now);
+                                if (!fresh)
+                                {
+                                    const bool repeat = now - it->second < std::chrono::milliseconds(400);
+                                    it->second = now;
+                                    if (repeat)
+                                    {
+                                        return true;
+                                    }
+                                }
+                            }
                             LOG_DEBUG("Hotkeys (portal): {} activated\n", shortcut);
                             post(HotkeyPressed{id, HotkeySource::Portal});
                             return true;

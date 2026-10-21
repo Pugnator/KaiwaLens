@@ -89,6 +89,11 @@ bool g_segmentOk = false;
 
 constexpr std::size_t MaxRects = 64;
 
+/// The owner switched Auto Text Tracking off on Linux (2026-10-21): too slow
+/// and too unlike Windows and macOS on GNOME Wayland. The stream below stays
+/// for the day it is taken up again; flip this to bring it back.
+constexpr bool kBlockedOnLinux = true;
+
 bool loadLibraries()
 {
     if (g_lib.tried)
@@ -358,6 +363,10 @@ namespace ScreenStream
 {
 bool follow(Point point)
 {
+    if (kBlockedOnLinux)
+    {
+        return false;
+    }
     if (session().session == SessionType::Wayland)
     {
         return PortalCapture::streamFollow(point);
@@ -485,6 +494,10 @@ ServiceState state()
 
 std::string lastError()
 {
+    if (kBlockedOnLinux)
+    {
+        return "Auto Text Tracking is switched off on Linux for now.";
+    }
     if (session().session == SessionType::Wayland)
     {
         return PortalCapture::lastError();
