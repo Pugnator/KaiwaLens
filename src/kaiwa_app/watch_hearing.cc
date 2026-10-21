@@ -294,10 +294,46 @@ Kaiwa::Platform::Rect g_lastRegion;
 bool g_haveRegion = false;
 } // namespace
 
-std::string modelName()
+namespace
+{
+std::string baseModel()
 {
     const std::string given = Settings::SettingsManager::get().getString("asr.model", "");
     return given.empty() ? std::string("reazonspeech-k2-v2") : given;
+}
+
+std::string gpuModel()
+{
+    return baseModel() + "-gpu";
+}
+
+std::string folderOf(const std::string &model)
+{
+    return Settings::resolveShippedFile("models/asr/" + model);
+}
+} // namespace
+
+std::string executionProvider()
+{
+    const std::string chosen = Settings::SettingsManager::get().getString("asr.execution_provider", "auto");
+    if (chosen == "cpu" || !runtimeHasDirectML() || !fs::exists(fs::path(folderOf(gpuModel())) / "model.json"))
+    {
+        return "cpu";
+    }
+    if (chosen == "directml")
+    {
+        return "directml";
+    }
+    if (Update::AsrModel::installed(folderOf(gpuModel())))
+    {
+        return "directml";
+    }
+    return Update::AsrModel::installed(folderOf(baseModel())) ? "cpu" : "directml";
+}
+
+std::string modelName()
+{
+    return executionProvider() == "directml" ? gpuModel() : baseModel();
 }
 
 std::string modelDir()
@@ -332,13 +368,14 @@ Options launchOptions()
     options.vadMinSilence = settings.getFloat("hear.min_silence", 0.25f);
     options.vadThreshold = settings.getFloat("hear.threshold", 0.5f);
     options.partialInterval = settings.getFloat("hear.partial_seconds", 0.5f);
+    options.provider = executionProvider();
     return options;
 }
 
 bool sameLaunch(const Options &a, const Options &b)
 {
     return a.modelDir == b.modelDir && a.threads == b.threads && a.vadMinSilence == b.vadMinSilence &&
-           a.vadThreshold == b.vadThreshold && a.partialInterval == b.partialInterval;
+           a.vadThreshold == b.vadThreshold && a.partialInterval == b.partialInterval && a.provider == b.provider;
 }
 
 /// A prepared session whose helper was started with these very options takes

@@ -160,6 +160,7 @@ settings.recognition.provider.gpu = GPU
 # en: Auto reads large pages on the GPU and small ones, like a subtitle line, on the CPU, where they are faster. If the GPU cannot be used, KaiwaLens reads the text on the CPU.
 settings.recognition.provider.hint = В режиме «Авто» большие страницы распознаются на GPU, а маленькие, например строка субтитров, на CPU: там они быстрее. Если GPU недоступен, KaiwaLens распознаёт текст на CPU.
 settings.recognition.provider.active = Активный провайдер
+settings.hearing.provider.hint = «Авто» распознаёт речь на GPU, когда его модель (около 600 МБ) скачана; до тех пор Hear работает на уже скачанной модели для CPU. «GPU» предложит скачать её при следующем запуске Hear.
 # en: Time limit (ms)
 settings.recognition.timeout = Лимит времени (мс)
 # en: Raise it if large boxes run out of time

@@ -233,3 +233,4 @@ settings.hearing.hint = Press Ctrl+Alt+H, drag where the subtitles should appear
 settings.hearing.model_ready = Speech model: {model}
 settings.hearing.model_missing = The speech model is not downloaded.
 settings.hearing.download = Download speech model
+settings.hearing.provider.hint = Auto listens on the GPU once its speech model (about 600 MB) is downloaded; until then Hear keeps the CPU model it has. GPU asks for that download the next time Hear starts.

@@ -101,6 +101,15 @@ once, since a preset reaches only a fresh cache. Settings then offers Auto
 the GPU reads the same text as the CPU, and that Auto keeps a small image on
 the CPU.
 
+With `KAIWA_WITH_ASR` as well, Hear's sherpa-onnx is built from source on that
+same runtime (`tools/build_sherpa_onnx_windows.ps1`, a few minutes, once; kept
+in `%LOCALAPPDATA%\kaiwa-sherpa` or `KAIWA_SHERPA_WORK`) with
+`tools/patches/sherpa-onnx-1.13.8-directml.patch`, since the prebuilt library
+has no DirectML; a changed patch is built again by itself. Settings > Hear
+then offers Auto, CPU and GPU (`asr.execution_provider`); the GPU uses the
+model's GPU form, `reazonspeech-k2-v2-gpu`, downloaded on first use. Why and
+what it measured: `docs/asr_design_decisions.md` 007.
+
 Measured 2026-10-20 on a GTX 1650 SUPER (`kaiwa_bench`, 4 threads, two
 alternating rounds; the PC was busy, so the times are comparative):
 

@@ -226,6 +226,10 @@ asr:
   # ReazonSpeech k2 v2, the owner's choice of 2026-10-14 (docs/asr_design_decisions.md 001).
   model: "reazonspeech-k2-v2"
   threads: 2
+  # Where the model runs. auto: the GPU (DirectML, in its GPU form,
+  # "<model>-gpu", about 600 MB) where the runtime has it, unless only the CPU
+  # form is downloaded; cpu; directml: the GPU form, downloaded on first use.
+  execution_provider: "auto"
   # The speech helper's path; empty means kaiwa_asr beside the application.
   helper: ""
 

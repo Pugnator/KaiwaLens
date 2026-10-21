@@ -734,6 +734,36 @@ void drawHearing()
 {
     kaiwaSectionHeader(ui::tr("settings.hearing"), 1.0f);
     kaiwaHint(ui::tr("settings.hearing.hint"));
+    // Offered where the runtime has DirectML. The device picks the model's
+    // form, so the model line below follows the choice.
+    if (KaiwaUI::WatchHearing::runtimeHasDirectML())
+    {
+        auto &settings = Settings::SettingsManager::get();
+        const std::array<std::string, 3> providers = {"auto", "cpu", "directml"};
+        const std::array<const char *, 3> providerLabels = {ui::key("settings.recognition.provider.auto"),
+                                                            ui::key("settings.recognition.provider.cpu"),
+                                                            ui::key("settings.recognition.provider.gpu")};
+        const std::string provider = settings.getString("asr.execution_provider", "auto");
+        const size_t selected = provider == "cpu" ? 1 : (provider == "directml" ? 2 : 0);
+        if (ImGui::BeginCombo(ui::label("settings.recognition.provider", "hear_provider"),
+                              ui::tr(providerLabels[selected])))
+        {
+            for (size_t i = 0; i < providers.size(); ++i)
+            {
+                if (ImGui::Selectable(ui::tr(providerLabels[i]), i == selected) && i != selected)
+                {
+                    settings.setString("asr.execution_provider", providers[i]);
+                    KaiwaUI::Tasks::saveSettings();
+                    if (kaiwaHearSession.load(std::memory_order_relaxed))
+                    {
+                        KaiwaUI::WatchHearing::restart(); // a Hear that is on loads the model on the new device
+                    }
+                }
+            }
+            ImGui::EndCombo();
+        }
+        kaiwaHint(ui::tr("settings.hearing.provider.hint"));
+    }
     if (KaiwaUI::WatchHearing::modelReady())
     {
         ImGui::TextUnformatted(

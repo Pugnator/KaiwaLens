@@ -44,6 +44,7 @@ struct Options
     float vadMinSilence = 0.0f; ///< 0: as the model says
     float vadThreshold = 0.0f;
     float partialInterval = 0.0f; ///< seconds between unfinished lines; 0: none
+    std::string provider = "cpu"; ///< where the model runs: cpu, or directml
     /// Where the sound comes from: starts it, feeding @p sink, and says what
     /// application it is. Null: the real hearing service on @p region.
     std::function<bool(Kaiwa::Platform::Hearing::Sink sink, std::string &application, std::string &failureKey)>
@@ -59,10 +60,23 @@ struct Options
 /// none and says so.
 [[nodiscard]] std::unique_ptr<KaiwaAsr::Recognizer> realRecognizer(const Options &options, std::string &error);
 
+/// Whether this application's ONNX Runtime has DirectML (a Windows build with
+/// KAIWA_WITH_DIRECTML), so the speech model can run on the GPU.
+[[nodiscard]] bool runtimeHasDirectML();
+
+/// Where Hear's model runs, from asr.execution_provider: "directml" or
+/// "cpu". On the GPU it is the model's GPU form, "<asr.model>-gpu" (its
+/// encoder in full precision: the int8 one is slower on DirectML than on the
+/// CPU). auto takes the GPU when the runtime has DirectML and the GPU form is
+/// pinned, unless only the CPU form is downloaded: a learner who has it is
+/// not asked for 600 MB more. gpu asks for the GPU form; cpu never uses it.
+[[nodiscard]] std::string executionProvider();
+
 /// The speech model Hear listens with (asr.model; ReazonSpeech k2 v2 unless
-/// changed): its name, the folder it is kept in, the file that pins it (the
-/// installer ships one, the download keeps one), the folder a download goes
-/// to, and whether it is all there. Hear asks to download it on first use.
+/// changed, in its GPU form on the GPU): its name, the folder it is kept in,
+/// the file that pins it (the installer ships one, the download keeps one),
+/// the folder a download goes to, and whether it is all there. Hear asks to
+/// download it on first use.
 [[nodiscard]] std::string modelName();
 [[nodiscard]] std::string modelDir();
 [[nodiscard]] std::string modelPins();

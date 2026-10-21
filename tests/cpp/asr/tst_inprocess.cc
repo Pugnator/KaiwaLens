@@ -72,7 +72,9 @@ TEST(AsrInProcess, TheRealModelHearsASentenceOnTheApplicationsOwnRuntime)
 
     const KaiwaAsr::ModelConfig config = KaiwaAsr::loadModelConfig(model);
     KaiwaAsr::verifyFiles(config);
-    auto recognizer = KaiwaAsr::Recognizer::create(config, 1, 0.5);
+    // KAIWA_ASR_PROVIDER=directml with the model's GPU form: the same on the GPU.
+    const char *provider = std::getenv("KAIWA_ASR_PROVIDER");
+    auto recognizer = KaiwaAsr::Recognizer::create(config, 1, 0.5, provider != nullptr ? provider : "cpu");
     ASSERT_NE(recognizer, nullptr);
 
     std::mutex mutex;

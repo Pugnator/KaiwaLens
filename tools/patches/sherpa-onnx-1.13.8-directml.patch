@@ -1,0 +1,134 @@
+diff --git a/cmake/onnxruntime.cmake b/cmake/onnxruntime.cmake
+index 6cf85d7..a20f158 100644
+--- a/cmake/onnxruntime.cmake
++++ b/cmake/onnxruntime.cmake
+@@ -171,7 +171,8 @@ if(SHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE)
+     if(APPLE)
+       set(location_onnxruntime_lib $ENV{SHERPA_ONNXRUNTIME_LIB_DIR}/libonnxruntime.dylib)
+     elseif(WIN32)
+-      if(SHERPA_ONNX_ENABLE_GPU)
++      # KaiwaLens: a shared runtime needs its import library too, CUDA or not.
++      if(SHERPA_ONNX_ENABLE_GPU OR BUILD_SHARED_LIBS)
+         set(location_onnxruntime_lib $ENV{SHERPA_ONNXRUNTIME_LIB_DIR}/onnxruntime.dll)
+         set(location_onnxruntime_lib2 $ENV{SHERPA_ONNXRUNTIME_LIB_DIR}/onnxruntime.lib)
+       else()
+diff --git a/sherpa-onnx/csrc/offline-transducer-model.cc b/sherpa-onnx/csrc/offline-transducer-model.cc
+index b7fff5a..8d660af 100644
+--- a/sherpa-onnx/csrc/offline-transducer-model.cc
++++ b/sherpa-onnx/csrc/offline-transducer-model.cc
+@@ -92,11 +92,19 @@ void ValidateIntTensorType(ONNXTensorElementDataType type, const char *name) {
+ }  // namespace
+ 
+ class OfflineTransducerModel::Impl {
++  static Ort::SessionOptions SmallModelOptions(
++      const OfflineModelConfig &config) {
++    return config.provider.rfind("directml", 0) == 0
++               ? GetSessionOptions(config.num_threads, "cpu")
++               : GetSessionOptions(config);
++  }
++
+  public:
+   explicit Impl(const OfflineModelConfig &config)
+       : config_(config),
+         env_(ORT_LOGGING_LEVEL_ERROR),
+         sess_opts_(GetSessionOptions(config)),
++        small_sess_opts_(SmallModelOptions(config)),
+         allocator_{} {
+     encoder_sess_ = std::make_unique<Ort::Session>(
+         env_, SHERPA_ONNX_TO_ORT_PATH(config.transducer.encoder_filename),
+@@ -105,12 +113,12 @@ class OfflineTransducerModel::Impl {
+ 
+     decoder_sess_ = std::make_unique<Ort::Session>(
+         env_, SHERPA_ONNX_TO_ORT_PATH(config.transducer.decoder_filename),
+-        sess_opts_);
++        small_sess_opts_);
+     InitDecoder(nullptr, 0);
+ 
+     joiner_sess_ = std::make_unique<Ort::Session>(
+         env_, SHERPA_ONNX_TO_ORT_PATH(config.transducer.joiner_filename),
+-        sess_opts_);
++        small_sess_opts_);
+     InitJoiner(nullptr, 0);
+   }
+ 
+@@ -119,6 +127,7 @@ class OfflineTransducerModel::Impl {
+       : config_(config),
+         env_(ORT_LOGGING_LEVEL_ERROR),
+         sess_opts_(GetSessionOptions(config)),
++        small_sess_opts_(SmallModelOptions(config)),
+         allocator_{} {
+     {
+       auto buf = ReadFile(mgr, config.transducer.encoder_filename);
+@@ -270,7 +279,7 @@ class OfflineTransducerModel::Impl {
+   void InitDecoder(void *model_data, size_t model_data_length) {
+     if (model_data) {
+       decoder_sess_ = std::make_unique<Ort::Session>(
+-          env_, model_data, model_data_length, sess_opts_);
++          env_, model_data, model_data_length, small_sess_opts_);
+     } else if (!decoder_sess_) {
+       SHERPA_ONNX_LOGE(
+           "Please pass model data or initialize the decoder session outside of "
+@@ -307,7 +316,7 @@ class OfflineTransducerModel::Impl {
+   void InitJoiner(void *model_data, size_t model_data_length) {
+     if (model_data) {
+       joiner_sess_ = std::make_unique<Ort::Session>(
+-          env_, model_data, model_data_length, sess_opts_);
++          env_, model_data, model_data_length, small_sess_opts_);
+     } else if (!joiner_sess_) {
+       SHERPA_ONNX_LOGE(
+           "Please pass model data or initialize the joiner session outside of "
+@@ -335,6 +344,11 @@ class OfflineTransducerModel::Impl {
+   OfflineModelConfig config_;
+   Ort::Env env_;
+   Ort::SessionOptions sess_opts_;
++  // KaiwaLens: the decoder and the joiner, run once per output step with
++  // inputs of a few numbers, stay on the CPU when the encoder goes to
++  // DirectML: on the GPU each run paid its fixed cost hundreds of times per
++  // clip, and decoding took three times as long as on the CPU alone.
++  Ort::SessionOptions small_sess_opts_;
+   Ort::AllocatorWithDefaultOptions allocator_;
+ 
+   std::unique_ptr<Ort::Session> encoder_sess_;
+diff --git a/sherpa-onnx/csrc/session.cc b/sherpa-onnx/csrc/session.cc
+index e5c220c..c48c1cb 100755
+--- a/sherpa-onnx/csrc/session.cc
++++ b/sherpa-onnx/csrc/session.cc
+@@ -357,17 +357,27 @@ Ort::SessionOptions GetSessionOptionsImpl(
+       break;
+     }
+     case Provider::kDirectML: {
+-#if defined(_WIN32) && SHERPA_ONNX_ENABLE_DIRECTML == 1
+-      sess_opts.DisableMemPattern();
+-      sess_opts.SetExecutionMode(ORT_SEQUENTIAL);
+-      int32_t device_id = 0;
+-      OrtStatus *status =
+-          OrtSessionOptionsAppendExecutionProvider_DML(sess_opts, device_id);
+-      if (status) {
+-        const auto &api = Ort::GetApi();
+-        const char *msg = api.GetErrorMessage(status);
+-        SHERPA_ONNX_LOGE("Failed to enable DirectML: %s. Fallback to cpu", msg);
+-        api.ReleaseStatus(status);
++#if defined(_WIN32)
++      // KaiwaLens: by name through the generic call, not the
++      // OrtSessionOptionsAppendExecutionProvider_DML import, so this library
++      // still loads beside an onnxruntime.dll built without DirectML, and
++      // falls back to the CPU there. Graph optimisation no further than
++      // basic unless the provider's config file names a level: from the
++      // extended level on, onnxruntime 1.28.2 with DirectML crashes (access
++      // violation) creating the session of ReazonSpeech k2 v2's int8 encoder;
++      // its full-precision encoder opens at every level.
++      try {
++        sess_opts.DisableMemPattern();
++        sess_opts.SetExecutionMode(ORT_SEQUENTIAL);
++        if (!has_graph_optimization_level) {
++          sess_opts.SetGraphOptimizationLevel(
++              GraphOptimizationLevel::ORT_ENABLE_BASIC);
++        }
++        sess_opts.AppendExecutionProvider("DML", {{"device_id", "0"}});
++      } catch (const Ort::Exception &e) {
++        sess_opts.EnableMemPattern();
++        SHERPA_ONNX_LOGE("Failed to enable DirectML: %s. Fallback to cpu",
++                         e.what());
+       }
+ #else
+       SHERPA_ONNX_LOGE("DirectML is for Windows only. Fallback to cpu!");

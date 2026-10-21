@@ -8,3 +8,6 @@ src/kaiwa_app/glad/khrplatform.h linguist-vendored
 *.sh text eol=lf
 *.desktop text eol=lf
 packaging/linux/** text eol=lf
+# Patches to third-party sources are applied byte for byte (git apply), and
+# their hash names the build made from them (cmake/sherpa_onnx.cmake).
+tools/patches/*.patch -text

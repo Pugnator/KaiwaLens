@@ -2,7 +2,7 @@
  * @file main.cc
  * @brief kaiwa_asr, the speech helper (spec 065, contracts/kaiwa-asr.md):
  *
- *   kaiwa_asr --model <folder> [--threads N] file <wav>...
+ *   kaiwa_asr --model <folder> [--threads N] [--provider cpu|directml] file <wav>...
  *   kaiwa_asr --model <folder> [--threads N] stream --rate R
  *   kaiwa_asr --model <folder> check
  *
@@ -110,6 +110,8 @@ struct Options
     // Unfinished lines while someone speaks: decode the speech so far this
     // often (seconds; 0 = never). Offline kinds only.
     float partialInterval = 0.0f;
+    // Where the model runs: cpu, or directml on a DirectML runtime.
+    std::string provider = "cpu";
 };
 
 bool parse(int argc, char **argv, Options &options)
@@ -130,6 +132,15 @@ bool parse(int argc, char **argv, Options &options)
         if (arg == "--model")
         {
             if (!value(options.model))
+            {
+                return false;
+            }
+        }
+        else if (arg == "--provider")
+        {
+            // directml may carry sherpa-onnx's provider settings file:
+            // directml:<file> (GraphOptimizationLevel=99, ...).
+            if (!value(options.provider) || (options.provider != "cpu" && options.provider.rfind("directml", 0) != 0))
             {
                 return false;
             }
@@ -336,8 +347,8 @@ int main(int argc, char **argv)
     Options options;
     if (!parse(argc, argv, options))
     {
-        std::cerr << "usage: kaiwa_asr --model <folder> [--threads N] file <wav>...\n"
-                     "       kaiwa_asr --model <folder> [--threads N] stream --rate R\n"
+        std::cerr << "usage: kaiwa_asr --model <folder> [--threads N] [--provider cpu|directml] file <wav>...\n"
+                     "       kaiwa_asr --model <folder> [--threads N] [--provider cpu|directml] stream --rate R\n"
                      "       kaiwa_asr --model <folder> check\n";
         return kExitUsage;
     }
@@ -374,7 +385,8 @@ int main(int argc, char **argv)
                                        return millisecondsSince(verifyStart);
                                    });
         const auto loadStart = Clock::now();
-        const auto recognizer = KaiwaAsr::Recognizer::create(config, options.threads, options.partialInterval);
+        const auto recognizer =
+            KaiwaAsr::Recognizer::create(config, options.threads, options.partialInterval, options.provider);
         const long loadMs = millisecondsSince(loadStart);
         const long verifyMs = verified.get();
         KaiwaAsr::writeReady(config.name, config.kindName(), loadMs, verifyMs, true);

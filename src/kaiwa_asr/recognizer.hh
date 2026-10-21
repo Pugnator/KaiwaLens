@@ -42,7 +42,12 @@ class Recognizer
     /// detector says someone is speaking, the speech so far is decoded again
     /// this often and emitted as an unfinished line, so text shows during a
     /// long sentence and not only after its end. The final line replaces them.
-    static std::unique_ptr<Recognizer> create(const ModelConfig &config, int threads, double partialInterval = 0.0);
+    /// @p provider is where the model runs: "cpu", or "directml" (Windows,
+    /// on an onnxruntime with DirectML; sherpa-onnx falls back to the CPU
+    /// elsewhere and says so on its own log). The voice detector stays on the
+    /// CPU: it is small and runs every 32 ms.
+    static std::unique_ptr<Recognizer> create(const ModelConfig &config, int threads, double partialInterval = 0.0,
+                                              const std::string &provider = "cpu");
 
     void setSink(Sink sink)
     {

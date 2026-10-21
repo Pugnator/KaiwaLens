@@ -1,0 +1,50 @@
+{
+  "name": "reazonspeech-k2-v2-gpu",
+  "kind": "offline-transducer",
+  "files": {
+    "encoder": "encoder-epoch-99-avg-1.onnx",
+    "decoder": "decoder-epoch-99-avg-1.int8.onnx",
+    "joiner": "joiner-epoch-99-avg-1.int8.onnx",
+    "tokens": "tokens.txt",
+    "vad": "silero_vad.onnx"
+  },
+  "vad": {
+    "threshold": 0.5,
+    "min_silence_s": 0.25,
+    "max_speech_s": 15
+  },
+  "sha256": {
+    "encoder-epoch-99-avg-1.onnx": "ecdb0b771e16104aaf8e579cb3c1e32fbd589eb641c5946d82b615bd366c5f96",
+    "decoder-epoch-99-avg-1.int8.onnx": "8f0bff94d38797b03b762634ed03211a8e303d06cc4603cdd0cf4199d6eb1485",
+    "joiner-epoch-99-avg-1.int8.onnx": "49cc7ea1d3d35a40a27442db5e89996da64bf0e683a903dce76e99e57a12e4de",
+    "tokens.txt": "2c3ac659818a48a0c04010e0593bbc4d7c8a24a054340b01131499c05fd52def",
+    "silero_vad.onnx": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+  },
+  "download": [
+    {
+      "name": "encoder-epoch-99-avg-1.onnx",
+      "url": "https://huggingface.co/csukuangfj/reazonspeech-k2-v2/resolve/main/encoder-epoch-99-avg-1.onnx",
+      "size": 592347848
+    },
+    {
+      "name": "decoder-epoch-99-avg-1.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/reazonspeech-k2-v2/resolve/main/decoder-epoch-99-avg-1.int8.onnx",
+      "size": 2959337
+    },
+    {
+      "name": "joiner-epoch-99-avg-1.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/reazonspeech-k2-v2/resolve/main/joiner-epoch-99-avg-1.int8.onnx",
+      "size": 2696970
+    },
+    {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj/reazonspeech-k2-v2/resolve/main/tokens.txt",
+      "size": 45754
+    },
+    {
+      "name": "silero_vad.onnx",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+      "size": 643854
+    }
+  ]
+}

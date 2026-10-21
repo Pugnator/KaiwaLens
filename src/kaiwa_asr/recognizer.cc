@@ -72,8 +72,19 @@ constexpr double kRecentSeconds = kWholeLimitSeconds;
 constexpr double kRecentSlackSeconds = 2.0;
 // The next unfinished line waits at least this many times as long as the last
 // took to decode: a slow machine, or a long sentence, is not asked for more
-// work than it can do beside the rest of the program.
+// work than it can do beside the rest of the program. On the GPU the decode
+// leaves the CPU mostly free, so the wait is only as long as the decode.
 constexpr double kPartialBackoff = 2.0;
+constexpr double kGpuPartialBackoff = 1.0;
+
+// On the GPU (DirectML) every clip is padded with silence up to a whole number
+// of these: DirectML prepares the encoder once for each input length it meets,
+// about a second, and a length it has met runs fast (an 8 s clip in 136 ms
+// against 400 ms on the CPU; 20 s in 650 ms against 1000). Unpadded, each
+// unfinished line was a new length and the GPU was slower than the CPU
+// (GTX 1650 SUPER, 2026-10-21). A clip of up to kWholeLimitSeconds meets at
+// most 15 lengths.
+constexpr double kGpuLengthStepSeconds = 2.0;
 
 // Silence appended to a streaming model's input when it ends: long enough for
 // its widest chunk and look-ahead.
@@ -108,8 +119,8 @@ std::string trimmed(std::string text)
 class OfflineRecognizer final : public Recognizer
 {
   public:
-    OfflineRecognizer(const ModelConfig &config, int threads, double partialInterval)
-        : partialInterval_(partialInterval)
+    OfflineRecognizer(const ModelConfig &config, int threads, double partialInterval, const std::string &provider)
+        : gpu_(provider.rfind("directml", 0) == 0), partialInterval_(partialInterval)
     {
         // The strings the C struct points at must outlive the call.
         const std::string tokens = config.path("tokens");
@@ -121,7 +132,7 @@ class OfflineRecognizer final : public Recognizer
         rc.decoding_method = "greedy_search";
         rc.model_config.tokens = tokens.c_str();
         rc.model_config.num_threads = threads;
-        rc.model_config.provider = "cpu";
+        rc.model_config.provider = provider.c_str();
         switch (config.kind)
         {
         case Kind::OfflineTransducer:
@@ -277,7 +288,8 @@ class OfflineRecognizer final : public Recognizer
         }
         // The wait is the interval, or longer when the last decode was slow.
         const double lastDecode = lastDecodeSeconds_.load(std::memory_order_relaxed);
-        nextPartial_ = now + std::max(interval, static_cast<std::size_t>(kPartialBackoff * lastDecode * kSampleRate));
+        const double backoff = gpu_ ? kGpuPartialBackoff : kPartialBackoff;
+        nextPartial_ = now + std::max(interval, static_cast<std::size_t>(backoff * lastDecode * kSampleRate));
         std::size_t from = std::max({speechStart_, finalEnd_, recentBase_});
         if (const auto cut = cutAt(from, now))
         {
@@ -437,6 +449,15 @@ class OfflineRecognizer final : public Recognizer
 
     std::string decode(const float *samples, std::size_t count)
     {
+        std::vector<float> stepped;
+        if (gpu_)
+        {
+            const std::size_t step = static_cast<std::size_t>(kGpuLengthStepSeconds * kSampleRate);
+            stepped.assign(samples, samples + count);
+            stepped.resize((count + step - 1) / step * step, 0.0f);
+            samples = stepped.data();
+            count = stepped.size();
+        }
         // One decode at a time on the shared recogniser.
         const std::lock_guard<std::mutex> lock(decodeMutex_);
         const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(recognizer_);
@@ -490,6 +511,7 @@ class OfflineRecognizer final : public Recognizer
     }
 
     const SherpaOnnxOfflineRecognizer *recognizer_ = nullptr;
+    bool gpu_ = false; ///< the model runs on DirectML: clips are padded to a few lengths
     const SherpaOnnxVoiceActivityDetector *vad_ = nullptr;
     std::size_t fed_ = 0;  ///< samples fed since the detector was last reset
     std::size_t base_ = 0; ///< samples before that reset, dropped ones included
@@ -527,7 +549,7 @@ class OfflineRecognizer final : public Recognizer
 class OnlineRecognizer final : public Recognizer
 {
   public:
-    OnlineRecognizer(const ModelConfig &config, int threads)
+    OnlineRecognizer(const ModelConfig &config, int threads, const std::string &provider)
     {
         const std::string encoder = config.path("encoder");
         const std::string decoder = config.path("decoder");
@@ -544,7 +566,7 @@ class OnlineRecognizer final : public Recognizer
         rc.model_config.transducer.joiner = joiner.c_str();
         rc.model_config.tokens = tokens.c_str();
         rc.model_config.num_threads = threads;
-        rc.model_config.provider = "cpu";
+        rc.model_config.provider = provider.c_str();
         rc.decoding_method = "greedy_search";
         rc.enable_endpoint = 1;
         rc.rule1_min_trailing_silence = 2.4f; // [H] until the bench
@@ -659,12 +681,13 @@ class OnlineRecognizer final : public Recognizer
 };
 } // namespace
 
-std::unique_ptr<Recognizer> Recognizer::create(const ModelConfig &config, int threads, double partialInterval)
+std::unique_ptr<Recognizer> Recognizer::create(const ModelConfig &config, int threads, double partialInterval,
+                                               const std::string &provider)
 {
     if (config.streaming())
     {
-        return std::make_unique<OnlineRecognizer>(config, threads);
+        return std::make_unique<OnlineRecognizer>(config, threads, provider);
     }
-    return std::make_unique<OfflineRecognizer>(config, threads, partialInterval);
+    return std::make_unique<OfflineRecognizer>(config, threads, partialInterval, provider);
 }
 } // namespace KaiwaAsr
