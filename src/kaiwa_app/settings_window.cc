@@ -767,7 +767,8 @@ void drawTextRecognition()
     // Said only when it is a problem; "Ready" told nobody anything.
     if (!ocrMgr.isReady())
     {
-        kaiwaStatusText(KaiwaStatus::Warning, ui::tr("settings.recognition.unavailable"));
+        kaiwaStatusText(KaiwaStatus::Warning, ui::tr(ocrMgr.modelsMissing() ? "settings.recognition.models_missing"
+                                                                            : "settings.recognition.unavailable"));
     }
 
     // The page's own furigana, read as lines of their own. Hidden by

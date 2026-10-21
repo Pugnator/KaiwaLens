@@ -206,7 +206,11 @@ void noteCaptureSubmitted(double x, double y, bool engineReady)
     if (!engineReady)
     {
         g_awaitingResult = false;
-        showStatus(KaiwaUI::Text::tr("capture.status.models_failed"), true, 4.0);
+        // Missing files are the learner's to fix; say so, and how (a longer
+        // time on screen: there is more to read).
+        const bool missing = Kaiwa::OCR::OCRManager::get().modelsMissing();
+        showStatus(KaiwaUI::Text::tr(missing ? "capture.status.models_missing" : "capture.status.models_failed"), true,
+                   missing ? 8.0 : 4.0);
         return;
     }
     g_awaitingResult = true;

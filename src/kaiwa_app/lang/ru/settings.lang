@@ -132,6 +132,8 @@ settings.recognition = Распознавание текста
 settings.recognition.engine = Модуль
 # en: Text recognition is not available
 settings.recognition.unavailable = Распознавание текста недоступно
+# en: The text recognition models are missing. Reinstall KaiwaLens to download them again.
+settings.recognition.models_missing = Модели распознавания текста не найдены. Переустановите KaiwaLens, чтобы скачать их заново.
 # en: Skip furigana printed over kanji
 settings.recognition.hide_furigana = Пропускать фуригану над кандзи
 # en: Leaves the page’s own furigana out of the text, where it is often misread. The kanji under it can still be looked up.

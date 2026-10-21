@@ -66,6 +66,10 @@ class PaddleOCREngine : public IOCREngine
     {
         return ready_.load(std::memory_order_acquire);
     }
+    bool modelsMissing() const override
+    {
+        return models_missing_.load(std::memory_order_acquire);
+    }
 
     /// Load the ONNX sessions and character dictionary.
     bool init() override;
@@ -164,6 +168,7 @@ class PaddleOCREngine : public IOCREngine
     /// Read from the UI thread (status indicator, tray tooltip) while the
     /// OCR worker thread performs the load.
     std::atomic<bool> ready_{false};
+    std::atomic<bool> models_missing_{false}; ///< init() found a model or dictionary file absent
     bool init_attempted_ = false;
     double last_inference_ms_ = 0.0;
 

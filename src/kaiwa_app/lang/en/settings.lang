@@ -103,6 +103,8 @@ settings.dictionaries.none = No dictionaries in the settings.
 settings.recognition = Text recognition
 settings.recognition.engine = Engine
 settings.recognition.unavailable = Text recognition is not available
+# The model files are not there; the fix is to download them again.
+settings.recognition.models_missing = The text recognition models are missing. Reinstall KaiwaLens to download them again.
 settings.recognition.hide_furigana = Skip furigana printed over kanji
 settings.recognition.hide_furigana.hint = Leaves the page’s own furigana out of the text, where it is often misread. The kanji under it can still be looked up.
 settings.recognition.det_threshold = Detection threshold

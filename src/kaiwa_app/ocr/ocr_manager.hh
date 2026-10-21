@@ -122,6 +122,9 @@ class OCRManager
     std::string executionProvider() const;
     std::string gpuProvider() const;
     bool isReady() const;
+
+    /// Whether the engine is not ready because its model files are missing.
+    bool modelsMissing() const;
     bool isProcessing() const
     {
         return processing_.load(std::memory_order_acquire);

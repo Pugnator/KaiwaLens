@@ -5,6 +5,8 @@
 capture.status.recognizing = Recognizing…
 capture.status.unavailable = Text recognition is unavailable
 capture.status.models_failed = Text recognition is unavailable: its models did not load
+# The model files are not there; the fix is to download them again.
+capture.status.models_missing = The text recognition models are missing. Reinstall KaiwaLens to download them again.
 capture.status.timed_out = Text recognition took too long
 capture.status.no_text = No text recognized
 # Text was read, but none of it was Japanese; it is not shown.

@@ -120,6 +120,14 @@ class IOCREngine
     /// Whether the engine is ready (models loaded, etc.).
     virtual bool isReady() const = 0;
 
+    /// Whether init() failed because a model or dictionary file is not there
+    /// (as opposed to one that would not load): the learner can fix that by
+    /// downloading the models again.
+    virtual bool modelsMissing() const
+    {
+        return false;
+    }
+
     /// Eagerly acquire whatever the engine needs to serve a request.
     /// Called once on the OCR worker thread during start-up so the cost is
     /// not charged to the first capture (and its inference timeout).

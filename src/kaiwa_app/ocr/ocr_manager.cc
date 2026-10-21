@@ -221,6 +221,12 @@ bool OCRManager::isReady() const
     return engine && engine->isReady();
 }
 
+bool OCRManager::modelsMissing() const
+{
+    auto engine = engine_.load();
+    return engine && !engine->isReady() && engine->modelsMissing();
+}
+
 // ── Runtime OCR parameter forwarding ──────────────────────────
 //
 // Every one of these loads the shared_ptr into a local first. Holding that

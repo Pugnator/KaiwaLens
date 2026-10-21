@@ -118,19 +118,23 @@ bool PaddleOCREngine::loadModels()
     // With an error_code: an unreadable folder is a missing model, not an
     // exception on the OCR worker's thread.
     std::error_code ec;
+    models_missing_.store(false, std::memory_order_release);
     if (!fs::exists(detPath, ec))
     {
         LOG_ERROR("Detection model not found: {}\n", config_.det_model_path);
+        models_missing_.store(true, std::memory_order_release);
         return false;
     }
     if (!fs::exists(recPath, ec))
     {
         LOG_ERROR("Recognition model not found: {}\n", config_.rec_model_path);
+        models_missing_.store(true, std::memory_order_release);
         return false;
     }
     if (!fs::exists(dictPath, ec))
     {
         LOG_ERROR("Character dictionary not found: {}\n", config_.dict_path);
+        models_missing_.store(true, std::memory_order_release);
         return false;
     }
 

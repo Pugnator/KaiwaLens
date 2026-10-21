@@ -8,6 +8,8 @@ capture.status.recognizing = Распознавание…
 capture.status.unavailable = Распознавание текста недоступно
 # en: Text recognition is unavailable: its models did not load
 capture.status.models_failed = Распознавание текста недоступно: не загрузились его модели
+# en: The text recognition models are missing. Reinstall KaiwaLens to download them again.
+capture.status.models_missing = Модели распознавания текста не найдены. Переустановите KaiwaLens, чтобы скачать их заново.
 # en: Text recognition took too long
 capture.status.timed_out = Распознавание текста заняло слишком много времени
 # en: No text recognized
