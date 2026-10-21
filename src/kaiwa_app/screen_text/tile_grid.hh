@@ -48,6 +48,13 @@ class TileGrid
     /// compared or reported.
     void setMasked(const std::vector<Rect> &areas);
 
+    /// Lens Mode's marks, where the screen stream cannot leave its window out
+    /// (X11, XWayland: spec 068 R2): pixels inside @p areas (desktop units)
+    /// are never compared, so the lens appearing, changing or going is not a
+    /// change of the page. The areas painted before stay ignored for a few
+    /// frames, while the compositor catches up.
+    void setPainted(const std::vector<Rect> &areas);
+
     int32_t columns() const
     {
         return m_columns;
@@ -115,6 +122,9 @@ class TileGrid
     std::vector<int32_t> m_stillStart;
     std::vector<bool> m_masked;
     std::vector<Rect> m_maskAreas;
+    std::vector<Rect> m_painted;       ///< the lens's marks now
+    std::vector<Rect> m_paintedBefore; ///< the marks it showed before
+    int32_t m_paintedBeforeFrames = 0; ///< frames left to ignore m_paintedBefore
 };
 
 } // namespace Kaiwa::ScreenText

@@ -83,6 +83,12 @@ Session::Hover Session::hovered() const
     return m_hover;
 }
 
+Session::HoverCard Session::lastHoverCard() const
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return m_hoverCard;
+}
+
 uint64_t Session::generation() const
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -101,6 +107,12 @@ std::vector<CacheLine> Session::currentLines() const
         }
     }
     return out;
+}
+
+void Session::setPainted(const std::vector<Rect> &areas)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_core.setPainted(areas);
 }
 
 void Session::setMasked(const std::vector<Rect> &areas)
@@ -580,6 +592,13 @@ void Session::pollLoop()
             if (gesture.update(armed, spot ? std::optional{spot->target} : std::nullopt, now, hover))
             {
                 LOG_INFO("[screen text] card opened by hovering (rest {} ms)\n", hover.count());
+                {
+                    std::lock_guard<std::mutex> lock(m_mutex);
+                    if (const CacheLine *line = m_core.cache().lineAt(p))
+                    {
+                        m_hoverCard = HoverCard{m_hoverCard.serial + 1, line->bounds};
+                    }
+                }
                 KaiwaUI::Popups::lookupFromScreenText(std::move(spot->fromPoint), std::move(spot->line));
             }
             continue;

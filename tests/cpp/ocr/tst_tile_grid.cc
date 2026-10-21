@@ -156,3 +156,35 @@ TEST(TileGrid, HistoryForgetsFramesOlderThanTheWindow)
     }
     EXPECT_EQ(grid.changesInWindow(0), 0);
 }
+
+TEST(TileGrid, PaintedPixelsAreNotChanges)
+{
+    // Spec 068 R2: where the stream shows Lens Mode's window (X11, XWayland),
+    // its marks appearing or going are not a change of the page.
+    TileGrid grid;
+    auto frame = blank(128, 64);
+    grid.update(frame, std::nullopt, Clock::now());
+
+    // A mark painted over tile 1 (x 32..63): reported as nothing, once the
+    // grid knows where the lens paints.
+    grid.setPainted({{36, 4, 20, 6}});
+    for (int32_t x = 36; x < 56; ++x)
+    {
+        poke(frame, x, 6);
+    }
+    EXPECT_TRUE(grid.update(frame, std::nullopt, Clock::now()).empty());
+
+    // The page under it changing outside the mark still counts.
+    poke(frame, 40, 20);
+    EXPECT_EQ(grid.update(frame, std::nullopt, Clock::now()), std::vector<int32_t>{1});
+
+    // The lens going: its old marks stay ignored while the compositor catches up.
+    grid.setPainted({});
+    for (int32_t x = 36; x < 56; ++x)
+    {
+        const std::size_t at =
+            static_cast<std::size_t>(6) * static_cast<std::size_t>(frame.stride) + static_cast<std::size_t>(x) * 4;
+        frame.pixels[at] = 0;
+    }
+    EXPECT_TRUE(grid.update(frame, std::nullopt, Clock::now()).empty());
+}

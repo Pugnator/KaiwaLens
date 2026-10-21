@@ -97,6 +97,12 @@ class SessionCore
         m_grid.setMasked(areas);
     }
 
+    /// Lens Mode's marks, where the stream shows its window (spec 068 R2).
+    void setPainted(const std::vector<Rect> &areas)
+    {
+        m_grid.setPainted(areas);
+    }
+
     TextCache &cache()
     {
         return m_cache;

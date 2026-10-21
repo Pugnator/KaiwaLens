@@ -14,6 +14,15 @@ namespace
 {
 constexpr uint32_t kHistoryMask = (kHistoryFrames >= 32) ? 0xFFFFFFFFu : ((1u << kHistoryFrames) - 1u);
 constexpr int32_t kBytesPerPixel = 4;
+/// Frames the marks the lens showed before stay ignored: the compositor may
+/// still show them in the next frame or two [H].
+constexpr int32_t kPaintedLinger = 5;
+
+/// A rectangle in the frame's pixels, inclusive-exclusive.
+struct PixelRect
+{
+    int32_t x0, y0, x1, y1;
+};
 } // namespace
 
 int32_t TileGrid::pixelTile() const
@@ -38,6 +47,20 @@ void TileGrid::reset(const Platform::Image &image)
     m_masked.assign(static_cast<std::size_t>(tileCount()), false);
     m_framesSeen = 0;
     setMasked(m_maskAreas);
+}
+
+void TileGrid::setPainted(const std::vector<Rect> &areas)
+{
+    if (areas == m_painted)
+    {
+        return;
+    }
+    if (!m_painted.empty())
+    {
+        m_paintedBefore = m_painted;
+        m_paintedBeforeFrames = kPaintedLinger;
+    }
+    m_painted = areas;
 }
 
 void TileGrid::setMasked(const std::vector<Rect> &areas)
@@ -175,7 +198,32 @@ std::vector<int32_t> TileGrid::update(const Platform::Image &image, const std::o
         ++m_stillRun[static_cast<std::size_t>(i)];
     }
 
+    // The lens's marks in this frame's pixels, now and just before (R2).
+    std::vector<PixelRect> painted;
+    const auto addPainted = [&](const std::vector<Rect> &areas)
+    {
+        for (const Rect &r : areas)
+        {
+            const PixelRect p{
+                std::max(0, static_cast<int32_t>(std::floor((r.x - m_monitor.x) * m_scale)) - 1),
+                std::max(0, static_cast<int32_t>(std::floor((r.y - m_monitor.y) * m_scale)) - 1),
+                std::min(m_width, static_cast<int32_t>(std::ceil((r.x + r.width - m_monitor.x) * m_scale)) + 1),
+                std::min(m_height, static_cast<int32_t>(std::ceil((r.y + r.height - m_monitor.y) * m_scale)) + 1)};
+            if (p.x1 > p.x0 && p.y1 > p.y0)
+            {
+                painted.push_back(p);
+            }
+        }
+    };
+    addPainted(m_painted);
+    if (m_paintedBeforeFrames > 0)
+    {
+        addPainted(m_paintedBefore);
+        --m_paintedBeforeFrames;
+    }
+
     const int32_t tilePx = pixelTile();
+    std::vector<PixelRect> paintedHere;
     for (int32_t index : candidates)
     {
         if (m_masked[static_cast<std::size_t>(index)])
@@ -192,13 +240,42 @@ std::vector<int32_t> TileGrid::update(const Platform::Image &image, const std::o
         {
             continue;
         }
+        paintedHere.clear();
+        for (const PixelRect &p : painted)
+        {
+            if (p.x0 < x1 && x0 < p.x1 && p.y0 < y1 && y0 < p.y1)
+            {
+                paintedHere.push_back(p);
+            }
+        }
+        const auto isPainted = [&](int32_t x, int32_t y)
+        {
+            for (const PixelRect &p : paintedHere)
+            {
+                if (x >= p.x0 && x < p.x1 && y >= p.y0 && y < p.y1)
+                {
+                    return true;
+                }
+            }
+            return false;
+        };
         const std::size_t rowBytes = static_cast<std::size_t>(x1 - x0) * kBytesPerPixel;
         bool differs = fresh;
         for (int32_t y = y0; y < y1 && !differs; ++y)
         {
             const std::size_t offset =
                 static_cast<std::size_t>(y) * image.stride + static_cast<std::size_t>(x0) * kBytesPerPixel;
-            differs = std::memcmp(image.pixels.data() + offset, m_previous.data() + offset, rowBytes) != 0;
+            if (paintedHere.empty())
+            {
+                differs = std::memcmp(image.pixels.data() + offset, m_previous.data() + offset, rowBytes) != 0;
+                continue;
+            }
+            const std::uint8_t *now = image.pixels.data() + offset;
+            const std::uint8_t *was = m_previous.data() + offset;
+            for (int32_t x = x0; x < x1 && !differs; ++x, now += kBytesPerPixel, was += kBytesPerPixel)
+            {
+                differs = !isPainted(x, y) && std::memcmp(now, was, kBytesPerPixel) != 0;
+            }
         }
         if (!differs)
         {
@@ -207,7 +284,7 @@ std::vector<int32_t> TileGrid::update(const Platform::Image &image, const std::o
         // How much of it did not move? A caption's own pixels hold still
         // while the picture behind them changes (spec 067 R5).
         int64_t still = 0;
-        const int64_t total = static_cast<int64_t>(x1 - x0) * (y1 - y0);
+        int64_t total = 0;
         for (int32_t y = y0; y < y1; ++y)
         {
             const std::size_t offset =
@@ -216,6 +293,11 @@ std::vector<int32_t> TileGrid::update(const Platform::Image &image, const std::o
             const std::uint8_t *was = m_previous.data() + offset;
             for (int32_t x = 0; x < x1 - x0; ++x, now += kBytesPerPixel, was += kBytesPerPixel)
             {
+                if (!paintedHere.empty() && isPainted(x0 + x, y))
+                {
+                    continue;
+                }
+                ++total;
                 const int32_t d0 = std::abs(static_cast<int32_t>(now[0]) - was[0]);
                 const int32_t d1 = std::abs(static_cast<int32_t>(now[1]) - was[1]);
                 const int32_t d2 = std::abs(static_cast<int32_t>(now[2]) - was[2]);

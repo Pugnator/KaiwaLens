@@ -83,6 +83,10 @@ class Session
     /// left out of the comparison.
     void setMasked(const std::vector<Rect> &areas);
 
+    /// Lens Mode's marks, on systems whose screen stream shows its window:
+    /// their pixels are not a change of the page (spec 068 R2).
+    void setPainted(const std::vector<Rect> &areas);
+
     /// The monitor being read, in desktop units; empty before the first frame.
     Rect monitor() const;
 
@@ -119,6 +123,16 @@ class Session
         std::size_t cp = 0;
     };
     Hover hovered() const;
+
+    /// The last card opened by hovering alone (spec 068 US3 scenario 5): a
+    /// serial that changes with each one, and the line it was opened on, so
+    /// the card can close when the pointer leaves both. serial 0: none yet.
+    struct HoverCard
+    {
+        uint64_t serial = 0;
+        Rect line;
+    };
+    HoverCard lastHoverCard() const;
 
     /// Changes whenever the cache's lines change (TextCache::generation).
     uint64_t generation() const;
@@ -166,6 +180,7 @@ class Session
     std::string m_why;
     std::atomic<bool> m_lensHeld{false}; ///< spec 068: the lens key, polled with the lookup key
     Hover m_hover;                       ///< under m_mutex
+    HoverCard m_hoverCard;               ///< under m_mutex
     std::vector<Rect> m_own;             ///< KaiwaLens's own windows (setMasked), under m_mutex: no hover over a card
 };
 

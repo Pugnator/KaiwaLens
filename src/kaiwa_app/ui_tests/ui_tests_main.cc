@@ -49,6 +49,7 @@
 #include "watch_tuning.hh"
 #include "watch_stability.hh"
 #include "watch_words.hh"
+#include "screen_text/annotator.hh"
 #include "watch_frames.hh"
 #include "popup_text.hh"
 #include "jtext/jtext_widget.hh"
@@ -833,6 +834,77 @@ void registerTests(ImGuiTestEngine *engine)
             Tour::chordOf(Settings::SettingsManager::get().getString("hotkeys.capture", "Ctrl+Alt+X"),
                           ImGui::GetIO().ConfigMacOSXBehaviors);
         ctx->KeyPress(chord);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "lens_describes_a_line");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // Spec 068 T015 / SC-002: what Lens Mode draws over a line comes from
+        // the strip's words and readings, the card's part of speech and the Lua
+        // grammar catalogue. On the Local lane, where it runs in the app.
+        // 日本語を勉強しなければならない: 日本語 (0-3) を (3) 勉強 (4-6) ...
+        const std::string text = "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E\xE3\x82\x92\xE5\x8B\x89\xE5\xBC\xB7\xE3\x81\x97"
+                                 "\xE3\x81\xAA\xE3\x81\x91\xE3\x82\x8C\xE3\x81\xB0\xE3\x81\xAA\xE3\x82\x89\xE3\x81\xAA"
+                                 "\xE3\x81\x84";
+        auto done = std::make_shared<std::atomic<bool>>(false);
+        auto line = std::make_shared<Kaiwa::ScreenText::AnnotatedLine>();
+        KaiwaUI::Tasks::run(
+            [text, done, line]
+            {
+                *line = Kaiwa::ScreenText::annotate(1, text, KaiwaUI::FamiliarityRule{}, {});
+                done->store(true);
+            });
+        const auto start = std::chrono::steady_clock::now();
+        while (!done->load() && std::chrono::steady_clock::now() - start < std::chrono::seconds(30))
+        {
+            ctx->Yield();
+        }
+        IM_CHECK(done->load());
+        IM_CHECK(!line->words.empty());
+
+        const auto readingOf = [&](std::size_t begin, std::size_t end)
+        {
+            std::string r;
+            for (const auto &w : line->words)
+            {
+                for (const auto &run : w.ruby)
+                {
+                    if (run.beginCp >= begin && run.endCp <= end)
+                    {
+                        r += run.reading;
+                    }
+                }
+            }
+            return r;
+        };
+        // 日本語 is read にほんご, 勉強 べんきょう (FR-008).
+        IM_CHECK_STR_EQ(readingOf(0, 3).c_str(), "\xE3\x81\xAB\xE3\x81\xBB\xE3\x82\x93\xE3\x81\x94");
+        IM_CHECK_STR_EQ(readingOf(4, 6).c_str(), "\xE3\x81\xB9\xE3\x82\x93\xE3\x81\x8D\xE3\x82\x87\xE3\x81\x86");
+        // A word with no kanji carries no reading; every reading lies inside its word.
+        bool benkyouHasPos = false;
+        for (const auto &w : line->words)
+        {
+            for (const auto &run : w.ruby)
+            {
+                IM_CHECK(run.beginCp >= w.beginCp && run.endCp <= w.endCp);
+            }
+            if (w.beginCp == 3 && w.endCp == 4)
+            {
+                IM_CHECK(w.ruby.empty()); // を
+            }
+            if (w.beginCp == 4)
+            {
+                benkyouHasPos = !w.partOfSpeech.empty(); // the card's class for 勉強 (FR-012)
+            }
+        }
+        IM_CHECK(benkyouHasPos);
+        // The catalogue's obligation pattern, by its id (FR-012, AGENTS.md).
+        bool obligation = false;
+        for (const auto &p : line->patterns)
+        {
+            obligation = obligation || p.id == "obligation";
+        }
+        IM_CHECK(obligation);
     };
 
     test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_tour_window_opens_and_leaves");

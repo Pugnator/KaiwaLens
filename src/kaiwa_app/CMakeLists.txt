@@ -338,6 +338,9 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   # The tray menu and its window form (spec 026 T064).
   tray.cc
   menu_window.cc
+  # Lens Mode's annotator against the real dictionaries (spec 068 T015).
+  screen_text/annotator.cc
+  screen_text/lens_layout.cc
 )
 target_link_libraries(KAIWA_UI_TESTS PRIVATE ZLIB::ZLIB)
 target_include_directories(KAIWA_UI_TESTS PRIVATE ${CMAKE_SOURCE_DIR}/src)

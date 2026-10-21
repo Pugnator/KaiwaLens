@@ -4,6 +4,7 @@
 #include "screen_text/lens.hh"
 
 #include "host_window.hh"
+#include "kaiwa_app.hh"
 #include "kaiwa/platform/display.hh"
 #include "kaiwa/platform/overlay.hh"
 #include "kaiwa_theme.hh"
@@ -13,6 +14,8 @@
 #include "screen_text/session.hh"
 #include "settings/manager.hh"
 #include "ui_tasks.hh"
+
+#include <GLFW/glfw3.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -54,8 +57,85 @@ struct State
     bool excluded = false;   ///< the stream leaves the host out by identity
     Clock::time_point shownAt{};
     bool loggedShow = false;
+    // The card opened by hovering (US3 scenario 5).
+    uint64_t hoverCardSeen = 0;       ///< the serial already followed
+    bool hoverCardOpen = false;       ///< a card opened by hovering is up
+    Platform::Rect hoverCardLine;     ///< the line it was opened on
+    Clock::time_point outsideSince{}; ///< the pointer left the line and the card
+    bool outside = false;
+    Clock::time_point hoverCardAt{}; ///< when it was asked for
+    bool hoverCardSeenUp = false;    ///< the card has been up since
 };
 State g;
+
+constexpr auto kHoverCardLinger = std::chrono::milliseconds(300); ///< [H] research R4
+
+bool inside(const Platform::Rect &r, int32_t x, int32_t y)
+{
+    return x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height;
+}
+
+/// A card opened by hovering closes when the pointer has left both its word's
+/// line and the card for a moment, unless the learner clicked into it (the
+/// card's window then has the keyboard). One opened another way is left alone.
+void followHoverCard()
+{
+    const Session::HoverCard card = Session::get().lastHoverCard();
+    const bool lookup = kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup;
+    if (card.serial != g.hoverCardSeen)
+    {
+        g.hoverCardSeen = card.serial;
+        g.hoverCardOpen = true;
+        g.hoverCardLine = card.line;
+        g.outside = false;
+        g.hoverCardAt = Clock::now();
+        g.hoverCardSeenUp = false;
+        return; // the card itself opens on a later frame
+    }
+    if (!g.hoverCardOpen)
+    {
+        return;
+    }
+    if (!lookup)
+    {
+        // Closed by the learner, or never opened (nothing was found): done.
+        if (g.hoverCardSeenUp || Clock::now() - g.hoverCardAt > std::chrono::seconds(2))
+        {
+            g.hoverCardOpen = false;
+        }
+        return;
+    }
+    g.hoverCardSeenUp = true;
+    if (overlayWindow != nullptr && glfwGetWindowAttrib(overlayWindow, GLFW_FOCUSED) == GLFW_TRUE)
+    {
+        g.hoverCardOpen = false; // clicked into: it stays until closed
+        return;
+    }
+    const auto at = Platform::Display::pointer();
+    if (!at)
+    {
+        return;
+    }
+    const bool overCard = overlayWindow != nullptr && Platform::Display::isVisible(overlayWindow) &&
+                          inside(Platform::Display::windowRect(overlayWindow), at->first, at->second);
+    if (overCard || inside(g.hoverCardLine, at->first, at->second))
+    {
+        g.outside = false;
+        return;
+    }
+    if (!g.outside)
+    {
+        g.outside = true;
+        g.outsideSince = Clock::now();
+        return;
+    }
+    if (Clock::now() - g.outsideSince >= kHoverCardLinger)
+    {
+        LOG_INFO("[lens] the card opened by hovering closes: the pointer left it\n");
+        g.hoverCardOpen = false;
+        dismissWithEscape();
+    }
+}
 
 constexpr std::size_t kBatch = 6; ///< lines per annotation task: a card asked meanwhile waits for one batch
 constexpr auto kSettingsEvery = std::chrono::milliseconds(500);
@@ -228,6 +308,25 @@ void place(const Platform::Rect &monitor)
     }
 }
 
+/// The desktop rectangles a frame paints, a little wider than its marks: a
+/// text mark's pill may reach past its rectangle when the text is wide.
+std::vector<Platform::Rect> paintedAreas(const LensFrame &frame)
+{
+    std::vector<Platform::Rect> out;
+    out.reserve(frame.marks.size());
+    for (const DrawnMark &m : frame.marks)
+    {
+        const bool text = m.kind == MarkKind::Reading || m.kind == MarkKind::Label;
+        const float pad = text ? (m.x1 - m.x0) * 0.5f + m.size : 2.0f;
+        const int32_t x0 = static_cast<int32_t>(std::floor(m.x0 - pad));
+        const int32_t y0 = static_cast<int32_t>(std::floor(m.y0 - 2.0f));
+        const int32_t x1 = static_cast<int32_t>(std::ceil(m.x1 + pad));
+        const int32_t y1 = static_cast<int32_t>(std::ceil(m.y1 + 2.0f));
+        out.push_back({x0, y0, x1 - x0, y1 - y0});
+    }
+    return out;
+}
+
 ImU32 colour(const ImVec4 &c, float alpha = 1.0f)
 {
     return ImGui::ColorConvertFloat4ToU32(ImVec4(c.x, c.y, c.z, c.w * alpha));
@@ -356,6 +455,7 @@ void update()
 {
     RECORD_CALL();
     auto &session = Session::get();
+    followHoverCard();
     if (!session.on())
     {
         if (g.generation != UINT64_MAX || g_host.visible())
@@ -397,6 +497,10 @@ void update()
         else if (g_host.visible())
         {
             g_host.hide(); // within one frame of the key's release (FR-001)
+            if (!g.excluded)
+            {
+                session.setPainted({});
+            }
         }
     }
     if (!g.shown)
@@ -431,6 +535,10 @@ void update()
         return;
     }
     place(monitor);
+    if (!g.excluded)
+    {
+        session.setPainted(paintedAreas(g.frame)); // X11, XWayland: its marks are not the page (R2)
+    }
     g.needsDraw = true;
     if (!g.loggedShow)
     {
