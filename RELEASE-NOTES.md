@@ -19,6 +19,12 @@ on screen.
 
 ---
 
+## 0.93.1 - Auto Text Tracking, and small text read better
+
+- Auto Text Tracking keeps the text under your pointer read ahead. Hold Shift over a word and its card opens at once. Turn it on from the tray.
+- Small text reads better: furigana, and large subtitles.
+- Subtitle readings stay still: their size and position no longer wobble while a line is on screen.
+
 ## 0.91.12 - Read the text with the graphics card
 
 - Settings can read the text with the GPU. Large pages are read faster; small subtitles can be faster on the CPU, which stays the default.
