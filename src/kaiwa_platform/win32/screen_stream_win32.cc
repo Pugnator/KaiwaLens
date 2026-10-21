@@ -280,7 +280,8 @@ std::optional<Frame> next(uint64_t after, std::chrono::milliseconds wait)
                 for (uint32_t row = 0; row < g_dup.height; ++row)
                 {
                     std::memcpy(frame.image.pixels.data() + static_cast<std::size_t>(row) * frame.image.stride,
-                                static_cast<const std::uint8_t *>(mapped.pData) + static_cast<std::size_t>(row) * mapped.RowPitch,
+                                static_cast<const std::uint8_t *>(mapped.pData) +
+                                    static_cast<std::size_t>(row) * mapped.RowPitch,
                                 static_cast<std::size_t>(frame.image.stride));
                 }
                 g_dup.context->Unmap(g_dup.staging.Get(), 0);

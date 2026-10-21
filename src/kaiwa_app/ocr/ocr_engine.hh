@@ -6,8 +6,9 @@
 #include <string>
 #include <vector>
 
-#ifdef KAIWA_HAS_PADDLEOCR
 #include "char_span.hh"
+
+#ifdef KAIWA_HAS_PADDLEOCR
 #include "raster.hh"
 #endif
 

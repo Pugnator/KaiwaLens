@@ -40,7 +40,8 @@ std::optional<uint32_t> byteOffsetAt(const CacheLine &line, Point p)
             starts.push_back(static_cast<uint32_t>(i));
         }
     }
-    const auto index = std::min(starts.size() - 1, static_cast<std::size_t>(along * static_cast<double>(starts.size())));
+    const auto index =
+        std::min(starts.size() - 1, static_cast<std::size_t>(along * static_cast<double>(starts.size())));
     return starts[index];
 }
 

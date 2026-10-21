@@ -399,8 +399,8 @@ OCREngineResult OCRManager::infer(Raster::Image image, bool honourCancel)
         // (#F03).
         auto done = std::make_shared<std::atomic<bool>>(false);
         inflight_.fetch_add(1, std::memory_order_acq_rel);
-        auto task = std::make_shared<std::packaged_task<OCREngineResult()>>(
-            [engine, img = std::move(image)]() mutable { return engine->recognize(img.view()); });
+        auto task = std::make_shared<std::packaged_task<OCREngineResult()>>([engine, img = std::move(image)]() mutable
+                                                                            { return engine->recognize(img.view()); });
         auto future = task->get_future();
         std::thread runner(
             [this, task, done]

@@ -89,7 +89,8 @@ void SessionCore::onFrame(Platform::ScreenStream::Frame frame, Clock::time_point
     {
         if (m_cache.translate(move.source, move.dx, move.dy) > 0)
         {
-            landed.push_back(Rect{move.source.x + move.dx, move.source.y + move.dy, move.source.width, move.source.height});
+            landed.push_back(
+                Rect{move.source.x + move.dx, move.source.y + move.dy, move.source.width, move.source.height});
         }
     }
 
@@ -139,14 +140,15 @@ void SessionCore::applyMoving(Clock::time_point now)
         // reading of it is left waiting.
         m_cache.erase(area);
         m_jobs.withdrawWithin(area);
-        LOG_INFO("[screen text] moving picture at ({},{} {}x{}): left alone, its still overlays are read\n", area.x, area.y,
-                 area.width, area.height);
+        LOG_INFO("[screen text] moving picture at ({},{} {}x{}): left alone, its still overlays are read\n", area.x,
+                 area.y, area.width, area.height);
     }
     for (const Rect &area : change.stopped)
     {
         // It stopped (paused): ordinary screen again, read whole once.
         m_jobs.add(clip(grow(area, kLineHeight), m_monitor), JobReason::Damage, now + m_still);
-        LOG_INFO("[screen text] picture at ({},{} {}x{}) stopped: read again\n", area.x, area.y, area.width, area.height);
+        LOG_INFO("[screen text] picture at ({},{} {}x{}) stopped: read again\n", area.x, area.y, area.width,
+                 area.height);
     }
     for (const Rect &overlay : change.overlays)
     {
@@ -187,8 +189,10 @@ std::optional<Read> SessionCore::nextRead(Point pointer, Clock::time_point now)
         const float scale = m_frame.scale;
         const int32_t x0 = static_cast<int32_t>(std::floor((area.x - m_frame.originX) * scale));
         const int32_t y0 = static_cast<int32_t>(std::floor((area.y - m_frame.originY) * scale));
-        const int32_t x1 = std::min(m_frame.width, static_cast<int32_t>(std::ceil((right(area) - m_frame.originX) * scale)));
-        const int32_t y1 = std::min(m_frame.height, static_cast<int32_t>(std::ceil((bottom(area) - m_frame.originY) * scale)));
+        const int32_t x1 =
+            std::min(m_frame.width, static_cast<int32_t>(std::ceil((right(area) - m_frame.originX) * scale)));
+        const int32_t y1 =
+            std::min(m_frame.height, static_cast<int32_t>(std::ceil((bottom(area) - m_frame.originY) * scale)));
         if (x1 <= x0 || y1 <= y0)
         {
             m_jobs.finish(job->id);
@@ -210,13 +214,14 @@ std::optional<Read> SessionCore::nextRead(Point pointer, Clock::time_point now)
         for (int32_t y = 0; y < crop.height; ++y)
         {
             std::memcpy(crop.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(crop.stride),
-                        m_frame.pixels.data() + static_cast<std::size_t>(y0 + y) * static_cast<std::size_t>(m_frame.stride) +
+                        m_frame.pixels.data() +
+                            static_cast<std::size_t>(y0 + y) * static_cast<std::size_t>(m_frame.stride) +
                             static_cast<std::size_t>(x0) * 4,
                         static_cast<std::size_t>(crop.stride));
         }
 
-        LOG_INFO("[screen text] read #{} {} ({},{} {}x{}) after {} ms\n", job->id, reasonName(job->reason), area.x, area.y,
-                 area.width, area.height,
+        LOG_INFO("[screen text] read #{} {} ({},{} {}x{}) after {} ms\n", job->id, reasonName(job->reason), area.x,
+                 area.y, area.width, area.height,
                  std::max<int64_t>(0, std::chrono::duration_cast<std::chrono::milliseconds>(now - job->dueAt).count()));
         return read;
     }

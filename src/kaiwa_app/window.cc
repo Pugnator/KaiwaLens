@@ -322,8 +322,8 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int32_t button, int32_t act
             glfwGetWindowPos(window, &pickX, &pickY);
             kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
             Kaiwa::Platform::Overlay::hide(window);
-            Kaiwa::ScreenText::Session::get().lookupAt(
-                Kaiwa::ScreenText::Point{static_cast<int32_t>(initial_x) + pickX, static_cast<int32_t>(initial_y) + pickY});
+            Kaiwa::ScreenText::Session::get().lookupAt(Kaiwa::ScreenText::Point{
+                static_cast<int32_t>(initial_x) + pickX, static_cast<int32_t>(initial_y) + pickY});
             return;
         }
 

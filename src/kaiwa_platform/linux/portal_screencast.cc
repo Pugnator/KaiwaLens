@@ -338,7 +338,6 @@ int32_t streamFor(const std::vector<Portal::Stream> &streams, const Rect &area)
     return best;
 }
 
-
 /// The portal session and its PipeWire streams, opened if they are not: with
 /// the sharing dialog when the token does not cover it. Under g_mutex. False
 /// with g_lastError (or g_state Refused after a refusal, said once).
@@ -629,8 +628,9 @@ std::optional<ScreenStream::Frame> streamNext(uint64_t, std::chrono::millisecond
     g_hadFrame = true;
 
     const Layout layout = currentLayout();
-    const Rect monitor = stream.width > 0 && stream.height > 0 ? streamRect(stream)
-                                                               : Rect{stream.x, stream.y, got.image.width, got.image.height};
+    const Rect monitor = stream.width > 0 && stream.height > 0
+                             ? streamRect(stream)
+                             : Rect{stream.x, stream.y, got.image.width, got.image.height};
     const Rect desktop = toDesktop(monitor, layout);
     ScreenStream::Frame frame;
     frame.sequence = ++g_outSequence;
@@ -639,10 +639,10 @@ std::optional<ScreenStream::Frame> streamNext(uint64_t, std::chrono::millisecond
     // How far a change in the stream's pixels reaches in desktop units: a
     // pixel of the stream is this many units wide, and the bilinear rule
     // looks one more stream pixel out.
-    const int32_t reach = layout.scaled() ? static_cast<int32_t>(std::ceil(static_cast<double>(desktop.width) /
-                                                                          std::max(imageWidth, 1))) +
-                                                1
-                                          : 1;
+    const int32_t reach =
+        layout.scaled()
+            ? static_cast<int32_t>(std::ceil(static_cast<double>(desktop.width) / std::max(imageWidth, 1))) + 1
+            : 1;
     // The same pixels grab() gives: one per desktop unit (G4). The desktop-sized
     // image is kept, and only what the compositor said changed is resampled
     // again: the whole-frame resample was most of the processor a still screen
@@ -717,8 +717,10 @@ std::optional<ScreenStream::Frame> streamNext(uint64_t, std::chrono::millisecond
     }
     if (got.cursorKnown)
     {
-        const Rect at = toDesktop(mapImageToArea(Rect{got.cursorX, got.cursorY, 1, 1}, monitor, imageWidth, imageHeight), layout);
-        if (at.x >= desktop.x && at.x < desktop.x + desktop.width && at.y >= desktop.y && at.y < desktop.y + desktop.height)
+        const Rect at =
+            toDesktop(mapImageToArea(Rect{got.cursorX, got.cursorY, 1, 1}, monitor, imageWidth, imageHeight), layout);
+        if (at.x >= desktop.x && at.x < desktop.x + desktop.width && at.y >= desktop.y &&
+            at.y < desktop.y + desktop.height)
         {
             frame.pointer = ScreenStream::Point{at.x, at.y};
         }

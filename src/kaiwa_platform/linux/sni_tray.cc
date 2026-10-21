@@ -207,9 +207,9 @@ void paintDot(std::vector<std::uint8_t> &pixels, std::int32_t size)
             const float dx = static_cast<float>(x) + 0.5f - cx;
             const float dy = static_cast<float>(y) + 0.5f - cy;
             const float distance = std::sqrt(dx * dx + dy * dy);
-            std::uint8_t *p = &pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(size) +
-                                       static_cast<std::size_t>(x)) *
-                                      4];
+            std::uint8_t *p =
+                &pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(size) + static_cast<std::size_t>(x)) *
+                        4];
             if (distance <= radius * 0.72f)
             {
                 p[0] = 255, p[1] = 46, p[2] = 204, p[3] = 113; // A, R, G, B: green

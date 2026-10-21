@@ -134,7 +134,8 @@ double percentile(std::vector<double> v, double p)
     return v[std::min(v.size() - 1, static_cast<std::size_t>(p * static_cast<double>(v.size())))];
 }
 
-void simulate(const Config &config, const std::vector<std::string> &frames, int32_t fps, const std::vector<Truth> &truth)
+void simulate(const Config &config, const std::vector<std::string> &frames, int32_t fps,
+              const std::vector<Truth> &truth)
 {
     KaiwaUI::Watch::Stability stability;
     KaiwaUI::Watch::StabilityPolicy policy;
@@ -191,9 +192,10 @@ void simulate(const Config &config, const std::vector<std::string> &frames, int3
     }
     // How many times the strip was rebuilt, against how many real changes
     // there were: the surplus is flicker, a misread shown before it corrects.
-    std::printf("  %-34s %3zu change(s), %3zu shown, %2d missed | appear: median %4.0f p90 %4.0f ms (%zu) | replace: median %4.0f p90 %4.0f ms (%zu) | %d looks\n",
-                config.name, truth.size(), shown.size(), missed, percentile(appear, 0.5), percentile(appear, 0.9), appear.size(),
-                percentile(replace, 0.5), percentile(replace, 0.9), replace.size(), looks);
+    std::printf("  %-34s %3zu change(s), %3zu shown, %2d missed | appear: median %4.0f p90 %4.0f ms (%zu) | replace: "
+                "median %4.0f p90 %4.0f ms (%zu) | %d looks\n",
+                config.name, truth.size(), shown.size(), missed, percentile(appear, 0.5), percentile(appear, 0.9),
+                appear.size(), percentile(replace, 0.5), percentile(replace, 0.9), replace.size(), looks);
 }
 
 } // namespace
@@ -314,8 +316,8 @@ int measureWatchLatency(const WatchLatencyOptions &o, Kaiwa::OCR::PaddleOCREngin
     std::sort(sorted.begin(), sorted.end());
     const double ocr = sorted.empty() ? 0.04 : sorted[sorted.size() / 2] / 1000.0;
     std::printf("[watch] %s\n", o.video.c_str());
-    std::printf("[watch] %zu frames at %d a second, band from %.0f%% down, %zu read(s), median read %.0f ms\n", frames.size(),
-                o.fps, o.bandTop * 100.0, readMs.size(), ocr * 1000.0);
+    std::printf("[watch] %zu frames at %d a second, band from %.0f%% down, %zu read(s), median read %.0f ms\n",
+                frames.size(), o.fps, o.bandTop * 100.0, readMs.size(), ocr * 1000.0);
     std::printf("[watch] captions that held for three frames: %zu\n", truth.size());
     {
         // The same caption read again and again: how much does its measured
@@ -337,7 +339,8 @@ int measureWatchLatency(const WatchLatencyOptions &o, Kaiwa::OCR::PaddleOCREngin
         {
             big += m > 10.0 ? 1 : 0;
         }
-        std::printf("[watch] the same caption read twice running: glyph size moves median %.1f%%, p90 %.1f%%, over 10%% in %zu of %zu; box height moves median %.1f%%, p90 %.1f%%\n",
+        std::printf("[watch] the same caption read twice running: glyph size moves median %.1f%%, p90 %.1f%%, over "
+                    "10%% in %zu of %zu; box height moves median %.1f%%, p90 %.1f%%\n",
                     percentile(sizeMoves, 0.5), percentile(sizeMoves, 0.9), big, sizeMoves.size(),
                     percentile(heightMoves, 0.5), percentile(heightMoves, 0.9));
     }

@@ -64,7 +64,8 @@ void update()
         scale = 1.0f;
     }
     float textWidth = 0.0f;
-    g_host.withContext([&] { textWidth = g_host.font()->CalcTextSizeA(kTextSize * scale, FLT_MAX, 0.0f, text.c_str()).x; });
+    g_host.withContext([&]
+                       { textWidth = g_host.font()->CalcTextSizeA(kTextSize * scale, FLT_MAX, 0.0f, text.c_str()).x; });
     const int32_t width = static_cast<int32_t>(std::lround(textWidth + 2 * kPad * scale));
     const int32_t height = static_cast<int32_t>(std::lround(kHeight * scale));
     const int32_t margin = static_cast<int32_t>(std::lround(kMargin * scale));

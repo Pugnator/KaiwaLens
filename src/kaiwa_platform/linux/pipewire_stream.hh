@@ -28,9 +28,9 @@ struct StreamFrame
 {
     Image image;
     std::uint64_t sequence = 0;
-    bool damageKnown = false;   ///< false: assume the whole frame changed
-    std::vector<Rect> damage;   ///< merged over the frames skipped since the last call
-    bool cursorKnown = false;   ///< the pointer is on this stream
+    bool damageKnown = false; ///< false: assume the whole frame changed
+    std::vector<Rect> damage; ///< merged over the frames skipped since the last call
+    bool cursorKnown = false; ///< the pointer is on this stream
     int32_t cursorX = 0;
     int32_t cursorY = 0;
 };

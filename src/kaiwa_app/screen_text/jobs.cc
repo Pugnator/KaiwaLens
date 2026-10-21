@@ -31,7 +31,8 @@ void JobQueue::addDamage(const std::vector<Rect> &changed, const TextCache &cach
         Job *into = nullptr;
         for (Job &job : m_jobs)
         {
-            if (job.state == JobState::Waiting && job.reason == JobReason::Damage && gap(job.rect, wanted) < kLineHeight)
+            if (job.state == JobState::Waiting && job.reason == JobReason::Damage &&
+                gap(job.rect, wanted) < kLineHeight)
             {
                 into = &job;
                 break;
@@ -209,11 +210,9 @@ std::optional<Rect> JobQueue::regrow(uint64_t id, const Rect &box, const Rect &m
 
 int32_t JobQueue::withdrawWithin(const Rect &area)
 {
-    return static_cast<int32_t>(std::erase_if(m_jobs,
-                                              [&](const Job &j) {
-                                                  return j.state == JobState::Waiting && j.reason == JobReason::Damage &&
-                                                         intersects(j.rect, area);
-                                              }));
+    return static_cast<int32_t>(std::erase_if(
+        m_jobs, [&](const Job &j)
+        { return j.state == JobState::Waiting && j.reason == JobReason::Damage && intersects(j.rect, area); }));
 }
 
 const Job *JobQueue::find(uint64_t id) const
@@ -235,8 +234,8 @@ void JobQueue::clear()
 
 std::size_t JobQueue::waiting() const
 {
-    return static_cast<std::size_t>(std::count_if(
-        m_jobs.begin(), m_jobs.end(), [](const Job &j) { return j.state == JobState::Waiting; }));
+    return static_cast<std::size_t>(
+        std::count_if(m_jobs.begin(), m_jobs.end(), [](const Job &j) { return j.state == JobState::Waiting; }));
 }
 
 } // namespace Kaiwa::ScreenText

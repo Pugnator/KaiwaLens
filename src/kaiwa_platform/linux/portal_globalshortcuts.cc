@@ -327,8 +327,8 @@ void flush()
         // A changed set (the screen text mode comes on or goes off): the old
         // session is closed and a new one takes the whole set, because the
         // desktop refuses a second BindShortcuts on one session.
-        connection->send(DBus::Message::methodCall(Portal::kBusName, g_handle.c_str(),
-                                                   "org.freedesktop.portal.Session", "Close"));
+        connection->send(
+            DBus::Message::methodCall(Portal::kBusName, g_handle.c_str(), "org.freedesktop.portal.Session", "Close"));
         g_handle.clear();
         g_everBound = false;
         setActiveHandle({});

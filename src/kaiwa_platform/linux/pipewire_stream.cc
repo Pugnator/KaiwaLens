@@ -387,7 +387,8 @@ void Streams::Impl::copyFrame(StreamState &state, const spa_buffer *buffer)
                 state.format.format == SPA_VIDEO_FORMAT_RGBx || state.format.format == SPA_VIDEO_FORMAT_RGBA;
             for (int32_t y = 0; y < height; ++y)
             {
-                const std::uint8_t *in = source + static_cast<std::size_t>(cropY + y) * static_cast<std::size_t>(sourceStride) +
+                const std::uint8_t *in = source +
+                                         static_cast<std::size_t>(cropY + y) * static_cast<std::size_t>(sourceStride) +
                                          static_cast<std::size_t>(cropX) * 4;
                 std::uint8_t *out =
                     image.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride);

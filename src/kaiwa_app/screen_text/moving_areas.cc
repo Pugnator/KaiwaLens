@@ -12,8 +12,7 @@ namespace Kaiwa::ScreenText
 namespace
 {
 /// Connected groups (4-neighbour) of the tiles for which @p in is true.
-template <typename Pred>
-std::vector<std::vector<int32_t>> groups(const TileGrid &grid, Pred in)
+template <typename Pred> std::vector<std::vector<int32_t>> groups(const TileGrid &grid, Pred in)
 {
     std::vector<std::vector<int32_t>> out;
     std::vector<bool> seen(static_cast<std::size_t>(grid.tileCount()), false);
@@ -35,7 +34,8 @@ std::vector<std::vector<int32_t>> groups(const TileGrid &grid, Pred in)
             const int32_t col = t % grid.columns();
             const int32_t row = t / grid.columns();
             const int32_t next[4] = {col > 0 ? t - 1 : -1, col + 1 < grid.columns() ? t + 1 : -1,
-                                     row > 0 ? t - grid.columns() : -1, row + 1 < grid.rows() ? t + grid.columns() : -1};
+                                     row > 0 ? t - grid.columns() : -1,
+                                     row + 1 < grid.rows() ? t + grid.columns() : -1};
             for (int32_t n : next)
             {
                 if (n >= 0 && !seen[static_cast<std::size_t>(n)] && in(n))
@@ -212,7 +212,8 @@ MovingAreas::Change MovingAreas::update(const TileGrid &grid, Clock::time_point 
             qualifies[static_cast<std::size_t>(t)] = true;
             const int32_t col = t % grid.columns();
             const int32_t row = t / grid.columns();
-            for (int32_t r = std::max(0, row - kOverlayJoinRows); r <= std::min(grid.rows() - 1, row + kOverlayJoinRows); ++r)
+            for (int32_t r = std::max(0, row - kOverlayJoinRows);
+                 r <= std::min(grid.rows() - 1, row + kOverlayJoinRows); ++r)
             {
                 for (int32_t c = std::max(0, col - kOverlayJoinColumns);
                      c <= std::min(grid.columns() - 1, col + kOverlayJoinColumns); ++c)
@@ -252,13 +253,14 @@ MovingAreas::Change MovingAreas::update(const TileGrid &grid, Clock::time_point 
             // The same caption, seen through slightly different tiles each
             // frame, is one caption: not again within the gap.
             const int32_t frame = grid.framesSeen();
-            const bool again = std::any_of(m_recent.begin(), m_recent.end(),
-                                           [&](const Handed &h)
-                                           {
-                                               // Already read: this line lies inside one handed out lately. A
-                                               // line that grew past it (the caption filling in) is new.
-                                               return frame - h.frame < kOverlaySameFrames && contains(grow(h.rect, kTile / 2), rect);
-                                           });
+            const bool again =
+                std::any_of(m_recent.begin(), m_recent.end(),
+                            [&](const Handed &h)
+                            {
+                                // Already read: this line lies inside one handed out lately. A
+                                // line that grew past it (the caption filling in) is new.
+                                return frame - h.frame < kOverlaySameFrames && contains(grow(h.rect, kTile / 2), rect);
+                            });
             if (again)
             {
                 continue; // offered again next frame, until the gap has passed

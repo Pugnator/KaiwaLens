@@ -34,7 +34,8 @@ Kaiwa::Platform::Image blank(int32_t w, int32_t h, float scale = 1.0f)
 /// Paints one pixel white.
 void poke(Kaiwa::Platform::Image &image, int32_t x, int32_t y)
 {
-    const std::size_t at = static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride) + static_cast<std::size_t>(x) * 4;
+    const std::size_t at =
+        static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride) + static_cast<std::size_t>(x) * 4;
     image.pixels[at] = 255;
 }
 
@@ -61,7 +62,7 @@ TEST(TileGrid, OnlyTilesInsideTheDamageAreCompared)
     grid.update(frame, std::nullopt, Clock::now());
 
     // Two tiles change; the report names only the first.
-    poke(frame, 5, 5);   // tile 0
+    poke(frame, 5, 5);    // tile 0
     poke(frame, 100, 40); // tile 7
     const auto changed = grid.update(frame, std::vector<Kaiwa::Platform::Rect>{{0, 0, 32, 32}}, Clock::now());
     EXPECT_EQ(changed, std::vector<int32_t>{0});

@@ -276,26 +276,27 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
                 const double ms = std::chrono::duration<double, std::milli>(Clock::now() - before).count();
                 readMs += ms;
                 perRead.push_back(ms);
-                (read->reason == JobReason::Overlay ? readsOverlay
+                (read->reason == JobReason::Overlay  ? readsOverlay
                  : read->reason == JobReason::Damage ? readsDamage
                                                      : readsOther)++;
-                (read->reason == JobReason::Overlay ? msOverlay
+                (read->reason == JobReason::Overlay  ? msOverlay
                  : read->reason == JobReason::Damage ? msDamage
                                                      : msOther) += ms;
                 if (read->reason == JobReason::Overlay)
                 {
                     if (std::getenv("KAIWA_REPLAY_TRACE") != nullptr)
                     {
-                        std::printf("[trace] %.1f s overlay (%d,%d %dx%d) %.0f ms, %zu line(s)\n", t, read->crop.originX, read->crop.originY,
-                                    read->crop.width, read->crop.height, ms, result.items.size());
+                        std::printf("[trace] %.1f s overlay (%d,%d %dx%d) %.0f ms, %zu line(s)\n", t,
+                                    read->crop.originX, read->crop.originY, read->crop.width, read->crop.height, ms,
+                                    result.items.size());
                     }
                     overlayPixels += static_cast<int64_t>(read->crop.width) * read->crop.height;
                 }
                 Flying fl;
                 fl.id = read->jobId;
                 fl.doneAt = t + ms / 1000.0;
-                fl.lines = SessionCore::linesFrom(result.items, read->crop.originX, read->crop.originY,
-                                                  read->crop.scale, now);
+                fl.lines =
+                    SessionCore::linesFrom(result.items, read->crop.originX, read->crop.originY, read->crop.scale, now);
                 fl.stats.readMs = ms;
                 flying = std::move(fl);
             }
@@ -309,7 +310,9 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
             if (!ceilingDone[i] && video >= mid && video < mid + 0.2 && mid >= o.startAt)
             {
                 ceilingDone[i] = true;
-                const auto whole = engine.recognize(Kaiwa::OCR::captureToImage(Platform::Image{o.width, o.height, o.width * 4, raw, 0, 0, 1.0f}).view());
+                const auto whole = engine.recognize(
+                    Kaiwa::OCR::captureToImage(Platform::Image{o.width, o.height, o.width * 4, raw, 0, 0, 1.0f})
+                        .view());
                 std::u32string seenNow;
                 for (const auto &item : whole.items)
                 {
@@ -371,15 +374,17 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
     std::printf("[replay] moving picture first seen at %.1f s\n", firstMoving);
     std::printf("[replay] reads: %d damage, %d overlay, %d other; %d dropped\n", readsDamage, readsOverlay, readsOther,
                 dropped);
-    std::printf("[replay] reading time by reason: damage %.0f ms, overlay %.0f ms (mean overlay %.0f px), other %.0f ms\n",
-                msDamage, msOverlay, readsOverlay > 0 ? static_cast<double>(overlayPixels) / readsOverlay : 0.0, msOther);
+    std::printf(
+        "[replay] reading time by reason: damage %.0f ms, overlay %.0f ms (mean overlay %.0f px), other %.0f ms\n",
+        msDamage, msOverlay, readsOverlay > 0 ? static_cast<double>(overlayPixels) / readsOverlay : 0.0, msOther);
     std::printf("[replay] reading time %.0f ms in %.1f s = %.1f%% of one core (median read %.0f ms)\n", readMs, seconds,
                 seconds > 0 ? 100.0 * readMs / (seconds * 1000.0) : 0.0, median(perRead));
     if (!cues.empty())
     {
         std::printf("[replay] a whole-frame read at mid-cue finds %d of %d cues\n", ceilingFound, inWindow);
-        std::printf("[replay] cues inside the window: %d; found: %d (%.0f%%); delay after the cue began: median %.2f s\n",
-                    inWindow, found, inWindow > 0 ? 100.0 * found / inWindow : 0.0, median(delays));
+        std::printf(
+            "[replay] cues inside the window: %d; found: %d (%.0f%%); delay after the cue began: median %.2f s\n",
+            inWindow, found, inWindow > 0 ? 100.0 * found / inWindow : 0.0, median(delays));
     }
     return 0;
 }

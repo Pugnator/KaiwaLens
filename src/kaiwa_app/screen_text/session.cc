@@ -311,7 +311,8 @@ void Session::loop()
             if (now - lastLog >= kMinuteLog)
             {
                 const auto c = m_core.takeCounters();
-                LOG_INFO("[screen text] last minute: {} frame(s), {} tile(s) changed, {} read(s), {} dropped, {:.0f} ms reading\n",
+                LOG_INFO("[screen text] last minute: {} frame(s), {} tile(s) changed, {} read(s), {} dropped, {:.0f} "
+                         "ms reading\n",
                          c.frames, c.tilesChanged, c.jobsRead, c.jobsDropped, c.readMs);
                 lastLog = now;
             }

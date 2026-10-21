@@ -300,9 +300,10 @@ bool refresh(const Rect &area)
         {
             const auto *from = reinterpret_cast<const uint8_t *>(ximage->data) +
                                static_cast<std::size_t>(row) * static_cast<std::size_t>(ximage->bytes_per_line);
-            uint8_t *to = g_image.pixels.data() +
-                          static_cast<std::size_t>(area.y - g_monitor.y + row) * static_cast<std::size_t>(g_image.stride) +
-                          static_cast<std::size_t>(area.x - g_monitor.x) * 4;
+            uint8_t *to =
+                g_image.pixels.data() +
+                static_cast<std::size_t>(area.y - g_monitor.y + row) * static_cast<std::size_t>(g_image.stride) +
+                static_cast<std::size_t>(area.x - g_monitor.x) * 4;
             std::memcpy(to, from, static_cast<std::size_t>(area.width) * 4);
             for (int32_t x = 0; x < area.width; ++x)
             {
@@ -446,7 +447,8 @@ std::optional<Frame> next(uint64_t, std::chrono::milliseconds wait)
             frame.sequence = ++g_sequence;
             return frame;
         }
-        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now());
+        const auto left =
+            std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now());
         if (left.count() <= 0)
         {
             return std::nullopt;

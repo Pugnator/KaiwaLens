@@ -42,10 +42,10 @@ static const std::string kTestImage = kTestData + "/ocr_test.png";
 // accept lines that are the same but for one character each.
 static std::string foldSmallKana(std::string text)
 {
-    static const char *const kPairs[][2] = {
-        {"ぁ", "あ"}, {"ぃ", "い"}, {"ぅ", "う"}, {"ぇ", "え"}, {"ぉ", "お"}, {"ゃ", "や"}, {"ゅ", "ゆ"},
-        {"ょ", "よ"}, {"っ", "つ"}, {"ァ", "ア"}, {"ィ", "イ"}, {"ゥ", "ウ"}, {"ェ", "エ"}, {"ォ", "オ"},
-        {"ャ", "ヤ"}, {"ュ", "ユ"}, {"ョ", "ヨ"}, {"ッ", "ツ"}};
+    static const char *const kPairs[][2] = {{"ぁ", "あ"}, {"ぃ", "い"}, {"ぅ", "う"}, {"ぇ", "え"}, {"ぉ", "お"},
+                                            {"ゃ", "や"}, {"ゅ", "ゆ"}, {"ょ", "よ"}, {"っ", "つ"}, {"ァ", "ア"},
+                                            {"ィ", "イ"}, {"ゥ", "ウ"}, {"ェ", "エ"}, {"ォ", "オ"}, {"ャ", "ヤ"},
+                                            {"ュ", "ユ"}, {"ョ", "ヨ"}, {"ッ", "ツ"}};
     for (const auto &pair : kPairs)
     {
         const std::size_t length = std::char_traits<char>::length(pair[0]);
@@ -121,7 +121,6 @@ static bool sameWithinOneSlipPerLine(const std::vector<std::string> &a, const st
     }
     return true;
 }
-
 
 // Helper: skip test if models are not available.
 #define SKIP_IF_NO_MODELS()                                                                                            \

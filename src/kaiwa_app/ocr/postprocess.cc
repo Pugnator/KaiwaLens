@@ -529,7 +529,8 @@ RecResult recPostprocess(const float *output, int32_t seq_len, int32_t num_chars
             CharSpan span;
             span.byteOffset = static_cast<uint32_t>(res.text.size());
             res.spans.push_back(span);
-            centres.push_back(0.5f * static_cast<float>(firstFrame[i] + lastFrame[i] + 1) / static_cast<float>(seq_len));
+            centres.push_back(0.5f * static_cast<float>(firstFrame[i] + lastFrame[i] + 1) /
+                              static_cast<float>(seq_len));
             res.text += dictionary[static_cast<std::size_t>(dict_idx)];
         }
     }

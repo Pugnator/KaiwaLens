@@ -539,8 +539,8 @@ TEST(ScreenTextVideo, AMovingPictureIsNotReadButItsStillCaptionIs)
             // Nothing may be read from inside the picture itself.
             if (read->reason == JobReason::Damage)
             {
-                EXPECT_FALSE(contains(Rect{64, 64, 320, 160}, Rect{read->crop.originX, read->crop.originY, read->crop.width,
-                                                                   read->crop.height}));
+                EXPECT_FALSE(contains(Rect{64, 64, 320, 160}, Rect{read->crop.originX, read->crop.originY,
+                                                                   read->crop.width, read->crop.height}));
             }
             CacheLine l;
             l.bounds = {read->crop.originX + 5, read->crop.originY + 5, 40, 20};

@@ -13,14 +13,14 @@ namespace Kaiwa::Bench
 
 struct ReplayOptions
 {
-    std::string video;      ///< the file ffmpeg reads
-    std::string srt;        ///< its cues, or empty for a performance-only run
-    int32_t width = 1280;   ///< the monitor the video is played on
+    std::string video;    ///< the file ffmpeg reads
+    std::string srt;      ///< its cues, or empty for a performance-only run
+    int32_t width = 1280; ///< the monitor the video is played on
     int32_t height = 720;
-    bool windowed = false;  ///< the video in a window in the middle, not full screen
-    double seconds = 60.0;  ///< how much of it to play
-    double startAt = 0.0;   ///< where in it to start
-    int32_t frameMs = 100;  ///< the cache's frame interval
+    bool windowed = false; ///< the video in a window in the middle, not full screen
+    double seconds = 60.0; ///< how much of it to play
+    double startAt = 0.0;  ///< where in it to start
+    int32_t frameMs = 100; ///< the cache's frame interval
 };
 
 /// Plays the video as 1280x720 (by default) frames at 10 a second into the

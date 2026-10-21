@@ -93,7 +93,7 @@ class MovingAreas
 
   private:
     std::vector<Area> m_areas;
-    std::vector<bool> m_moving;                    ///< per tile
+    std::vector<bool> m_moving;                     ///< per tile
     std::vector<Clock::time_point> m_overlayReadAt; ///< per tile: when it was last handed out as an overlay
     std::vector<int32_t> m_runHandedOut;            ///< per tile: the still run last handed out
     std::vector<int32_t> m_handedAtFrame;           ///< per tile: the frame it was last handed out in

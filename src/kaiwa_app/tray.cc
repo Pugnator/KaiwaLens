@@ -36,7 +36,7 @@ enum Item : int32_t
     // owner, 2026-09-29). The report is still written at exit.
     kRemoveDesktopEntry = 9, ///< Linux AppImage: out of the applications menu (FR-019)
     kInstallDictionaries = 10,
-    kShowTour = 11, ///< The tour, where the learner is in it (spec 031 T039)
+    kShowTour = 11,  ///< The tour, where the learner is in it (spec 031 T039)
     kScreenText = 12 ///< Auto Text Tracking, on or off (spec 067)
 };
 
