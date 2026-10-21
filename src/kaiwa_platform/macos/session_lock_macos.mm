@@ -22,10 +22,17 @@ namespace
 {
 /// Main thread only.
 bool g_watching = false;
-bool g_locked = false;
+bool g_locked = false;   ///< what has been reported
+bool g_screenLock = false; ///< the lock notifications say locked
+bool g_saver = false;      ///< the screen saver is running
 id g_lockObserver = nil;
 id g_unlockObserver = nil;
+id g_saverStartObserver = nil;
+id g_saverStopObserver = nil;
 
+/// The screen is out of reach while it is locked or the screen saver runs
+/// (spec 067 FR-015, MAC-09). A Mac that asks for a password sends both; one
+/// that does not sends only the screen saver pair.
 void report(bool locked)
 {
     if (locked == g_locked)
@@ -43,6 +50,11 @@ void report(bool locked)
         post(SessionUnlocked{});
     }
 }
+
+void update()
+{
+    report(g_screenLock || g_saver);
+}
 } // namespace
 
 namespace SessionLock
@@ -58,14 +70,31 @@ void watch()
                                          object:nil
                                           queue:[NSOperationQueue mainQueue]
                                      usingBlock:^(NSNotification *) {
-                                       report(true);
+                                       g_screenLock = true;
+                                       update();
                                      }];
     g_unlockObserver = [center addObserverForName:@"com.apple.screenIsUnlocked"
                                            object:nil
                                             queue:[NSOperationQueue mainQueue]
                                        usingBlock:^(NSNotification *) {
-                                         report(false);
+                                         g_screenLock = false;
+                                         update();
                                        }];
+    // Seen without a permission (findings-macos.md, MAC-04).
+    g_saverStartObserver = [center addObserverForName:@"com.apple.screensaver.didstart"
+                                               object:nil
+                                                queue:[NSOperationQueue mainQueue]
+                                           usingBlock:^(NSNotification *) {
+                                             g_saver = true;
+                                             update();
+                                           }];
+    g_saverStopObserver = [center addObserverForName:@"com.apple.screensaver.didstop"
+                                              object:nil
+                                               queue:[NSOperationQueue mainQueue]
+                                          usingBlock:^(NSNotification *) {
+                                            g_saver = false;
+                                            update();
+                                          }];
     g_watching = true;
     LOG_INFO("SessionLock: watching the screen lock notifications\n");
 }
@@ -79,7 +108,7 @@ ServiceState state()
 ServiceChoice MacOS::sessionLockChoice()
 {
     return {"SessionLock", "distributed-notifications", SessionLock::state(),
-            g_watching ? "com.apple.screenIsLocked/Unlocked" : "not watching"};
+            g_watching ? "com.apple.screenIsLocked/Unlocked, screensaver.didstart/didstop" : "not watching"};
 }
 
 } // namespace Kaiwa::Platform
