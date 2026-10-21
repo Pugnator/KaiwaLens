@@ -119,11 +119,13 @@ struct LensFrame
 /// The sizes the layout uses, measured against the glyph size (036) [H].
 struct LensMetrics
 {
-    float readingScale = 0.5f; ///< a reading's size as a share of its line's glyphs
-    float minReading = 9.0f;   ///< below this a reading is unreadable: the line's readings are left out
-    float underline = 2.0f;    ///< thickness, desktop units
-    float labelScale = 0.36f;  ///< a pattern name's size as a share of the glyphs
-    float minLabel = 9.0f;
+    float readingScale = 0.5f;  ///< a reading's size as a share of its line's glyphs
+    float minReading = 9.0f;    ///< pixels; below this a reading is unreadable: the line's readings are left out
+    float underline = 2.0f;     ///< thickness, desktop units
+    float underGap = 0.12f;     ///< space between the glyphs and their underline, as a share of the glyphs
+    float labelScale = 0.36f;   ///< a pattern name's size as a share of the glyphs
+    float minLabel = 9.0f;      ///< pixels
+    float pixelsPerUnit = 1.0f; ///< screen pixels per desktop unit: 2 on a Retina Mac, 1 elsewhere
 };
 
 /// Where character @p cp of @p line begins and ends along the line, in

@@ -615,9 +615,11 @@ void Session::pollLoop()
 
         std::optional<Spot> spot;
         bool overOwn = false;
+        bool rereading = false;
         {
             std::lock_guard<std::mutex> lock(m_mutex);
             spot = spotAt(m_core, p);
+            rereading = !spot && m_core.cache().staleAt(p);
             m_hover = spot ? Hover{spot->target.lineId, codePointAt(spot->line, spot->target.byteOffset)} : Hover{};
             overOwn = std::any_of(m_own.begin(), m_own.end(), [&](const Rect &r) { return contains(r, p); });
         }
@@ -628,6 +630,13 @@ void Session::pollLoop()
             // a pointer that merely passes.
             restingAt.reset();
             asked = false;
+            if (rereading && !overOwn)
+            {
+                // The line under the pointer is being read again: the rest
+                // goes on, and the card opens once the line is back with its
+                // id (TextCache::replace) if the pointer stayed.
+                continue;
+            }
             const bool armed = hover.count() > 0 && spot.has_value() && !overOwn;
             if (gesture.update(armed, spot ? std::optional{spot->target} : std::nullopt, now, hover))
             {

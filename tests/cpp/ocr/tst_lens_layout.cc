@@ -130,6 +130,45 @@ TEST(LensPlace, TightLinesDropTheirReadings)
     EXPECT_EQ(lowerReadings, 0u);
 }
 
+TEST(LensPlace, UnderlinesClearTheGlyphs)
+{
+    // The measured band leaves out the lowest strokes: the underline keeps a
+    // gap of about a tenth of the glyphs below it (the Mac trial, 2026-10-21).
+    const CacheLine line = row(7, 100, 400, kText, 8);
+    const std::unordered_map<uint64_t, AnnotatedLine> ann{{7, annotated(7)}};
+    const auto [g0, g1] = glyphBand(line);
+    for (const DrawnMark &m : ofKind(layoutLens(kMonitor, {&line}, ann, LayerChoice{}), MarkKind::Underline))
+    {
+        EXPECT_GE(m.y0, g1 + 3.0f);
+    }
+}
+
+TEST(LensPlace, ARetinaScreenKeepsReadingsTooSmallInDesktopUnits)
+{
+    // 8 units between the lines: a reading 6.4 units tall. Unreadable where a
+    // unit is a pixel; 12.7 pixels, and kept, where a unit is two (a Retina
+    // Mac).
+    const CacheLine upper = row(1, 100, 400, kText, 8);
+    const CacheLine lower = row(2, 100, 400 + 40, kText, 8);
+    const std::unordered_map<uint64_t, AnnotatedLine> ann{{1, annotated(1)}, {2, annotated(2)}};
+    const auto [u0, u1] = glyphBand(upper);
+    const auto lowerReadings = [&](float pixelsPerUnit)
+    {
+        LensMetrics metrics;
+        metrics.pixelsPerUnit = pixelsPerUnit;
+        std::size_t n = 0;
+        for (const DrawnMark &m :
+             ofKind(layoutLens(kMonitor, {&upper, &lower}, ann, LayerChoice{}, 0, 0, metrics), MarkKind::Reading))
+        {
+            EXPECT_TRUE(m.y1 <= u0 || m.y0 >= u1) << "a reading over the upper line's glyphs";
+            n += m.y0 >= u1 ? 1 : 0;
+        }
+        return n;
+    };
+    EXPECT_EQ(lowerReadings(1.0f), 0u);
+    EXPECT_EQ(lowerReadings(2.0f), 3u);
+}
+
 TEST(LensPlace, VerticalReadingBesideTheColumn)
 {
     CacheLine column;

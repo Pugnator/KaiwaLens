@@ -59,7 +59,8 @@ class TextCache
   public:
     /// A read of @p area replaces every line whose bounds lie inside it,
     /// current or stale, with @p lines (which arrive current). Ids are
-    /// assigned here.
+    /// assigned here: a line read again with the same text in nearly the same
+    /// place keeps the id it had.
     void replace(const Rect &area, std::vector<CacheLine> lines);
 
     /// Adds lines without replacing any (overlay lines inside a moving area).
@@ -77,6 +78,9 @@ class TextCache
 
     /// Current lines overlapping @p area, in the order they were read.
     std::vector<const CacheLine *> linesIn(const Rect &area) const;
+
+    /// Whether a stale line holds @p p: text there is being read again.
+    bool staleAt(Point p) const;
 
     /// Whether any stale line overlaps @p area.
     bool anyStaleIn(const Rect &area) const;

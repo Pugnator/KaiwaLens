@@ -80,6 +80,25 @@ TEST(ScreenTextCache, AReadReplacesEveryLineInsideTheJobRectangle)
     EXPECT_EQ(cache.lineAt({150, 510})->text, "outside");
 }
 
+TEST(ScreenTextCache, ALineReadAgainUnchangedKeepsItsId)
+{
+    // A pointer resting on it, and the lens's description of it, outlast the
+    // read (spec 068 US3; the Mac trial, 2026-10-21).
+    TextCache cache;
+    cache.replace(kMonitor, {line({100, 100, 200, 30}, "a"), line({100, 200, 200, 30}, "b")});
+    const uint64_t a = cache.lineAt({150, 110})->id;
+    const uint64_t b = cache.lineAt({150, 210})->id;
+    cache.markStale({0, 90, 1920, 200});
+    EXPECT_TRUE(cache.staleAt({150, 110}));
+    cache.replace({0, 90, 1920, 200}, {line({101, 99, 200, 31}, "a"), line({100, 200, 200, 30}, "c")});
+    EXPECT_FALSE(cache.staleAt({150, 110}));
+    ASSERT_NE(cache.lineAt({150, 110}), nullptr);
+    EXPECT_EQ(cache.lineAt({150, 110})->id, a); // same text, a pixel off: the same line
+    ASSERT_NE(cache.lineAt({150, 210}), nullptr);
+    EXPECT_NE(cache.lineAt({150, 210})->id, b); // other text: a new line
+    EXPECT_NE(cache.lineAt({150, 210})->id, a);
+}
+
 TEST(ScreenTextCache, ALineCutByTheJobRectangleIsKept)
 {
     TextCache cache;

@@ -321,6 +321,24 @@ void prune()
     }
 }
 
+/// Screen pixels per desktop unit where the lens draws: 2 on a Retina Mac,
+/// whose desktop is in points; 1 where the desktop is in pixels.
+float pixelsPerUnit()
+{
+    GLFWwindow *w = g_host.window();
+    if (w == nullptr)
+    {
+        return 1.0f;
+    }
+    int32_t fbW = 0;
+    int32_t fbH = 0;
+    int32_t winW = 0;
+    int32_t winH = 0;
+    glfwGetFramebufferSize(w, &fbW, &fbH);
+    glfwGetWindowSize(w, &winW, &winH);
+    return fbW > 0 && winW > 0 ? static_cast<float>(fbW) / static_cast<float>(winW) : 1.0f;
+}
+
 void place(const Platform::Rect &monitor)
 {
     if (!g_host.create())
@@ -595,12 +613,17 @@ void update()
     {
         lines.push_back(&line);
     }
-    g.frame = layoutLens(monitor, lines, g.annotations, g.layers, g.hover.lineId, g.hover.cp);
+    if (!monitor.empty())
+    {
+        place(monitor); // first: the layout's minimum sizes are in the host's pixels
+    }
+    LensMetrics metrics;
+    metrics.pixelsPerUnit = pixelsPerUnit();
+    g.frame = layoutLens(monitor, lines, g.annotations, g.layers, g.hover.lineId, g.hover.cp, metrics);
     if (monitor.empty())
     {
         return;
     }
-    place(monitor);
     if (!g.excluded)
     {
         session.setPainted(paintedAreas(g.frame)); // X11, XWayland: its marks are not the page (R2)

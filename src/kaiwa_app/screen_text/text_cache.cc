@@ -4,6 +4,7 @@
 #include "screen_text/text_cache.hh"
 
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 
 namespace Kaiwa::ScreenText
@@ -47,9 +48,47 @@ std::optional<uint32_t> byteOffsetAt(const CacheLine &line, Point p)
 
 void TextCache::replace(const Rect &area, std::vector<CacheLine> lines)
 {
-    std::erase_if(m_lines, [&](const CacheLine &l) { return contains(area, l.bounds); });
+    // A line read again unchanged keeps its id: a pointer resting on it, and
+    // the lens's description of it, survive the read (spec 068 US3).
+    std::vector<CacheLine> gone;
+    for (auto it = m_lines.begin(); it != m_lines.end();)
+    {
+        if (contains(area, it->bounds))
+        {
+            gone.push_back(std::move(*it));
+            it = m_lines.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+    const auto near = [](const Rect &a, const Rect &b)
+    {
+        const int32_t slack = std::max(2, std::min(a.height, a.width) / 4);
+        return std::abs(a.x - b.x) <= slack && std::abs(a.y - b.y) <= slack && std::abs(right(a) - right(b)) <= slack &&
+               std::abs(bottom(a) - bottom(b)) <= slack;
+    };
+    for (CacheLine &line : lines)
+    {
+        line.id = 0;
+        for (CacheLine &old : gone)
+        {
+            if (old.id != 0 && old.text == line.text && near(old.bounds, line.bounds))
+            {
+                line.id = old.id;
+                old.id = 0; // each id goes to one line
+                break;
+            }
+        }
+        line.state = LineState::Current;
+        if (line.id == 0)
+        {
+            line.id = m_nextId++;
+        }
+        m_lines.push_back(std::move(line));
+    }
     ++m_generation;
-    add(std::move(lines));
 }
 
 void TextCache::add(std::vector<CacheLine> lines)
@@ -112,6 +151,12 @@ std::vector<const CacheLine *> TextCache::linesIn(const Rect &area) const
         }
     }
     return found;
+}
+
+bool TextCache::staleAt(Point p) const
+{
+    return std::any_of(m_lines.begin(), m_lines.end(), [&](const CacheLine &line)
+                       { return line.state == LineState::Stale && contains(line.bounds, p); });
 }
 
 bool TextCache::anyStaleIn(const Rect &area) const

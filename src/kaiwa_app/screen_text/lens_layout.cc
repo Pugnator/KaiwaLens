@@ -175,7 +175,7 @@ LensFrame layoutLens(const Rect &monitor, const std::vector<const CacheLine *> &
             {
                 px = (room.before - 1.0f) / band;
             }
-            if (px >= metrics.minReading)
+            if (px * metrics.pixelsPerUnit >= metrics.minReading)
             {
                 for (const WordMark &word : ann.words)
                 {
@@ -220,7 +220,10 @@ LensFrame layoutLens(const Rect &monitor, const std::vector<const CacheLine *> &
         // of each other, and the gaps are where the words divide.
         const bool underline = layers.boundaries || layers.familiarity;
         const float inset = layers.boundaries ? std::max(1.0f, glyph * 0.06f) : 0.0f;
-        const float underTop = g1 + 1.0f;
+        // Clear of the glyphs' lowest strokes, which the measured band leaves
+        // out, but never more than a third of the way to the next line.
+        const float underGap = std::max(1.0f, std::min(glyph * metrics.underGap, room.after / 3.0f));
+        const float underTop = g1 + underGap;
         if (underline)
         {
             std::size_t index = 0;
@@ -259,7 +262,7 @@ LensFrame layoutLens(const Rect &monitor, const std::vector<const CacheLine *> &
         {
             const float bracketTop = underTop + (underline ? metrics.underline + 2.0f : 0.0f);
             const float bracketHeight = std::max(3.0f, glyph * 0.12f);
-            const float labelPx = std::max(metrics.minLabel, glyph * metrics.labelScale);
+            const float labelPx = std::max(metrics.minLabel / metrics.pixelsPerUnit, glyph * metrics.labelScale);
             for (const PatternMark &pattern : ann.patterns)
             {
                 if (pattern.endCp <= pattern.beginCp)
