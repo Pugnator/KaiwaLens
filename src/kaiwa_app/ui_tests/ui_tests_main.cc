@@ -910,6 +910,48 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(obligation);
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "lens_layers");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // Spec 068 T036, FR-014: the layers are the learner's choice, kept in
+        // the settings, changed from Settings and offered in the tray.
+        auto &settings = Settings::SettingsManager::get();
+        const bool furigana = settings.getBool("ocr.screen_text.lens.furigana", true);
+        const bool grammar = settings.getBool("ocr.screen_text.lens.grammar", false);
+
+        kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
+        ctx->Yield(4);
+        openSettingsTab(ctx, "tab_hotkeys");
+        ctx->ItemClick("**/###screen_text.lens.furigana");
+        ctx->Yield(2);
+        IM_CHECK(settings.getBool("ocr.screen_text.lens.furigana", true) == !furigana);
+        ctx->ItemClick("**/###screen_text.lens.grammar");
+        ctx->Yield(2);
+        IM_CHECK(settings.getBool("ocr.screen_text.lens.grammar", false) == !grammar);
+
+        // The tray's submenu says the same, item by item.
+        bool found = false;
+        for (const auto &item : KaiwaTray::buildMenu().items)
+        {
+            if (item.submenu.size() != 5)
+            {
+                continue;
+            }
+            found = true;
+            IM_CHECK(item.submenu[0].checkable && item.submenu[0].checked == !furigana);
+            IM_CHECK(item.submenu[3].checkable && item.submenu[3].checked == !grammar);
+        }
+        IM_CHECK(found);
+
+        // Back as they were.
+        ctx->ItemClick("**/###screen_text.lens.furigana");
+        ctx->ItemClick("**/###screen_text.lens.grammar");
+        ctx->Yield(2);
+        IM_CHECK(settings.getBool("ocr.screen_text.lens.furigana", true) == furigana);
+        IM_CHECK(settings.getBool("ocr.screen_text.lens.grammar", false) == grammar);
+        restHost();
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_tour_window_opens_and_leaves");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
