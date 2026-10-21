@@ -230,6 +230,7 @@ struct HearState
 {
     float fontPx = 32.0f;        ///< hear.font_px
     std::string lastPartial;     ///< the previous unfinished text of this sentence, for what is stable
+    std::string shownPartial;    ///< the unfinished text last put up for this sentence
     uint32_t textRgb = 0xffffff; ///< hear.text_color: the colour of all the text, 0xRRGGBB
     double lineSeconds = 12.0;   ///< hear.line_seconds: the text goes this long after the last words heard
     double lastLineAt = 0.0;     ///< glfwGetTime() of the last words heard
@@ -1173,6 +1174,7 @@ void composeHear()
 void clearHear()
 {
     g_hear.lastPartial.clear();
+    g_hear.shownPartial.clear();
     g_hear.history.clear();
     g_hear.hasCurrent = false;
     g_hear.applied = g_hear.asked; // answers still on their way belong to text that is gone
@@ -1399,18 +1401,27 @@ void drawKaiwa_hearWindow()
         if (line.final)
         {
             g_hear.lastPartial.clear();
+            g_hear.shownPartial.clear();
             requestHearWords(line.text, true);
             continue;
         }
         // The recognizer revises the end of what it has heard as more comes in
-        // ("足してみた" became "足してんだ"). Only the beginning two updates in
-        // a row agree on is shown, so a word that appears does not retract; the
-        // end follows an update later, and the final line settles the rest.
+        // ("足してみた" became "足してんだ"). The beginning two updates in a row
+        // agree on is shown, so a word that appears does not retract; the end
+        // follows an update later, and the final line settles the rest. What
+        // is shown never shrinks to a shorter agreement ("鉄のは何も言えない"
+        // stayed, not "鉄"), and when two updates agree on nothing at all (the
+        // start revised on every update, "もうそがつけない" against
+        // "嘘がつけるのは") the newest is shown: holding out for agreement put
+        // nothing on screen until the final line, and Hear looked stopped
+        // (the owner's report, 2026-10-21).
         const std::string stable = stablePrefix(g_hear.lastPartial, line.text);
         g_hear.lastPartial = line.text;
-        if (!stable.empty())
+        const std::string next = stable.empty() ? line.text : stable;
+        if (g_hear.shownPartial.rfind(next, 0) != 0)
         {
-            requestHearWords(stable, false);
+            g_hear.shownPartial = next;
+            requestHearWords(next, false);
         }
     }
     sayHearingStatus();
