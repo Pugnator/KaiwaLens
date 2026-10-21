@@ -1078,6 +1078,12 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
 
     LOG_DEBUG("Cleaning up...\n");
 
+    // The screen text mode has a reading thread and a poll thread, and a
+    // joinable thread left for static teardown is std::terminate (as with the
+    // updaters below). Joined first: its lookups reach the popups, and its
+    // reads reach the OCR manager, both still up here.
+    Kaiwa::ScreenText::Session::get().stop();
+
     // Destroy any remaining OCR popup windows before teardown.
     destroyOcrPopups();
     releaseWatchStrip();
