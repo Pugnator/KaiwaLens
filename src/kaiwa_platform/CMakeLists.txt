@@ -174,8 +174,10 @@ if(KAIWA_LENS_WITH_APP)
     # Speech (macos/speech_avfoundation.mm, spec 032 T033).
     find_library(KAIWA_AVFOUNDATION AVFoundation REQUIRED)
     find_library(KAIWA_COREMEDIA CoreMedia REQUIRED)
+    # Frame pixels of the screen stream (macos/screen_stream_macos.mm, spec 067).
+    find_library(KAIWA_COREVIDEO CoreVideo REQUIRED)
     set(KAIWA_PLATFORM_OS_LIBS ${KAIWA_APPKIT} ${KAIWA_COREFOUNDATION} ${KAIWA_USERNOTIFICATIONS} ${KAIWA_CARBON}
-        ${KAIWA_SCREENCAPTUREKIT} ${KAIWA_COREGRAPHICS} ${KAIWA_COREMEDIA} ${KAIWA_AVFOUNDATION})
+        ${KAIWA_SCREENCAPTUREKIT} ${KAIWA_COREGRAPHICS} ${KAIWA_COREMEDIA} ${KAIWA_COREVIDEO} ${KAIWA_AVFOUNDATION})
   endif()
   if(UNIX AND NOT APPLE AND NOT ANDROID)
     find_package(X11 REQUIRED)

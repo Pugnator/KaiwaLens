@@ -118,9 +118,24 @@ bool otherInputDown()
     return false; // the same permission
 }
 
-std::optional<bool> modifierHeld(Modifier)
+std::optional<bool> modifierHeld(Modifier m)
 {
-    return std::nullopt; // MAC-06 (spec 067): NSEvent.modifierFlags
+    // The class property reads the hardware state wherever the focus is, and
+    // needs neither Accessibility nor Input Monitoring (findings-macos.md,
+    // MAC-02, 2026-10-20).
+    const NSEventModifierFlags flags = [NSEvent modifierFlags];
+    switch (m)
+    {
+    case Modifier::Shift:
+        return (flags & NSEventModifierFlagShift) != 0;
+    case Modifier::Ctrl:
+        return (flags & NSEventModifierFlagControl) != 0;
+    case Modifier::Alt:
+        return (flags & NSEventModifierFlagOption) != 0;
+    case Modifier::Super:
+        return (flags & NSEventModifierFlagCommand) != 0;
+    }
+    return std::nullopt;
 }
 } // namespace Display
 
