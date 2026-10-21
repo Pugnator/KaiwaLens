@@ -48,6 +48,7 @@ std::optional<uint32_t> byteOffsetAt(const CacheLine &line, Point p)
 void TextCache::replace(const Rect &area, std::vector<CacheLine> lines)
 {
     std::erase_if(m_lines, [&](const CacheLine &l) { return contains(area, l.bounds); });
+    ++m_generation;
     add(std::move(lines));
 }
 
@@ -59,6 +60,7 @@ void TextCache::add(std::vector<CacheLine> lines)
         line.state = LineState::Current;
         m_lines.push_back(std::move(line));
     }
+    ++m_generation;
 }
 
 int32_t TextCache::markStale(const Rect &changed)
@@ -72,12 +74,19 @@ int32_t TextCache::markStale(const Rect &changed)
             ++n;
         }
     }
+    if (n > 0)
+    {
+        ++m_generation;
+    }
     return n;
 }
 
 void TextCache::erase(const Rect &area)
 {
-    std::erase_if(m_lines, [&](const CacheLine &l) { return contains(area, l.bounds); });
+    if (std::erase_if(m_lines, [&](const CacheLine &l) { return contains(area, l.bounds); }) > 0)
+    {
+        ++m_generation;
+    }
 }
 
 const CacheLine *TextCache::lineAt(Point p) const
@@ -135,12 +144,17 @@ int32_t TextCache::translate(const Rect &source, int32_t dx, int32_t dy)
         }
         ++n;
     }
+    if (n > 0)
+    {
+        ++m_generation;
+    }
     return n;
 }
 
 void TextCache::clear()
 {
     m_lines.clear();
+    ++m_generation;
 }
 
 } // namespace Kaiwa::ScreenText

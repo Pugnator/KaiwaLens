@@ -23,6 +23,10 @@ class LookupGesture
     /// How long the pointer rests on a character before the lookup fires [H].
     static constexpr std::chrono::milliseconds kRest{150};
 
+    /// With no key held (spec 068 D3): a longer rest, so a card does not open
+    /// while the eye reads and the hand rests on the mouse [H] (research R4).
+    static constexpr std::chrono::milliseconds kHoverRest{500};
+
     /// The character under the pointer: a line and a place in it.
     struct Target
     {
@@ -33,8 +37,10 @@ class LookupGesture
 
     /// Called each poll (about 30 times a second). True when a lookup should
     /// fire now. @p target is nothing when the pointer is not over a line of
-    /// current text.
-    bool update(bool keyHeld, std::optional<Target> target, Clock::time_point now);
+    /// current text. @p armed: the lookup key is held, or hovering alone may
+    /// fire (spec 068 D3); @p rest is how long the pointer must rest.
+    bool update(bool armed, std::optional<Target> target, Clock::time_point now,
+                std::chrono::milliseconds rest = kRest);
 
   private:
     std::optional<Target> m_target;

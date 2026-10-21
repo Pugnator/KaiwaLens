@@ -97,9 +97,17 @@ class TextCache
         return m_lines.size();
     }
 
+    /// Changes whenever a line is added, replaced, turned stale, moved or
+    /// forgotten: Lens Mode redraws when it changes (spec 068 R7).
+    uint64_t generation() const
+    {
+        return m_generation;
+    }
+
   private:
     std::vector<CacheLine> m_lines;
     uint64_t m_nextId = 1;
+    uint64_t m_generation = 0;
 };
 
 } // namespace Kaiwa::ScreenText

@@ -1140,6 +1140,8 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       tests/cpp/ocr/tst_moving_areas.cc
       tests/cpp/ocr/tst_watch_cadence.cc
       tests/cpp/ocr/tst_watch_size.cc
+      # Spec 068: Lens Mode's placement and the hover rest.
+      tests/cpp/ocr/tst_lens_layout.cc
       src/kaiwa_app/watch_stability.cc
     )
 

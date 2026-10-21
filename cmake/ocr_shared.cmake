@@ -40,6 +40,8 @@ add_library(kaiwa_ocr STATIC
   "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/session_core.cc"
   "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/lookup_gesture.cc"
   "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/moving_areas.cc"
+  # Spec 068: where Lens Mode's marks go, renderer-free.
+  "${CMAKE_SOURCE_DIR}/src/kaiwa_app/screen_text/lens_layout.cc"
 )
 
 target_include_directories(kaiwa_ocr PUBLIC

@@ -6,9 +6,10 @@
 namespace Kaiwa::ScreenText
 {
 
-bool LookupGesture::update(bool keyHeld, std::optional<Target> target, Clock::time_point now)
+bool LookupGesture::update(bool armed, std::optional<Target> target, Clock::time_point now,
+                           std::chrono::milliseconds rest)
 {
-    if (!keyHeld || !target.has_value())
+    if (!armed || !target.has_value())
     {
         m_target.reset();
         m_fired = false;
@@ -21,7 +22,7 @@ bool LookupGesture::update(bool keyHeld, std::optional<Target> target, Clock::ti
         m_fired = false;
         return false;
     }
-    if (!m_fired && now - m_since >= kRest)
+    if (!m_fired && now - m_since >= rest)
     {
         m_fired = true;
         return true;
