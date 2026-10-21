@@ -333,6 +333,22 @@ void Streams::Impl::copyFrame(StreamState &state, const spa_buffer *buffer)
         }
     }
 
+    // Said for the first few frames: which metadata the compositor put in the
+    // buffer (what the pointer and the damage depend on).
+    static int32_t said = 0;
+    if (said < 4)
+    {
+        ++said;
+        std::string metas;
+        for (std::uint32_t i = 0; i < buffer->n_metas; ++i)
+        {
+            metas += " " + std::to_string(buffer->metas[i].type) + "(" + std::to_string(buffer->metas[i].size) + ")";
+        }
+        LOG_INFO("PipeWire: node {} buffer metadata (type(size)):{} -- video damage {}, cursor {}\n", state.node,
+                 metas.empty() ? " none" : metas, static_cast<std::uint32_t>(SPA_META_VideoDamage),
+                 static_cast<std::uint32_t>(SPA_META_Cursor));
+    }
+
     const spa_data &data = buffer->datas[0];
     int32_t width = static_cast<int32_t>(state.format.size.width);
     int32_t height = static_cast<int32_t>(state.format.size.height);
