@@ -6,9 +6,10 @@
 /// tracked. The picture is one pixel per point, as ScreenCapture::grab gives
 /// it (G4). ScreenCaptureKit delivers on its own queue; the newest complete
 /// frame is kept here, with the dirty rectangles of every frame since the
-/// last next() merged (G2). Measured on 2026-10-20 (findings-macos.md): the
-/// stream never says idle and every frame reports the whole display as
-/// dirty, so the cache's own tile comparison does the finding of changes.
+/// last next() merged (G2). Measured (findings-macos.md): while the screen
+/// changes, the stream reports small dirty rectangles and goes idle between
+/// changes; the first, still-screen runs reported the whole display every
+/// frame, so the cache confirms every report by comparing tiles.
 /// Nothing is written to disk (G7); stop() frees the pixels (G6).
 
 #include "kaiwa/platform/screen_stream.hh"
