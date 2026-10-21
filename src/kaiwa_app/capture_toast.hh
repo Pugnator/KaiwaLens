@@ -22,6 +22,10 @@ void show(const std::string &text, bool error, int32_t x, int32_t y);
 
 void hide();
 
+/// Hides it only while it still says @p text: a caller taking back its own
+/// message leaves one shown since by someone else.
+void hideIf(const std::string &text);
+
 bool visible();
 
 /// Its size in screen pixels while shown, and whether it holds the

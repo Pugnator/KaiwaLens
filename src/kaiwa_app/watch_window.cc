@@ -211,6 +211,9 @@ struct WatchState
     double metricsAt = 0.0;
     /// The hearing status already said on screen, so each change is said once.
     std::string toldHearing;
+    /// The problem that status put in the capture toast, while it may still
+    /// be there: taken down when hearing recovers or the area changes.
+    std::string hearingToast;
 };
 
 /// Hear (spec 066) rides Watch's mode machinery with this flag set
@@ -272,6 +275,18 @@ const unsigned kKana[] = {0x3042, 0x3044, 0x3046, 0x3048, 0x304a, 0x304b, 0x304d
 
 WatchState g_watch;
 KaiwaUI::Watch::Stability g_stability;
+
+/// Takes down the hearing problem Watch put in the toast, unless the toast
+/// has since been given something else to say. The toast has no timeout, so
+/// a problem from a wrong area stayed up over the right one.
+void withdrawHearingToast()
+{
+    if (!g_watch.hearingToast.empty())
+    {
+        CaptureToast::hideIf(g_watch.hearingToast);
+        g_watch.hearingToast.clear();
+    }
+}
 struct ScreenshotState
 {
     bool requested = false;
@@ -1159,10 +1174,12 @@ void sayHearingStatus()
                          status.key == KaiwaUI::Text::key("watch.hearing.failed") ||
                          status.key == KaiwaUI::Text::key("watch.hearing.no_model");
     LOG_INFO("Hearing: {} {}\n", status.key, status.detail);
+    withdrawHearingToast(); // the problem it said is over, or replaced below
     if (problem)
     {
-        CaptureToast::show(KaiwaUI::Text::fill(status.key, {{"detail", status.detail}}), /*error=*/true,
-                           static_cast<int32_t>(g_watch.x), static_cast<int32_t>(g_watch.y));
+        g_watch.hearingToast = KaiwaUI::Text::fill(status.key, {{"detail", status.detail}});
+        CaptureToast::show(g_watch.hearingToast, /*error=*/true, static_cast<int32_t>(g_watch.x),
+                           static_cast<int32_t>(g_watch.y));
     }
 }
 
@@ -1238,6 +1255,7 @@ void setWatchRegion(double x, double y, double w, double h)
 #endif
     g_watchEscape.store(false, std::memory_order_relaxed);
     g_watch.toldHearing.clear();
+    withdrawHearingToast(); // a problem with the last area is not one with this
     // A new watch: the reader forgets the last frame it compared against
     // (it owns that frame; this is how it hears), and a read still out
     // for the old region is dropped when it lands.
@@ -1284,6 +1302,7 @@ float hearCardOpacity()
 void releaseHear()
 {
     RECORD_CALL();
+    withdrawHearingToast();
 #ifdef KAIWA_HAS_PADDLEOCR
     g_hearHost.hide();
     clearHear();
@@ -1525,6 +1544,7 @@ void setHearArea(double x, double y, double w, double h)
     g_watch.h = h;
     g_watch.lastCaptureTime = 0.0;
     g_watch.toldHearing.clear();
+    withdrawHearingToast(); // a problem with the last area is not one with this
     ++g_watch.session;
     g_stability.reset();
 
@@ -1608,6 +1628,7 @@ void drawHearSelectionPreview(float x, float y, float w, float h)
 
 void releaseWatchStrip()
 {
+    withdrawHearingToast();
 #ifdef KAIWA_HAS_PADDLEOCR
     g_sourceReadings.destroy();
     if (!g_strip.ownsHost)

@@ -79,6 +79,14 @@ void hide()
     g_host.hide();
 }
 
+void hideIf(const std::string &text)
+{
+    if (g_host.visible() && g_text == text)
+    {
+        hide();
+    }
+}
+
 bool visible()
 {
     return g_host.visible();
