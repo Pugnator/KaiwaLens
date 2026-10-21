@@ -48,6 +48,10 @@ extern std::atomic<KaiwaMode> kaiwaLookupReturnMode;
 /// return to Idle - Escape, a closed popup, card, Settings or dictionary -
 /// back into Watch.
 extern std::atomic<bool> kaiwaWatchOn;
+/// The capture overlay is open to pick one word for the screen text mode
+/// (spec 067 D6): where the desktop does not say where the pointer is, a click
+/// is the lookup point instead of a selection.
+extern std::atomic<bool> kaiwaPickWord;
 
 /// The session now running (kaiwaWatchOn, WatchSelect, Watch) is Hear's, not
 /// Watch's (spec 066): the same mode machinery, with the learner's own

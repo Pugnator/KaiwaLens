@@ -356,6 +356,7 @@ void onHotkeyPressed(int32_t id)
         {
             break; // macOS: explained, or told where to allow it
         }
+        kaiwaPickWord.store(false, std::memory_order_release);
         kaiwaCurrentMode.store(KaiwaMode::OCR, std::memory_order_relaxed);
         break;
     case HOTKEY_WATCH_TUNING:
@@ -399,7 +400,14 @@ void onHotkeyPressed(int32_t id)
         toggleWatchOrHear(/*hear=*/true);
         break;
     case HOTKEY_SCREEN_TEXT_LOOKUP:
-        Kaiwa::ScreenText::Session::get().lookupAtPointer();
+        // Where the desktop does not say where the pointer is (GNOME on
+        // Wayland), the learner clicks the word on the capture overlay instead
+        // (spec 067 D6; the owner chose this over no lookup, 2026-10-21).
+        if (Kaiwa::ScreenText::Session::get().on() && !Kaiwa::ScreenText::Session::get().lookupAtPointer())
+        {
+            kaiwaPickWord.store(true, std::memory_order_release);
+            kaiwaCurrentMode.store(KaiwaMode::OCR, std::memory_order_relaxed);
+        }
         break;
     case HOTKEY_SCREEN_TEXT:
         // The learner starts and stops it, and nothing else does (spec 067 D2).

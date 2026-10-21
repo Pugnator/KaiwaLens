@@ -353,38 +353,49 @@ std::optional<Spot> spotAt(const SessionCore &core, Point p)
 }
 } // namespace
 
-void Session::lookupAtPointer()
+bool Session::lookupAtPointer()
 {
     LOG_INFO("[screen text] lookup shortcut pressed (mode {})\n",
              state() == SessionState::Reading ? "reading" : "not reading");
     if (state() != SessionState::Reading)
     {
-        return;
+        return true; // nothing to look up in, and nothing to ask the learner
     }
     Point p;
     if (const auto at = Platform::Display::pointer())
     {
         p = Point{at->first, at->second};
     }
+    else
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (!m_streamPointer)
+        {
+            LOG_INFO("[screen text] lookup shortcut: no pointer is known, the learner clicks the word\n");
+            return false;
+        }
+        p = *m_streamPointer;
+    }
+    lookupAt(p);
+    return true;
+}
+
+void Session::lookupAt(Point p)
+{
+    if (state() != SessionState::Reading)
+    {
+        return;
+    }
     const auto now = Clock::now();
     std::optional<Spot> spot;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
-        if (!Platform::Display::pointer())
-        {
-            if (!m_streamPointer)
-            {
-                LOG_INFO("[screen text] lookup shortcut: the stream has not said where the pointer is\n");
-                return; // the pointer is not on a screen being read
-            }
-            p = *m_streamPointer;
-        }
         spot = spotAt(m_core, p);
-        LOG_INFO("[screen text] lookup shortcut at the pointer: {}\n",
+        LOG_INFO("[screen text] lookup at a point: {}\n",
                  spot.has_value() ? "a line is there" : "no current line, reading around it");
         if (!spot.has_value())
         {
-            // Stale or unread: read around the pointer, and answer when it lands.
+            // Stale or unread: read around the point, and answer when it lands.
             m_core.lookupAt(p, now);
             m_pending = Pending{p, now};
         }

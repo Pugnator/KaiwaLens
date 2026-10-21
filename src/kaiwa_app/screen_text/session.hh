@@ -90,7 +90,14 @@ class Session
     /// that cannot say whether a key is held, where a shortcut asks for it
     /// instead (spec 067 D6). The pointer is the system's, else the one the
     /// stream last reported.
-    void lookupAtPointer();
+    /// False when no pointer is known to ask about (the compositor does not
+    /// say where it is): the caller then lets the learner click the word and
+    /// calls lookupAt() with the click.
+    bool lookupAtPointer();
+
+    /// One lookup at @p p, in desktop units: the card from the cache, or a
+    /// read around it first.
+    void lookupAt(Point p);
 
   private:
     Session() = default;

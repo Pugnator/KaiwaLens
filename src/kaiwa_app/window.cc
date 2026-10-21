@@ -41,6 +41,7 @@ GLFWwindow *overlayWindow;
 std::atomic<KaiwaMode> kaiwaCurrentMode(KaiwaMode::Idle);
 std::atomic<KaiwaMode> kaiwaLookupReturnMode(KaiwaMode::OCR_result);
 std::atomic<bool> kaiwaWatchOn(false);
+std::atomic<bool> kaiwaPickWord(false);
 std::atomic<bool> kaiwaHearSession(false);
 
 void overlayWindowFocusCb(GLFWwindow * /*window*/, int32_t /*focused*/)
@@ -311,6 +312,20 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int32_t button, int32_t act
         const double selTop = (std::min)(initial_y, y);
         const double selRight = (std::max)(initial_x, x);
         const double selBottom = (std::max)(initial_y, y);
+
+        // A click to pick a word for the screen text mode (spec 067 D6): the
+        // point where it went down, in the desktop's units, whatever the
+        // size of the drag.
+        if (kaiwaPickWord.exchange(false, std::memory_order_acq_rel))
+        {
+            int32_t pickX = 0, pickY = 0;
+            glfwGetWindowPos(window, &pickX, &pickY);
+            kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            Kaiwa::Platform::Overlay::hide(window);
+            Kaiwa::ScreenText::Session::get().lookupAt(
+                Kaiwa::ScreenText::Point{static_cast<int32_t>(initial_x) + pickX, static_cast<int32_t>(initial_y) + pickY});
+            return;
+        }
 
         // DPI-aware minimum selection threshold (10 logical px)
         float xscale = 1.0f, yscale = 1.0f;
