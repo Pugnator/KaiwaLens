@@ -4,7 +4,7 @@
 #
 # Required variables (passed via -D):
 #   PPOCR_MODELS_DIR      — output directory for models
-#   PPOCR_MODELS_VERSION  — bundle version stamp (e.g. ppocrv5-mobile-r1)
+#   PPOCR_MODELS_VERSION  — bundle version stamp (e.g. ppocr-r2)
 #   PPOCR_RELEASE_BASE    — base URL of the release assets
 #   PPOCR_DET_ASSET/SHA256, PPOCR_REC_ASSET/SHA256, PPOCR_KEYS_ASSET/SHA256
 

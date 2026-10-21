@@ -1,8 +1,10 @@
 # cmake/ppocr_models.cmake
-# Fetch pre-converted PP-OCRv5 ONNX models from the project's site (kaiwalens.org).
+# Fetch the OCR ONNX models (PP-OCRv5 mobile detection, PP-OCRv6 small recognition) from the project's site (kaiwalens.org).
 #
-# Models are converted ONCE per generation (see tools/convert_ppocrv5_models.sh)
-# and published as checksummed files on kaiwalens.org — the build no longer
+# The detector is PP-OCRv5 mobile, converted once to ONNX (see
+# tools/convert_ppocrv5_models.sh); the recogniser is PaddlePaddle's own PP-OCRv6
+# small ONNX, unmodified. They are published with their LICENSE and NOTICE as
+# checksummed files on kaiwalens.org — the build no longer
 # compiles protobuf + paddle2onnx just to convert models it downloads anyway
 # (issues #281/#282: Paddle 3.x PIR models cannot be converted by the old C++
 # converter, and the Python converter needs a full paddle environment).
@@ -16,19 +18,23 @@
 
 set(PPOCR_MODELS_DIR "${CMAKE_BINARY_DIR}/models/ppocr" CACHE PATH "PP-OCR ONNX models directory")
 
-set(PPOCR_MODELS_VERSION "ppocrv5-mobile-r1")
-set(_PPOCR_RELEASE_BASE "https://kaiwalens.org/downloads/models/ppocrv5-mobile-r1")
+# The PP-OCRv6 small detector draws boxes about a fifth taller than v5's, which
+# spreads the glyph sizes measured from them (30 to 39 px on one body text,
+# v5 holds 30 to 31); the v6 recogniser alone keeps the reading gain.
+set(PPOCR_MODELS_VERSION "ppocr-r2")
+set(_PPOCR_RELEASE_BASE "https://kaiwalens.org/downloads/models/ppocr-r2")
 
 # Asset name / on-disk name / SHA256. On-disk names keep their historical
 # values (det.onnx / rec.onnx / japan_dict.txt) so existing user configs keep
-# working; japan_dict.txt now holds the PP-OCRv5 multilingual dictionary
-# (SC/TC/EN/JA — 18383 entries).
+# working; japan_dict.txt holds the recogniser's PP-OCRv6 character list (Chinese,
+# Japanese, English and Latin scripts, 18708 entries), taken from the
+# recognition model's inference.yml.
 set(_PPOCR_DET_ASSET  "PP-OCRv5_mobile_det.onnx")
 set(_PPOCR_DET_SHA256 "0c5eeee2f49f63ef01626bf3cd149bab5d2e51b820a096abf916ff11771d51e5")
-set(_PPOCR_REC_ASSET  "PP-OCRv5_mobile_rec.onnx")
-set(_PPOCR_REC_SHA256 "fd864cccfdc00c16658f98c24fffbafb7dd6ef9b9e78130acd6e1a8db3f2e18c")
-set(_PPOCR_KEYS_ASSET  "ppocrv5_dict.txt")
-set(_PPOCR_KEYS_SHA256 "d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b")
+set(_PPOCR_REC_ASSET  "PP-OCRv6_small_rec.onnx")
+set(_PPOCR_REC_SHA256 "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634")
+set(_PPOCR_KEYS_ASSET  "ppocrv6_dict.txt")
+set(_PPOCR_KEYS_SHA256 "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d")
 
 file(MAKE_DIRECTORY "${PPOCR_MODELS_DIR}")
 
