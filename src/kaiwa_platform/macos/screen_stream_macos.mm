@@ -22,6 +22,7 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
@@ -47,6 +48,8 @@ SCStream *g_stream = nil;
 id<SCStreamOutput, SCStreamDelegate> g_sink = nil;
 CGRect g_display = CGRectNull; // the followed display, in points
 float g_scale = 1.0f;         // pixels per point of the stream
+bool g_ownExcluded = false;   // the filter really holds this application
+std::chrono::steady_clock::time_point g_exclusionChecked;
 CGDirectDisplayID g_displayId = 0;
 
 Image g_image;
@@ -125,7 +128,10 @@ SCShareableContent *shareableContent(std::string &error)
     return found;
 }
 
-SCContentFilter *filterFor(SCShareableContent *content, SCDisplay *display)
+/// An application with no window on screen is not in the list ScreenCaptureKit
+/// gives (measured 2026-10-21), so a stream started before the first window
+/// leaves this application in; @p excluded says whether it is left out now.
+SCContentFilter *filterFor(SCShareableContent *content, SCDisplay *display, bool &excluded)
 {
     NSMutableArray<SCRunningApplication *> *own = [NSMutableArray array];
     for (SCRunningApplication *application in content.applications)
@@ -135,6 +141,7 @@ SCContentFilter *filterFor(SCShareableContent *content, SCDisplay *display)
             [own addObject:application];
         }
     }
+    excluded = own.count > 0;
     return [[SCContentFilter alloc] initWithDisplay:display excludingApplications:own exceptingWindows:@[]];
 }
 
@@ -302,6 +309,61 @@ namespace Kaiwa::Platform
 {
 namespace ScreenStream
 {
+namespace
+{
+/// Once this application has a window, put it in the filter (G3). Windows it
+/// makes later are covered by excluding the application.
+void refreshExclusion()
+{
+    SCStream *running = nil;
+    CGDirectDisplayID id = 0;
+    {
+        std::lock_guard lock(g_mutex);
+        if (g_stream == nil || g_ownExcluded ||
+            std::chrono::steady_clock::now() - g_exclusionChecked < std::chrono::milliseconds(300))
+        {
+            return;
+        }
+        g_exclusionChecked = std::chrono::steady_clock::now();
+        running = g_stream;
+        id = g_displayId;
+    }
+    std::string error;
+    SCShareableContent *content = shareableContent(error);
+    if (content == nil)
+    {
+        return;
+    }
+    SCDisplay *display = nil;
+    for (SCDisplay *candidate in content.displays)
+    {
+        if (candidate.displayID == id)
+        {
+            display = candidate;
+        }
+    }
+    bool excluded = false;
+    SCContentFilter *filter = display != nil ? filterFor(content, display, excluded) : nil;
+    if (filter == nil || !excluded)
+    {
+        return;
+    }
+    if (blocking(
+            [&](void (^done)(NSError *)) {
+                [running updateContentFilter:filter completionHandler:done];
+            },
+            error, "leave this application out"))
+    {
+        std::lock_guard lock(g_mutex);
+        g_ownExcluded = true;
+        g_image = {};
+        g_damage.clear();
+        g_damageKnown = false; // what was seen with our own windows in it is not the page
+        LOG_INFO("ScreenStream: this application is now left out of the stream\n");
+    }
+}
+} // namespace
+
 bool follow(Point point)
 {
     if (!CGPreflightScreenCaptureAccess())
@@ -339,7 +401,8 @@ bool follow(Point point)
         setError("the point lies on no display");
         return false;
     }
-    SCContentFilter *filter = filterFor(content, display);
+    bool excluded = false;
+    SCContentFilter *filter = filterFor(content, display, excluded);
     const float scale = pixelsPerPoint(filter);
     SCStreamConfiguration *config = configFor(display, scale);
 
@@ -370,6 +433,8 @@ bool follow(Point point)
         g_display = display.frame;
         g_displayId = display.displayID;
         g_scale = scale;
+        g_ownExcluded = excluded;
+        g_exclusionChecked = std::chrono::steady_clock::now();
         g_image = {};
         g_damage.clear();
         g_damageKnown = false;
@@ -396,6 +461,8 @@ bool follow(Point point)
         g_display = display.frame;
         g_displayId = display.displayID;
         g_scale = scale;
+        g_ownExcluded = excluded;
+        g_exclusionChecked = std::chrono::steady_clock::now();
         g_image = {};
         g_damage.clear();
         g_damageKnown = false;
@@ -421,6 +488,7 @@ bool follow(Point point)
 
 std::optional<Frame> next(uint64_t after, std::chrono::milliseconds wait)
 {
+    refreshExclusion();
     std::unique_lock lock(g_mutex);
     g_arrived.wait_for(lock, wait, [&] { return g_sequence > after || g_stream == nil; });
     if (g_stream == nil || g_sequence <= after || g_image.empty())
