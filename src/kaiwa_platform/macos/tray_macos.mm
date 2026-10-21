@@ -136,6 +136,12 @@ void setTooltip(const std::string &tooltip)
     }
 }
 
+void setActive(bool)
+{
+    // Stand-in (spec 067 T053): the "on" image is the macOS half's to draw;
+    // the tooltip already says the mode is on.
+}
+
 void notify(const std::string &title, const std::string &text)
 {
     if (!canNotify() || g_notesRefused.load())

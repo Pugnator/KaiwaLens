@@ -412,6 +412,7 @@ void onHotkeyPressed(int32_t id)
             LOG_INFO("Screen text: {}\n", Kaiwa::ScreenText::Session::get().why());
         }
         syncScreenTextLookupShortcut();
+        Kaiwa::Platform::Tray::setActive(Kaiwa::ScreenText::Session::get().on());
         Kaiwa::Platform::Tray::setTooltip(KaiwaTray::tooltip());
         break;
     default:

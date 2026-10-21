@@ -23,6 +23,7 @@
 #include "logger/log.hpp"
 
 #include <cstdint>
+#include <cmath>
 #include <map>
 #include <unistd.h>
 
@@ -53,6 +54,7 @@ struct State
     std::map<std::int32_t, Node> nodes;
     std::uint32_t revision = 1;
     bool shown = false;
+    bool active = false; ///< a mode is on: the icon carries a dot (spec 067 T053)
     std::string reason = "not shown yet";
 };
 
@@ -191,6 +193,35 @@ void emitLayoutUpdated()
     s.bus->send(signal);
 }
 
+/// A filled dot in the lower right corner of ARGB32 @p pixels (a square of
+/// @p size), green with a light ring so it shows on a dark and a light panel.
+void paintDot(std::vector<std::uint8_t> &pixels, std::int32_t size)
+{
+    const float radius = static_cast<float>(size) * 0.22f;
+    const float cx = static_cast<float>(size) - radius - 1.0f;
+    const float cy = cx;
+    for (std::int32_t y = 0; y < size; ++y)
+    {
+        for (std::int32_t x = 0; x < size; ++x)
+        {
+            const float dx = static_cast<float>(x) + 0.5f - cx;
+            const float dy = static_cast<float>(y) + 0.5f - cy;
+            const float distance = std::sqrt(dx * dx + dy * dy);
+            std::uint8_t *p = &pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(size) +
+                                       static_cast<std::size_t>(x)) *
+                                      4];
+            if (distance <= radius * 0.72f)
+            {
+                p[0] = 255, p[1] = 46, p[2] = 204, p[3] = 113; // A, R, G, B: green
+            }
+            else if (distance <= radius)
+            {
+                p[0] = 255, p[1] = 245, p[2] = 245, p[3] = 245; // the ring
+            }
+        }
+    }
+}
+
 std::vector<std::uint8_t> argb(const Icon::EmbeddedIcon &icon)
 {
     // ARGB32 in network byte order, as the StatusNotifierItem spec has it.
@@ -202,6 +233,10 @@ std::vector<std::uint8_t> argb(const Icon::EmbeddedIcon &icon)
         out[i * 4 + 1] = icon.rgba[i * 4 + 0];
         out[i * 4 + 2] = icon.rgba[i * 4 + 1];
         out[i * 4 + 3] = icon.rgba[i * 4 + 2];
+    }
+    if (tray().active)
+    {
+        paintDot(out, icon.size);
     }
     return out;
 }
@@ -596,6 +631,21 @@ void setTooltip(const std::string &tooltip)
     {
         s.bus->send(DBus::Message::signal(kItemPath, kItemInterface, "NewToolTip"));
         s.bus->send(DBus::Message::signal(kItemPath, kItemInterface, "NewTitle"));
+    }
+}
+
+void setActive(bool active)
+{
+    State &s = tray();
+    if (active == s.active)
+    {
+        return;
+    }
+    s.active = active;
+    if (s.shown)
+    {
+        // The host asks for IconPixmap again.
+        s.bus->send(DBus::Message::signal(kItemPath, kItemInterface, "NewIcon"));
     }
 }
 

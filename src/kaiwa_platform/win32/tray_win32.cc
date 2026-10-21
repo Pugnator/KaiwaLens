@@ -139,6 +139,12 @@ void setTooltip(const std::string &tooltip)
     Shell_NotifyIconW(NIM_MODIFY, &g_nid);
 }
 
+void setActive(bool)
+{
+    // Stand-in (spec 067 T053): the "on" icon is the Windows half's to draw;
+    // the tooltip already says the mode is on.
+}
+
 void notify(const std::string &title, const std::string &text)
 {
     if (!g_shown)

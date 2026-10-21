@@ -46,6 +46,10 @@ bool show(const std::string &tooltip, std::function<TrayMenu()> menu);
 /// system's limit: the end is cut, never the start (the name and version).
 void setTooltip(const std::string &tooltip);
 
+/// The icon shows that a mode is on (spec 067: the screen text mode) while
+/// @p active, and the plain icon otherwise. The tooltip says which mode.
+void setActive(bool active);
+
 /// A short notification beside the icon.
 void notify(const std::string &title, const std::string &text);
 
