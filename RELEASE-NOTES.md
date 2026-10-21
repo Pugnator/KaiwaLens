@@ -19,6 +19,12 @@ on screen.
 
 ---
 
+## 0.93.3 - Lens Mode: see the page read, in place
+
+- Lens Mode: with Auto Text Tracking on, hold Alt to see readings over the kanji and where each word begins and ends, drawn over the page itself. Release Alt and the page is as it was.
+- Choose what the lens shows (readings, word boundaries, colours for words you know, grammar patterns) in Settings or from the tray.
+- Rest the pointer on a word for a moment and its card opens, no key needed. Shift still opens it at once.
+
 ## 0.93.2 - Text reading no longer stalls on a slow graphics card
 
 - Where the graphics card is slow, such as over a remote desktop, reading text no longer takes half a minute. The processor and the card both read, and the first answer is used.
