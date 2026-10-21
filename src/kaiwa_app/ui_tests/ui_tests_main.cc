@@ -17,6 +17,7 @@
  * under $2M turnover; see src/kaiwa_app/imgui_test_engine/LICENSE.txt.
  */
 
+#include "screen_text/session.hh"
 #include "host_window.hh"
 #include <memory>
 #include "tour/tour_keys.hh"
@@ -123,6 +124,31 @@ bool speakJapanese(const std::string &)
     return false;
 }
 } // namespace KaiwaUI::Speech
+
+// The screen text cache's mode is never on here: its stream, recogniser and
+// platform code are not part of this host, so Settings, the tray and the
+// hotkeys, which only ask whether it is on, link against these.
+std::atomic<bool> kaiwaPickWord{false};
+namespace Kaiwa::ScreenText
+{
+Session &Session::get()
+{
+    static Session session;
+    return session;
+}
+bool Session::toggle()
+{
+    return false;
+}
+std::string Session::why() const
+{
+    return {};
+}
+bool Session::lookupAtPointer()
+{
+    return false;
+}
+} // namespace Kaiwa::ScreenText
 
 void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 {
