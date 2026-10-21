@@ -177,6 +177,9 @@ endif()
 # Plus what no library reveals: curl reads the system's trust store, a
 # file (the smoke test found HTTPS failing on a system without it).
 set(_depends "${CMAKE_MATCH_1}")
+# And what the screen stream opens at run time (spec 067, screen_stream_x11.cc
+# dlopens libXdamage and libXrandr), which dpkg-shlibdeps cannot see.
+string(APPEND _depends ", libxdamage1, libxrandr2")
 
 # ── The control file ──────────────────────────────────────────────────
 execute_process(COMMAND du -sk "${_root}/usr" OUTPUT_VARIABLE _du)
