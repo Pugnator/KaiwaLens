@@ -18,6 +18,8 @@ screen_text.lens.key = Клавиша линзы
 screen_text.lens.key.hint = Пока включён Авто подстрочник, удерживайте её, чтобы видеть чтения и слова поверх страницы.
 # en: This is the key that opens a card. Choose another key for the lens.
 screen_text.lens.key.same = Эта клавиша открывает карточку. Выберите для линзы другую.
+# en: On this desktop, press {shortcut} to show the lens and again to hide it.
+screen_text.lens.shortcut = На этом рабочем столе нажмите {shortcut}, чтобы показать линзу, и ещё раз, чтобы скрыть.
 # en: Readings over kanji
 screen_text.lens.furigana = Чтения над кандзи
 # en: Where each word begins and ends

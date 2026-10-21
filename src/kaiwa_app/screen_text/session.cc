@@ -30,6 +30,7 @@ int64_t nowMs()
 }
 
 constexpr int32_t kDefaultIntervalMs = 100; ///< ocr.screen_text.interval_ms [H]
+constexpr int64_t kLensToggleMs = 10000;    ///< a lens shown by its shortcut hides by itself after this [H] (R3)
 constexpr auto kMinuteLog = 60s;
 } // namespace
 
@@ -81,6 +82,17 @@ Session::Hover Session::hovered() const
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     return m_hover;
+}
+
+void Session::toggleLens()
+{
+    if (state() != SessionState::Reading)
+    {
+        return;
+    }
+    const bool shown = nowMs() < m_lensToggledUntilMs.load(std::memory_order_acquire);
+    m_lensToggledUntilMs.store(shown ? 0 : nowMs() + kLensToggleMs, std::memory_order_release);
+    LOG_INFO("[lens] shortcut: {}\n", shown ? "hidden" : "shown");
 }
 
 Session::HoverCard Session::lastHoverCard() const
@@ -216,6 +228,7 @@ void Session::stop()
         m_pending.reset();
     }
     m_lensHeld.store(false, std::memory_order_release);
+    m_lensToggledUntilMs.store(0, std::memory_order_release);
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         m_hover = {};
@@ -551,7 +564,8 @@ void Session::pollLoop()
         // Lens Mode (spec 068): the lens shows while its key is held. On the
         // press, the foreground application is told the key was part of a
         // combination, so its release opens no menu (research R3).
-        const bool lensHeld = lensKey && Platform::Display::modifierHeld(*lensKey).value_or(false);
+        const bool lensHeld = (lensKey && Platform::Display::modifierHeld(*lensKey).value_or(false)) ||
+                              nowMs() < m_lensToggledUntilMs.load(std::memory_order_acquire);
         if (lensHeld && !lensWasHeld)
         {
             Platform::Display::maskModifierRelease(*lensKey);

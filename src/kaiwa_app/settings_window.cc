@@ -29,6 +29,7 @@
 #include "kaiwa_theme.hh"
 #include "welcome_window.hh"
 #include "kaiwalens.hh"
+#include "kaiwa/platform/display.hh"
 #include "settings/manager.hh"
 #include "dicts/dict_mgmt.hh"
 #include "nihongo/anki/ac_note_type.hh"
@@ -1533,6 +1534,13 @@ void drawHotkeys()
             ImGui::EndCombo();
         }
         kaiwaHint(ui::tr(current == lookup ? "screen_text.lens.key.same" : "screen_text.lens.key.hint"));
+        if (!Kaiwa::Platform::Display::modifierHeld(Kaiwa::Platform::Display::Modifier::Alt).has_value())
+        {
+            // This desktop cannot say whether a key is held (Wayland): a
+            // shortcut shows the lens and hides it instead (spec 068 R3).
+            kaiwaHint(ui::fill("screen_text.lens.shortcut",
+                               {{"shortcut", settings.getString("hotkeys.screen_text_lens_wayland", "Ctrl+Alt+L")}}));
+        }
 
         struct Layer
         {

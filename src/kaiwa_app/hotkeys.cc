@@ -130,6 +130,35 @@ void syncScreenTextLookupShortcut()
     LOG_INFO("[screen text] lookup key: the shortcut {} (this desktop cannot tell when a key is held)\n", text);
 }
 
+/// The same for Lens Mode (spec 068 R3): where a held key cannot be read, its
+/// shortcut shows the lens and hides it, bound only while the mode is on.
+void syncScreenTextLensShortcut()
+{
+    static bool bound = false;
+    const bool wanted = Kaiwa::ScreenText::Session::get().on() &&
+                        !Platform::Display::modifierHeld(Platform::Display::Modifier::Alt).has_value();
+    if (wanted == bound)
+    {
+        return;
+    }
+    if (!wanted)
+    {
+        Platform::Hotkeys::unbind(HOTKEY_SCREEN_TEXT_LENS);
+        bound = false;
+        return;
+    }
+    const std::string text =
+        Settings::SettingsManager::get().getString("hotkeys.screen_text_lens_wayland", "Ctrl+Alt+L");
+    const auto parsed = Platform::parseCombo(text);
+    if (!parsed || !Platform::Hotkeys::bind(HOTKEY_SCREEN_TEXT_LENS, *parsed))
+    {
+        LOG_WARN("[lens] the lens shortcut {} could not be bound\n", text);
+        return;
+    }
+    bound = true;
+    LOG_INFO("[lens] lens key: the shortcut {} (this desktop cannot tell when a key is held)\n", text);
+}
+
 void applyDismiss(bool wanted)
 {
     Platform::Hotkeys::setDismissActive(wanted || g_tuningDismissWanted.load(std::memory_order_acquire) ||
@@ -399,6 +428,9 @@ void onHotkeyPressed(int32_t id)
     case HOTKEY_HEAR:
         toggleWatchOrHear(/*hear=*/true);
         break;
+    case HOTKEY_SCREEN_TEXT_LENS:
+        Kaiwa::ScreenText::Session::get().toggleLens(); // spec 068 R3
+        break;
     case HOTKEY_SCREEN_TEXT_LOOKUP:
         // Where the desktop does not say where the pointer is (GNOME on
         // Wayland), the learner clicks the word on the capture overlay instead
@@ -420,6 +452,7 @@ void onHotkeyPressed(int32_t id)
             LOG_INFO("Screen text: {}\n", Kaiwa::ScreenText::Session::get().why());
         }
         syncScreenTextLookupShortcut();
+        syncScreenTextLensShortcut();
         Kaiwa::Platform::Tray::setActive(Kaiwa::ScreenText::Session::get().on());
         Kaiwa::Platform::Tray::setTooltip(KaiwaTray::tooltip());
         break;

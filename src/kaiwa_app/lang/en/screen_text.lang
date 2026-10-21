@@ -14,6 +14,8 @@ screen_text.lens.key = Key to hold for the lens
 screen_text.lens.key.hint = While Auto Text Tracking is on, hold it to see readings and words over the page.
 # When the lens key and the key that opens a card are the same: the lens has no key.
 screen_text.lens.key.same = This is the key that opens a card. Choose another key for the lens.
+# Wayland, where a held key cannot be read: {shortcut} as Settings writes it (Ctrl+Alt+L).
+screen_text.lens.shortcut = On this desktop, press {shortcut} to show the lens and again to hide it.
 screen_text.lens.furigana = Readings over kanji
 screen_text.lens.boundaries = Where each word begins and ends
 screen_text.lens.familiarity = Colour words by how well I know them

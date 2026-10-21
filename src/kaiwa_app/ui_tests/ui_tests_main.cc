@@ -149,6 +149,9 @@ bool Session::lookupAtPointer()
 {
     return false;
 }
+void Session::toggleLens()
+{
+}
 } // namespace Kaiwa::ScreenText
 
 void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)

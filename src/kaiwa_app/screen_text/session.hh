@@ -115,6 +115,12 @@ class Session
         return m_lensHeld.load(std::memory_order_acquire);
     }
 
+    /// Where the desktop cannot say whether a key is held (Wayland), a
+    /// shortcut shows the lens and a second press hides it; it also hides by
+    /// itself a while after the press, so a forgotten lens does not stay up
+    /// (spec 068 R3).
+    void toggleLens();
+
     /// The word under the pointer, for the lens's grammar layer: its line and
     /// its character (code points). lineId 0: the pointer is over no line.
     struct Hover
@@ -178,10 +184,11 @@ class Session
     std::thread m_thread;
     std::thread m_pollThread; ///< the held key, about 30 times a second
     std::string m_why;
-    std::atomic<bool> m_lensHeld{false}; ///< spec 068: the lens key, polled with the lookup key
-    Hover m_hover;                       ///< under m_mutex
-    HoverCard m_hoverCard;               ///< under m_mutex
-    std::vector<Rect> m_own;             ///< KaiwaLens's own windows (setMasked), under m_mutex: no hover over a card
+    std::atomic<bool> m_lensHeld{false};          ///< spec 068: the lens key, polled with the lookup key
+    std::atomic<int64_t> m_lensToggledUntilMs{0}; ///< Wayland: the lens shown by its shortcut until then
+    Hover m_hover;                                ///< under m_mutex
+    HoverCard m_hoverCard;                        ///< under m_mutex
+    std::vector<Rect> m_own; ///< KaiwaLens's own windows (setMasked), under m_mutex: no hover over a card
 };
 
 } // namespace Kaiwa::ScreenText

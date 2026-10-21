@@ -73,6 +73,7 @@ void holdWatch();
 #define HOTKEY_HEAR 9
 #define HOTKEY_SCREEN_TEXT 10
 #define HOTKEY_SCREEN_TEXT_LOOKUP 11 ///< one lookup at the pointer, where a held key cannot be read (spec 067 D6)
+#define HOTKEY_SCREEN_TEXT_LENS 12   ///< Lens Mode shown or hidden, where a held key cannot be read (spec 068 R3)
 
 extern std::atomic<bool> isAppRunning;
 extern GLFWwindow *overlayWindow;
