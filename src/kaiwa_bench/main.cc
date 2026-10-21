@@ -259,7 +259,8 @@ void printUsage()
                 "  --text            print each region's recognised text, in reading order\n"
                 "  --japanese-only   score and tokenize Japanese regions only (Watch path)\n"
                 "  --det PATH        detection model instead of the bundled one\n"
-                "  --rec PATH        recognition model instead of the bundled one (same dictionary)\n"
+                "  --rec PATH        recognition model instead of the bundled one\n"
+                "  --dict PATH       character dictionary instead of the bundled one (one entry per line)\n"
                 "  --screen-text-replay VIDEO  play a video into the screen text cache and report (with\n"
                 "                    --srt FILE, --start S, --seconds S, --windowed, --size WxH)\n");
 }
@@ -287,6 +288,7 @@ int main(int32_t argc, char **argv)
     // server models, #399) is measured on the same corpus the same way.
     std::string detModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/det.onnx";
     std::string recModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/rec.onnx";
+    std::string dictFile = std::string(KAIWA_BENCH_MODEL_DIR) + "/japan_dict.txt";
     // Spec 067 T038: a video played into the screen text cache instead of the corpus.
     Kaiwa::Bench::ReplayOptions replay;
     bool replaying = false;
@@ -361,6 +363,10 @@ int main(int32_t argc, char **argv)
         {
             recModel = next();
         }
+        else if (arg == "--dict")
+        {
+            dictFile = next();
+        }
         else if (arg == "--screen-text-replay")
         {
             replay.video = next();
@@ -418,7 +424,7 @@ int main(int32_t argc, char **argv)
     Kaiwa::OCR::PaddleOCRConfig config;
     config.det_model_path = detModel;
     config.rec_model_path = recModel;
-    config.dict_path = std::string(KAIWA_BENCH_MODEL_DIR) + "/japan_dict.txt";
+    config.dict_path = dictFile;
     config.cpu_threads = threads;
     config.max_side = maxSide;
     config.execution_provider = provider;
