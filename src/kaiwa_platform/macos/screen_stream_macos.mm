@@ -3,8 +3,9 @@
 /// an SCStream of the display under the point.
 ///
 /// The filter leaves this whole application out (G3), so no window is
-/// tracked. The picture is one pixel per point, as ScreenCapture::grab gives
-/// it (G4). ScreenCaptureKit delivers on its own queue; the newest complete
+/// tracked. The picture is in the display's own pixels, Image::scale pixels per
+/// point (owner's decision 2026-10-21 after MAC-03); ScreenCapture::grab still
+/// gives one per point, so G4 does not hold on macOS yet. ScreenCaptureKit delivers on its own queue; the newest complete
 /// frame is kept here, with the dirty rectangles of every frame since the
 /// last next() merged (G2). Measured (findings-macos.md): while the screen
 /// changes, the stream reports small dirty rectangles and goes idle between
@@ -45,6 +46,7 @@ std::string g_lastError;
 SCStream *g_stream = nil;
 id<SCStreamOutput, SCStreamDelegate> g_sink = nil;
 CGRect g_display = CGRectNull; // the followed display, in points
+float g_scale = 1.0f;         // pixels per point of the stream
 CGDirectDisplayID g_displayId = 0;
 
 Image g_image;
@@ -136,11 +138,18 @@ SCContentFilter *filterFor(SCShareableContent *content, SCDisplay *display)
     return [[SCContentFilter alloc] initWithDisplay:display excludingApplications:own exceptingWindows:@[]];
 }
 
-SCStreamConfiguration *configFor(SCDisplay *display)
+/// The display's own pixels, not one per point: small text reads better
+/// (findings-macos.md, MAC-03: 11 pt, 0.0 % against 2.5 % character error).
+float pixelsPerPoint(SCContentFilter *filter)
+{
+    return std::max(1.0f, filter.pointPixelScale);
+}
+
+SCStreamConfiguration *configFor(SCDisplay *display, float scale)
 {
     SCStreamConfiguration *config = [[SCStreamConfiguration alloc] init];
-    config.width = static_cast<size_t>(std::lround(display.frame.size.width)); // one pixel per point (G4)
-    config.height = static_cast<size_t>(std::lround(display.frame.size.height));
+    config.width = static_cast<size_t>(std::lround(display.frame.size.width * scale));
+    config.height = static_cast<size_t>(std::lround(display.frame.size.height * scale));
     config.minimumFrameInterval = CMTimeMake(kFrameIntervalMs, 1000);
     config.pixelFormat = kCVPixelFormatType_32BGRA;
     config.showsCursor = NO;
@@ -168,6 +177,11 @@ void keep(CMSampleBufferRef buffer)
         return;
     }
 
+    float scale = 1.0f;
+    {
+        std::lock_guard lock(g_mutex);
+        scale = g_scale;
+    }
     std::vector<Rect> damage;
     bool known = false;
     NSArray *dirty = info[SCStreamFrameInfoDirtyRects];
@@ -179,10 +193,15 @@ void keep(CMSampleBufferRef buffer)
             CGRect r = CGRectZero;
             if (CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)entry, &r) && !CGRectIsEmpty(r))
             {
-                damage.push_back({static_cast<int32_t>(std::floor(r.origin.x)) + static_cast<int32_t>(g_display.origin.x),
-                                  static_cast<int32_t>(std::floor(r.origin.y)) + static_cast<int32_t>(g_display.origin.y),
-                                  static_cast<int32_t>(std::ceil(r.size.width)),
-                                  static_cast<int32_t>(std::ceil(r.size.height))});
+                // Stream pixels to desktop units, rounded outwards (G2).
+                const double s = scale;
+                const double left = std::floor(r.origin.x / s);
+                const double top = std::floor(r.origin.y / s);
+                const double right = std::ceil((r.origin.x + r.size.width) / s);
+                const double bottom = std::ceil((r.origin.y + r.size.height) / s);
+                damage.push_back({static_cast<int32_t>(left) + static_cast<int32_t>(g_display.origin.x),
+                                  static_cast<int32_t>(top) + static_cast<int32_t>(g_display.origin.y),
+                                  static_cast<int32_t>(right - left), static_cast<int32_t>(bottom - top)});
             }
         }
     }
@@ -215,7 +234,7 @@ void keep(CMSampleBufferRef buffer)
         std::lock_guard lock(g_mutex);
         image.originX = static_cast<int32_t>(std::lround(g_display.origin.x));
         image.originY = static_cast<int32_t>(std::lround(g_display.origin.y));
-        image.scale = 1.0f;
+        image.scale = g_scale;
         g_image = std::move(image);
         ++g_sequence;
         if (!known)
@@ -228,7 +247,8 @@ void keep(CMSampleBufferRef buffer)
             if (g_sequence == 1 && damage.empty())
             {
                 // The first frame reports nothing dirty; to the reader all of it is new.
-                damage.push_back({g_image.originX, g_image.originY, g_image.width, g_image.height});
+                damage.push_back({g_image.originX, g_image.originY, static_cast<int32_t>(std::lround(g_image.width / g_scale)),
+                                  static_cast<int32_t>(std::lround(g_image.height / g_scale))});
             }
             g_damageKnown = true;
             g_damage.insert(g_damage.end(), damage.begin(), damage.end());
@@ -320,7 +340,8 @@ bool follow(Point point)
         return false;
     }
     SCContentFilter *filter = filterFor(content, display);
-    SCStreamConfiguration *config = configFor(display);
+    const float scale = pixelsPerPoint(filter);
+    SCStreamConfiguration *config = configFor(display, scale);
 
     SCStream *running = nil;
     {
@@ -348,6 +369,7 @@ bool follow(Point point)
         std::lock_guard lock(g_mutex);
         g_display = display.frame;
         g_displayId = display.displayID;
+        g_scale = scale;
         g_image = {};
         g_damage.clear();
         g_damageKnown = false;
@@ -373,6 +395,7 @@ bool follow(Point point)
         std::lock_guard lock(g_mutex);
         g_display = display.frame;
         g_displayId = display.displayID;
+        g_scale = scale;
         g_image = {};
         g_damage.clear();
         g_damageKnown = false;
