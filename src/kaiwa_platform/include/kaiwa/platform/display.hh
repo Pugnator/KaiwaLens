@@ -62,4 +62,13 @@ enum class Modifier : uint8_t
 /// this session cannot tell (Wayland, outside KaiwaLens's own windows).
 std::optional<bool> modifierHeld(Modifier m);
 
+/// Lens Mode holds @p m by itself (spec 068, research R3). On Windows a bare
+/// Alt (or Windows key) press and release opens the foreground application's
+/// menu (the Start menu); this tells the foreground application the key was
+/// part of a combination, with one keystroke of an unassigned key, sent only to
+/// a foreground window that is not KaiwaLens's. Call once, on the press.
+/// Returns whether anything was sent; elsewhere a bare modifier opens nothing,
+/// and it sends nothing.
+bool maskModifierRelease(Modifier m);
+
 } // namespace Kaiwa::Platform::Display

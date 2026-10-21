@@ -105,6 +105,12 @@ hotkeys:
   # is this shortcut instead, one lookup at the pointer; bound only while the
   # mode is on (spec 067 D6).
   screen_text_lookup_wayland: "Ctrl+Alt+Z"
+  # Held over the screen while Auto Text Tracking is on: Lens Mode, readings
+  # and words drawn over the page (spec 068). Never the lookup key.
+  screen_text_lens: "Alt"
+  # Where the desktop cannot say whether a key is held (Wayland): pressed to
+  # show the lens, pressed again to hide it (spec 068, research R3) [H].
+  screen_text_lens_wayland: "Ctrl+Alt+L"
 
 ui:
   # The interface language (spec 024): "" follows Windows' display
@@ -165,6 +171,16 @@ ocr:
   screen_text:
     # The shortest time between screen frames looked at, in ms (spec 067) [H].
     interval_ms: 100
+    # How long the pointer rests on a word, with no key held, before its card
+    # opens (spec 068 D3); 0 turns it off [H].
+    hover_ms: 500
+    # What Lens Mode draws (spec 068 FR-014).
+    lens:
+      furigana: true
+      boundaries: true
+      familiarity: true
+      grammar: false # [H]
+      hide_known_readings: false
   confidence_threshold: 0.5
   timeout_ms: 5000
   paddleocr:

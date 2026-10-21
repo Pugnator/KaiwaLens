@@ -8,6 +8,18 @@ tray.install_dictionaries = Установить словари
 tray.settings = Настройки
 # en: Auto Text Tracking
 tray.screen_text = Авто подстрочник
+# en: Lens Mode
+tray.lens = Режим линзы
+# en: Readings over kanji
+tray.lens.furigana = Чтения над кандзи
+# en: Word boundaries
+tray.lens.boundaries = Границы слов
+# en: Words I know, in colour
+tray.lens.familiarity = Знакомые слова цветом
+# en: Grammar patterns
+tray.lens.grammar = Грамматические конструкции
+# en: Hide readings of words I know
+tray.lens.hide_known = Скрывать чтения знакомых слов
 # en: Auto Text Tracking is on
 tray.tip.screen_text_on = Авто подстрочник включён
 # en: Show me around

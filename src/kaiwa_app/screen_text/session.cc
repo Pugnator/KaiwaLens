@@ -77,9 +77,36 @@ std::optional<Kaiwa::OCR::OCREngineResult> Session::answerCapture(const Rect &ar
     return result;
 }
 
+Session::Hover Session::hovered() const
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return m_hover;
+}
+
+uint64_t Session::generation() const
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return m_core.cache().generation();
+}
+
+std::vector<CacheLine> Session::currentLines() const
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    std::vector<CacheLine> out;
+    for (const CacheLine &line : m_core.cache().all())
+    {
+        if (line.state == LineState::Current)
+        {
+            out.push_back(line);
+        }
+    }
+    return out;
+}
+
 void Session::setMasked(const std::vector<Rect> &areas)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    m_own = areas;
     m_core.setMasked(areas);
 }
 
@@ -175,6 +202,11 @@ void Session::stop()
         m_core = SessionCore();
         m_inflight.reset();
         m_pending.reset();
+    }
+    m_lensHeld.store(false, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_hover = {};
     }
     m_state.store(SessionState::Off, std::memory_order_release);
     LOG_INFO("[screen text] off, everything forgotten\n");
@@ -322,10 +354,13 @@ void Session::loop()
 
 namespace
 {
-/// The modifier the learner chose for looking a word up (Settings, spec 067).
-Platform::Display::Modifier lookupModifier()
+/// A modifier by its name in Settings.
+Platform::Display::Modifier modifierNamed(const std::string &name)
 {
-    const std::string name = Settings::SettingsManager::get().getString("hotkeys.screen_text_lookup", "Shift");
+    if (name == "Shift")
+    {
+        return Platform::Display::Modifier::Shift;
+    }
     if (name == "Ctrl")
     {
         return Platform::Display::Modifier::Ctrl;
@@ -339,6 +374,45 @@ Platform::Display::Modifier lookupModifier()
         return Platform::Display::Modifier::Super;
     }
     return Platform::Display::Modifier::Shift;
+}
+
+/// The modifier the learner chose for looking a word up (Settings, spec 067).
+Platform::Display::Modifier lookupModifier()
+{
+    return modifierNamed(Settings::SettingsManager::get().getString("hotkeys.screen_text_lookup", "Shift"));
+}
+
+/// The modifier held for Lens Mode (spec 068, D4): Alt by default. Never the
+/// lookup key: Settings refuses it, and if the file says so anyway, the lens
+/// has no key rather than two meanings for one.
+std::optional<Platform::Display::Modifier> lensModifier()
+{
+    const auto lens = modifierNamed(Settings::SettingsManager::get().getString("hotkeys.screen_text_lens", "Alt"));
+    if (lens == lookupModifier())
+    {
+        return std::nullopt;
+    }
+    return lens;
+}
+
+/// How long the pointer rests on a word, with no key, before its card opens
+/// (spec 068 D3, research R4). 0 turns hovering alone off.
+std::chrono::milliseconds hoverRest()
+{
+    const int32_t ms = Settings::SettingsManager::get().getInt("ocr.screen_text.hover_ms",
+                                                               static_cast<int32_t>(LookupGesture::kHoverRest.count()));
+    return std::chrono::milliseconds(std::max(0, ms));
+}
+
+/// The code point index of byte @p offset in @p text.
+std::size_t codePointAt(const std::string &text, uint32_t offset)
+{
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < text.size() && i < offset; ++i)
+    {
+        n += (static_cast<unsigned char>(text[i]) & 0xC0) != 0x80 ? 1 : 0;
+    }
+    return n;
 }
 
 /// What a lookup needs of the line under the pointer, copied out of the cache.
@@ -439,20 +513,45 @@ void Session::pollLoop()
     auto restingSince = Clock::now();
     bool asked = false;
 
+    bool lensWasHeld = false;
+    int32_t settingsTick = 0;
+    Platform::Display::Modifier modifier = lookupModifier();
+    std::optional<Platform::Display::Modifier> lensKey = lensModifier();
+    std::chrono::milliseconds hover = hoverRest();
     while (m_running.load(std::memory_order_acquire))
     {
         std::this_thread::sleep_for(33ms);
-        const auto modifier = lookupModifier();
+        if (++settingsTick >= 15) // twice a second: Settings may have changed a key
+        {
+            settingsTick = 0;
+            modifier = lookupModifier();
+            lensKey = lensModifier();
+            hover = hoverRest();
+        }
         if (state() != SessionState::Reading)
         {
             gesture.update(false, std::nullopt, Clock::now());
+            m_lensHeld.store(false, std::memory_order_release);
+            lensWasHeld = false;
             continue;
         }
+
+        // Lens Mode (spec 068): the lens shows while its key is held. On the
+        // press, the foreground application is told the key was part of a
+        // combination, so its release opens no menu (research R3).
+        const bool lensHeld = lensKey && Platform::Display::modifierHeld(*lensKey).value_or(false);
+        if (lensHeld && !lensWasHeld)
+        {
+            Platform::Display::maskModifierRelease(*lensKey);
+        }
+        lensWasHeld = lensHeld;
+        m_lensHeld.store(lensHeld, std::memory_order_release);
+
         // Where the system cannot say whether the key is held, nothing looks
         // anything up from the keyboard (Wayland has its own gesture, US4).
         const bool held = Platform::Display::modifierHeld(modifier).value_or(false);
         const auto at = Platform::Display::pointer();
-        if (!held || !at)
+        if (!at)
         {
             gesture.update(false, std::nullopt, Clock::now());
             restingAt.reset();
@@ -463,9 +562,27 @@ void Session::pollLoop()
         const auto now = Clock::now();
 
         std::optional<Spot> spot;
+        bool overOwn = false;
         {
             std::lock_guard<std::mutex> lock(m_mutex);
             spot = spotAt(m_core, p);
+            m_hover = spot ? Hover{spot->target.lineId, codePointAt(spot->line, spot->target.byteOffset)} : Hover{};
+            overOwn = std::any_of(m_own.begin(), m_own.end(), [&](const Rect &r) { return contains(r, p); });
+        }
+        if (!held)
+        {
+            // No key: resting on a word opens its card after the hover rest
+            // (spec 068 D3), on text already read only; nothing is read for
+            // a pointer that merely passes.
+            restingAt.reset();
+            asked = false;
+            const bool armed = hover.count() > 0 && spot.has_value() && !overOwn;
+            if (gesture.update(armed, spot ? std::optional{spot->target} : std::nullopt, now, hover))
+            {
+                LOG_INFO("[screen text] card opened by hovering (rest {} ms)\n", hover.count());
+                KaiwaUI::Popups::lookupFromScreenText(std::move(spot->fromPoint), std::move(spot->line));
+            }
+            continue;
         }
         if (spot.has_value())
         {

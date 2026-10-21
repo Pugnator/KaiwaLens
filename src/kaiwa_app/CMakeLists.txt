@@ -98,6 +98,9 @@ set(CPPSRC
   screen_text/session.cc
   screen_text/own_windows.cc
   screen_text/badge.cc
+  # Spec 068: Lens Mode, the annotator and the lens's window.
+  screen_text/annotator.cc
+  screen_text/lens.cc
   welcome_window.cc
   # The tour's step machine and the setting keys its captions name.
   tour_model.cc

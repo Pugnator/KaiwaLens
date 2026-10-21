@@ -2,6 +2,8 @@
 #include "kaiwa_snippet.hh"
 #include "nihongo/segmenter.hh"
 #include "metrics/profiler.hh"
+#include "lookup_log.hh"
+#include "logger/log.hpp"
 namespace KaiwaUI::Watch
 {
 std::vector<KaiwaUI::Strip::Token> tokenize(const std::string &text)
@@ -53,6 +55,20 @@ std::vector<KaiwaUI::Strip::Token> tokenize(const std::string &text)
         out.push_back(std::move(st));
     }
     return out;
+}
+
+int32_t distinctDaysOf(const std::string &surface)
+{
+    static Notes::LookupLog log;
+    try
+    {
+        return log.stats(surface).distinctDays;
+    }
+    catch (const std::exception &e)
+    {
+        LOG_DEBUG("Strip: lookup stats for '{}' failed: {}\n", surface, e.what());
+        return 0;
+    }
 }
 
 } // namespace KaiwaUI::Watch

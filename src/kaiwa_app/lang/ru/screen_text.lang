@@ -9,3 +9,28 @@ screen_text.name = Авто подстрочник
 screen_text.lookup_key = Клавиша над словом
 # en: While Auto Text Tracking is on, hold it over a word to open its card.
 screen_text.lookup_key.hint = Пока включён Авто подстрочник, удерживайте её над словом, чтобы открыть его карточку.
+
+# en: Lens Mode
+screen_text.lens = Режим линзы
+# en: Key to hold for the lens
+screen_text.lens.key = Клавиша линзы
+# en: While Auto Text Tracking is on, hold it to see readings and words over the page.
+screen_text.lens.key.hint = Пока включён Авто подстрочник, удерживайте её, чтобы видеть чтения и слова поверх страницы.
+# en: This is the key that opens a card. Choose another key for the lens.
+screen_text.lens.key.same = Эта клавиша открывает карточку. Выберите для линзы другую.
+# en: Readings over kanji
+screen_text.lens.furigana = Чтения над кандзи
+# en: Where each word begins and ends
+screen_text.lens.boundaries = Границы слов
+# en: Colour words by how well I know them
+screen_text.lens.familiarity = Цвет слов по тому, насколько я их знаю
+# en: Grammar patterns
+screen_text.lens.grammar = Грамматические конструкции
+# en: Hide readings of words I know
+screen_text.lens.hide_known = Скрывать чтения знакомых слов
+# en: Card on hover
+screen_text.hover = Карточка при наведении
+# en: %d ms
+screen_text.hover.ms = %d мс
+# en: Rest the pointer on a word this long to open its card.
+screen_text.hover.hint = Задержите указатель на слове столько, чтобы открыть его карточку.

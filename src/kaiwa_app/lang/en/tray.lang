@@ -7,6 +7,13 @@ tray.install_dictionaries = Install the dictionaries
 tray.settings = Settings
 # The mode that keeps the text on the screen read (spec 067); a check mark while it is on.
 tray.screen_text = Auto Text Tracking
+# A submenu under it: what Lens Mode draws (spec 068), each with a check mark.
+tray.lens = Lens Mode
+tray.lens.furigana = Readings over kanji
+tray.lens.boundaries = Word boundaries
+tray.lens.familiarity = Words I know, in colour
+tray.lens.grammar = Grammar patterns
+tray.lens.hide_known = Hide readings of words I know
 tray.show_tour = Show me around
 tray.anki = Anki Deck Browser
 tray.check_updates = Check for updates

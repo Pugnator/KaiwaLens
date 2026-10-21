@@ -1489,6 +1489,89 @@ void drawHotkeys()
         }
         kaiwaHint(ui::tr("screen_text.lookup_key.hint"));
     }
+
+    // Lens Mode (spec 068, contracts/interface.md): its key, what it draws,
+    // and the card that opens when the pointer rests on a word. All applied
+    // at once: the lens reads them again within half a second.
+    ImGui::Spacing();
+    kaiwaSectionHeader(ui::tr("screen_text.lens"), 1.0f);
+    {
+        struct Choice
+        {
+            const char *value;
+            const char *label;
+        };
+        static const Choice kChoices[] = {
+            {"Alt", "settings.hotkeys.alt"}, {"Ctrl", "settings.hotkeys.ctrl"}, {"Super", "settings.hotkeys.win"}};
+        auto &settings = Settings::SettingsManager::get();
+        const std::string lookup = settings.getString("hotkeys.screen_text_lookup", "Shift");
+        const std::string current = settings.getString("hotkeys.screen_text_lens", "Alt");
+        const Choice *shown = &kChoices[0];
+        for (const Choice &c : kChoices)
+        {
+            if (current == c.value)
+            {
+                shown = &c;
+            }
+        }
+        ImGui::TextUnformatted(ui::tr("screen_text.lens.key"));
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
+        if (ImGui::BeginCombo("##screen_text_lens", ui::tr(shown->label)))
+        {
+            for (const Choice &c : kChoices)
+            {
+                // Never the key that opens a card: one key, one meaning.
+                ImGui::BeginDisabled(lookup == c.value);
+                if (ImGui::Selectable(ui::tr(c.label), current == c.value))
+                {
+                    settings.setString("hotkeys.screen_text_lens", c.value);
+                    KaiwaUI::Tasks::saveSettings();
+                }
+                ImGui::EndDisabled();
+            }
+            ImGui::EndCombo();
+        }
+        kaiwaHint(ui::tr(current == lookup ? "screen_text.lens.key.same" : "screen_text.lens.key.hint"));
+
+        struct Layer
+        {
+            const char *setting;
+            const char *label;
+            bool fallback;
+        };
+        static const Layer kLayers[] = {
+            {"ocr.screen_text.lens.furigana", "screen_text.lens.furigana", true},
+            {"ocr.screen_text.lens.boundaries", "screen_text.lens.boundaries", true},
+            {"ocr.screen_text.lens.familiarity", "screen_text.lens.familiarity", true},
+            {"ocr.screen_text.lens.grammar", "screen_text.lens.grammar", false},
+            {"ocr.screen_text.lens.hide_known_readings", "screen_text.lens.hide_known", false},
+        };
+        for (const Layer &layer : kLayers)
+        {
+            bool on = settings.getBool(layer.setting, layer.fallback);
+            if (ImGui::Checkbox(ui::label(layer.label), &on))
+            {
+                settings.setBool(layer.setting, on);
+                KaiwaUI::Tasks::saveSettings();
+            }
+        }
+
+        // The card on hover (D3): how long the pointer rests first.
+        int32_t rest = settings.getInt("ocr.screen_text.hover_ms", 500);
+        ImGui::TextUnformatted(ui::tr("screen_text.hover"));
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.0f);
+        if (ImGui::SliderInt("##screen_text_hover", &rest, 200, 1500, ui::tr("screen_text.hover.ms")))
+        {
+            settings.setInt("ocr.screen_text.hover_ms", rest);
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit())
+        {
+            KaiwaUI::Tasks::saveSettings();
+        }
+        kaiwaHint(ui::tr("screen_text.hover.hint"));
+    }
 }
 
 /// Both screens are shown once and then never again by design, which makes

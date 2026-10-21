@@ -118,6 +118,11 @@ bool otherInputDown()
     return false; // the same permission
 }
 
+bool maskModifierRelease(Modifier)
+{
+    return false; // a bare Option or Command opens no menu
+}
+
 std::optional<bool> modifierHeld(Modifier m)
 {
     // The class property reads the hardware state wherever the focus is, and

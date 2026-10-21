@@ -1,0 +1,461 @@
+/// @file lens.cc
+/// @brief Spec 068: the lens driver and its host (research R1, R5, R7, R8).
+
+#include "screen_text/lens.hh"
+
+#include "host_window.hh"
+#include "kaiwa/platform/display.hh"
+#include "kaiwa/platform/overlay.hh"
+#include "kaiwa_theme.hh"
+#include "logger/log.hpp"
+#include "metrics/profiler.hh"
+#include "screen_text/annotator.hh"
+#include "screen_text/session.hh"
+#include "settings/manager.hh"
+#include "ui_tasks.hh"
+
+#include <algorithm>
+#include <cfloat>
+#include <chrono>
+#include <cmath>
+#include <memory>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace Kaiwa::ScreenText::Lens
+{
+
+namespace
+{
+using Clock = std::chrono::steady_clock;
+
+KaiwaUI::HostWindow g_host({"KaiwaLens Lens Mode", /*ordinary=*/false, /*clickThrough=*/true});
+
+/// What the lens knows, on the main thread.
+struct State
+{
+    uint64_t generation = UINT64_MAX; ///< the cache's, when lines were copied
+    std::vector<CacheLine> lines;     ///< the current lines then
+    std::unordered_map<uint64_t, AnnotatedLine> annotations;
+    std::unordered_set<uint64_t> asked; ///< lines whose annotation is on its way
+    uint32_t inflight = 0;              ///< annotation batches on the Local lane
+    uint32_t epoch = 0;                 ///< bumped when the mode stops: late answers are dropped
+    LayerChoice layers;
+    KaiwaUI::FamiliarityRule rule;
+    ReadingStyle style;
+    Clock::time_point settingsAt{};
+    Session::Hover hover;
+    LensFrame frame;
+    bool shown = false;
+    bool dirty = false;      ///< lay the lens out again
+    bool needsDraw = false;  ///< draw the laid-out frame
+    Platform::Rect placedOn; ///< the monitor the host covers
+    bool excluded = false;   ///< the stream leaves the host out by identity
+    Clock::time_point shownAt{};
+    bool loggedShow = false;
+};
+State g;
+
+constexpr std::size_t kBatch = 6; ///< lines per annotation task: a card asked meanwhile waits for one batch
+constexpr auto kSettingsEvery = std::chrono::milliseconds(500);
+
+void readSettings()
+{
+    auto &s = Settings::SettingsManager::get();
+    LayerChoice l;
+    l.furigana = s.getBool("ocr.screen_text.lens.furigana", true);
+    l.boundaries = s.getBool("ocr.screen_text.lens.boundaries", true);
+    l.familiarity = s.getBool("ocr.screen_text.lens.familiarity", true);
+    l.grammar = s.getBool("ocr.screen_text.lens.grammar", false);
+    l.hideKnownReadings = s.getBool("ocr.screen_text.lens.hide_known_readings", false);
+    if (!(l == g.layers))
+    {
+        g.layers = l;
+        g.dirty = true;
+    }
+    KaiwaUI::FamiliarityRule rule;
+    rule.learningDays = s.getInt("strip.familiarity.learning_days", 2);
+    rule.knownDays = s.getInt("strip.familiarity.known_days", 5);
+    ReadingStyle style;
+    style.mode = s.getString("strip.reading_mode", "kana");
+    style.coverage = s.getString("strip.reading_coverage", "kanji");
+    if (rule.learningDays != g.rule.learningDays || rule.knownDays != g.rule.knownDays || style.mode != g.style.mode ||
+        style.coverage != g.style.coverage)
+    {
+        // Another rule or style: every line is described again.
+        g.rule = rule;
+        g.style = style;
+        g.annotations.clear();
+        g.asked.clear();
+        g.dirty = true;
+    }
+    g.settingsAt = Clock::now();
+}
+
+void forgetEverything()
+{
+    ++g.epoch;
+    g.generation = UINT64_MAX;
+    g.lines.clear();
+    g.annotations.clear();
+    g.asked.clear();
+    g.inflight = 0;
+    g.frame = {};
+    g.hover = {};
+}
+
+/// Lines nearest the pointer first, so the lens fills in where the learner
+/// is looking (data-model LensState::pending).
+void askForAnnotations()
+{
+    if (g.inflight > 0)
+    {
+        return; // one batch at a time: the Local lane also builds the cards
+    }
+    std::vector<const CacheLine *> waiting;
+    for (const CacheLine &line : g.lines)
+    {
+        if (g.annotations.count(line.id) == 0 && g.asked.count(line.id) == 0)
+        {
+            waiting.push_back(&line);
+        }
+    }
+    if (waiting.empty())
+    {
+        return;
+    }
+    if (const auto at = Platform::Display::pointer())
+    {
+        const double px = at->first;
+        const double py = at->second;
+        std::sort(waiting.begin(), waiting.end(),
+                  [&](const CacheLine *a, const CacheLine *b)
+                  {
+                      const auto d = [&](const CacheLine *l)
+                      {
+                          const double cx = l->bounds.x + l->bounds.width * 0.5;
+                          const double cy = l->bounds.y + l->bounds.height * 0.5;
+                          return (cx - px) * (cx - px) + (cy - py) * (cy - py);
+                      };
+                      return d(a) < d(b);
+                  });
+    }
+    if (waiting.size() > kBatch)
+    {
+        waiting.resize(kBatch);
+    }
+    std::vector<std::pair<uint64_t, std::string>> batch;
+    for (const CacheLine *line : waiting)
+    {
+        batch.emplace_back(line->id, line->text);
+        g.asked.insert(line->id);
+    }
+    ++g.inflight;
+    const uint32_t epoch = g.epoch;
+    const KaiwaUI::FamiliarityRule rule = g.rule;
+    const ReadingStyle style = g.style;
+    KaiwaUI::Tasks::run(
+        [batch, epoch, rule, style]
+        {
+            auto done = std::make_shared<std::vector<AnnotatedLine>>();
+            for (const auto &[id, text] : batch)
+            {
+                done->push_back(annotate(id, text, rule, style));
+            }
+            KaiwaUI::Tasks::post(
+                [done, epoch]
+                {
+                    if (epoch != g.epoch)
+                    {
+                        return; // the mode stopped meanwhile
+                    }
+                    g.inflight = g.inflight > 0 ? g.inflight - 1 : 0;
+                    for (AnnotatedLine &a : *done)
+                    {
+                        g.asked.erase(a.lineId);
+                        g.annotations[a.lineId] = std::move(a);
+                    }
+                    g.dirty = true;
+                });
+        });
+}
+
+/// The annotations of lines the cache no longer holds, or holds with another
+/// text, are dropped (FR-004).
+void prune()
+{
+    std::unordered_map<uint64_t, const CacheLine *> byId;
+    for (const CacheLine &line : g.lines)
+    {
+        byId.emplace(line.id, &line);
+    }
+    for (auto it = g.annotations.begin(); it != g.annotations.end();)
+    {
+        const auto found = byId.find(it->first);
+        if (found == byId.end() || found->second->text != it->second.text)
+        {
+            it = g.annotations.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+}
+
+void place(const Platform::Rect &monitor)
+{
+    if (!g_host.create())
+    {
+        return;
+    }
+    if (!(monitor == g.placedOn) || !g_host.visible())
+    {
+        g_host.place(monitor.x, monitor.y, monitor.width, monitor.height);
+        g_host.setInputRegion({}); // every click reaches what is below (FR-003)
+        if (g.placedOn.empty())
+        {
+            g.excluded = Platform::Overlay::excludeFromCapture(g_host.window(), true);
+            LOG_INFO("[lens] host made; {}\n",
+                     g.excluded ? "left out of the screen stream" : "in the screen stream: the cache must not read it");
+        }
+        g.placedOn = monitor;
+    }
+    if (!g_host.visible())
+    {
+        g_host.show();
+    }
+}
+
+ImU32 colour(const ImVec4 &c, float alpha = 1.0f)
+{
+    return ImGui::ColorConvertFloat4ToU32(ImVec4(c.x, c.y, c.z, c.w * alpha));
+}
+
+ImU32 toneColour(Tone tone)
+{
+    const KaiwaPalette &p = kaiwaTheme();
+    switch (tone)
+    {
+    case Tone::Plain:
+        return IM_COL32(240, 240, 240, 230);
+    case Tone::Plain2:
+        return IM_COL32(120, 190, 255, 230);
+    case Tone::New:
+        return colour(p.wordNew);
+    case Tone::Learning:
+        return colour(p.wordLearning);
+    case Tone::Known:
+        return colour(p.wordKnown);
+    case Tone::Grammar:
+        return IM_COL32(255, 170, 60, 235);
+    }
+    return IM_COL32(240, 240, 240, 230);
+}
+
+/// A text mark on a dark pill, legible over any page. A reading much wider
+/// than its kanji shrinks, down to a readable floor.
+void drawText(ImDrawList *draw, ImFont *font, const DrawnMark &m, float ox, float oy, ImU32 ink)
+{
+    float px = m.size;
+    const float span = (m.vertical ? (m.y1 - m.y0) : (m.x1 - m.x0));
+    if (m.vertical)
+    {
+        // Top to bottom beside the column, one character under another.
+        std::vector<std::string> chars;
+        for (std::size_t i = 0; i < m.text.size();)
+        {
+            std::size_t n = 1;
+            const auto c = static_cast<unsigned char>(m.text[i]);
+            n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+            chars.push_back(m.text.substr(i, n));
+            i += n;
+        }
+        if (chars.empty())
+        {
+            return;
+        }
+        const float need = px * static_cast<float>(chars.size());
+        if (need > span * 1.6f)
+        {
+            px = std::max(9.0f, px * span * 1.6f / need);
+        }
+        const float total = px * static_cast<float>(chars.size());
+        float y = (m.y0 + m.y1) * 0.5f - total * 0.5f - oy;
+        const float x = m.x0 - ox;
+        draw->AddRectFilled(ImVec2(x - 1, y - 1), ImVec2(x + px + 1, y + total + 1), IM_COL32(15, 15, 15, 170), 3.0f);
+        for (const std::string &c : chars)
+        {
+            draw->AddText(font, px, ImVec2(x, y), ink, c.c_str());
+            y += px;
+        }
+        return;
+    }
+    ImVec2 size = font->CalcTextSizeA(px, FLT_MAX, 0.0f, m.text.c_str());
+    if (size.x > span * 1.6f && size.x > 0.0f)
+    {
+        px = std::max(9.0f, px * span * 1.6f / size.x);
+        size = font->CalcTextSizeA(px, FLT_MAX, 0.0f, m.text.c_str());
+    }
+    const float x = (m.x0 + m.x1) * 0.5f - size.x * 0.5f - ox;
+    const float y = m.y1 - size.y - oy;
+    draw->AddRectFilled(ImVec2(x - 2, y), ImVec2(x + size.x + 2, y + size.y), IM_COL32(15, 15, 15, 170), 3.0f);
+    draw->AddText(font, px, ImVec2(x, y), ink, m.text.c_str());
+}
+
+void drawFrame()
+{
+    ImDrawList *draw = ImGui::GetBackgroundDrawList();
+    ImFont *font = g_host.font();
+    const float ox = static_cast<float>(g.frame.monitor.x);
+    const float oy = static_cast<float>(g.frame.monitor.y);
+    for (const DrawnMark &m : g.frame.marks)
+    {
+        switch (m.kind)
+        {
+        case MarkKind::Reading:
+            drawText(draw, font, m, ox, oy, IM_COL32(255, 245, 200, 255));
+            break;
+        case MarkKind::Label:
+            drawText(draw, font, m, ox, oy, toneColour(m.tone));
+            break;
+        case MarkKind::Underline:
+            draw->AddRectFilled(ImVec2(m.x0 - ox, m.y0 - oy), ImVec2(m.x1 - ox, m.y1 - oy), toneColour(m.tone));
+            break;
+        case MarkKind::Bracket:
+        {
+            const ImU32 c = toneColour(m.tone);
+            draw->AddLine(ImVec2(m.x0 - ox, m.y1 - oy), ImVec2(m.x1 - ox, m.y1 - oy), c, 1.5f);
+            draw->AddLine(ImVec2(m.x0 - ox, m.y0 - oy), ImVec2(m.x0 - ox, m.y1 - oy), c, 1.5f);
+            draw->AddLine(ImVec2(m.x1 - ox, m.y0 - oy), ImVec2(m.x1 - ox, m.y1 - oy), c, 1.5f);
+            break;
+        }
+        }
+    }
+}
+
+} // namespace
+
+GLFWwindow *window()
+{
+    return g_host.window();
+}
+
+LayerChoice layers()
+{
+    return g.layers;
+}
+
+void reloadSettings()
+{
+    readSettings();
+}
+
+void update()
+{
+    RECORD_CALL();
+    auto &session = Session::get();
+    if (!session.on())
+    {
+        if (g.generation != UINT64_MAX || g_host.visible())
+        {
+            forgetEverything();
+            if (g_host.visible())
+            {
+                g_host.hide();
+            }
+            g.shown = false;
+        }
+        return;
+    }
+    if (Clock::now() - g.settingsAt >= kSettingsEvery)
+    {
+        readSettings();
+    }
+
+    const uint64_t generation = session.generation();
+    if (generation != g.generation)
+    {
+        g.lines = session.currentLines();
+        g.generation = generation;
+        prune();
+        g.dirty = true;
+    }
+    askForAnnotations();
+
+    const bool shown = session.state() == SessionState::Reading && session.lensHeld();
+    if (shown != g.shown)
+    {
+        g.shown = shown;
+        g.dirty = true;
+        if (shown)
+        {
+            g.shownAt = Clock::now();
+            g.loggedShow = false;
+        }
+        else if (g_host.visible())
+        {
+            g_host.hide(); // within one frame of the key's release (FR-001)
+        }
+    }
+    if (!g.shown)
+    {
+        return;
+    }
+    if (g.layers.grammar)
+    {
+        const Session::Hover hover = session.hovered();
+        if (hover.lineId != g.hover.lineId || hover.cp != g.hover.cp)
+        {
+            g.hover = hover;
+            g.dirty = true;
+        }
+    }
+    if (!g.dirty)
+    {
+        return;
+    }
+    g.dirty = false;
+
+    const Platform::Rect monitor = session.monitor();
+    std::vector<const CacheLine *> lines;
+    lines.reserve(g.lines.size());
+    for (const CacheLine &line : g.lines)
+    {
+        lines.push_back(&line);
+    }
+    g.frame = layoutLens(monitor, lines, g.annotations, g.layers, g.hover.lineId, g.hover.cp);
+    if (monitor.empty())
+    {
+        return;
+    }
+    place(monitor);
+    g.needsDraw = true;
+    if (!g.loggedShow)
+    {
+        // The inputs of a show (constitution II): no text of the screen.
+        g.loggedShow = true;
+        LOG_INFO("[lens] shown: {} line(s), {} annotated, {} waiting, {} mark(s); layers f{} b{} k{} g{}\n",
+                 g.lines.size(), g.annotations.size(), g.lines.size() - std::min(g.lines.size(), g.annotations.size()),
+                 g.frame.marks.size(), g.layers.furigana, g.layers.boundaries, g.layers.familiarity, g.layers.grammar);
+    }
+}
+
+void frame()
+{
+    g_host.followPointer();
+    if (!g.needsDraw || !g_host.visible())
+    {
+        return;
+    }
+    g.needsDraw = false;
+    g_host.frame([] { drawFrame(); }, ImVec4(0, 0, 0, 0));
+}
+
+void shutdown()
+{
+    g_host.destroy();
+}
+
+} // namespace Kaiwa::ScreenText::Lens

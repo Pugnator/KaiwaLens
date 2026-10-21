@@ -7,6 +7,7 @@
 #include "kaiwa/platform/display.hh"
 #include "kaiwa_app.hh"
 #include "popup_host_window.hh"
+#include "screen_text/lens.hh"
 #include "screen_text/session.hh"
 
 #include <GLFW/glfw3.h>
@@ -44,6 +45,13 @@ std::vector<Rect> visible()
     addIfVisible(out, KaiwaUI::PopupHost::window());
     for (const KaiwaUI::HostWindow *host : KaiwaUI::HostWindow::existing())
     {
+        // Lens Mode's window covers the whole monitor: masked, it would hide
+        // every change from the cache. It is left out of the capture by
+        // identity instead (spec 068 R2).
+        if (host->window() != nullptr && host->window() == Lens::window())
+        {
+            continue;
+        }
         addIfVisible(out, host->window());
     }
     return out;

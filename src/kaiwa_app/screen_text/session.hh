@@ -105,6 +105,28 @@ class Session
     /// read around it first.
     void lookupAt(Point p);
 
+    /// Lens Mode (spec 068): the lens key is held now, while the mode reads.
+    bool lensHeld() const
+    {
+        return m_lensHeld.load(std::memory_order_acquire);
+    }
+
+    /// The word under the pointer, for the lens's grammar layer: its line and
+    /// its character (code points). lineId 0: the pointer is over no line.
+    struct Hover
+    {
+        uint64_t lineId = 0;
+        std::size_t cp = 0;
+    };
+    Hover hovered() const;
+
+    /// Changes whenever the cache's lines change (TextCache::generation).
+    uint64_t generation() const;
+
+    /// A copy of the cache's current lines: the lens lays out from it on the
+    /// main thread without holding the cache.
+    std::vector<CacheLine> currentLines() const;
+
   private:
     Session() = default;
     void loop();
@@ -142,6 +164,9 @@ class Session
     std::thread m_thread;
     std::thread m_pollThread; ///< the held key, about 30 times a second
     std::string m_why;
+    std::atomic<bool> m_lensHeld{false}; ///< spec 068: the lens key, polled with the lookup key
+    Hover m_hover;                       ///< under m_mutex
+    std::vector<Rect> m_own;             ///< KaiwaLens's own windows (setMasked), under m_mutex: no hover over a card
 };
 
 } // namespace Kaiwa::ScreenText

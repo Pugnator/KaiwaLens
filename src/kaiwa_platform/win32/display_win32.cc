@@ -123,6 +123,31 @@ std::optional<bool> modifierHeld(Modifier m)
     return (GetAsyncKeyState(key) & 0x8000) != 0;
 }
 
+bool maskModifierRelease(Modifier m)
+{
+    if (m != Modifier::Alt && m != Modifier::Super)
+    {
+        return false; // a bare Shift or Ctrl opens nothing
+    }
+    HWND foreground = GetForegroundWindow();
+    DWORD process = 0;
+    if (foreground == nullptr || GetWindowThreadProcessId(foreground, &process) == 0 ||
+        process == GetCurrentProcessId())
+    {
+        return false; // nothing to protect, or KaiwaLens's own window: never ours to type into
+    }
+    // 0xE8 is unassigned: no application acts on it, and its presence turns
+    // the modifier's release into the end of a combination (the menu mask key
+    // technique). Down and up, nothing else.
+    INPUT inputs[2] = {};
+    inputs[0].type = INPUT_KEYBOARD;
+    inputs[0].ki.wVk = 0xE8;
+    inputs[1].type = INPUT_KEYBOARD;
+    inputs[1].ki.wVk = 0xE8;
+    inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    return SendInput(2, inputs, sizeof(INPUT)) == 2;
+}
+
 bool otherInputDown()
 {
     // Virtual keys 1-254; the first few are the mouse buttons.

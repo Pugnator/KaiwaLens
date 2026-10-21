@@ -36,8 +36,31 @@ enum Item : int32_t
     // owner, 2026-09-29). The report is still written at exit.
     kRemoveDesktopEntry = 9, ///< Linux AppImage: out of the applications menu (FR-019)
     kInstallDictionaries = 10,
-    kShowTour = 11,  ///< The tour, where the learner is in it (spec 031 T039)
-    kScreenText = 12 ///< Auto Text Tracking, on or off (spec 067)
+    kShowTour = 11,   ///< The tour, where the learner is in it (spec 031 T039)
+    kScreenText = 12, ///< Auto Text Tracking, on or off (spec 067)
+    // Lens Mode's layers (spec 068 FR-014), a submenu under Auto Text Tracking.
+    kLensFurigana = 13,
+    kLensBoundaries = 14,
+    kLensFamiliarity = 15,
+    kLensGrammar = 16,
+    kLensHideKnown = 17,
+    kLensMenu = 18 ///< the submenu itself: not a command
+};
+
+/// The setting each layer item turns on and off, and its default (contracts/interface.md).
+struct LensLayerItem
+{
+    Item id;
+    const char *key;
+    const char *setting;
+    bool fallback;
+};
+const LensLayerItem kLensLayerItems[] = {
+    {kLensFurigana, "tray.lens.furigana", "ocr.screen_text.lens.furigana", true},
+    {kLensBoundaries, "tray.lens.boundaries", "ocr.screen_text.lens.boundaries", true},
+    {kLensFamiliarity, "tray.lens.familiarity", "ocr.screen_text.lens.familiarity", true},
+    {kLensGrammar, "tray.lens.grammar", "ocr.screen_text.lens.grammar", false},
+    {kLensHideKnown, "tray.lens.hide_known", "ocr.screen_text.lens.hide_known_readings", false},
 };
 
 void raiseOverlay(KaiwaMode mode)
@@ -73,6 +96,24 @@ Kaiwa::Platform::TrayMenu buildMenu()
     item(kScreenText, KaiwaUI::Text::key("tray.screen_text"));
     menu.items.back().checkable = true;
     menu.items.back().checked = Kaiwa::ScreenText::Session::get().on();
+    {
+        // What the lens draws, changed without opening Settings (FR-014): the
+        // lens reads them again within half a second.
+        Kaiwa::Platform::TrayItem lens;
+        lens.id = kLensMenu;
+        lens.label = KaiwaUI::Text::tr(KaiwaUI::Text::key("tray.lens"));
+        auto &settings = Settings::SettingsManager::get();
+        for (const LensLayerItem &layer : kLensLayerItems)
+        {
+            Kaiwa::Platform::TrayItem entry;
+            entry.id = layer.id;
+            entry.label = KaiwaUI::Text::tr(layer.key);
+            entry.checkable = true;
+            entry.checked = settings.getBool(layer.setting, layer.fallback);
+            lens.submenu.push_back(entry);
+        }
+        menu.items.push_back(lens);
+    }
     item(kSettings, KaiwaUI::Text::key("tray.settings"));
     item(kAnki, KaiwaUI::Text::key("tray.anki"));
     if (appUpdatesOffered())
@@ -121,6 +162,21 @@ void onCommand(int32_t id)
         break;
     case kScreenText:
         onHotkeyPressed(HOTKEY_SCREEN_TEXT); // the same as its shortcut
+        break;
+    case kLensFurigana:
+    case kLensBoundaries:
+    case kLensFamiliarity:
+    case kLensGrammar:
+    case kLensHideKnown:
+        for (const LensLayerItem &layer : kLensLayerItems)
+        {
+            if (layer.id == id)
+            {
+                auto &settings = Settings::SettingsManager::get();
+                settings.setBool(layer.setting, !settings.getBool(layer.setting, layer.fallback));
+                KaiwaUI::Tasks::saveSettings();
+            }
+        }
         break;
     case kSettings:
         LOG_DEBUG("Settings clicked\n");

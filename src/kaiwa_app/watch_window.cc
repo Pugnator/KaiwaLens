@@ -348,22 +348,9 @@ constexpr double kCardDwellSec = 0.35;
 
 StripState g_strip;
 
-/// Distinct days this word was looked up. One log, opened once - on the
-/// Local lane, the only thread that asks (requestWords): opening it is the
-/// user database's open and its schema, and each count is a query.
-int32_t distinctDaysOf(const std::string &surface)
-{
-    static Notes::LookupLog log;
-    try
-    {
-        return log.stats(surface).distinctDays;
-    }
-    catch (const std::exception &e)
-    {
-        LOG_DEBUG("Strip: lookup stats for '{}' failed: {}\n", surface, e.what());
-        return 0;
-    }
-}
+/// Distinct days this word was looked up (watch_words.cc: shared with Lens
+/// Mode, asked on the Local lane only).
+using KaiwaUI::Watch::distinctDaysOf;
 
 /// The OCR result's items as one line, in the order the engine returned
 /// them, low-confidence boxes and boxes without Japanese dropped exactly

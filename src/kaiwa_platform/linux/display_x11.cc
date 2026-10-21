@@ -145,6 +145,11 @@ bool otherInputDown()
     return false; // the keyboard of other programs is not ours to read
 }
 
+bool maskModifierRelease(Modifier)
+{
+    return false; // a bare Alt opens no menu on these desktops (research R3, to verify in T003)
+}
+
 std::optional<bool> modifierHeld(Modifier m)
 {
     int32_t x = 0;
