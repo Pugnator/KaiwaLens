@@ -47,4 +47,9 @@ Rect boundingBox(const std::vector<Rect> &rects);
 /// one desktop unit again, as the application places what it reads.
 Image resampled(const Image &image, int32_t width, int32_t height);
 
+/// The pixels of @p region of @p out (already sized and allocated) taken from
+/// @p image by the same bilinear rule as resampled(): what a change in a part
+/// of @p image needs redone, and nothing else. @p region is clipped to @p out.
+void resampleRegion(const Image &image, Image &out, const Rect &region);
+
 } // namespace Kaiwa::Platform

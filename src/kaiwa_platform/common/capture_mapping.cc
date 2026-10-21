@@ -122,34 +122,31 @@ Rect boundingBox(const std::vector<Rect> &rects)
     return box;
 }
 
-Image resampled(const Image &image, int32_t width, int32_t height)
+void resampleRegion(const Image &image, Image &out, const Rect &region)
 {
-    if (image.empty() || width <= 0 || height <= 0 || (width == image.width && height == image.height))
+    if (image.empty() || out.width <= 0 || out.height <= 0 || out.pixels.empty())
     {
-        return image;
+        return;
     }
-    Image out;
-    out.width = width;
-    out.height = height;
-    out.stride = width * 4;
-    out.originX = image.originX;
-    out.originY = image.originY;
-    out.pixels.resize(static_cast<std::size_t>(out.stride) * static_cast<std::size_t>(height));
-    const double sx = static_cast<double>(image.width) / width;
-    const double sy = static_cast<double>(image.height) / height;
+    const int32_t x0Out = std::max(region.x, 0);
+    const int32_t y0Out = std::max(region.y, 0);
+    const int32_t x1Out = std::min(region.x + region.width, out.width);
+    const int32_t y1Out = std::min(region.y + region.height, out.height);
+    const double sx = static_cast<double>(image.width) / out.width;
+    const double sy = static_cast<double>(image.height) / out.height;
     const auto at = [&image](int32_t x, int32_t y, int32_t c)
     {
         return static_cast<double>(image.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(image.stride) +
                                                 static_cast<std::size_t>(x) * 4 + static_cast<std::size_t>(c)]);
     };
-    for (int32_t y = 0; y < height; ++y)
+    for (int32_t y = y0Out; y < y1Out; ++y)
     {
         // Pixel centres, clamped to the source.
         const double fy = std::clamp((y + 0.5) * sy - 0.5, 0.0, static_cast<double>(image.height - 1));
         const int32_t y0 = static_cast<int32_t>(fy);
         const int32_t y1 = std::min(y0 + 1, image.height - 1);
         const double wy = fy - y0;
-        for (int32_t x = 0; x < width; ++x)
+        for (int32_t x = x0Out; x < x1Out; ++x)
         {
             const double fx = std::clamp((x + 0.5) * sx - 0.5, 0.0, static_cast<double>(image.width - 1));
             const int32_t x0 = static_cast<int32_t>(fx);
@@ -165,6 +162,22 @@ Image resampled(const Image &image, int32_t width, int32_t height)
             }
         }
     }
+}
+
+Image resampled(const Image &image, int32_t width, int32_t height)
+{
+    if (image.empty() || width <= 0 || height <= 0 || (width == image.width && height == image.height))
+    {
+        return image;
+    }
+    Image out;
+    out.width = width;
+    out.height = height;
+    out.stride = width * 4;
+    out.originX = image.originX;
+    out.originY = image.originY;
+    out.pixels.resize(static_cast<std::size_t>(out.stride) * static_cast<std::size_t>(height));
+    resampleRegion(image, out, Rect{0, 0, width, height});
     return out;
 }
 
