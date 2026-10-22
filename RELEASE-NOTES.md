@@ -19,6 +19,12 @@ on screen.
 
 ---
 
+## 0.93.4 - Hear can use the graphics card, and keeps its line steady
+
+- Hear can recognize speech with the graphics card. Choose it in Settings under Hear; Auto uses it once its model is downloaded.
+- Hear no longer goes blank while it revises the start of a sentence, and long talk streams line by line again.
+- Watch: the note about a hearing problem goes away once you choose the right area.
+
 ## 0.93.3 - Lens Mode: see the page read, in place
 
 - Lens Mode: with Auto Text Tracking on, hold Alt to see readings over the kanji and where each word begins and ends, drawn over the page itself. Release Alt and the page is as it was.
