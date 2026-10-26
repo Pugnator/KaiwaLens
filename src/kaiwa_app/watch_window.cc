@@ -228,13 +228,13 @@ struct Spoken
 struct HearState
 {
     double x = 0.0, y = 0.0, w = 0.0, h = 0.0; ///< Hear's independent subtitle area
-    float fontPx = 32.0f;        ///< hear.font_px
-    std::string lastPartial;     ///< the previous unfinished text of this sentence, for what is stable
-    std::string shownPartial;    ///< the unfinished text last put up for this sentence
-    uint32_t textRgb = 0xffffff; ///< hear.text_color: the colour of all the text, 0xRRGGBB
-    double lineSeconds = 12.0;   ///< hear.line_seconds: the text goes this long after the last words heard
-    double lastLineAt = 0.0;     ///< glfwGetTime() of the last words heard
-    bool pinned = false;         ///< a key or a click came since: the text stays until the next words
+    float fontPx = 32.0f;                      ///< hear.font_px
+    std::string lastPartial;                   ///< the previous unfinished text of this sentence, for what is stable
+    std::string shownPartial;                  ///< the unfinished text last put up for this sentence
+    uint32_t textRgb = 0xffffff;               ///< hear.text_color: the colour of all the text, 0xRRGGBB
+    double lineSeconds = 12.0; ///< hear.line_seconds: the text goes this long after the last words heard
+    double lastLineAt = 0.0;   ///< glfwGetTime() of the last words heard
+    bool pinned = false;       ///< a key or a click came since: the text stays until the next words
     /// The transcript the area shows (spec 066): the sentences heard since the
     /// area was last cleared, the newest at the end, and the sentence still
     /// being said, fainter. When the next one does not fit, the area is cleared
@@ -1250,9 +1250,9 @@ bool isHearOverlayResult(const Recognised &observed)
         // OCR can insert spaces or a trailing punctuation mark around a
         // transcript. Exact compact equality is preferred; a long one-sided
         // containment also covers those harmless boundary differences.
-        return text == other || (other.size() >= 6 &&
-                                 ((text.size() >= other.size() * 8 / 10 && text.find(other) != std::string::npos) ||
-                                  (other.size() >= text.size() * 8 / 10 && other.find(text) != std::string::npos)));
+        return text == other ||
+               (other.size() >= 6 && ((text.size() >= other.size() * 8 / 10 && text.find(other) != std::string::npos) ||
+                                      (other.size() >= text.size() * 8 / 10 && other.find(text) != std::string::npos)));
     };
     if (matches(g_hear.current.text))
     {
@@ -1576,8 +1576,8 @@ void drawKaiwa_hearWindow()
     if (!g_hear.placed)
     {
         // Exactly where the learner put it.
-        g_hearHost.place(static_cast<int32_t>(g_hear.x), static_cast<int32_t>(g_hear.y),
-                         static_cast<int32_t>(g_hear.w), static_cast<int32_t>(g_hear.h));
+        g_hearHost.place(static_cast<int32_t>(g_hear.x), static_cast<int32_t>(g_hear.y), static_cast<int32_t>(g_hear.w),
+                         static_cast<int32_t>(g_hear.h));
         g_hear.placed = true;
     }
     if (!g_hearHost.visible())
@@ -1799,12 +1799,12 @@ void drawHearSelectionPreview(float x, float y, float w, float h)
             const float cellWidth = std::max(baseWidth, rubyWidth);
             if (readings && rubyWidth > 0.0f)
             {
-                draw->AddText(font, rubySize, ImVec2(cursor + (cellWidth - rubyWidth) * 0.5f,
-                                                      baseY - rubySize - rubyGap),
+                draw->AddText(font, rubySize,
+                              ImVec2(cursor + (cellWidth - rubyWidth) * 0.5f, baseY - rubySize - rubyGap),
                               IM_COL32(180, 220, 255, 255), word.reading);
             }
-            draw->AddText(font, px, ImVec2(cursor + (cellWidth - baseWidth) * 0.5f, baseY), IM_COL32(240, 240, 240, 255),
-                          word.surface);
+            draw->AddText(font, px, ImVec2(cursor + (cellWidth - baseWidth) * 0.5f, baseY),
+                          IM_COL32(240, 240, 240, 255), word.surface);
             cursor += cellWidth + gap;
         }
     }

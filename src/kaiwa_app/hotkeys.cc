@@ -293,11 +293,10 @@ namespace
 void toggleWatchOrHear(bool hear)
 {
     const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
-    const bool running = hear
-                             ? kaiwaHearSession.load(std::memory_order_relaxed)
-                             : kaiwaWatchOn.load(std::memory_order_relaxed) ||
-                                   (mode == KaiwaMode::WatchSelect &&
-                                    !kaiwaHearSelecting.load(std::memory_order_relaxed));
+    const bool running =
+        hear ? kaiwaHearSession.load(std::memory_order_relaxed)
+             : kaiwaWatchOn.load(std::memory_order_relaxed) ||
+                   (mode == KaiwaMode::WatchSelect && !kaiwaHearSelecting.load(std::memory_order_relaxed));
     LOG_DEBUG("{} mode {}\n", hear ? "Hear" : "Watch", running ? "stopped" : "requested");
     if (running)
     {

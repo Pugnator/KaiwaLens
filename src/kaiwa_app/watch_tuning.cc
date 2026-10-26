@@ -69,8 +69,8 @@ void frame()
             const bool watch = kaiwaWatchOn.load(std::memory_order_relaxed);
             const bool hear = kaiwaHearSession.load(std::memory_order_relaxed);
             if (ImGui::Begin(Text::label(watch && hear ? Text::key("settings.tab.watch_hear")
-                                                       : hear ? Text::key("hear.tuning")
-                                                              : Text::key("settings.strip.tuning")),
+                                         : hear        ? Text::key("hear.tuning")
+                                                       : Text::key("settings.strip.tuning")),
                              &keep, flags))
             {
                 host.dragTitleBar();

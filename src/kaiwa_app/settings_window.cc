@@ -1976,10 +1976,7 @@ void drawKaiwa_settingsWindow()
         {ui::key("settings.tab.watch"), "tab_watch", [](std::vector<DictionaryDisplayEntry> &) { drawReadingStrip(); }},
         {ui::key("settings.tab.hear"), "tab_hear", [](std::vector<DictionaryDisplayEntry> &) { drawHearing(); }},
         {ui::key("settings.recognition"), "tab_recognition",
-         [](std::vector<DictionaryDisplayEntry> &)
-         {
-             drawTextRecognition();
-         }},
+         [](std::vector<DictionaryDisplayEntry> &) { drawTextRecognition(); }},
         {ui::key("settings.dictionaries"), "tab_dictionaries",
          [](std::vector<DictionaryDisplayEntry> &dictionaries) { drawDictionaries(dictionaries); }},
         {ui::key("settings.tab.help"), "tab_help",
