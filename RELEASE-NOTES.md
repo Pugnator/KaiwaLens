@@ -19,6 +19,12 @@ on screen.
 
 ---
 
+## 0.93.5 - Watch and Hear can work together
+
+- Run Watch and Hear at the same time, each with its own area and tuning tab.
+- Hear's transcript is no longer fed back into Watch as if it were a subtitle.
+- The combined Watch + Hear tuning window and screen-capture behavior are clearer.
+
 ## 0.93.4 - Hear can use the graphics card, and keeps its line steady
 
 - Hear can recognize speech with the graphics card. Choose it in Settings under Hear; Auto uses it once its model is downloaded.

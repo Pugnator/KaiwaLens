@@ -1973,12 +1973,12 @@ void drawKaiwa_settingsWindow()
              drawWordCard();
              drawAnki();
          }},
-        {ui::key("settings.strip"), "tab_strip", [](std::vector<DictionaryDisplayEntry> &) { drawReadingStrip(); }},
+        {ui::key("settings.tab.watch"), "tab_watch", [](std::vector<DictionaryDisplayEntry> &) { drawReadingStrip(); }},
+        {ui::key("settings.tab.hear"), "tab_hear", [](std::vector<DictionaryDisplayEntry> &) { drawHearing(); }},
         {ui::key("settings.recognition"), "tab_recognition",
          [](std::vector<DictionaryDisplayEntry> &)
          {
              drawTextRecognition();
-             drawHearing();
          }},
         {ui::key("settings.dictionaries"), "tab_dictionaries",
          [](std::vector<DictionaryDisplayEntry> &dictionaries) { drawDictionaries(dictionaries); }},

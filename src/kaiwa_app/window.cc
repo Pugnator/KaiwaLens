@@ -23,6 +23,7 @@
 #include "metrics/profiler.hh"
 #include "ui_tasks.hh"
 #include "watch_window.hh"
+#include "watch_hearing.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hh"
@@ -43,6 +44,7 @@ std::atomic<KaiwaMode> kaiwaLookupReturnMode(KaiwaMode::OCR_result);
 std::atomic<bool> kaiwaWatchOn(false);
 std::atomic<bool> kaiwaPickWord(false);
 std::atomic<bool> kaiwaHearSession(false);
+std::atomic<bool> kaiwaHearSelecting(false);
 
 void overlayWindowFocusCb(GLFWwindow * /*window*/, int32_t /*focused*/)
 {
@@ -351,7 +353,7 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int32_t button, int32_t act
         // performing a one-shot capture.
         if (captureMode == KaiwaMode::WatchSelect)
         {
-            if (kaiwaHearSession.load(std::memory_order_relaxed))
+            if (kaiwaHearSelecting.load(std::memory_order_relaxed))
             {
                 setHearArea(screenInitX, screenInitY, screenEndX - screenInitX, screenEndY - screenInitY);
             }
@@ -359,7 +361,14 @@ void captureOverlayMouseButtonCb(GLFWwindow *window, int32_t button, int32_t act
             {
                 setWatchRegion(screenInitX, screenInitY, screenEndX - screenInitX, screenEndY - screenInitY);
             }
-            kaiwaWatchOn.store(true, std::memory_order_relaxed);
+            if (kaiwaHearSelecting.load(std::memory_order_relaxed))
+            {
+                kaiwaHearSelecting.store(false, std::memory_order_relaxed);
+            }
+            else
+            {
+                kaiwaWatchOn.store(true, std::memory_order_relaxed);
+            }
             kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
             Kaiwa::Platform::Overlay::hide(window);
             return;
@@ -403,6 +412,19 @@ void dismissWithEscape()
 {
     RECORD_CALL();
     LOG_DEBUG("Escape: mode {}\n", static_cast<int32_t>(kaiwaCurrentMode.load(std::memory_order_relaxed)));
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::WatchSelect &&
+        kaiwaHearSelecting.load(std::memory_order_relaxed))
+    {
+        // Hear is armed before its area is chosen so the speech model can
+        // load. Cancelling that selection must not leave an area-less Hear
+        // session running (or make the next Watch selection look like Hear).
+        kaiwaHearSelecting.store(false, std::memory_order_relaxed);
+        kaiwaHearSession.store(false, std::memory_order_relaxed);
+        KaiwaUI::WatchHearing::end();
+        kaiwaCurrentMode.store(kaiwaWatchOn.load(std::memory_order_relaxed) ? KaiwaMode::Watch : KaiwaMode::Idle,
+                               std::memory_order_relaxed);
+        return;
+    }
     if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
     {
         SnippetProcessor::get().clearSnippet();

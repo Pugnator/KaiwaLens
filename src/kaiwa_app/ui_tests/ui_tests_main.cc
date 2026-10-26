@@ -103,6 +103,7 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 std::atomic<KaiwaMode> kaiwaCurrentMode{KaiwaMode::Idle};
 std::atomic<bool> kaiwaWatchOn{false};
 std::atomic<bool> kaiwaHearSession{false};
+std::atomic<bool> kaiwaHearSelecting{false};
 
 // Stubs for the two bits of kaiwa_app the word card reaches for and this
 // host has no business providing. Speech is deliberately inert: a UI test

@@ -96,7 +96,7 @@ void drawOCR_UI()
     // Choosing where Hear's subtitles go (spec 066): not an area to read, so no
     // OCR mask and no OCR wording; the sample line at the real size instead.
     const bool choosingHearArea = kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::WatchSelect &&
-                                  kaiwaHearSession.load(std::memory_order_relaxed);
+                                  kaiwaHearSelecting.load(std::memory_order_relaxed);
     glfwSetWindowOpacity(overlayWindow, choosingHearArea ? 0.12f : getSelectionOpacity());
 
     if (selection_started)

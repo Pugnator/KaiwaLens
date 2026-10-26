@@ -12,6 +12,12 @@ settings.version = Версия {version}
 settings.tab.general = Общие
 # en: Help
 settings.tab.help = Справка
+# en: Watch
+settings.tab.watch = Watch
+# en: Hear
+settings.tab.hear = Hear
+# en: Watch + Hear
+settings.tab.watch_hear = Watch + Hear
 # en: Appearance
 settings.appearance = Оформление
 # en: Word card

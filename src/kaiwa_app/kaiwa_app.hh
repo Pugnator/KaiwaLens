@@ -53,10 +53,13 @@ extern std::atomic<bool> kaiwaWatchOn;
 /// is the lookup point instead of a selection.
 extern std::atomic<bool> kaiwaPickWord;
 
-/// The session now running (kaiwaWatchOn, WatchSelect, Watch) is Hear's, not
-/// Watch's (spec 066): the same mode machinery, with the learner's own
-/// rectangle, a fixed text size, and what is said instead of what OCR reads.
+/// Hear's independent session flag (spec 066). Watch and Hear may run at the
+/// same time; each mode's hotkey toggles only its own flag.
 extern std::atomic<bool> kaiwaHearSession;
+/// The active rubber-band selection belongs to Hear when true, otherwise to
+/// Watch. This is separate from the session flags so a second mode can be
+/// selected without cancelling the first.
+extern std::atomic<bool> kaiwaHearSelecting;
 
 /// Idle back to Watch while kaiwaWatchOn (watch_window.cc). The frame loops
 /// call it before they act on Idle: at the top of a frame, and before the
@@ -426,6 +429,8 @@ void noteHearInput();
 void dismissWithEscape();
 /// Hear ended: take its window down.
 void releaseHear();
+/// Stop Hear while leaving an independently running Watch session intact.
+void stopHearOnly();
 void shutdownHear();
 /// How opaque the word card is: Hear makes it see-through so the text and the
 /// video behind it can be read (hear.card_opacity); 1 otherwise.

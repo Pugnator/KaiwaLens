@@ -216,10 +216,9 @@ struct WatchState
     std::string hearingToast;
 };
 
-/// Hear (spec 066) rides Watch's mode machinery with this flag set
-/// (kaiwaHearSession): its rectangle is the subtitle area the learner chose,
-/// the words are drawn at a fixed size, and what is said, not what OCR reads,
-/// fills the strip.
+/// Hear (spec 066) has its own area and transcript. It shares the frame and
+/// strip renderer with Watch, but its session flag and audio rectangle remain
+/// independent so both modes can run together.
 struct Spoken
 {
     std::string text;
@@ -228,6 +227,7 @@ struct Spoken
 
 struct HearState
 {
+    double x = 0.0, y = 0.0, w = 0.0, h = 0.0; ///< Hear's independent subtitle area
     float fontPx = 32.0f;        ///< hear.font_px
     std::string lastPartial;     ///< the previous unfinished text of this sentence, for what is stable
     std::string shownPartial;    ///< the unfinished text last put up for this sentence
@@ -263,16 +263,6 @@ HearState g_hear;
 std::atomic<bool> g_hearEscape{false};  ///< Escape was pressed: clear the subtitles
 std::atomic<bool> g_watchEscape{false}; ///< Escape was pressed: hide Watch's readings
 std::atomic<bool> g_hearInput{false};   ///< another key, or a click: keep them
-
-/// The kana the selection is filled with, from あ to ん (the gojuon order, the
-/// way A to Z fills a font specimen): a code point table, not a literal, since
-/// a non-ASCII literal can be mangled in transit, and Japanese content is not
-/// interface text (check_lang).
-const unsigned kKana[] = {0x3042, 0x3044, 0x3046, 0x3048, 0x304a, 0x304b, 0x304d, 0x304f, 0x3051, 0x3053,
-                          0x3055, 0x3057, 0x3059, 0x305b, 0x305d, 0x305f, 0x3061, 0x3064, 0x3066, 0x3068,
-                          0x306a, 0x306b, 0x306c, 0x306d, 0x306e, 0x306f, 0x3072, 0x3075, 0x3078, 0x307b,
-                          0x307e, 0x307f, 0x3080, 0x3081, 0x3082, 0x3084, 0x3086, 0x3088, 0x3089, 0x308a,
-                          0x308b, 0x308c, 0x308d, 0x308f, 0x3092, 0x3093};
 
 WatchState g_watch;
 KaiwaUI::Watch::Stability g_stability;
@@ -1066,13 +1056,13 @@ void withHalo(float radius, uint32_t textRgb, const std::function<void()> &draw)
 
 /// The strip's one line from the transcript: the sentences of the page, the
 /// unfinished one fainter. When they no longer fit the rectangle at the chosen
-/// size, the page is cleared and begins again with the newest, and a sentence
-/// too tall for the rectangle alone turns pages of its own. Inside an ImGui
-/// frame, since it measures.
+/// size, the oldest sentences leave while the newest fitting suffix remains;
+/// a sentence too tall for the rectangle alone turns pages of its own. Inside
+/// an ImGui frame, since it measures.
 void composeHear()
 {
-    const float width = static_cast<float>(g_watch.w);
-    const float height = static_cast<float>(g_watch.h);
+    const float width = static_cast<float>(g_hear.w);
+    const float height = static_cast<float>(g_hear.h);
     const auto build = [](std::size_t from)
     {
         KaiwaUI::Strip::Line line;
@@ -1123,11 +1113,14 @@ void composeHear()
             low = middle + 1;
         }
     }
-    // Not scrolled: what did not fit empties the page, and the newest starts it.
+    // Keep the newest suffix that fits. When a partial sentence is present,
+    // dropping the whole history makes a two-line Hear area look like a
+    // one-line area: every update clears the first row before the second can
+    // be used. The binary search already found the smallest fitting suffix.
     std::size_t dropped = 0;
     if (low > 0)
     {
-        dropped = g_hear.hasCurrent ? g_hear.history.size() : (g_hear.history.empty() ? 0 : g_hear.history.size() - 1);
+        dropped = low;
     }
     KaiwaUI::Strip::Line line = build(dropped);
     g_hear.history.erase(g_hear.history.begin(), g_hear.history.begin() + static_cast<std::ptrdiff_t>(dropped));
@@ -1189,6 +1182,91 @@ void clearHear()
 /// activated, so the video keeps its focus, and it is drawn every frame Hear
 /// is on, with a card open as well.
 KaiwaUI::HostWindow g_hearHost({"KaiwaLens", false, false});
+
+/// Watch and Hear may deliberately occupy the same screen rectangle.  On
+/// capture backends which cannot exclude a layered window (notably the
+/// Windows BitBlt fallback), OCR can see the transcript that KaiwaLens has
+/// just painted and feed it back into Watch.  Do not discard arbitrary text
+/// in the overlap: the original subtitle may be underneath it.  Suppress only
+/// an exact (or harmlessly boundary-different) match for a sentence that Hear
+/// is currently rendering. This deliberately does not require window
+/// visibility or geometry: the capture and UI frames are asynchronous.
+bool isHearOverlayResult(const Recognised &observed)
+{
+    if (!kaiwaHearSession.load(std::memory_order_relaxed) || observed.text.empty())
+    {
+        return false;
+    }
+    const auto compact = [](const std::string &text)
+    {
+        std::string result;
+        result.reserve(text.size());
+        for (const unsigned char ch : text)
+        {
+            if (ch > 0x20)
+            {
+                result.push_back(static_cast<char>(ch));
+            }
+        }
+        return result;
+    };
+    const std::string text = compact(observed.text);
+    if (text.empty())
+    {
+        return false;
+    }
+    // If the learner placed Hear over Watch's source rectangle, there is no
+    // compositor-independent way for BitBlt to distinguish the transcript
+    // from the pixels underneath it. When every detected box is inside that
+    // overlap, prefer a blank Watch observation over adding readings to Hear.
+    const double areaOverlapW =
+        std::max(0.0, std::min(g_watch.x + g_watch.w, g_hear.x + g_hear.w) - std::max(g_watch.x, g_hear.x));
+    const double areaOverlapH =
+        std::max(0.0, std::min(g_watch.y + g_watch.h, g_hear.y + g_hear.h) - std::max(g_watch.y, g_hear.y));
+    if (areaOverlapW > 0.0 && areaOverlapH > 0.0 && !observed.sourceLines.empty())
+    {
+        const auto inHear = [](const KaiwaUI::Strip::Rect &box)
+        {
+            const double x = static_cast<double>(box.x);
+            const double y = static_cast<double>(box.y);
+            const double width = static_cast<double>(box.w);
+            const double height = static_cast<double>(box.h);
+            return std::min(x + width, g_hear.x + g_hear.w) > std::max(x, g_hear.x) &&
+                   std::min(y + height, g_hear.y + g_hear.h) > std::max(y, g_hear.y);
+        };
+        if (std::all_of(observed.sourceLines.begin(), observed.sourceLines.end(),
+                        [&](const auto &line) { return inHear(line.box); }))
+        {
+            return true;
+        }
+    }
+    const auto matches = [&](const std::string &candidate)
+    {
+        const std::string other = compact(candidate);
+        if (other.empty())
+        {
+            return false;
+        }
+        // OCR can insert spaces or a trailing punctuation mark around a
+        // transcript. Exact compact equality is preferred; a long one-sided
+        // containment also covers those harmless boundary differences.
+        return text == other || (other.size() >= 6 &&
+                                 ((text.size() >= other.size() * 8 / 10 && text.find(other) != std::string::npos) ||
+                                  (other.size() >= text.size() * 8 / 10 && other.find(text) != std::string::npos)));
+    };
+    if (matches(g_hear.current.text))
+    {
+        return true;
+    }
+    for (const auto &line : g_hear.history)
+    {
+        if (matches(line.text))
+        {
+            return true;
+        }
+    }
+    return false;
+}
 
 /// What hearing could not do, said where Watch is, once for each change: a
 /// strip that waits for speech which is not coming would otherwise look
@@ -1263,7 +1341,7 @@ void holdWatch()
     // popup, a closed card, Settings, the dictionary, grammar or Anki all
     // return to Idle, the way they always have; while Watch is on, Idle is
     // Watch.
-    if (kaiwaWatchOn.load(std::memory_order_relaxed) &&
+    if ((kaiwaWatchOn.load(std::memory_order_relaxed) || kaiwaHearSession.load(std::memory_order_relaxed)) &&
         kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)
     {
         kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
@@ -1317,6 +1395,10 @@ void setWatchRegion(double x, double y, double w, double h)
     g_strip.onSubtitles = settings.getBool("strip.on_subtitles", false);
     g_strip.sourceLines.clear();
     KaiwaUI::Strip::clearLine();
+    if (kaiwaHearSession.load(std::memory_order_relaxed))
+    {
+        g_hear.dirty = true;
+    }
     LOG_INFO("Watch presentation: {}\n", g_strip.enabled ? "reading strip" : "popups (strip.enabled=false)");
 #endif
 
@@ -1332,6 +1414,24 @@ float hearCardOpacity()
         return 1.0f;
     }
     return std::clamp(Settings::SettingsManager::get().getFloat("hear.card_opacity", 0.65f), 0.3f, 1.0f);
+}
+
+void stopHearOnly()
+{
+    RECORD_CALL();
+    withdrawHearingToast();
+#ifdef KAIWA_HAS_PADDLEOCR
+    g_hearHost.hide();
+    g_hear.lastPartial.clear();
+    g_hear.shownPartial.clear();
+    g_hear.history.clear();
+    g_hear.current = {};
+    g_hear.hasCurrent = false;
+    g_hear.dirty = false;
+    g_hear.placed = false;
+    g_hear.hoverToken = -1;
+    g_hear.cardOpened = false;
+#endif
 }
 
 void releaseHear()
@@ -1358,6 +1458,18 @@ void drawKaiwa_hearWindow()
 {
     RECORD_CALL();
 #ifdef KAIWA_HAS_PADDLEOCR
+    if (g_hear.w < 1.0 || g_hear.h < 1.0)
+    {
+        g_hearHost.hide();
+        return;
+    }
+    // Watch and Hear share the strip renderer but have independent content.
+    // Watch runs first in the frame, so restore Hear's transcript before its
+    // host draws whenever both sessions are active.
+    if (kaiwaWatchOn.load(std::memory_order_relaxed))
+    {
+        g_hear.dirty = true;
+    }
     const double now = glfwGetTime();
     if (now - g_watch.metricsAt >= 10.0)
     {
@@ -1464,8 +1576,8 @@ void drawKaiwa_hearWindow()
     if (!g_hear.placed)
     {
         // Exactly where the learner put it.
-        g_hearHost.place(static_cast<int32_t>(g_watch.x), static_cast<int32_t>(g_watch.y),
-                         static_cast<int32_t>(g_watch.w), static_cast<int32_t>(g_watch.h));
+        g_hearHost.place(static_cast<int32_t>(g_hear.x), static_cast<int32_t>(g_hear.y),
+                         static_cast<int32_t>(g_hear.w), static_cast<int32_t>(g_hear.h));
         g_hear.placed = true;
     }
     if (!g_hearHost.visible())
@@ -1473,6 +1585,12 @@ void drawKaiwa_hearWindow()
         g_hearHost.show();
         g_hear.rendered = false;
     }
+    // Do not apply WDA_EXCLUDEFROMCAPTURE here: that policy is global and
+    // would also hide Hear from Snipping Tool, OBS, and user screenshots. The
+    // Windows BitBlt Watch path is protected by the exact-text filter in
+    // onWatchRead(); capture backends with per-window exclusion can add that
+    // policy later without changing the presentation window.
+    Kaiwa::Platform::Overlay::excludeFromCapture(g_hearHost.window(), false);
     // On top of whatever came up since: a video that left full screen, a
     // window the learner clicked. Twice a second, and not while a card is open
     // (the card is above the text, and would be covered by it).
@@ -1488,8 +1606,8 @@ void drawKaiwa_hearWindow()
     // window that was covered); not on every frame of the application. A
     // system that cannot say where the pointer is draws every frame.
     const auto pointer = Kaiwa::Platform::Display::pointer();
-    const bool pointerOver = !pointer || (pointer->first >= g_watch.x && pointer->first < g_watch.x + g_watch.w &&
-                                          pointer->second >= g_watch.y && pointer->second < g_watch.y + g_watch.h);
+    const bool pointerOver = !pointer || (pointer->first >= g_hear.x && pointer->first < g_hear.x + g_hear.w &&
+                                          pointer->second >= g_hear.y && pointer->second < g_hear.y + g_hear.h);
     if (g_hear.dirty || pointerOver || !g_hear.rendered || starting || now - g_hear.drawnAt >= 0.5)
     {
         g_hear.rendered = true;
@@ -1582,15 +1700,10 @@ void noteHearInput()
 void setHearArea(double x, double y, double w, double h)
 {
     RECORD_CALL();
-    g_watch.x = x;
-    g_watch.y = y;
-    g_watch.w = w;
-    g_watch.h = h;
-    g_watch.lastCaptureTime = 0.0;
-    g_watch.toldHearing.clear();
-    withdrawHearingToast(); // a problem with the last area is not one with this
-    ++g_watch.session;
-    g_stability.reset();
+    g_hear.x = x;
+    g_hear.y = y;
+    g_hear.w = w;
+    g_hear.h = h;
 
     const auto &settings = Settings::SettingsManager::get();
     g_hear.fontPx = std::clamp(settings.getFloat("hear.font_px", 32.0f), 12.0f, 96.0f);
@@ -1610,15 +1723,22 @@ void setHearArea(double x, double y, double w, double h)
 #ifdef KAIWA_HAS_PADDLEOCR
     // Hear is the reading strip's, at the learner's rectangle: always the
     // strip (never Watch's popups), and no readings drawn over a screen.
-    g_strip.enabled = true;
-    g_strip.rule.learningDays = settings.getInt("strip.familiarity.learning_days", 2);
-    g_strip.rule.knownDays = settings.getInt("strip.familiarity.known_days", 5);
-    g_strip.lastText.clear();
+    const bool watchAlreadyRunning = kaiwaWatchOn.load(std::memory_order_relaxed);
+    if (!watchAlreadyRunning)
+    {
+        g_strip.enabled = true;
+        g_strip.rule.learningDays = settings.getInt("strip.familiarity.learning_days", 2);
+        g_strip.rule.knownDays = settings.getInt("strip.familiarity.known_days", 5);
+        g_strip.lastText.clear();
+    }
     g_strip.readingMode = settings.getString("strip.reading_mode", "kana");
     g_strip.readingCoverage = settings.getString("strip.reading_coverage", "kanji");
-    g_strip.onSubtitles = false;
-    g_strip.sourceLines.clear();
-    KaiwaUI::Strip::clearLine();
+    if (!watchAlreadyRunning)
+    {
+        g_strip.onSubtitles = false;
+        g_strip.sourceLines.clear();
+        KaiwaUI::Strip::clearLine();
+    }
 #endif
     // Hearing starts with Hear, by the learner's hotkey, and with nothing
     // else (spec 065 FR-013); it returns at once, its start-up is on its
@@ -1631,33 +1751,62 @@ void setHearArea(double x, double y, double w, double h)
 void drawHearSelectionPreview(float x, float y, float w, float h)
 {
     RECORD_CALL();
-    // The area is filled with kana from あ to ん, repeated, at the size the
-    // subtitles will have: how much text fits is seen before it is chosen.
+    // Show the same vertical cost as Hear's strip. Furigana is above the base
+    // glyphs, so a preview made from kana alone falsely promised two rows in
+    // an area that could only hold one annotated row.
     const auto &settings = Settings::SettingsManager::get();
     const float px = std::clamp(settings.getFloat("hear.font_px", 32.0f), 12.0f, 96.0f);
+    const std::string readingMode = settings.getString("strip.reading_mode", "kana");
+    const bool readings = readingMode != "off";
     ImFont *font = ImGui::GetFont();
     ImDrawList *draw = ImGui::GetForegroundDrawList();
-    const float advance = font->CalcTextSizeA(px, FLT_MAX, 0.0f, "\xe3\x81\x82").x;
-    const float rowHeight = px * 1.35f;
-    const int columns = advance > 0.0f ? static_cast<int>(w / advance) : 0;
+    const float rubySize = px * 0.5f;
+    const float rubyGap = std::max(1.0f, px * 0.06f);
+    const float rowHeight = readings ? px + rubySize + rubyGap : px * 1.35f;
+    struct SampleWord
+    {
+        const char *surface;
+        const char *reading;
+    };
+    const char *firstReading = readingMode == "romaji" ? "nihongo" : readingMode == "kiriji" ? "нихонго" : "にほんご";
+    const char *secondReading = readingMode == "romaji" ? "benkyou" : readingMode == "kiriji" ? "бэнкё:" : "べんきょう";
+    const SampleWord sample[] = {{"日本語", firstReading}, {"を", ""}, {"勉強", secondReading}, {"しています", ""}};
+    const float gap = std::max(2.0f, px * 0.12f);
+    int columns = 0;
+    float sampleWidth = 0.0f;
+    for (const SampleWord &word : sample)
+    {
+        const float baseWidth = font->CalcTextSizeA(px, FLT_MAX, 0.0f, word.surface).x;
+        const float rubyWidth = readings ? font->CalcTextSizeA(rubySize, FLT_MAX, 0.0f, word.reading).x : 0.0f;
+        sampleWidth += std::max(baseWidth, rubyWidth) + gap;
+        if (sampleWidth <= w)
+        {
+            ++columns;
+        }
+    }
     const int rows = static_cast<int>(h / rowHeight);
     draw->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + h), IM_COL32(20, 20, 24, 235));
-    std::size_t next = 0;
     draw->PushClipRect(ImVec2(x, y), ImVec2(x + w, y + h), true);
     for (int row = 0; row < rows && columns > 0; ++row)
     {
-        std::string text;
+        float cursor = x;
+        const float baseY = y + static_cast<float>(row) * rowHeight + (readings ? rubySize + rubyGap : 0.0f);
         for (int column = 0; column < columns; ++column)
         {
-            const unsigned code = kKana[next++ % (sizeof(kKana) / sizeof(kKana[0]))];
-            // Kana are three bytes in UTF-8.
-            const char utf8[4] = {static_cast<char>(0xe0 | (code >> 12)),
-                                  static_cast<char>(0x80 | ((code >> 6) & 0x3f)),
-                                  static_cast<char>(0x80 | (code & 0x3f)), 0};
-            text += utf8;
+            const SampleWord &word = sample[column % (sizeof(sample) / sizeof(sample[0]))];
+            const float baseWidth = font->CalcTextSizeA(px, FLT_MAX, 0.0f, word.surface).x;
+            const float rubyWidth = readings ? font->CalcTextSizeA(rubySize, FLT_MAX, 0.0f, word.reading).x : 0.0f;
+            const float cellWidth = std::max(baseWidth, rubyWidth);
+            if (readings && rubyWidth > 0.0f)
+            {
+                draw->AddText(font, rubySize, ImVec2(cursor + (cellWidth - rubyWidth) * 0.5f,
+                                                      baseY - rubySize - rubyGap),
+                              IM_COL32(180, 220, 255, 255), word.reading);
+            }
+            draw->AddText(font, px, ImVec2(cursor + (cellWidth - baseWidth) * 0.5f, baseY), IM_COL32(240, 240, 240, 255),
+                          word.surface);
+            cursor += cellWidth + gap;
         }
-        draw->AddText(font, px, ImVec2(x, y + static_cast<float>(row) * rowHeight), IM_COL32(240, 240, 240, 255),
-                      text.c_str());
     }
     draw->PopClipRect();
     // What fits, said where it is seen; or that nothing does.
@@ -1813,11 +1962,9 @@ bool watchReadingsStayBehindCard()
 void drawKaiwa_watchWindow()
 {
     RECORD_CALL();
-    if (kaiwaHearSession.load(std::memory_order_relaxed))
+    if (!kaiwaWatchOn.load(std::memory_order_relaxed) &&
+        kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup)
     {
-        // Hear has a window of its own (drawKaiwa_hearWindow). The main window
-        // is the word card's, and when the card is gone nothing else here puts
-        // it away: it was left on screen, black (found on Windows, 0.91.3).
         if (glfwGetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH) == GLFW_FALSE)
         {
             glfwSetWindowAttrib(overlayWindow, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
@@ -1933,6 +2080,11 @@ void drawKaiwa_watchWindow()
         auto result = ocrMgr.popResult();
         const auto captureRegion = ocrMgr.lastCaptureRegion();
         auto observed = joinRecognised(result, captureRegion.x, captureRegion.y);
+        if (isHearOverlayResult(observed))
+        {
+            LOG_DEBUG("Watch OCR: ignored Hear overlay text '{}'\n", observed.text);
+            observed = {};
+        }
         const bool croppedResult = captureRegion.h + 1.0 < g_watch.h;
         if (croppedResult && observed.text.empty())
         {

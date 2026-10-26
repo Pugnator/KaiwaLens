@@ -288,48 +288,44 @@ void startHotkeys()
 
 namespace
 {
-/// Watch and Hear are two modes to the learner and one session to the code
-/// (spec 066): the same rectangle selection, the same "stays on until its own
-/// key", the same clean-up. This ends whichever is on, from anywhere in its
-/// flow, including a card, Settings or the dictionary opened meanwhile.
-void endWatchOrHear(KaiwaMode mode)
-{
-    kaiwaWatchOn.store(false, std::memory_order_relaxed);
-    kaiwaHearSession.store(false, std::memory_order_relaxed);
-    // A card opened from it would return to it on close: it goes with it. A
-    // window the learner opened on purpose - Settings, the dictionary,
-    // grammar, Anki, a card opened from the dictionary - stays open, and
-    // closes to Idle.
-    const bool cardFromWatch =
-        mode == KaiwaMode::Lookup && kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch;
-    if (kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch)
-    {
-        kaiwaLookupReturnMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
-    }
-    if (mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect || cardFromWatch)
-    {
-        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
-    }
-}
-
-/// Ctrl+Alt+W (@p hear false) or Ctrl+Alt+H: its own key starts the selection,
-/// and ends it again; the other key ends the one that is on first (spec 066
-/// FR-010), so the two are never on at once.
+/// Ctrl+Alt+W or Ctrl+Alt+H toggles only the requested session. Both can stay
+/// active; a second press of the same hotkey stops that session.
 void toggleWatchOrHear(bool hear)
 {
     const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
-    const bool running =
-        kaiwaWatchOn.load(std::memory_order_relaxed) || mode == KaiwaMode::Watch || mode == KaiwaMode::WatchSelect;
-    const bool otherKind = running && kaiwaHearSession.load(std::memory_order_relaxed) != hear;
-    LOG_DEBUG("{} mode {}\n", hear ? "Hear" : "Watch", running && !otherKind ? "stopped" : "requested");
-    if (running && !otherKind)
+    const bool running = hear
+                             ? kaiwaHearSession.load(std::memory_order_relaxed)
+                             : kaiwaWatchOn.load(std::memory_order_relaxed) ||
+                                   (mode == KaiwaMode::WatchSelect &&
+                                    !kaiwaHearSelecting.load(std::memory_order_relaxed));
+    LOG_DEBUG("{} mode {}\n", hear ? "Hear" : "Watch", running ? "stopped" : "requested");
+    if (running)
     {
-        endWatchOrHear(mode);
+        if (hear)
+        {
+            kaiwaHearSession.store(false, std::memory_order_relaxed);
+            kaiwaHearSelecting.store(false, std::memory_order_relaxed);
+            KaiwaUI::WatchHearing::end();
+            if (kaiwaWatchOn.load(std::memory_order_relaxed))
+            {
+                stopHearOnly();
+                kaiwaCurrentMode.store(KaiwaMode::Watch, std::memory_order_relaxed);
+            }
+            else
+            {
+                kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            }
+        }
+        else
+        {
+            kaiwaWatchOn.store(false, std::memory_order_relaxed);
+            hideWatchReadingOverlay();
+            if (!kaiwaHearSession.load(std::memory_order_relaxed))
+            {
+                kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+            }
+        }
         return;
-    }
-    if (otherKind)
-    {
-        endWatchOrHear(mode);
     }
     // Hear's first use: no speech model yet. It is asked for in a popup, and
     // Hear begins when the download is whole (startHearSelection).
@@ -340,7 +336,11 @@ void toggleWatchOrHear(bool hear)
     }
     if (ensureScreenPermission())
     {
-        kaiwaHearSession.store(hear, std::memory_order_relaxed);
+        kaiwaHearSelecting.store(hear, std::memory_order_relaxed);
+        if (hear)
+        {
+            kaiwaHearSession.store(true, std::memory_order_relaxed);
+        }
         kaiwaCurrentMode.store(KaiwaMode::WatchSelect, std::memory_order_relaxed);
         if (hear)
         {

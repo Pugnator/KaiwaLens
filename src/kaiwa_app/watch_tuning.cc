@@ -46,7 +46,9 @@ void toggle()
     const int x = pointer ? std::clamp(pointer->first, bounds.x, bounds.x + bounds.width - width) : bounds.x;
     const int y = pointer ? std::clamp(pointer->second, bounds.y, bounds.y + bounds.height - height) : bounds.y;
     host.place(x, y, width, height);
-    Kaiwa::Platform::Overlay::excludeFromCapture(host.window());
+    // Keep the tuning window visible to Snipping Tool, OBS and ordinary
+    // screenshots. Watch's own OCR protection is handled in its capture path.
+    Kaiwa::Platform::Overlay::excludeFromCapture(host.window(), false);
     host.show();
 }
 void frame()
@@ -64,12 +66,29 @@ void frame()
             const auto flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
                                ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNavFocus;
             bool keep = true;
+            const bool watch = kaiwaWatchOn.load(std::memory_order_relaxed);
             const bool hear = kaiwaHearSession.load(std::memory_order_relaxed);
-            if (ImGui::Begin(Text::label(hear ? Text::key("hear.tuning") : Text::key("settings.strip.tuning")), &keep,
-                             flags))
+            if (ImGui::Begin(Text::label(watch && hear ? Text::key("settings.tab.watch_hear")
+                                                       : hear ? Text::key("hear.tuning")
+                                                              : Text::key("settings.strip.tuning")),
+                             &keep, flags))
             {
                 host.dragTitleBar();
-                if (hear)
+                if (watch && hear && ImGui::BeginTabBar("##watch_hear_tuning_tabs"))
+                {
+                    if (ImGui::BeginTabItem(Text::label(Text::key("settings.tab.watch"))))
+                    {
+                        drawWatchReadingControls();
+                        ImGui::EndTabItem();
+                    }
+                    if (ImGui::BeginTabItem(Text::label(Text::key("settings.tab.hear"))))
+                    {
+                        drawHearControls();
+                        ImGui::EndTabItem();
+                    }
+                    ImGui::EndTabBar();
+                }
+                else if (hear)
                 {
                     drawHearControls();
                 }

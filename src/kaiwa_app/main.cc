@@ -6,6 +6,8 @@
 #include <atomic>
 #include <thread>
 #include <iostream>
+#include <optional>
+#include <utility>
 
 #include "glad/glad.h"
 #include <GLFW/glfw3.h>
@@ -51,6 +53,7 @@
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "ocr/ocr_manager.hh"
+#include "reading_strip_window.hh"
 #endif
 
 #include "app_fonts.hh"
@@ -713,7 +716,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
                 }
                 // Hear's subtitles: Escape clears them (with a card open, the
                 // card takes the press), any other key or a click keeps them.
-                if (kaiwaHearSession.load(std::memory_order_relaxed) && kaiwaWatchOn.load(std::memory_order_relaxed))
+                if (kaiwaHearSession.load(std::memory_order_relaxed))
                 {
                     if (down && !wasDown && !cardJustWas)
                     {
@@ -941,16 +944,35 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             drawOCR_Results();
         }
 
+        // Hear's text has a window of its own and stays up with a word card open.
+        // It shares the strip renderer's line buffer with Watch, so preserve
+        // Watch's fully annotated line while Hear composes its transcript.
+#ifdef KAIWA_HAS_PADDLEOCR
+        std::optional<KaiwaUI::Strip::Line> watchLine;
+        if (kaiwaHearSession.load(std::memory_order_relaxed) && kaiwaWatchOn.load(std::memory_order_relaxed))
+        {
+            watchLine = KaiwaUI::Strip::currentLine();
+        }
+#endif
+        if (kaiwaHearSession.load(std::memory_order_relaxed))
+        {
+            drawKaiwa_hearWindow();
+        }
+#ifdef KAIWA_HAS_PADDLEOCR
+        if (watchLine)
+        {
+            KaiwaUI::Strip::setLine(std::move(*watchLine));
+        }
+#endif
+
+        // Draw Watch after Hear. They share the strip's measurement/token
+        // buffer, but each owns a separate native window. Rendering Hear
+        // first lets Watch restore its own line (including furigana) without
+        // changing the already-presented Hear window.
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Watch ||
             (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup && watchReadingsStayBehindCard()))
         {
             drawKaiwa_watchWindow();
-        }
-
-        // Hear's text has a window of its own and stays up with a word card open.
-        if (kaiwaHearSession.load(std::memory_order_relaxed) && kaiwaWatchOn.load(std::memory_order_relaxed))
-        {
-            drawKaiwa_hearWindow();
         }
 
         {
@@ -972,6 +994,27 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             // window does not have the key (when it does, its own callback
             // handles it).
             const bool windowHasKey = glfwGetWindowAttrib(overlayWindow, GLFW_FOCUSED) == GLFW_TRUE;
+            // A Hear card is opened over another program. A click outside the
+            // card therefore does not generate an ImGui click for us; it only
+            // moves focus to the other program. Treat that focus loss as the
+            // card's outside-click dismissal, while leaving dictionary cards
+            // and clicks inside the card alone.
+            static bool hearCardWasFocused = false;
+            const bool hearCard = kaiwaHearSession.load(std::memory_order_relaxed) &&
+                                  kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch;
+            if (!hearCard)
+            {
+                hearCardWasFocused = false;
+            }
+            else if (windowHasKey)
+            {
+                hearCardWasFocused = true;
+            }
+            else if (hearCardWasFocused)
+            {
+                LOG_DEBUG("Hear word card lost focus: dismissing outside click\n");
+                dismissWithEscape();
+            }
             const bool escapeDown = escapePressed.exchange(false, std::memory_order_relaxed) && !windowHasKey;
             if (escapeDown)
             {
