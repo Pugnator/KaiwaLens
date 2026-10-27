@@ -985,6 +985,11 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             }
         }
 
+        // Keep this outside the Lookup branch so a card dismissal clears the
+        // focus history before the next card can open.  Otherwise a card
+        // closed by clicking away leaves this latched and immediately closes
+        // the following card as well.
+        static bool externalCardWasFocused = false;
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
         {
             // A word card opened by the pointer (from the subtitles of Hear or
@@ -998,7 +1003,6 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             // click when the learner clicks outside them; focus simply moves
             // back to the application underneath. Treat that focus loss as
             // outside-click dismissal for Watch, Hear, and Auto Text Tracking.
-            static bool externalCardWasFocused = false;
             const bool externalCard = kaiwaWatchOn.load(std::memory_order_relaxed) ||
                                       kaiwaHearSession.load(std::memory_order_relaxed) ||
                                       Kaiwa::ScreenText::Session::get().on();
@@ -1025,6 +1029,10 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             {
                 drawKaiwa_wordInfoWindow();
             }
+        }
+        else
+        {
+            externalCardWasFocused = false;
         }
 
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Dictionary)
