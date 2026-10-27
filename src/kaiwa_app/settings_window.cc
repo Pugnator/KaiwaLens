@@ -846,18 +846,18 @@ void drawTextRecognition()
     }
     kaiwaHint(ui::tr("settings.recognition.speed.tip"));
 
-    // The choice is offered only when the runtime has a GPU provider:
-    // DirectML in a Windows build with KAIWA_WITH_DIRECTML, CoreML or OpenVINO
-    // where those runtimes are built. Without one, auto is the CPU.
+    // Keep the choice visible even on a CPU-only runtime. This lets a user see
+    // the default and select GPU ahead of a provider becoming available; the
+    // engine safely falls back to CPU until its provider is present.
     const std::string gpuProvider = ocrMgr.gpuProvider();
-    if (!gpuProvider.empty())
     {
-        const std::array<std::string, 3> providers = {"auto", "cpu", gpuProvider};
+        const std::string gpuSetting = gpuProvider.empty() ? "gpu" : gpuProvider;
+        const std::array<std::string, 3> providers = {"auto", "cpu", gpuSetting};
         const std::array<const char *, 3> providerLabels = {ui::key("settings.recognition.provider.auto"),
                                                             ui::key("settings.recognition.provider.cpu"),
                                                             ui::key("settings.recognition.provider.gpu")};
         const std::string provider = sm.getString("ocr.paddleocr.execution_provider", "auto");
-        const size_t selectedProvider = provider == "cpu" ? 1 : (provider == gpuProvider ? 2 : 0);
+        const size_t selectedProvider = provider == "cpu" ? 1 : (provider == gpuSetting ? 2 : 0);
         if (ImGui::BeginCombo(ui::label("settings.recognition.provider"), ui::tr(providerLabels[selectedProvider])))
         {
             for (size_t i = 0; i < providers.size(); ++i)

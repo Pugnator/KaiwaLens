@@ -994,25 +994,25 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             // window does not have the key (when it does, its own callback
             // handles it).
             const bool windowHasKey = glfwGetWindowAttrib(overlayWindow, GLFW_FOCUSED) == GLFW_TRUE;
-            // A Hear card is opened over another program. A click outside the
-            // card therefore does not generate an ImGui click for us; it only
-            // moves focus to the other program. Treat that focus loss as the
-            // card's outside-click dismissal, while leaving dictionary cards
-            // and clicks inside the card alone.
-            static bool hearCardWasFocused = false;
-            const bool hearCard = kaiwaHearSession.load(std::memory_order_relaxed) &&
-                                  kaiwaLookupReturnMode.load(std::memory_order_relaxed) == KaiwaMode::Watch;
-            if (!hearCard)
+            // Cards opened over another application do not receive an ImGui
+            // click when the learner clicks outside them; focus simply moves
+            // back to the application underneath. Treat that focus loss as
+            // outside-click dismissal for Watch, Hear, and Auto Text Tracking.
+            static bool externalCardWasFocused = false;
+            const bool externalCard = kaiwaWatchOn.load(std::memory_order_relaxed) ||
+                                      kaiwaHearSession.load(std::memory_order_relaxed) ||
+                                      Kaiwa::ScreenText::Session::get().on();
+            if (!externalCard)
             {
-                hearCardWasFocused = false;
+                externalCardWasFocused = false;
             }
             else if (windowHasKey)
             {
-                hearCardWasFocused = true;
+                externalCardWasFocused = true;
             }
-            else if (hearCardWasFocused)
+            else if (externalCardWasFocused)
             {
-                LOG_DEBUG("Hear word card lost focus: dismissing outside click\n");
+                LOG_DEBUG("External-mode word card lost focus: dismissing outside click\n");
                 dismissWithEscape();
             }
             const bool escapeDown = escapePressed.exchange(false, std::memory_order_relaxed) && !windowHasKey;
