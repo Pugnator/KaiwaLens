@@ -75,6 +75,7 @@ static KaiwaUI::Strip::Hover g_lastStripHover;
 #include "window_identity.hh"
 #include "kaiwa/platform/locations.hh"
 #include "kaiwa/platform/overlay.hh"
+#include "kaiwa/platform/display.hh"
 #include "logger/log.hpp"
 #include "lookup_log.hh"
 #include "nihongo/grammar/constructions.hh"
@@ -3707,6 +3708,32 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_EQ(card->Pos.y, vp->WorkPos.y);   //-V550
         IM_CHECK_EQ(card->Size.x, vp->WorkSize.x); //-V550
         IM_CHECK_EQ(card->Size.y, vp->WorkSize.y); //-V550
+        hideWordCardForTest();
+        ctx->Yield(2);
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_card", "outside_click_closes_without_a_focus_transition");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        using Kaiwa::Platform::Display::windowRect;
+        // The Shift lookup uses this same asynchronous screen-text path.
+        // Supply recorded text instead of capturing the learner's desktop.
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            KaiwaUI::Popups::lookupFromScreenText(kWorld, kWorld);
+            IM_CHECK_NO_RET(waitForCardContent(ctx));
+            ctx->Yield(4);
+            const auto rect = windowRect(overlayWindow);
+            IM_CHECK(rect.width > 0 && rect.height > 0);
+            IM_CHECK(!closeWordInfoOnOutsideClick(rect.x + rect.width / 2, rect.y + rect.height / 2));
+            IM_CHECK(kaiwaCurrentMode.load() == KaiwaMode::Lookup);
+            // No focus-loss callback is sent, as when the source application
+            // already owns focus. An outside press alone must close the card.
+            IM_CHECK(closeWordInfoOnOutsideClick(rect.x - 1, rect.y - 1));
+            IM_CHECK(kaiwaCurrentMode.load() == KaiwaMode::Idle);
+            IM_CHECK(!closeWordInfoOnOutsideClick(rect.x - 1, rect.y - 1));
+            ctx->Yield(2);
+        }
         hideWordCardForTest();
         ctx->Yield(2);
     };

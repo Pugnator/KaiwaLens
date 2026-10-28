@@ -427,6 +427,10 @@ void noteHearInput();
 /// main loop for a card opened from Hear's subtitles, which the pointer opens
 /// and so never has the keyboard (the video does).
 void dismissWithEscape();
+/// A primary-button press in desktop coordinates, for a card opened over
+/// another application. Closes only a visible Lookup card clicked outside
+/// its native frame; does not require the card ever to have taken focus.
+bool closeWordInfoOnOutsideClick(int32_t x, int32_t y);
 /// Hear ended: take its window down.
 void releaseHear();
 /// Stop Hear while leaving an independently running Watch session intact.

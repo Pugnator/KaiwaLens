@@ -430,6 +430,27 @@ ImVec2 wordCardHostPos(int32_t cardW, int32_t cardH)
 
 } // namespace
 
+bool closeWordInfoOnOutsideClick(int32_t x, int32_t y)
+{
+    RECORD_CALL();
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) != KaiwaMode::Lookup || overlayWindow == nullptr ||
+        !Kaiwa::Platform::Display::isVisible(overlayWindow))
+    {
+        return false;
+    }
+    const auto rect = Kaiwa::Platform::Display::windowRect(overlayWindow);
+    if (rect.width <= 0 || rect.height <= 0 ||
+        (x >= rect.x && y >= rect.y && x < rect.x + rect.width && y < rect.y + rect.height))
+    {
+        return false;
+    }
+    LOG_DEBUG("Word card: outside press ({}, {}), frame ({}, {}, {}, {})\n", x, y, rect.x, rect.y, rect.width,
+              rect.height);
+    SnippetProcessor::get().clearSnippet();
+    kaiwaCurrentMode.store(kaiwaLookupReturnMode.load(std::memory_order_relaxed), std::memory_order_relaxed);
+    return true;
+}
+
 void drawKaiwa_wordInfoWindow()
 {
     RECORD_CALL();

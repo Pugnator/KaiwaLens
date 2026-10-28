@@ -7,6 +7,7 @@
 #include <thread>
 #include <iostream>
 #include <optional>
+#include <mutex>
 #include <utility>
 
 #include "glad/glad.h"
@@ -684,11 +685,14 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     // kept until the loop takes it.
     std::atomic<bool> escapePressed{false};
     std::atomic<bool> escapeWatching{true};
+    std::mutex cardClickMutex;
+    std::optional<std::pair<int32_t, int32_t>> cardClick;
     std::thread escapeWatcher(
         [&]
         {
             bool wasDown = true; // a key already held when the card opened is not a press
             bool wasOther = true;
+            bool wasButtonDown = true;
             // When a word card was last up. The Escape that closes a card is the
             // card's: the card is gone the instant the key goes down (the hotkey
             // answers at once), a few milliseconds before this thread sees the
@@ -699,7 +703,22 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             {
                 const bool down = Kaiwa::Platform::Display::escapeDown();
                 const bool other = Kaiwa::Platform::Display::otherInputDown();
+                const bool buttonDown = Kaiwa::Platform::Display::primaryButtonDown();
                 const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+                {
+                    const std::lock_guard<std::mutex> lock(cardClickMutex);
+                    if (mode != KaiwaMode::Lookup)
+                    {
+                        cardClick.reset();
+                    }
+                    else if (buttonDown && !wasButtonDown)
+                    {
+                        // Save the position at the press: by the next frame
+                        // the pointer can already be back over the card.
+                        cardClick = Kaiwa::Platform::Display::pointer();
+                    }
+                }
+                wasButtonDown = buttonDown;
                 const auto polled = std::chrono::steady_clock::now();
                 if (mode == KaiwaMode::Lookup)
                 {
@@ -990,6 +1009,11 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
         // closed by clicking away leaves this latched and immediately closes
         // the following card as well.
         static bool externalCardWasFocused = false;
+        std::optional<std::pair<int32_t, int32_t>> click;
+        {
+            const std::lock_guard<std::mutex> lock(cardClickMutex);
+            click.swap(cardClick);
+        }
         if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
         {
             // A word card opened by the pointer (from the subtitles of Hear or
@@ -1006,7 +1030,9 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             const bool externalCard = kaiwaWatchOn.load(std::memory_order_relaxed) ||
                                       kaiwaHearSession.load(std::memory_order_relaxed) ||
                                       Kaiwa::ScreenText::Session::get().on();
-            if (!externalCard)
+            const bool closedByClick =
+                externalCard && click && closeWordInfoOnOutsideClick(click->first, click->second);
+            if (closedByClick || !externalCard)
             {
                 externalCardWasFocused = false;
             }
@@ -1020,7 +1046,7 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
                 dismissWithEscape();
             }
             const bool escapeDown = escapePressed.exchange(false, std::memory_order_relaxed) && !windowHasKey;
-            if (escapeDown)
+            if (escapeDown && kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
             {
                 LOG_DEBUG("Escape read from the keyboard: the word card does not have the key\n");
                 dismissWithEscape();
