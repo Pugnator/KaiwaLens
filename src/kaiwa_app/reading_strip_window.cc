@@ -295,6 +295,7 @@ SourceInteraction drawSourceWordInfo(const Line &line, const std::vector<SourceL
     static std::string shownLine;
     static double since = 0;
     static Rect previousInfo;
+    static Rect shownAnchor;
     SourceInteraction result;
     if (!appearance.hover)
     {
@@ -317,27 +318,43 @@ SourceInteraction drawSourceWordInfo(const Line &line, const std::vector<SourceL
     const auto mouse = ImGui::GetIO().MousePos;
     int hovered = -1;
     Rect anchor;
-    for (const auto &word : words)
+    // Once shown, the preview owns the pointer over itself and the route
+    // from its source word. Testing the source words first let text beneath
+    // the preview replace it just as the learner reached its button.
+    Rect route = previousInfo;
+    if (previousInfo.w > 0 && shownAnchor.w > 0)
     {
-        Rect local = word.anchor;
-        local.x -= originX;
-        local.y -= originY;
-        if (contains(local, mouse))
-        {
-            hovered = static_cast<int>(word.token);
-            anchor = local;
-            break;
-        }
+        route.x = std::min(previousInfo.x, shownAnchor.x);
+        route.w = std::max(previousInfo.x + previousInfo.w, shownAnchor.x + shownAnchor.w) - route.x;
+        route.y = shownAnchor.y + shownAnchor.h;
+        route.h = previousInfo.y - route.y;
     }
-    if (hovered < 0 && contains(previousInfo, mouse))
+    if (contains(previousInfo, mouse) || contains(route, mouse))
     {
         hovered = tokenIndex;
+        anchor = shownAnchor;
+    }
+    else
+    {
+        for (const auto &word : words)
+        {
+            Rect local = word.anchor;
+            local.x -= originX;
+            local.y -= originY;
+            if (contains(local, mouse))
+            {
+                hovered = static_cast<int>(word.token);
+                anchor = local;
+                break;
+            }
+        }
     }
     if (hovered != tokenIndex)
     {
         tokenIndex = hovered;
         since = ImGui::GetTime();
         previousInfo = {};
+        shownAnchor = {};
     }
     if (tokenIndex < 0 || tokenIndex >= static_cast<int>(line.tokens.size()))
     {
@@ -364,7 +381,15 @@ SourceInteraction drawSourceWordInfo(const Line &line, const std::vector<SourceL
         }
     }
     const auto &token = line.tokens[static_cast<std::size_t>(tokenIndex)];
-    ImGui::SetNextWindowPos(ImVec2(anchor.x, anchor.y + anchor.h + 2.0f), ImGuiCond_Always);
+    // OCR geometry can shift between reads. Keep an open preview where the
+    // learner first found it, rather than moving its button under the pointer.
+    if (previousInfo.w <= 0)
+    {
+        shownAnchor = anchor;
+    }
+    const ImVec2 position =
+        previousInfo.w > 0 ? ImVec2(previousInfo.x, previousInfo.y) : ImVec2(anchor.x, anchor.y + anchor.h + 2.0f);
+    ImGui::SetNextWindowPos(position, ImGuiCond_Always);
     ImGui::SetNextWindowSizeConstraints(ImVec2(180, 0), ImVec2(360, 240));
     const auto flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration |
                        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |

@@ -2560,7 +2560,7 @@ void registerTests(ImGuiTestEngine *engine)
         token.surface = "word";
         token.meaning = "first dictionary meaning";
         line.tokens.push_back(token);
-        const std::vector<Strip::SourceLine> sources = {{{100, 200, 240, 40}, 0, 4, false}};
+        std::vector<Strip::SourceLine> sources = {{{100, 200, 240, 40}, 0, 4, false}};
         HostWindow host({"Word information regression", false, true});
         IM_CHECK(host.create());
         host.place(100, 100, 500, 400);
@@ -2584,10 +2584,35 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK_EQ(info.token, 0);
         IM_CHECK_GT(info.input.w, 0.0f);
         IM_CHECK_GT(info.cardButton.w, 0.0f);
+        const auto preview = info.input;
+        // Walk through the gap instead of teleporting to the button. The
+        // preview used to disappear on this single intervening frame.
+        frame(ImVec2(50, 141), false);
+        IM_CHECK_EQ(info.token, 0);
+        IM_CHECK_GT(info.cardButton.w, 0.0f);
+        // A second source line can sit underneath the preview. Its word
+        // must not take the hover away while the preview is being read.
+        Strip::Token underneath = token;
+        underneath.surface = "next";
+        underneath.beginCp = 4;
+        underneath.endCp = 8;
+        line.tokens.push_back(underneath);
+        sources.push_back({{100, 250, 240, 40}, 4, 8, false});
+        frame(ImVec2(preview.x + 10, preview.y + 20), false);
+        IM_CHECK_EQ(info.token, 0);
+        IM_CHECK_EQ(info.input.x, preview.x);
+        IM_CHECK_EQ(info.input.y, preview.y);
+        sources[0].box.x += 8;
+        sources[0].box.y += 4;
+        frame(ImVec2(50, 120), false);
+        IM_CHECK_EQ(info.input.x, preview.x);
+        IM_CHECK_EQ(info.input.y, preview.y);
         const ImVec2 button(info.cardButton.x + info.cardButton.w / 2, info.cardButton.y + info.cardButton.h / 2);
         frame(button, true);
         frame(button, false);
         const bool clicked = info.openCard;
+        frame(ImVec2(480, 380), false);
+        IM_CHECK_EQ(info.token, -1);
         style.hover = false;
         frame(ImVec2(50, 120), false);
         settings.setFloat("strip.hover_delay_ms", delay);
