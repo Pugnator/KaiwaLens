@@ -19,7 +19,7 @@ on screen.
 
 ---
 
-## 0.93.6 - Word cards are easier to use
+## 0.93.7 - Word cards are easier to use
 
 - Watch's word preview stays open as you move to Open word card, and its button stays in place.
 - Click outside a word card to close it in Auto Text Tracking, Watch, and Hear, including cards opened with Shift.

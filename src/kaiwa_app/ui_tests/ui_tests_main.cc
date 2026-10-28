@@ -691,7 +691,8 @@ void registerTests(ImGuiTestEngine *engine)
     test->TestFunc = [](ImGuiTestContext *ctx)
     {
         const auto shortcuts = activeHotkeys();
-        const std::array<const char *, 6> expected = {"hotkeys.does.capture",      "hotkeys.does.watch",
+        const std::array<const char *, 8> expected = {"hotkeys.does.capture",      "hotkeys.does.watch",
+                                                      "hotkeys.does.hear",         "hotkeys.does.screen_text",
                                                       "hotkeys.does.dictionary",   "hotkeys.does.grammar",
                                                       "hotkeys.does.watch_tuning", "hotkeys.does.watch_screenshot"};
         IM_CHECK_EQ(shortcuts.size(), expected.size());
@@ -737,7 +738,7 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(ImGui::TableFindByID(content->GetID("InstalledDictionaries")) != nullptr);
         (void)captureHostWindow(ctx, "en", "oracle_settings_inventory");
         for (const auto &[tab, picture] :
-             std::array<std::pair<const char *, const char *>, 3>{{{"tab_strip", "oracle_settings_reading"},
+             std::array<std::pair<const char *, const char *>, 3>{{{"tab_watch", "oracle_settings_reading"},
                                                                    {"tab_recognition", "oracle_settings_recognition"},
                                                                    {"tab_help", "oracle_settings_help"}}})
         {
@@ -1744,7 +1745,7 @@ void registerTests(ImGuiTestEngine *engine)
                 return;
             }
             ctx->SetRef(content);
-            ctx->ItemClick("##kaiwa_language");
+            ctx->ItemClick(ImHashStr("##kaiwa_language", 0, content->GetID("AppearanceFields")));
             ImGuiWindow *popup = ctx->GetWindowByRef("//$FOCUSED");
             IM_CHECK_NO_RET(popup != nullptr);
             if (popup != nullptr)
@@ -1781,7 +1782,7 @@ void registerTests(ImGuiTestEngine *engine)
     {
         kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
         ctx->Yield(4);
-        openSettingsTab(ctx, "tab_strip");
+        openSettingsTab(ctx, "tab_watch");
         ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
         IM_CHECK_NO_RET(content != nullptr);
         if (content != nullptr)
@@ -3095,7 +3096,7 @@ void registerTests(ImGuiTestEngine *engine)
     {
         kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
         ctx->Yield(4);
-        openSettingsTab(ctx, "tab_strip");
+        openSettingsTab(ctx, "tab_watch");
         ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
         IM_CHECK(content != nullptr);
         ctx->SetRef(content);
@@ -3142,7 +3143,7 @@ void registerTests(ImGuiTestEngine *engine)
     {
         kaiwaCurrentMode.store(KaiwaMode::Settings, std::memory_order_relaxed);
         ctx->Yield(4);
-        openSettingsTab(ctx, "tab_strip");
+        openSettingsTab(ctx, "tab_watch");
         ImGuiWindow *content = ctx->WindowInfo("//###KaiwaLensSettings/SettingsContent").Window;
         IM_CHECK(content != nullptr);
         ctx->SetRef(content);
