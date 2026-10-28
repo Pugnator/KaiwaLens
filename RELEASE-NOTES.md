@@ -19,6 +19,13 @@ on screen.
 
 ---
 
+## 0.93.6 - Word cards are easier to use
+
+- Watch's word preview stays open as you move to Open word card, and its button stays in place.
+- Click outside a word card to close it in Auto Text Tracking, Watch, and Hear, including cards opened with Shift.
+- Open another word card after closing one by clicking away.
+- Windows includes GPU support for reading text. Choose CPU or GPU in Text recognition settings; GPU remains experimental.
+
 ## 0.93.5 - Watch and Hear can work together
 
 - Run Watch and Hear at the same time, each with its own area and tuning tab.
