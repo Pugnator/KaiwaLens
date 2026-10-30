@@ -191,3 +191,26 @@ TEST_F(LemmaParity, FollowupLemmaFamiliesReachFacadeAndAnalyzer)
         EXPECT_EQ(analyzer.analyze(c.surface).dictionary_form, c.lemma);
     }
 }
+
+/// A word nothing validates has no plain form, not the first guess: 本, から
+/// and the katakana word the dictionary lacks came back as 本る, からる and
+/// グレズリーる, because BaseStemmer filled Lua's empty answer with the first
+/// unvalidated candidate (found writing the engine paper, 2026-10-30).
+TEST_F(LemmaParity, AWordNothingValidatesHasNoPlainForm)
+{
+    const std::vector<Case> cases = {
+        {"\xe6\x9c\xac", "\xe6\x9c\xac\xe3\x82\x8b"},
+        {"\xe3\x81\x8b\xe3\x82\x89", "\xe3\x81\x8b\xe3\x82\x89\xe3\x82\x8b"},
+        {"\xe3\x82\xb0\xe3\x83\xac\xe3\x82\xba\xe3\x83\xaa\xe3\x83\xbc",
+         "\xe3\x82\xb0\xe3\x83\xac\xe3\x82\xba\xe3\x83\xaa\xe3\x83\xbc\xe3\x82\x8b"},
+    };
+    for (const auto &c : cases)
+    {
+        SCOPED_TRACE(c.surface);
+        Grammar::Stemmer stemmer;
+        stemmer.setWord(c.surface);
+        EXPECT_EQ(stemmer.bestPlainForm(), "");
+        EXPECT_EQ(stemmer.getStemmed(), c.surface);
+        EXPECT_NE(analyzer.analyze(c.surface).dictionary_form, c.lemma);
+    }
+}

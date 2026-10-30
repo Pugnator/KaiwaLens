@@ -193,11 +193,10 @@ class BaseStemmer::Impl
             luaL_unref(L, LUA_REGISTRYINDEX, tableRef);
         }
 
-        if (bestPlainForm_.empty() && !all_.empty())
-        {
-            bestPlainForm_ = all_.front();
-        }
-
+        // No answer from Lua is an answer: with the dictionary present, nothing
+        // validated (本, から, グレズリー), and the first guess (本る) is the
+        // one getBestPlainForm refuses to hand a consumer. Without the
+        // dictionary, Lua makes its own legacy guess.
         bareStem_ = bestPlainForm_;
         terminalForm_ = input_;
         stems_ = all_;
@@ -514,13 +513,11 @@ const std::string &BaseStemmer::word() const
 
 std::string BaseStemmer::String() const
 {
+    // The best plain form, else the word itself (bareStem): never the first
+    // unvalidated guess, which getBestPlainForm withholds on purpose.
     if (!pimpl_->bestPlainForm().empty())
     {
         return pimpl_->bestPlainForm();
-    }
-    if (const auto &stemList = pimpl_->all(); !stemList.empty())
-    {
-        return stemList.front();
     }
     return pimpl_->bareStem();
 }
