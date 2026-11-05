@@ -113,6 +113,11 @@ Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\*.dll"; DestDir: "{app}"; Flags: ignor
 ; developer's download lands in the build tree's models\asr, and 0.91.10
 ; shipped it, 153 MB, to everyone. It never travels in the installer.
 Source: "@KAIWA_INSTALLER_BINARY_DIR@\bin\models\*"; DestDir: "{app}\models"; Excludes: "\asr"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Hear needs these manifests before it can download either model. Take them
+; from the source tree: building the app does not build the bench helper
+; that copies them into bin. Only the manifests ship, never the weights.
+Source: "@CMAKE_SOURCE_DIR@/src/kaiwa_asr/models/reazonspeech-k2-v2/model.json"; DestDir: "{app}\models\asr\reazonspeech-k2-v2"; Flags: ignoreversion
+Source: "@CMAKE_SOURCE_DIR@/src/kaiwa_asr/models/reazonspeech-k2-v2-gpu/model.json"; DestDir: "{app}\models\asr\reazonspeech-k2-v2-gpu"; Flags: ignoreversion
 ; Config & data
 Source: "@KAIWA_INSTALLER_BINARY_DIR@\settings.yml"; DestDir: "{app}"; Flags: ignoreversion
 Source: "@KAIWA_INSTALLER_BINARY_DIR@\dicts\*"; DestDir: "{app}\dicts"; Excludes: "cmake_install.cmake"; Flags: ignoreversion recursesubdirs createallsubdirs

@@ -19,6 +19,10 @@ on screen.
 
 ---
 
+## 0.93.8 - Hear can download its speech model
+
+- Download the speech model when you first start Hear. The Windows installer now includes the download information for both CPU and GPU models.
+
 ## 0.93.7 - Word cards are easier to use
 
 - Watch's word preview stays open as you move to Open word card, and its button stays in place.
