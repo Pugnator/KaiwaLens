@@ -448,8 +448,9 @@ void presentOcrResult(bool takeFocus)
         {
             return;
         }
-        region = ocrMgr.lastCaptureRegion();
-        result = ocrMgr.popResult();
+        auto capture = ocrMgr.popResult();
+        region = capture.region;
+        result = std::move(capture.result);
     }
 
     // Watch mode re-OCRs the same frame content whenever pixel noise trips the

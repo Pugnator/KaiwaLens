@@ -46,9 +46,26 @@ bool frameChanged(const Kaiwa::OCR::Raster::Image &frame, const Kaiwa::OCR::Rast
     {
         return true;
     }
-    if (exceedsThreshold(frame.view(), previous.view(), threshold))
+    // A whole-region mean hides sparse new text outside the remembered
+    // boxes. Compare 32px tiles (as the screen cache does), without crops.
+    // A global mean above the threshold implies at least one tile above it.
+    constexpr int32_t tile = 32;
+    for (int32_t y = 0; y < frame.height; y += tile)
     {
-        return true;
+        for (int32_t x = 0; x < frame.width; x += tile)
+        {
+            const int32_t width = std::min(tile, frame.width - x);
+            const int32_t height = std::min(tile, frame.height - y);
+            const int32_t stride = frame.width * frame.channels;
+            const Kaiwa::OCR::Raster::ImageView current{frame.row(y) + x * frame.channels, width, height,
+                                                        frame.channels, stride};
+            const Kaiwa::OCR::Raster::ImageView old{previous.row(y) + x * frame.channels, width, height, frame.channels,
+                                                    stride};
+            if (exceedsThreshold(current, old, threshold))
+            {
+                return true;
+            }
+        }
     }
     // A small subtitle disappearing can be diluted below the whole-area mean.
     // Recheck the last detected text spans without allocating cropped images.
@@ -75,7 +92,8 @@ bool frameChanged(const Kaiwa::OCR::Raster::Image &frame, const Kaiwa::OCR::Rast
     return false;
 }
 bool FrameMemory::needsRecognition(const Kaiwa::OCR::Raster::Image &frame, std::uint32_t session,
-                                   const std::vector<Kaiwa::Platform::Rect> &textAreas, bool confirm, double threshold)
+                                   const std::vector<Kaiwa::Platform::Rect> &textAreas, bool confirm, double threshold,
+                                   Clock::time_point now)
 {
     RECORD_CALL();
     if (session_ != session)
@@ -88,12 +106,12 @@ bool FrameMemory::needsRecognition(const Kaiwa::OCR::Raster::Image &frame, std::
     {
         textAreas_ = textAreas;
     }
-    // Before any text has been located, a whole-frame mean can miss its
-    // first appearance. Keep probing at the existing Watch cadence until
-    // there is a trusted text span; stable known spans then skip inference.
-    if (confirm || textAreas_.empty() || frameChanged(frame, previous_, threshold, textAreas_))
+    // Empty screens use the same discovery gate as known text. A bounded
+    // probe also retries a failed read or a change below the pixel threshold.
+    if (confirm || now - lastRead_ >= discoveryInterval || frameChanged(frame, previous_, threshold, textAreas_))
     {
         previous_ = frame;
+        lastRead_ = now;
         return true;
     }
     return false;

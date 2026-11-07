@@ -813,8 +813,8 @@ void drawTextRecognition()
     kaiwaHint(ui::tr("settings.recognition.hide_furigana.hint"));
 
     // ── Speed and accuracy ──────────────────────────────────────────────
-    // One choice for everyone: how large the screen is read. Larger finds
-    // small text and takes longer. The numbers behind it are under
+    // Capture size: larger finds small text and takes longer. Watch has
+    // its own limit below, for repeated reads. The numbers are under
     // Advanced, for someone who knows what they do.
     static constexpr std::array<int32_t, 4> kSides = {640, 960, 1280, 1600}; // [H] 960 is the default
     static const std::array<const char *, 4> kSteps = {
@@ -905,13 +905,21 @@ void drawTextRecognition()
         ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.rec_threshold.tip"));
 
         int32_t maxSide = ocrMgr.maxSide();
-        if (ImGui::SliderInt(ui::label("settings.recognition.max_side"), &maxSide, 320, 1920))
+        if (ImGui::SliderInt(ui::label("settings.recognition.max_side"), &maxSide, 480, 1920))
         {
             ocrMgr.setMaxSide(maxSide);
             sm.setInt("ocr.paddleocr.max_side", maxSide);
         }
         const bool sideLetGo = ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.max_side.tip"));
+
+        int32_t watchSide = sm.getInt("ocr.watch.max_side", 480);
+        if (ImGui::SliderInt(ui::label("settings.recognition.watch_max_side"), &watchSide, 480, 1920))
+        {
+            sm.setInt("ocr.watch.max_side", watchSide);
+        }
+        const bool watchSideLetGo = ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.watch_max_side.tip"));
 
         int32_t timeoutMs = ocrMgr.timeoutMs();
         if (ImGui::SliderInt(ui::label("settings.recognition.timeout"), &timeoutMs, 1000, 15000))
@@ -921,7 +929,7 @@ void drawTextRecognition()
         }
         const bool timeoutLetGo = ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SetItemTooltip("%s", ui::tr("settings.recognition.timeout.tip"));
-        if (detLetGo || recLetGo || sideLetGo || timeoutLetGo)
+        if (detLetGo || recLetGo || sideLetGo || watchSideLetGo || timeoutLetGo)
         {
             KaiwaUI::Tasks::saveSettings();
         }
@@ -937,6 +945,7 @@ void drawTextRecognition()
             sm.setFloat("ocr.det_threshold", 0.3f);
             sm.setFloat("ocr.rec_threshold", 0.3f);
             sm.setInt("ocr.paddleocr.max_side", 960);
+            sm.setInt("ocr.watch.max_side", 480);
             sm.setInt("ocr.timeout_ms", 5000);
             KaiwaUI::Tasks::saveSettings();
         }

@@ -1,6 +1,7 @@
 #include "tour/tour_window.hh"
 #include "kaiwa_app.hh"
 #include "watch_hearing.hh"
+#include "ocr/ocr_manager.hh"
 #include "screen_text/session.hh"
 #include "tray.hh"
 #include "kaiwa/platform/tray.hh"
@@ -317,6 +318,7 @@ void toggleWatchOrHear(bool hear)
         }
         else
         {
+            Kaiwa::OCR::OCRManager::get().cancel();
             kaiwaWatchOn.store(false, std::memory_order_relaxed);
             hideWatchReadingOverlay();
             if (!kaiwaHearSession.load(std::memory_order_relaxed))
@@ -335,6 +337,10 @@ void toggleWatchOrHear(bool hear)
     }
     if (ensureScreenPermission())
     {
+        if (!hear)
+        {
+            Kaiwa::OCR::OCRManager::get().cancel();
+        }
         kaiwaHearSelecting.store(hear, std::memory_order_relaxed);
         if (hear)
         {
@@ -384,6 +390,7 @@ void onHotkeyPressed(int32_t id)
         {
             break; // macOS: explained, or told where to allow it
         }
+        Kaiwa::OCR::OCRManager::get().cancel();
         kaiwaPickWord.store(false, std::memory_order_release);
         kaiwaCurrentMode.store(KaiwaMode::OCR, std::memory_order_relaxed);
         break;
@@ -407,6 +414,10 @@ void onHotkeyPressed(int32_t id)
         {
             KaiwaUI::WatchTuning::close();
             break;
+        }
+        if (!kaiwaWatchOn.load(std::memory_order_relaxed))
+        {
+            Kaiwa::OCR::OCRManager::get().cancel();
         }
         // Global ESC while result popups are up — dismissal without ever
         // taking focus from the video (#278).

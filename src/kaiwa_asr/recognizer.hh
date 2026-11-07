@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cstddef>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -28,6 +29,9 @@ struct Line
     /// Seconds of audio that had been fed when the line was emitted: how late
     /// the line is on the audio's own clock (the detector waits for silence).
     double at = 0.0;
+    // Wall-clock stages, separate from the audio clock above. Empty when a
+    // recognizer does not expose a stage. Delivery is stamped by the UI lane.
+    std::chrono::steady_clock::time_point queuedAt{}, decodeStartedAt{}, emittedAt{}, deliveredAt{};
 };
 
 class Recognizer
@@ -68,8 +72,9 @@ class Recognizer
     }
 
   protected:
-    void emit(const Line &line)
+    void emit(Line line)
     {
+        line.emittedAt = std::chrono::steady_clock::now();
         if (sink_)
         {
             sink_(line);

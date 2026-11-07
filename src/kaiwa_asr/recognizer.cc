@@ -1,4 +1,5 @@
 #include "recognizer.hh"
+#include "decode_lane.hh"
 
 #include <algorithm>
 #include <atomic>
@@ -19,6 +20,7 @@ namespace KaiwaAsr
 {
 namespace
 {
+using Clock = std::chrono::steady_clock;
 // An offline model is not asked for more than this at once (SenseVoice and
 // the transducers are trained on clips of about this length).
 constexpr double kWholeLimitSeconds = 30.0;
@@ -189,6 +191,7 @@ class OfflineRecognizer final : public Recognizer
 
     ~OfflineRecognizer() override
     {
+        endUnfinished();
         if (worker_.joinable())
         {
             {
@@ -206,6 +209,7 @@ class OfflineRecognizer final : public Recognizer
     {
         SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad_, samples, static_cast<int32_t>(count));
         fed_ += count;
+        receivedAt_.store(clock());
         if (partialInterval_ > 0.0)
         {
             keep(samples, count);
@@ -229,6 +233,7 @@ class OfflineRecognizer final : public Recognizer
         SherpaOnnxVoiceActivityDetectorReset(vad_);
         base_ += fed_ + count;
         fed_ = 0;
+        receivedAt_.store(clock());
         recent_.clear();
         recentBase_ = base_;
         inSpeech_ = false;
@@ -241,6 +246,7 @@ class OfflineRecognizer final : public Recognizer
         {
             return std::nullopt;
         }
+        endUnfinished();
         return decode(samples, count);
     }
 
@@ -307,7 +313,7 @@ class OfflineRecognizer final : public Recognizer
         // not held up by it; a job still waiting is replaced by this newer one.
         {
             const std::lock_guard<std::mutex> lock(jobMutex_);
-            job_ = Job{std::move(padded), from, now, generation_.load()};
+            job_ = Job{std::move(padded), from, now, decodeLane_.generation(), Clock::now()};
             hasJob_ = true;
         }
         jobReady_.notify_one();
@@ -383,25 +389,22 @@ class OfflineRecognizer final : public Recognizer
     /// (drain()).
     std::size_t commitThrough(std::size_t cut, std::size_t from)
     {
+        const auto queued = Clock::now();
+        Clock::time_point started;
+        endUnfinished();
         const std::size_t pad = static_cast<std::size_t>(kSegmentPaddingSeconds * kSampleRate);
         std::vector<float> padded(pad + (cut - from) + pad, 0.0f);
         std::copy(recent_.begin() + static_cast<std::ptrdiff_t>(from - recentBase_),
                   recent_.begin() + static_cast<std::ptrdiff_t>(cut - recentBase_),
                   padded.begin() + static_cast<std::ptrdiff_t>(pad));
-        const std::string text = decode(padded.data(), padded.size());
+        const std::string text = decode(padded.data(), padded.size(), {}, &started);
         finalEnd_ = cut;
         speechStart_ = cut;
         const std::lock_guard<std::mutex> lock(emitMutex_);
-        ++generation_;
-        lastPartial_.clear();
-        {
-            const std::lock_guard<std::mutex> jobLock(jobMutex_);
-            hasJob_ = false;
-        }
         if (!text.empty())
         {
             emit({static_cast<double>(from) / kSampleRate, static_cast<double>(cut) / kSampleRate, text, true,
-                  static_cast<double>(clock()) / kSampleRate});
+                  static_cast<double>(clock()) / kSampleRate, queued, started});
         }
         return cut;
     }
@@ -423,15 +426,19 @@ class OfflineRecognizer final : public Recognizer
                 job = std::move(job_);
                 hasJob_ = false;
             }
-            const auto started = std::chrono::steady_clock::now();
-            const std::string text = decode(job.samples.data(), job.samples.size());
-            lastDecodeSeconds_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+            Clock::time_point started;
+            const std::string text = decode(job.samples.data(), job.samples.size(), job.generation, &started);
             const std::lock_guard<std::mutex> lock(emitMutex_);
-            if (job.generation == generation_.load() && !text.empty() && text != lastPartial_)
+            if (job.generation != decodeLane_.generation())
+            {
+                continue;
+            }
+            lastDecodeSeconds_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+            if (!text.empty() && text != lastPartial_)
             {
                 lastPartial_ = text;
                 emit({static_cast<double>(job.from) / kSampleRate, static_cast<double>(job.now) / kSampleRate, text,
-                      false, static_cast<double>(job.now) / kSampleRate});
+                      false, static_cast<double>(receivedAt_.load()) / kSampleRate, job.queuedAt, started});
             }
         }
     }
@@ -441,14 +448,24 @@ class OfflineRecognizer final : public Recognizer
     void endUnfinished()
     {
         const std::lock_guard<std::mutex> lock(emitMutex_);
-        ++generation_;
+        decodeLane_.invalidate();
         lastPartial_.clear();
         const std::lock_guard<std::mutex> jobLock(jobMutex_);
         hasJob_ = false;
     }
 
-    std::string decode(const float *samples, std::size_t count)
+    std::string decode(const float *samples, std::size_t count, std::optional<uint64_t> generation = {},
+                       Clock::time_point *started = nullptr)
     {
+        auto turn = decodeLane_.enter(generation);
+        if (!turn.owns_lock())
+        {
+            return {}; // a final overtook this partial while it waited
+        }
+        if (started)
+        {
+            *started = Clock::now();
+        }
         std::vector<float> stepped;
         if (gpu_)
         {
@@ -458,8 +475,6 @@ class OfflineRecognizer final : public Recognizer
             samples = stepped.data();
             count = stepped.size();
         }
-        // One decode at a time on the shared recogniser.
-        const std::lock_guard<std::mutex> lock(decodeMutex_);
         const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(recognizer_);
         SherpaOnnxAcceptWaveformOffline(stream, kSampleRate, samples, static_cast<int32_t>(count));
         SherpaOnnxDecodeOfflineStream(recognizer_, stream);
@@ -474,6 +489,9 @@ class OfflineRecognizer final : public Recognizer
     {
         while (SherpaOnnxVoiceActivityDetectorEmpty(vad_) == 0)
         {
+            const auto queued = Clock::now();
+            Clock::time_point started;
+            endUnfinished(); // invalidate pending partials before waiting for the model
             const SherpaOnnxSpeechSegment *segment = SherpaOnnxVoiceActivityDetectorFront(vad_);
             const std::size_t start = base_ + static_cast<std::size_t>(segment->start);
             const std::size_t whole = static_cast<std::size_t>(segment->n);
@@ -488,7 +506,7 @@ class OfflineRecognizer final : public Recognizer
             // A few samples left after a cut are not decoded: the models make
             // words out of nothing.
             const std::string text = count >= static_cast<std::size_t>(kSegmentPaddingSeconds * kSampleRate)
-                                         ? decode(padded.data(), padded.size())
+                                         ? decode(padded.data(), padded.size(), {}, &started)
                                          : std::string();
             finalEnd_ = std::max(finalEnd_, start + whole);
             SherpaOnnxDestroySpeechSegment(segment);
@@ -497,14 +515,10 @@ class OfflineRecognizer final : public Recognizer
                 // Under the emit lock, so no unfinished line of this segment
                 // can follow its final one.
                 const std::lock_guard<std::mutex> lock(emitMutex_);
-                ++generation_;
-                lastPartial_.clear();
-                const std::lock_guard<std::mutex> jobLock(jobMutex_);
-                hasJob_ = false;
                 if (!text.empty())
                 {
                     emit({t0, t0 + static_cast<double>(count) / kSampleRate, text, true,
-                          static_cast<double>(base_ + fed_) / kSampleRate});
+                          static_cast<double>(base_ + fed_) / kSampleRate, queued, started});
                 }
             }
         }
@@ -513,8 +527,9 @@ class OfflineRecognizer final : public Recognizer
     const SherpaOnnxOfflineRecognizer *recognizer_ = nullptr;
     bool gpu_ = false; ///< the model runs on DirectML: clips are padded to a few lengths
     const SherpaOnnxVoiceActivityDetector *vad_ = nullptr;
-    std::size_t fed_ = 0;  ///< samples fed since the detector was last reset
-    std::size_t base_ = 0; ///< samples before that reset, dropped ones included
+    std::size_t fed_ = 0;                    ///< samples fed since the detector was last reset
+    std::size_t base_ = 0;                   ///< samples before that reset, dropped ones included
+    std::atomic<std::size_t> receivedAt_{0}; ///< emission audio clock, also read by the partial worker
 
     // The unfinished line (partialInterval_ > 0).
     double partialInterval_ = 0.0;
@@ -533,6 +548,7 @@ class OfflineRecognizer final : public Recognizer
         std::size_t from = 0;
         std::size_t now = 0;
         std::uint64_t generation = 0;
+        Clock::time_point queuedAt{};
     };
     std::thread worker_;
     std::mutex jobMutex_;
@@ -540,9 +556,8 @@ class OfflineRecognizer final : public Recognizer
     Job job_;
     bool hasJob_ = false;
     bool stopping_ = false;
-    std::mutex emitMutex_;                     ///< lines are said, and the generation moved, under this
-    std::mutex decodeMutex_;                   ///< one decode at a time
-    std::atomic<std::uint64_t> generation_{0}; ///< moves with every final line
+    std::mutex emitMutex_;  ///< lines are said, and the generation moved, under this
+    DecodeLane decodeLane_; ///< final work invalidates queued partials before taking its turn
     std::atomic<double> lastDecodeSeconds_{0.0};
 };
 

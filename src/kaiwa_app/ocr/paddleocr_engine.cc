@@ -74,8 +74,7 @@ PaddleOCREngine::PaddleOCREngine(const PaddleOCRConfig &config) : config_(config
     det_thresh_.store(config.det_thresh, std::memory_order_relaxed);
     rec_thresh_.store(config.rec_thresh, std::memory_order_relaxed);
     // PP-OCR's detector is unstable on a few subtitle aspect ratios below
-    // 480px (the model can emit malformed polygons). Keep the fast setting
-    // available to the benchmark, but protect the live app from that input.
+    // 480px (the model can emit malformed polygons). All callers use this floor.
     max_side_.store((std::max)(480, config.max_side), std::memory_order_relaxed);
 }
 
@@ -100,21 +99,22 @@ void PaddleOCREngine::joinStragglers()
     }
 }
 
-bool PaddleOCREngine::mayRaceGpu() const
+GpuRacePolicy::Choice PaddleOCREngine::autoRoute(GpuRacePolicy::Stage stage, int64_t work) const
 {
     if (gpu_in_flight_.load(std::memory_order_acquire) > 0)
     {
-        return false;
+        return GpuRacePolicy::Choice::Cpu;
     }
     const auto now =
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
             .count();
-    return now >= gpu_paused_until_ms_.load(std::memory_order_acquire);
+    return routing_.choice(stage, work, now);
 }
 
 template <typename T>
-std::pair<T, bool> PaddleOCREngine::race(std::function<T(const Ort::RunOptions &)> cpu,
-                                         std::function<T(const Ort::RunOptions &)> gpu)
+std::pair<T, bool> PaddleOCREngine::race(GpuRacePolicy::Stage stage, int64_t work,
+                                         std::function<T(Ort::RunOptions &)> cpu,
+                                         std::function<T(Ort::RunOptions &)> gpu)
 {
     struct State
     {
@@ -131,7 +131,7 @@ std::pair<T, bool> PaddleOCREngine::race(std::function<T(const Ort::RunOptions &
     gpu_in_flight_.fetch_add(1, std::memory_order_acq_rel);
     const std::array<std::shared_ptr<Ort::RunOptions>, 2> options = {std::make_shared<Ort::RunOptions>(),
                                                                      std::make_shared<Ort::RunOptions>()};
-    const auto start = [&](int which, std::function<T(const Ort::RunOptions &)> work)
+    const auto start = [&](int which, std::function<T(Ort::RunOptions &)> work)
     {
         auto flag = finished[static_cast<std::size_t>(which)];
         auto runOptions = options[static_cast<std::size_t>(which)];
@@ -166,35 +166,11 @@ std::pair<T, bool> PaddleOCREngine::race(std::function<T(const Ort::RunOptions &
                 flag->store(true, std::memory_order_release);
             });
     };
-    // The GPU starts alone, and answers within a few hundred milliseconds on
-    // a machine where it is a real GPU: the CPU, competing for the same cores,
-    // would only slow it. The CPU joins when the GPU has not answered by
-    // then, or at once while the GPU has been losing.
-    constexpr int64_t kHedgeMs = 300;
+    // Both devices start immediately. The old 300 ms GPU head start could
+    // select a 250 ms GPU over an 80 ms CPU without ever measuring the CPU.
     std::array<std::thread, 2> threads;
+    threads[0] = start(0, std::move(cpu));
     threads[1] = start(1, std::move(gpu));
-    {
-        std::unique_lock<std::mutex> lock(state->mutex);
-        if (gpu_losses_.load(std::memory_order_acquire) == 0)
-        {
-            state->changed.wait_for(lock, std::chrono::milliseconds(kHedgeMs),
-                                    [&] { return state->winner >= 0 || state->done[1]; });
-        }
-    }
-    bool cpuStarted = false;
-    {
-        std::lock_guard<std::mutex> lock(state->mutex);
-        cpuStarted = state->winner < 0;
-    }
-    if (cpuStarted)
-    {
-        threads[0] = start(0, std::move(cpu));
-    }
-    else
-    {
-        state->done[0] = true;
-        finished[0]->store(true, std::memory_order_release);
-    }
 
     int winner = -1;
     std::exception_ptr failure;
@@ -259,23 +235,13 @@ std::pair<T, bool> PaddleOCREngine::race(std::function<T(const Ort::RunOptions &
         std::rethrow_exception(failure);
     }
 
-    // The GPU is kept while it keeps up; three CPU wins in a row leave it
-    // alone for five minutes, then it is tried again.
-    constexpr int32_t kLossesToPause = 3;
-    constexpr int64_t kPauseMs = 5 * 60 * 1000;
-    if (winner == 1)
+    const auto now =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    if (routing_.observe(stage, work, winner == 1, now))
     {
-        gpu_losses_.store(0, std::memory_order_release);
-    }
-    else if (gpu_losses_.fetch_add(1, std::memory_order_acq_rel) + 1 >= kLossesToPause)
-    {
-        gpu_losses_.store(0, std::memory_order_release);
-        const auto now =
-            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
-                .count();
-        gpu_paused_until_ms_.store(now + kPauseMs, std::memory_order_release);
-        LOG_INFO("PaddleOCR: the CPU answered before the GPU {} times in a row; GPU left alone for 5 minutes\n",
-                 kLossesToPause);
+        LOG_INFO("PaddleOCR: stage {} at work {} uses {} after three probes\n", static_cast<int>(stage), work,
+                 routing_.choice(stage, work, now) == GpuRacePolicy::Choice::Gpu ? "GPU" : "CPU");
     }
     std::lock_guard<std::mutex> lock(state->mutex);
     return {std::move(*state->value[winner]), winner == 1};
@@ -291,6 +257,7 @@ bool PaddleOCREngine::reinitialize(const PaddleOCRConfig &config)
 {
     joinStragglers();
     config_ = config;
+    routing_.reset();
     det_thresh_.store(config.det_thresh, std::memory_order_relaxed);
     rec_thresh_.store(config.rec_thresh, std::memory_order_relaxed);
     max_side_.store((std::max)(480, config.max_side), std::memory_order_relaxed);
@@ -513,8 +480,10 @@ bool PaddleOCREngine::loadModels()
 }
 
 std::vector<Ort::Value> PaddleOCREngine::run(Ort::Session &session, bool gpu, Ort::Value &input,
-                                             const Ort::RunOptions &options)
+                                             Ort::RunOptions &options, std::stop_token stop)
 {
+    RECORD_CALL();
+    std::stop_callback cancelled(stop, [&options] { options.SetTerminate(); });
     Ort::AllocatorWithDefaultOptions allocator;
     auto input_name = session.GetInputNameAllocated(0, allocator);
     auto output_name = session.GetOutputNameAllocated(0, allocator);
@@ -525,13 +494,21 @@ std::vector<Ort::Value> PaddleOCREngine::run(Ort::Session &session, bool gpu, Or
     {
         turn.lock();
     }
+    if (stop.stop_requested())
+    {
+        throw std::runtime_error("OCR cancelled");
+    }
     return session.Run(options, in_names, &input, 1, out_names, 1);
 }
 
 std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView &image, int32_t max_side,
-                                                        float det_thresh, OCREngineResult &stats)
+                                                        float det_thresh, OCREngineResult &stats, std::stop_token stop)
 {
     RECORD_CALL();
+    if (stop.stop_requested())
+    {
+        return {};
+    }
     auto det_pre = detPreprocess(image, max_side);
     if (det_pre.tensor.empty())
     {
@@ -540,21 +517,22 @@ std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView 
     }
 
     // Each pass is routed on its own size: a re-detection at a coarser scale
-    // can go to the CPU when the first pass went to the GPU. In auto mode a
-    // pass the GPU would take is raced against the CPU.
+    // can go to the CPU when the first pass went to the GPU. Auto probes
+    // eligible sizes, then uses their calibrated device.
     const int64_t pixels = static_cast<int64_t>(det_pre.height) * det_pre.width;
     const bool wantGpu = det_gpu_session_ && pixels >= gpu_min_det_pixels_;
-    const bool racing = wantGpu && auto_mode_ && mayRaceGpu();
-    const bool gpu = wantGpu && (!auto_mode_ || racing);
+    const auto route = autoRoute(GpuRacePolicy::Stage::Detection, pixels);
+    const bool racing = wantGpu && auto_mode_ && route == GpuRacePolicy::Choice::Probe;
+    const bool gpu = wantGpu && (!auto_mode_ || racing || route == GpuRacePolicy::Choice::Gpu);
     auto pre = std::make_shared<decltype(det_pre)>(std::move(det_pre));
-    const auto detect = [this, pre, det_thresh](bool onGpu, const Ort::RunOptions &options) -> std::vector<DetectedBox>
+    const auto detect = [this, pre, det_thresh, stop](bool onGpu, Ort::RunOptions &options) -> std::vector<DetectedBox>
     {
         // Create input tensor [1, 3, H, W]
         std::array<int64_t, 4> det_shape = {1, 3, pre->height, pre->width};
         Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
         Ort::Value det_input = Ort::Value::CreateTensor<float>(mem_info, pre->tensor.data(), pre->tensor.size(),
                                                                det_shape.data(), det_shape.size());
-        auto det_outputs = run(onGpu ? *det_gpu_session_ : *det_session_, onGpu, det_input, options);
+        auto det_outputs = run(onGpu ? *det_gpu_session_ : *det_session_, onGpu, det_input, options, stop);
 
         // Parse detection output [1, 1, H, W]
         const float *det_data = det_outputs[0].GetTensorData<float>();
@@ -569,25 +547,46 @@ std::vector<DetectedBox> PaddleOCREngine::detectAtScale(const Raster::ImageView 
     std::vector<DetectedBox> found;
     if (racing)
     {
-        auto answer = race<std::vector<DetectedBox>>([detect](const Ort::RunOptions &o) { return detect(false, o); },
-                                                     [detect](const Ort::RunOptions &o) { return detect(true, o); });
+        auto answer = race<std::vector<DetectedBox>>(
+            GpuRacePolicy::Stage::Detection, pixels, [detect](Ort::RunOptions &o) { return detect(false, o); },
+            [detect](Ort::RunOptions &o) { return detect(true, o); });
         found = std::move(answer.first);
         onGpu = answer.second;
     }
     else
     {
-        found = detect(gpu, Ort::RunOptions{nullptr});
+        Ort::RunOptions options;
+        try
+        {
+            found = detect(gpu, options);
+        }
+        catch (...)
+        {
+            if (!auto_mode_ || !gpu)
+            {
+                throw;
+            }
+            routing_.forget(GpuRacePolicy::Stage::Detection, pixels);
+            if (stop.stop_requested())
+            {
+                throw;
+            }
+            Ort::RunOptions fallback;
+            found = detect(false, fallback);
+            onGpu = false;
+        }
     }
     if (stats.det_pixels == 0)
     {
         stats.det_pixels = pixels;
         stats.det_on_gpu = onGpu;
+        stats.det_raced = racing;
     }
     return found;
 }
 
 std::vector<DetectedBox> PaddleOCREngine::detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh,
-                                                     OCREngineResult &stats)
+                                                     OCREngineResult &stats, std::stop_token stop)
 {
     RECORD_CALL();
     // Many fragments is the signature of glyphs too large for the detector:
@@ -599,26 +598,32 @@ std::vector<DetectedBox> PaddleOCREngine::detectText(const Raster::ImageView &im
     constexpr int32_t kMinDetectSide = 320;
     constexpr int32_t kMaxRescales = 2;
 
-    auto boxes = detectAtScale(image, max_side, det_thresh, stats);
+    auto boxes = detectAtScale(image, max_side, det_thresh, stats, stop);
     if (countFragments(boxes) < kShatteredFragments)
     {
         return boxes;
     }
 
     int32_t side = max_side;
-    for (int32_t pass = 0;
-         pass < kMaxRescales && countFragments(boxes) >= kShatteredFragments && side / 2 >= kMinDetectSide; ++pass)
+    for (int32_t pass = 0; pass < kMaxRescales && !stop.stop_requested() &&
+                           countFragments(boxes) >= kShatteredFragments && side / 2 >= kMinDetectSide;
+         ++pass)
     {
         side /= 2;
         LOG_DEBUG("PaddleOCR detection: {} fragments of {} boxes — re-detecting at max_side {}\n",
                   countFragments(boxes), boxes.size(), side);
-        boxes = mergeRescaledBoxes(boxes, detectAtScale(image, side, det_thresh, stats));
+        boxes = mergeRescaledBoxes(boxes, detectAtScale(image, side, det_thresh, stats, stop));
     }
 
     return boxes;
 }
 
 OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
+{
+    return recognize(image, {});
+}
+
+OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image, const OCRRequest &request)
 {
     RECORD_CALL();
     OCREngineResult result;
@@ -629,6 +634,10 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         return result;
     }
 
+    if (request.stop.stop_requested())
+    {
+        return {};
+    }
     if (image.empty())
     {
         LOG_WARN("PaddleOCR: empty input image\n");
@@ -641,7 +650,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
     // consistent set even if the settings window moves a slider halfway
     // through it. Reading the atomics at each use site would be race-free but
     // could still detect at one threshold and recognise at another.
-    const int32_t max_side = maxSide();
+    const int32_t max_side = request.maxSide > 0 ? (std::max)(480, request.maxSide) : maxSide();
     const float det_thresh = detThreshold();
     const float rec_thresh = recThreshold();
 
@@ -650,7 +659,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         // ----- DETECTION -----
         auto t_det_start = std::chrono::high_resolution_clock::now();
 
-        auto boxes = detectText(image, max_side, det_thresh, result);
+        auto boxes = detectText(image, max_side, det_thresh, result, request.stop);
         // Bright subtitles with a dark outline can disappear into a video
         // background at the detector's normal colour balance. Retry only when
         // the normal pass found no boxes; ordinary frames pay no second-pass
@@ -658,7 +667,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         // and glyph fill reach the CRNN consistently.
         Raster::Image contrastImage;
         Raster::ImageView recognitionImage = image;
-        if (boxes.empty())
+        if (boxes.empty() && !request.stop.stop_requested())
         {
             contrastImage = Raster::Image(image.width, image.height, image.channels);
             for (int32_t y = 0; y < image.height; ++y)
@@ -671,7 +680,8 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
                     dst[i] = static_cast<uint8_t>(std::clamp(stretched, 0.0f, 255.0f));
                 }
             }
-            boxes = detectText(contrastImage.view(), max_side, std::max(0.15f, det_thresh * 0.8f), result);
+            boxes =
+                detectText(contrastImage.view(), max_side, std::max(0.15f, det_thresh * 0.8f), result, request.stop);
             if (!boxes.empty())
             {
                 recognitionImage = contrastImage.view();
@@ -714,6 +724,10 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         lines.reserve(boxes.size());
         for (auto &box : boxes)
         {
+            if (request.stop.stop_requested())
+            {
+                return {};
+            }
             // Crop text region
             Raster::Image cropped = cropTextRegion(recognitionImage, box.polygon);
             if (cropped.empty())
@@ -761,11 +775,13 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
             columns += line.pre.width;
         }
         const bool wantGpu = rec_gpu_session_ && columns >= gpu_min_rec_columns_;
-        const bool racing = wantGpu && auto_mode_ && mayRaceGpu();
-        const bool gpu = wantGpu && (!auto_mode_ || racing);
+        const auto route = autoRoute(GpuRacePolicy::Stage::Recognition, columns);
+        const bool racing = wantGpu && auto_mode_ && route == GpuRacePolicy::Choice::Probe;
+        const bool gpu = wantGpu && (!auto_mode_ || racing || route == GpuRacePolicy::Choice::Gpu);
         result.rec_columns = columns;
 
-        const auto recognise = [this, linesPtr](bool onGpu, const Ort::RunOptions &options) -> std::vector<RecResult>
+        const auto recognise = [this, linesPtr, stop = request.stop](bool onGpu,
+                                                                     Ort::RunOptions &options) -> std::vector<RecResult>
         {
             const std::vector<Line> &lines = *linesPtr;
             Ort::MemoryInfo mem_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
@@ -781,6 +797,10 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
             std::vector<RecResult> recognised(lines.size());
             for (std::size_t first = 0; first < order.size(); first += batchSize)
             {
+                if (stop.stop_requested())
+                {
+                    throw std::runtime_error("OCR cancelled");
+                }
                 const std::size_t count = (std::min)(batchSize, order.size() - first);
                 int32_t batchWidth = 0;
                 for (std::size_t k = 0; k < count; ++k)
@@ -807,7 +827,7 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
                 std::array<int64_t, 4> rec_shape = {static_cast<int64_t>(count), 3, config_.rec_height, batchWidth};
                 Ort::Value rec_input = Ort::Value::CreateTensor<float>(mem_info, batch.data(), batch.size(),
                                                                        rec_shape.data(), rec_shape.size());
-                auto rec_outputs = run(rec_session, onGpu, rec_input, options);
+                auto rec_outputs = run(rec_session, onGpu, rec_input, options, stop);
 
                 // [count, seq_len, num_chars]. A line decodes only the frames over
                 // its own pixels, not those over the batch's padding.
@@ -833,17 +853,37 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
         std::vector<RecResult> recognised;
         if (racing)
         {
-            auto answer =
-                race<std::vector<RecResult>>([recognise](const Ort::RunOptions &o) { return recognise(false, o); },
-                                             [recognise](const Ort::RunOptions &o) { return recognise(true, o); });
+            auto answer = race<std::vector<RecResult>>(
+                GpuRacePolicy::Stage::Recognition, columns, [recognise](Ort::RunOptions &o)
+                { return recognise(false, o); }, [recognise](Ort::RunOptions &o) { return recognise(true, o); });
             recognised = std::move(answer.first);
             recOnGpu = answer.second;
         }
         else
         {
-            recognised = recognise(gpu, Ort::RunOptions{nullptr});
+            Ort::RunOptions options;
+            try
+            {
+                recognised = recognise(gpu, options);
+            }
+            catch (...)
+            {
+                if (!auto_mode_ || !gpu)
+                {
+                    throw;
+                }
+                routing_.forget(GpuRacePolicy::Stage::Recognition, columns);
+                if (request.stop.stop_requested())
+                {
+                    throw;
+                }
+                Ort::RunOptions fallback;
+                recognised = recognise(false, fallback);
+                recOnGpu = false;
+            }
         }
         result.rec_on_gpu = recOnGpu;
+        result.rec_raced = racing;
 
         for (std::size_t i = 0; i < lines.size(); ++i)
         {
@@ -889,11 +929,17 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image)
     }
     catch (const Ort::Exception &e)
     {
-        LOG_ERROR("ONNX Runtime error during inference: {}\n", e.what());
+        if (!request.stop.stop_requested())
+        {
+            LOG_ERROR("ONNX Runtime error during inference: {}\n", e.what());
+        }
     }
     catch (const std::exception &e)
     {
-        LOG_ERROR("Error during PaddleOCR inference: {}\n", e.what());
+        if (!request.stop.stop_requested())
+        {
+            LOG_ERROR("Error during PaddleOCR inference: {}\n", e.what());
+        }
     }
 
     return result;

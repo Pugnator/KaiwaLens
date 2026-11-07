@@ -114,11 +114,7 @@ void shutdown();
 
 /// A line the helper wrote: unfinished while the speaker is still talking,
 /// then final.
-struct Heard
-{
-    std::string text;
-    bool final = true;
-};
+using Heard = KaiwaAsr::Line; // preserve the audio and wall-clock stages through UI delivery
 
 /// Heard lines since the last call, oldest first. UI thread.
 [[nodiscard]] std::vector<Heard> takeLines();

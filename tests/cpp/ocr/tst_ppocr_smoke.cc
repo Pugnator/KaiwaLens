@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <filesystem>
 #include <iostream>
+#include <future>
+#include <thread>
 #include "ocr/png_read.hh"
 
 #include "ocr/paddleocr_engine.hh"
@@ -370,6 +372,33 @@ TEST(PPOCRSmoke, OpenVinoMatchesCpu)
 // same text as the CPU provider. Skips where the runtime has no DirectML or
 // the machine has no GPU it can use.
 // ──────────────────────────────────────────────────────────────────────
+TEST(PPOCRSmoke, CancelledRequestLeavesTheEngineUsable)
+{
+    SKIP_IF_NO_MODELS();
+    const auto image = Kaiwa::OCR::readPngAsBgr(kTestData + "/ocr/article_dense/image.png");
+    ASSERT_FALSE(image.empty());
+    Kaiwa::OCR::PaddleOCRConfig config;
+    config.det_model_path = kDetModel;
+    config.rec_model_path = kRecModel;
+    config.dict_path = kDict;
+    config.cpu_threads = 1;
+    config.allow_spinning = false;
+    Kaiwa::OCR::PaddleOCREngine engine(config);
+    ASSERT_TRUE(engine.init());
+    std::stop_source stop;
+    auto pending =
+        std::async(std::launch::async, [&] { return engine.recognize(image.view(), {960, stop.get_token()}); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    const auto cancelledAt = std::chrono::steady_clock::now();
+    stop.request_stop();
+    const auto cancelled = pending.get();
+    const auto cancellationMs =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - cancelledAt).count();
+    std::cout << "[  INFO  ] actual OCR cancellation returned in " << cancellationMs << " ms\n";
+    EXPECT_TRUE(cancelled.items.empty());
+    EXPECT_FALSE(engine.recognize(image.view()).items.empty());
+}
+
 TEST(PPOCRSmoke, DirectMlMatchesCpu)
 {
     SKIP_IF_NO_MODELS();

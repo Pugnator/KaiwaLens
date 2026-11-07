@@ -60,12 +60,15 @@ void writeReady(const std::string &model, const std::string &kind, long loadMs, 
 
 void writeLine(const Line &line)
 {
-    put(ok({{"event", "line"},
-            {"t0", rounded(line.t0)},
-            {"t1", rounded(line.t1)},
-            {"text", line.text},
-            {"final", line.final},
-            {"at", rounded(line.at)}}));
+    nlohmann::json result = {{"event", "line"},   {"t0", rounded(line.t0)}, {"t1", rounded(line.t1)},
+                             {"text", line.text}, {"final", line.final},    {"at", rounded(line.at)}};
+    if (line.queuedAt != std::chrono::steady_clock::time_point{} &&
+        line.decodeStartedAt != std::chrono::steady_clock::time_point{})
+    {
+        result["queue_ms"] = std::chrono::duration<double, std::milli>(line.decodeStartedAt - line.queuedAt).count();
+        result["decode_ms"] = std::chrono::duration<double, std::milli>(line.emittedAt - line.decodeStartedAt).count();
+    }
+    put(ok(std::move(result)));
 }
 
 void writeFile(const std::string &path, double durationSeconds, long recogniseMs, const std::string &text)

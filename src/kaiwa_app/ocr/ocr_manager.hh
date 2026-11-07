@@ -12,6 +12,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -73,6 +74,24 @@ class OCRManager
         double x = 0, y = 0, w = 0, h = 0;
     };
 
+    enum class Purpose
+    {
+        Capture,
+        Watch,
+        WatchPopups
+    };
+    using Clock = std::chrono::steady_clock;
+    /// Text, geometry and timing belong to one capture, consumed under one lock.
+    struct CaptureResult
+    {
+        OCREngineResult result;
+        CaptureRegion region;
+        uint64_t generation = 0;
+        Clock::time_point submittedAt{}, startedAt{}, completedAt{};
+        Purpose purpose = Purpose::Capture;
+        int32_t maxSide = 0;
+    };
+
     static OCRManager &get();
 
     /// Start the worker thread and create the engine from settings.
@@ -87,7 +106,8 @@ class OCRManager
 
 #ifdef KAIWA_HAS_PADDLEOCR
     /// Submit a captured image for OCR processing.
-    void submitCapture(Raster::Image image, double x, double y, double w, double h);
+    void submitCapture(Raster::Image image, double x, double y, double w, double h, Purpose purpose = Purpose::Capture,
+                       int32_t maxSide = 0);
 
     /// The background lane (spec 067 R7): reads for the screen text cache.
     /// A background job runs only when the foreground slot is empty, checked
@@ -113,7 +133,7 @@ class OCRManager
     }
 
     /// Pop the latest result (clears the stored result).
-    OCREngineResult popResult();
+    CaptureResult popResult();
 
     CaptureRegion lastCaptureRegion() const;
 
@@ -185,10 +205,9 @@ class OCRManager
     void launch(std::shared_ptr<IOCREngine> engine, int32_t timeoutMs);
 
 #ifdef KAIWA_HAS_PADDLEOCR
-    /// One inference with the deadline and abandonment rules, for both lanes.
-    /// @p honourCancel: the foreground's cancel() discards its own result; a
-    /// background job is discarded only when the manager stops.
-    OCREngineResult infer(Raster::Image image, bool honourCancel);
+    /// Cancel the actual run at its deadline. Nullopt means explicit cancellation;
+    /// a timeout completes with an empty result, releasing the capture UI.
+    std::optional<OCREngineResult> infer(Raster::Image image, std::stop_source stop, int32_t maxSide = 0);
 #endif
 
     // Engine. shared_ptr so an abandoned (timed-out) inference thread keeps
@@ -206,11 +225,14 @@ class OCRManager
 
     // Worker thread
     std::thread worker_;
-    std::mutex mutex_;
+    mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::atomic<bool> running_{false};
     std::atomic<bool> processing_{false};
-    std::atomic<bool> cancelled_{false};
+    std::stop_source active_stop_;
+    bool active_foreground_ = false;
+    Purpose active_purpose_ = Purpose::Capture;
+    uint64_t cancel_epoch_ = 0;
     std::atomic<bool> reload_requested_{false};
     std::atomic<int32_t> timeout_ms_{5000}; // default 5 s
 
@@ -218,7 +240,8 @@ class OCRManager
 #ifdef KAIWA_HAS_PADDLEOCR
     Raster::Image pending_image_;
 #endif
-    CaptureRegion pending_region_;
+    CaptureResult pending_;
+    uint64_t generation_ = 0;
     bool has_pending_ = false;
 
     // Background lane (spec 067 R7): jobs in submission order.
@@ -231,12 +254,12 @@ class OCRManager
     };
     std::deque<BackgroundJob> background_;
     BackgroundCallback on_background_;
-    void runBackground(BackgroundJob job, const BackgroundCallback &deliver);
+    void runBackground(BackgroundJob job, const BackgroundCallback &deliver, std::stop_source stop);
 #endif
 
     // Result
-    OCREngineResult result_;
-    CaptureRegion result_region_;
+    CaptureResult result_;
+    CaptureRegion consumed_region_;
     std::atomic<bool> has_result_{false};
 
     // Inference threads abandoned after a timeout (#279). The worker stops
@@ -270,7 +293,7 @@ class OCRManager
     /// stops starting new ones. Small: each holds an ONNX Runtime session's
     /// worth of working memory, and if this many have timed out in a row the
     /// engine is not going to answer the next one either.
-    static constexpr int32_t kMaxInflightInferences = 3;
+    static constexpr int32_t kMaxInflightInferences = 1;
 
     /// Join finished abandoned threads. Cheap, called from the worker.
     void reapAbandoned();

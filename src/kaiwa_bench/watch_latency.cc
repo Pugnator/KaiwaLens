@@ -10,6 +10,7 @@
 /// Stability class the application uses.
 
 #include "watch_latency.hh"
+#include "serial_reads.hh"
 
 #include "ocr/image_utils.hh"
 #include "watch_cadence.hh"
@@ -152,17 +153,24 @@ void simulate(const Config &config, const std::vector<std::string> &frames, int3
     std::vector<Shown> shown;
     const double end = static_cast<double>(frames.size()) / fps;
     double tick = 0.0;
-    int32_t looks = 0;
-    while (tick < end)
+    int32_t looks = 0, reads = 0;
+    SerialReads worker(config.ocrSeconds);
+    while (tick < end || std::isfinite(worker.nextCompletion()))
     {
-        const std::size_t frame = std::min(frames.size() - 1, static_cast<std::size_t>(tick * fps));
-        KaiwaUI::Watch::Observation seen;
-        seen.text = frames[frame];
-        const double known = tick + config.ocrSeconds;
-        if (stability.observe(std::move(seen), known, policy))
+        if (worker.nextCompletion() <= tick || tick >= end)
         {
-            shown.push_back({known, stability.current().text});
+            const auto read = worker.complete();
+            KaiwaUI::Watch::Observation seen;
+            seen.text = frames[read.frame];
+            if (stability.observe(std::move(seen), read.completed, policy))
+            {
+                shown.push_back({read.completed, stability.current().text});
+            }
+            ++reads;
+            continue;
         }
+        const std::size_t frame = std::min(frames.size() - 1, static_cast<std::size_t>(tick * fps));
+        worker.submit(frame, tick);
         ++looks;
         tick += KaiwaUI::Watch::lookDelay(config.interval, config.confirmSoon && stability.pending());
     }
@@ -193,9 +201,9 @@ void simulate(const Config &config, const std::vector<std::string> &frames, int3
     // How many times the strip was rebuilt, against how many real changes
     // there were: the surplus is flicker, a misread shown before it corrects.
     std::printf("  %-34s %3zu change(s), %3zu shown, %2d missed | appear: median %4.0f p90 %4.0f ms (%zu) | replace: "
-                "median %4.0f p90 %4.0f ms (%zu) | %d looks\n",
+                "median %4.0f p90 %4.0f ms (%zu) | %d looks, %d completed reads\n",
                 config.name, truth.size(), shown.size(), missed, percentile(appear, 0.5), percentile(appear, 0.9),
-                appear.size(), percentile(replace, 0.5), percentile(replace, 0.9), replace.size(), looks);
+                appear.size(), percentile(replace, 0.5), percentile(replace, 0.9), replace.size(), looks, reads);
 }
 
 } // namespace
@@ -344,7 +352,9 @@ int measureWatchLatency(const WatchLatencyOptions &o, Kaiwa::OCR::PaddleOCREngin
                     percentile(sizeMoves, 0.5), percentile(sizeMoves, 0.9), big, sizeMoves.size(),
                     percentile(heightMoves, 0.5), percentile(heightMoves, 0.9));
     }
-    std::printf("[watch] time from a caption being there to Watch showing it:\n");
+    std::printf("[watch] estimated caption-to-shown delay: one worker, latest pending frame, median service time.\n"
+                "[watch] Every look is submitted; pixel gating, capture/UI queues and language analysis are excluded.\n"
+                "[watch] Reference captions are OCR-derived, not independently transcribed.\n");
 
     const Config configs[] = {
         {"owner's now: 400 ms, hold 300", 0.4, 0.3, false, ocr},

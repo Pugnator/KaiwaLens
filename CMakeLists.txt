@@ -1150,6 +1150,10 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       tests/cpp/ocr/tst_char_spans.cc
       tests/cpp/ocr/tst_moving_areas.cc
       tests/cpp/ocr/tst_watch_cadence.cc
+      tests/cpp/ocr/tst_watch_frames.cc
+      tests/cpp/ocr/tst_serial_reads.cc
+      tests/cpp/ocr/tst_gpu_race_policy.cc
+      src/kaiwa_app/watch_frames.cc
       tests/cpp/ocr/tst_watch_size.cc
       # Spec 068: Lens Mode's placement and the hover rest.
       tests/cpp/ocr/tst_lens_layout.cc
@@ -1157,6 +1161,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     )
 
     add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})
+    target_include_directories(ocr_unit_tests PRIVATE src)
 
     set_target_properties(ocr_unit_tests PROPERTIES
       CXX_STANDARD 20
@@ -1209,7 +1214,7 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
     # it skips without KAIWA_ASR_MODEL naming a downloaded model folder.
     if(KAIWA_WITH_ASR)
       file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/tests-asr")
-      add_executable(asr_inprocess_tests tests/main.cc tests/cpp/asr/tst_inprocess.cc)
+      add_executable(asr_inprocess_tests tests/main.cc tests/cpp/asr/tst_inprocess.cc tests/cpp/asr/tst_decode_lane.cc)
       set_target_properties(asr_inprocess_tests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON OUTPUT_NAME "asr_inprocess_tests")
       target_include_directories(asr_inprocess_tests PRIVATE src/kaiwa_core/include)
       target_include_directories(asr_inprocess_tests SYSTEM PRIVATE

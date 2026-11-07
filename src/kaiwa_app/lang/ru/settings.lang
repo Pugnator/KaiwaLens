@@ -73,7 +73,7 @@ settings.romanization.polivanov = Поливанов (табэру)
 # en: Shown under the reading on the word card.
 settings.romanization.hint = Показывается под чтением на карточке слова.
 # en: Speed and accuracy
-settings.recognition.speed = Скорость и точность
+settings.recognition.speed = Скорость и точность снимка
 # en: Fastest
 settings.recognition.speed.fastest = Быстрее всего
 # en: Balanced (default)
@@ -153,7 +153,7 @@ settings.recognition.rec_threshold = Порог распознавания
 # en: Lower: keeps less certain text.\nHigher: keeps only confident text.
 settings.recognition.rec_threshold.tip = Ниже: оставляет и неуверенно распознанный текст.\nВыше: только уверенно распознанный.
 # en: Largest side (px)
-settings.recognition.max_side = Наибольшая сторона (пикс.)
+settings.recognition.max_side = Наибольшая сторона снимка (пикс.)
 # en: Higher: reads small text better, but slower.\nLower: faster, but may miss small text.
 settings.recognition.max_side.tip = Больше: лучше читает мелкий текст, но медленнее.\nМеньше: быстрее, но может пропустить мелкий текст.
 settings.recognition.provider = Устройство инференса
@@ -367,3 +367,5 @@ settings.dictionaries.date = Обновлено
 settings.dictionaries.present = Установлен
 settings.dictionaries.missing = Не установлен
 settings.dictionaries.bundle_date = Пакет {date}
+settings.recognition.watch_max_side = Наибольшая сторона Watch (пикс.)
+settings.recognition.watch_max_side.tip = Больше: лучше читает мелкий текст, но каждое чтение Watch занимает больше времени. По умолчанию: 480.

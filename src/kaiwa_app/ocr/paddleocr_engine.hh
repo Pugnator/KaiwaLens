@@ -6,6 +6,7 @@
 #ifdef KAIWA_HAS_PADDLEOCR
 
 #include "ocr_engine.hh"
+#include "gpu_race_policy.hh"
 #include "postprocess.hh"
 #include <atomic>
 #include <algorithm>
@@ -61,6 +62,7 @@ class PaddleOCREngine : public IOCREngine
 
     // IOCREngine interface
     OCREngineResult recognize(const Raster::ImageView &image) override;
+    OCREngineResult recognize(const Raster::ImageView &image, const OCRRequest &request) override;
     OCREngineResult recognizeRaw(const uint8_t *bgrData, int32_t width, int32_t height, int32_t stride) override;
     std::string name() const override
     {
@@ -111,9 +113,7 @@ class PaddleOCREngine : public IOCREngine
     }
     void setMaxSide(int32_t s)
     {
-        // Keep live recognition above the detector's reliable lower bound.
-        // The benchmark can still pass smaller values directly to its own
-        // configuration for controlled experiments.
+        // Every entry point uses the same detector lower bound.
         max_side_.store((std::max)(480, s), std::memory_order_relaxed);
     }
     float detThreshold() const
@@ -133,41 +133,46 @@ class PaddleOCREngine : public IOCREngine
         return active_provider_;
     }
     std::string gpuProvider() const override;
+    int64_t gpuMinDetPixels() const
+    {
+        return gpu_min_det_pixels_;
+    }
+    int64_t gpuMinRecColumns() const
+    {
+        return gpu_min_rec_columns_;
+    }
 
   private:
     bool loadModels();
 
     /// One Run of a single-input, single-output model. A Run on DirectML
     /// takes its turn.
-    std::vector<Ort::Value> run(Ort::Session &session, bool gpu, Ort::Value &input,
-                                const Ort::RunOptions &options = Ort::RunOptions{nullptr});
+    std::vector<Ort::Value> run(Ort::Session &session, bool gpu, Ort::Value &input, Ort::RunOptions &options,
+                                std::stop_token stop);
 
     /// Run detection once, at one scale. Returns boxes in source-image
     /// coordinates; the first pass's size and device go into @p stats.
     /// Throws Ort::Exception on an inference failure.
     std::vector<DetectedBox> detectAtScale(const Raster::ImageView &image, int32_t max_side, float det_thresh,
-                                           OCREngineResult &stats);
+                                           OCREngineResult &stats, std::stop_token stop);
 
     /// Run detection, re-running it at a coarser scale if the first pass
     /// came back as stroke debris rather than text (issue #386).
     std::vector<DetectedBox> detectText(const Raster::ImageView &image, int32_t max_side, float det_thresh,
-                                        OCREngineResult &stats);
+                                        OCREngineResult &stats, std::stop_token stop);
 
-    /// Auto mode, on a stage the GPU would take: the CPU and the GPU both run it
-    /// and the first answer wins. A GPU that is slow on this machine (a
-    /// software adapter, a remote session, a weak integrated chip) then costs
-    /// power, not time: the CPU answers, and after a few CPU wins in a row the
-    /// GPU is left alone for a while. Returns the answer and whether the GPU
-    /// gave it.
+    /// Auto mode probes both devices without a head start, then caches the
+    /// majority winner after three probes per stage and size range. Returns
+    /// the answer and whether the GPU gave it.
     /// Each takes the RunOptions its Run must use: the loser's is terminated as soon as
     /// the other answers, so it stops using the device.
     template <typename T>
-    std::pair<T, bool> race(std::function<T(const Ort::RunOptions &)> cpu,
-                            std::function<T(const Ort::RunOptions &)> gpu);
+    std::pair<T, bool> race(GpuRacePolicy::Stage stage, int64_t work, std::function<T(Ort::RunOptions &)> cpu,
+                            std::function<T(Ort::RunOptions &)> gpu);
 
-    /// False while a GPU run is still going (a loser of an earlier race, which
-    /// cannot be stopped) or while the GPU is being left alone.
-    bool mayRaceGpu() const;
+    /// Use the calibrated choice, or CPU while an earlier GPU run is still
+    /// finishing; providers do not always stop immediately on termination.
+    GpuRacePolicy::Choice autoRoute(GpuRacePolicy::Stage stage, int64_t work) const;
 
     /// Waits for the losers of earlier races: before the sessions go away.
     void joinStragglers();
@@ -180,9 +185,8 @@ class PaddleOCREngine : public IOCREngine
 
     PaddleOCRConfig config_;
     bool auto_mode_ = false;
-    std::atomic<int32_t> gpu_in_flight_{0};       ///< GPU runs started by races and not yet finished
-    std::atomic<int32_t> gpu_losses_{0};          ///< races the CPU won in a row
-    std::atomic<int64_t> gpu_paused_until_ms_{0}; ///< steady-clock milliseconds
+    std::atomic<int32_t> gpu_in_flight_{0}; ///< GPU runs started by races and not yet finished
+    GpuRacePolicy routing_;
     std::mutex straggler_mutex_;
     std::vector<Straggler> stragglers_;
     /// The live-tunable subset of config_, held separately because the

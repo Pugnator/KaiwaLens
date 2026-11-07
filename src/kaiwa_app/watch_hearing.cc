@@ -169,7 +169,7 @@ void handleLine(const KaiwaAsr::Line &line, Session &session)
     std::lock_guard lock(shared().mutex);
     if (isCurrent(session.id))
     {
-        shared().lines.push_back({line.text, line.final});
+        shared().lines.push_back(line);
     }
 }
 
@@ -556,6 +556,11 @@ std::vector<Heard> takeLines()
     std::lock_guard lock(shared().mutex);
     std::vector<Heard> lines;
     lines.swap(shared().lines);
+    const auto delivered = std::chrono::steady_clock::now();
+    for (auto &line : lines)
+    {
+        line.deliveredAt = delivered;
+    }
     return lines;
 }
 

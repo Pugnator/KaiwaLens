@@ -350,6 +350,14 @@ void capture(DWORD process, Sink sink, Session *session, std::promise<std::pair<
             break;
         }
     }
+    if (converting && sink)
+    {
+        const auto tail = resampler.flush();
+        if (!tail.empty())
+        {
+            sink(std::span<const std::int16_t>(tail), 16000);
+        }
+    }
     session->running = false;
     client->Stop();
     CloseHandle(sampleEvent);

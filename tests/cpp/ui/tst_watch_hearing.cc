@@ -231,6 +231,11 @@ TEST(WatchHearing, AnUnfinishedLineComesBeforeTheFinalOneAndIsMarked)
         }));
     EXPECT_EQ(heard[0].text, "部分");
     EXPECT_FALSE(heard[0].final); // said as unfinished, never as final
+    EXPECT_DOUBLE_EQ(heard[0].t0, 0.1);
+    EXPECT_DOUBLE_EQ(heard[0].t1, 1.0);
+    EXPECT_DOUBLE_EQ(heard[0].at, 1.0);
+    EXPECT_NE(heard[0].emittedAt, std::chrono::steady_clock::time_point{});
+    EXPECT_LE(heard[0].emittedAt, heard[0].deliveredAt);
     EXPECT_EQ(heard[1].text, "今日はいい天気ですね");
     EXPECT_TRUE(heard[1].final);
     EXPECT_TRUE(eventually([] { return status().active; }));

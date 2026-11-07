@@ -15,6 +15,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <memory>
+#include <future>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -51,6 +52,24 @@ class FakeEngine : public IOCREngine
         result.items.push_back(item);
         return result;
     }
+
+    OCREngineResult recognize(const Raster::ImageView &image, const OCRRequest &request) override
+    {
+        lastSide.store(request.maxSide);
+        std::stop_callback cancelled(request.stop,
+                                     [this]
+                                     {
+                                         ++cancellations;
+                                         if (cooperative.load())
+                                         {
+                                             release();
+                                         }
+                                     });
+        return recognize(image);
+    }
+    std::atomic<int32_t> lastSide{0};
+    std::atomic<int> cancellations{0};
+    std::atomic<bool> cooperative{false};
 
     OCREngineResult recognizeRaw(const uint8_t *, int32_t, int32_t, int32_t) override
     {
@@ -144,7 +163,7 @@ struct Lanes
     std::mutex mutex;
     std::vector<uint64_t> ids;
 
-    Lanes()
+    explicit Lanes(int32_t timeoutMs = 5000)
     {
         auto &manager = OCRManager::get();
         manager.setBackgroundCallback(
@@ -156,7 +175,7 @@ struct Lanes
                 }
                 done.fetch_add(1);
             });
-        manager.startWithEngine(engine, 5000);
+        manager.startWithEngine(engine, timeoutMs);
         // The warm-up read is the first thing the worker does.
         waitUntil([this] { return engine->waitForCall(320, 10ms); });
         // The manager outlives each test; a result left by the last one is not this one's.
@@ -170,6 +189,8 @@ struct Lanes
         engine->release();
         OCRManager::get().stop();
         OCRManager::get().setBackgroundCallback(nullptr);
+        OCRManager::get().setResultPostProcessor(nullptr);
+        OCRManager::get().setCompletionCallback(nullptr);
     }
 };
 
@@ -245,9 +266,184 @@ TEST(OcrManagerLanes, TheForegroundStillKeepsOnlyTheLatestSubmission)
 
     ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
     EXPECT_EQ(lanes.engine->calls(), (std::vector<int32_t>{11, 22}));
-    const auto region = manager.lastCaptureRegion();
+    const auto region = manager.popResult().region;
     EXPECT_EQ(region.x, 5);
     EXPECT_EQ(region.w, 22);
+}
+
+TEST(OcrManagerLanes, AResultKeepsItsGeometryWhenTheNextCaptureFinishes)
+{
+    Lanes lanes;
+    auto &manager = OCRManager::get();
+    manager.submitCapture(tagged(21), 10, 20, 21, 8);
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+    const auto first = manager.popResult();
+    manager.submitCapture(tagged(22), 100, 200, 22, 8);
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+
+    ASSERT_EQ(first.result.items.size(), 1u);
+    EXPECT_EQ(first.result.items.front().text, "t21");
+    EXPECT_EQ(first.region.x, 10);
+    EXPECT_EQ(manager.lastCaptureRegion().x, 10); // the displayed capture
+    const auto second = manager.popResult();
+    ASSERT_EQ(second.result.items.size(), 1u);
+    EXPECT_EQ(second.result.items.front().text, "t22");
+    EXPECT_EQ(second.region.x, 100);
+    EXPECT_EQ(manager.lastCaptureRegion().x, 100);
+    EXPECT_GT(second.generation, first.generation);
+    EXPECT_LE(first.submittedAt, first.startedAt);
+    EXPECT_LE(first.startedAt, first.completedAt);
+    EXPECT_LE(first.completedAt, second.submittedAt);
+    EXPECT_LE(second.submittedAt, second.startedAt);
+    EXPECT_LE(second.startedAt, second.completedAt);
+}
+
+TEST(OcrManagerLanes, WatchUsesItsOwnResolutionAndSkipsDisplayAnalysis)
+{
+    std::atomic<int> analyzed{0};
+    Lanes lanes;
+    auto &manager = OCRManager::get();
+    manager.setResultPostProcessor([&](OCREngineResult &) { ++analyzed; });
+    manager.submitCapture(tagged(21), 0, 0, 21, 8, OCRManager::Purpose::Watch, 480);
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+    auto watch = manager.popResult();
+    EXPECT_EQ(lanes.engine->lastSide.load(), 480);
+    EXPECT_EQ(watch.maxSide, 480);
+    EXPECT_EQ(watch.purpose, OCRManager::Purpose::Watch);
+    EXPECT_EQ(analyzed.load(), 0);
+
+    manager.submitCapture(tagged(22), 0, 0, 22, 8);
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+    auto page = manager.popResult();
+    EXPECT_EQ(lanes.engine->lastSide.load(), 960);
+    EXPECT_EQ(page.maxSide, 960);
+    EXPECT_EQ(analyzed.load(), 1);
+}
+
+TEST(OcrManagerLanes, ASupersededCaptureIsNotAnalyzedOrPublished)
+{
+    std::atomic<int> analyzed{0};
+    Lanes lanes;
+    auto &manager = OCRManager::get();
+    manager.setResultPostProcessor([&](OCREngineResult &) { ++analyzed; });
+    lanes.engine->hold(21);
+    manager.submitCapture(tagged(21), 0, 0, 21, 8);
+    ASSERT_TRUE(lanes.engine->waitForCall(21));
+    manager.submitCapture(tagged(22), 0, 0, 22, 8);
+    lanes.engine->release();
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+    const auto page = manager.popResult();
+    EXPECT_EQ(page.result.items.front().text, "t22");
+    EXPECT_EQ(analyzed.load(), 1);
+}
+
+TEST(OcrManagerLanes, CancelStopsTheRunAndDoesNotPublishOrNotify)
+{
+    std::atomic<int> analyzed{0}, completed{0};
+    Lanes lanes;
+    auto &manager = OCRManager::get();
+    manager.setResultPostProcessor([&](OCREngineResult &) { ++analyzed; });
+    manager.setCompletionCallback([&] { ++completed; });
+    lanes.engine->cooperative.store(true);
+    lanes.engine->hold(21);
+    manager.submitCapture(tagged(21), 0, 0, 21, 8);
+    ASSERT_TRUE(lanes.engine->waitForCall(21));
+    manager.cancel();
+    ASSERT_TRUE(waitUntil([&] { return !manager.isProcessing(); }));
+    EXPECT_EQ(lanes.engine->cancellations.load(), 1);
+    EXPECT_EQ(analyzed.load(), 0);
+    EXPECT_EQ(completed.load(), 0);
+    EXPECT_FALSE(manager.hasResult());
+
+    manager.submitCapture(tagged(22), 0, 0, 22, 8);
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+    EXPECT_EQ(manager.popResult().result.items.front().text, "t22");
+}
+
+TEST(OcrManagerLanes, CancellationDuringDisplayAnalysisCannotPublishTheResult)
+{
+    std::promise<void> entered, release;
+    auto enteredFuture = entered.get_future();
+    auto released = release.get_future();
+    std::atomic<int> completed{0};
+    Lanes lanes;
+    auto &manager = OCRManager::get();
+    manager.setCompletionCallback([&] { ++completed; });
+    manager.setResultPostProcessor(
+        [&](OCREngineResult &)
+        {
+            entered.set_value();
+            released.wait();
+        });
+    manager.submitCapture(tagged(21), 0, 0, 21, 8);
+    const auto reached = enteredFuture.wait_for(3s);
+    if (reached != std::future_status::ready)
+    {
+        release.set_value();
+    }
+    ASSERT_EQ(reached, std::future_status::ready);
+    manager.cancel();
+    release.set_value();
+    ASSERT_TRUE(waitUntil([&] { return !manager.isProcessing(); }));
+    EXPECT_FALSE(manager.hasResult());
+    EXPECT_EQ(completed.load(), 0);
+}
+
+TEST(OcrManagerLanes, DeadlineStopsTheRunAndCompletesWithAnEmptyResult)
+{
+    Lanes lanes(50);
+    auto &manager = OCRManager::get();
+    lanes.engine->cooperative.store(true);
+    lanes.engine->hold(21);
+    manager.submitCapture(tagged(21), 0, 0, 21, 8);
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+    EXPECT_TRUE(manager.popResult().result.items.empty());
+    EXPECT_EQ(lanes.engine->cancellations.load(), 1);
+    manager.submitCapture(tagged(22), 0, 0, 22, 8);
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+    EXPECT_EQ(manager.popResult().result.items.front().text, "t22");
+}
+
+TEST(OcrManagerLanes, ASlowProviderCannotAccumulateConcurrentInferences)
+{
+    Lanes lanes(50);
+    auto &manager = OCRManager::get();
+    lanes.engine->hold(21); // deliberately ignores its stop request
+    manager.submitCapture(tagged(21), 0, 0, 21, 8);
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+    manager.popResult();
+    manager.submitCapture(tagged(22), 0, 0, 22, 8);
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+    EXPECT_TRUE(manager.popResult().result.items.empty());
+    EXPECT_EQ(lanes.engine->calls(), (std::vector<int32_t>{21}));
+    lanes.engine->release();
+}
+
+TEST(OcrManagerLanes, ContinuousWatchFramesDoNotCancelTheReadInProgress)
+{
+    Lanes lanes;
+    auto &manager = OCRManager::get();
+    lanes.engine->cooperative.store(true);
+    lanes.engine->hold(21);
+    manager.submitCapture(tagged(21), 0, 0, 21, 8, OCRManager::Purpose::Watch, 480);
+    ASSERT_TRUE(lanes.engine->waitForCall(21));
+    manager.submitCapture(tagged(22), 0, 0, 22, 8, OCRManager::Purpose::Watch, 480);
+    EXPECT_EQ(lanes.engine->cancellations.load(), 0);
+    lanes.engine->release();
+    ASSERT_TRUE(lanes.engine->waitForCall(22));
+    ASSERT_TRUE(waitUntil([&] { return !manager.isProcessing(); }));
+    EXPECT_EQ(lanes.engine->cancellations.load(), 0);
+}
+
+TEST(OcrManagerLanes, WatchPopupsStillReceiveDisplayAnalysis)
+{
+    std::atomic<int> analyzed{0};
+    Lanes lanes;
+    auto &manager = OCRManager::get();
+    manager.setResultPostProcessor([&](OCREngineResult &) { ++analyzed; });
+    manager.submitCapture(tagged(21), 0, 0, 21, 8, OCRManager::Purpose::WatchPopups, 480);
+    ASSERT_TRUE(waitUntil([&] { return manager.hasResult(); }));
+    EXPECT_EQ(analyzed.load(), 1);
 }
 
 TEST(OcrManagerLanes, ABackgroundResultComesBackWithItsId)

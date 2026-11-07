@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <stop_token>
 #include <vector>
 
 #include "char_span.hh"
@@ -75,12 +76,20 @@ struct OCREngineResult
 {
     std::vector<OCRTextResult> items;
     double elapsed_ms = 0.0;
-    double det_ms = 0.0;     ///< Detection's share of elapsed_ms, retries included.
-    double rec_ms = 0.0;     ///< Recognition's share of elapsed_ms.
-    int64_t det_pixels = 0;  ///< The first detection pass's input size.
-    bool det_on_gpu = false; ///< That pass ran on the accelerator.
-    int64_t rec_columns = 0; ///< The recognised lines' total width.
-    bool rec_on_gpu = false; ///< Recognition ran on the accelerator.
+    double det_ms = 0.0;                       ///< Detection's share of elapsed_ms, retries included.
+    double rec_ms = 0.0;                       ///< Recognition's share of elapsed_ms.
+    int64_t det_pixels = 0;                    ///< The first detection pass's input size.
+    bool det_on_gpu = false;                   ///< That pass ran on the accelerator.
+    int64_t rec_columns = 0;                   ///< The recognised lines' total width.
+    bool rec_on_gpu = false;                   ///< Recognition ran on the accelerator.
+    bool det_raced = false, rec_raced = false; ///< Auto compared both devices on this stage.
+};
+
+/// Per-request tuning; zero inherits the engine's capture setting.
+struct OCRRequest
+{
+    int32_t maxSide = 0;
+    std::stop_token stop;
 };
 
 /// Abstract OCR engine interface.
@@ -95,6 +104,10 @@ class IOCREngine
     /// Run OCR on a three-channel BGR image (spec 019: the image is ours,
     /// not OpenCV's).
     virtual OCREngineResult recognize(const Raster::ImageView &image) = 0;
+    virtual OCREngineResult recognize(const Raster::ImageView &image, const OCRRequest &)
+    {
+        return recognize(image);
+    }
 #endif
 
     /// Run OCR on raw BGR pixel data: recognize() over a view of it.

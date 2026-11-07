@@ -194,9 +194,8 @@ ocr:
     execution_provider: "auto"
     cpu_threads: 4
     precision: "fp32"
-    # Watch crops the known subtitle band before OCR; 320 keeps large video
-    # subtitles readable while cutting detector work sharply from the old 960.
-    max_side: 320
+    # Page captures keep small text legible; Watch has its own limit below.
+    max_side: 960
   overlay:
     opacity_selection: 0.3
     opacity_results: 0.7
@@ -204,6 +203,8 @@ ocr:
   # true: those boxes are not shown or read (the default).
   hide_printed_furigana: true
   watch:
+    # Watch uses a smaller detector than page captures (spec 070 measurements).
+    max_side: 480
     # Watch zone (Ctrl+Alt+W): how often the region is re-captured, and the
     # mean absolute pixel difference above which it is re-OCR'd.
     interval_ms: 100

@@ -15,6 +15,14 @@ class SettingsManager;
 namespace Kaiwa::OCR
 {
 
+#ifdef KAIWA_HAS_PADDLEOCR
+struct PaddleOCRConfig;
+/// The application's effective configuration, also used by the benchmark.
+PaddleOCRConfig paddleConfig(const Settings::SettingsManager &settings);
+#endif
+/// Pay the same first inference cost in the app and measurement tools.
+void warmUpEngine(IOCREngine &engine);
+
 /// Create an OCR engine based on the "ocr.engine" setting.
 ///
 /// Returns:

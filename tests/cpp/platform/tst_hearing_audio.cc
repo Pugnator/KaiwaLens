@@ -70,22 +70,71 @@ TEST(HearingAudio, NothingToMixGivesSilenceOfTheRightLength)
     EXPECT_EQ(mixPlanar(nullptr, 3, 2), std::vector<std::int16_t>(3, 0));
 }
 
-// Windows hands over 48 kHz when it will not convert itself (spec 065 W3):
-// a third of the samples, the same level, and packets that join cleanly.
-TEST(HearingAudio, ResamplingFortyEightToSixteenKeepsEveryThirdSample)
+namespace
 {
-    std::vector<std::int16_t> ramp(48);
-    for (std::size_t i = 0; i < ramp.size(); ++i)
+std::vector<std::int16_t> convert(const std::vector<std::int16_t> &input, int rate)
+{
+    Resampler resampler(rate, 16000);
+    auto out = resampler.feed(input.data(), input.size());
+    const auto tail = resampler.flush();
+    out.insert(out.end(), tail.begin(), tail.end());
+    return out;
+}
+
+double toneLevel(int rate, double frequency)
+{
+    constexpr double pi = 3.14159265358979323846;
+    std::vector<std::int16_t> input(static_cast<std::size_t>(rate));
+    for (std::size_t i = 0; i < input.size(); ++i)
     {
-        ramp[i] = static_cast<std::int16_t>(i * 100);
+        input[i] = static_cast<std::int16_t>(std::lround(12000 * std::sin(2 * pi * frequency * i / rate)));
     }
+    const auto output = convert(input, rate);
+    // Exclude the endpoints, where a finite tone itself has broadband energy.
+    double energy = 0;
+    for (std::size_t i = 200; i + 200 < output.size(); ++i)
+    {
+        energy += static_cast<double>(output[i]) * output[i];
+    }
+    return std::sqrt(energy / static_cast<double>(output.size() - 400)) / (12000 / std::sqrt(2.0));
+}
+} // namespace
+
+TEST(HearingAudio, ResamplingPreservesSpeechAndRejectsAliasing)
+{
+    for (int rate : {44100, 48000})
+    {
+        EXPECT_NEAR(toneLevel(rate, 1000), 1.0, 0.01) << rate;
+        EXPECT_NEAR(toneLevel(rate, 6000), 1.0, 0.01) << rate;
+        for (double frequency : {9000.0, 12000.0, 20000.0})
+        {
+            EXPECT_LT(toneLevel(rate, frequency), 0.01) << rate << " / " << frequency;
+        }
+    }
+}
+
+TEST(HearingAudio, ResamplingFlushPreservesTheTailAndResetsTheStream)
+{
     Resampler resampler(48000, 16000);
-    const auto out = resampler.feed(ramp.data(), ramp.size());
-    ASSERT_EQ(out.size(), 16u);
-    for (std::size_t i = 0; i < out.size(); ++i)
-    {
-        EXPECT_EQ(out[i], ramp[i * 3]);
-    }
+    const std::vector<std::int16_t> input(480, 1234);
+    auto out = resampler.feed(input.data(), input.size());
+    EXPECT_LT(out.size(), 160u); // filter look-ahead is held, not discarded
+    const auto tail = resampler.flush();
+    ASSERT_FALSE(tail.empty());
+    out.insert(out.end(), tail.begin(), tail.end());
+    ASSERT_EQ(out.size(), 160u);
+    EXPECT_EQ(out, std::vector<std::int16_t>(160, 1234));
+    EXPECT_TRUE(resampler.flush().empty());
+    auto again = resampler.feed(input.data(), input.size());
+    const auto last = resampler.flush();
+    again.insert(again.end(), last.begin(), last.end());
+    EXPECT_EQ(out, again);
+}
+
+TEST(HearingAudio, ResamplingAtTheSameRateIsLossless)
+{
+    const std::vector<std::int16_t> input{0, -32768, 32767, 1, -1};
+    EXPECT_EQ(convert(input, 16000), input);
 }
 
 TEST(HearingAudio, ResamplingKeepsASteadyLevelSteady)
@@ -106,7 +155,9 @@ TEST(HearingAudio, PacketsJoinAsIfTheyWereOneStream)
         wave[i] = static_cast<std::int16_t>(std::lround(8000.0 * std::sin(static_cast<double>(i) * 0.05)));
     }
     Resampler whole(44100, 16000);
-    const auto once = whole.feed(wave.data(), wave.size());
+    auto once = whole.feed(wave.data(), wave.size());
+    const auto tail = whole.flush();
+    once.insert(once.end(), tail.begin(), tail.end());
     Resampler pieces(44100, 16000);
     std::vector<std::int16_t> joined;
     for (std::size_t at = 0, size = 1; at < wave.size(); at += size, size = size % 97 + 13)
@@ -115,6 +166,8 @@ TEST(HearingAudio, PacketsJoinAsIfTheyWereOneStream)
         const auto part = pieces.feed(wave.data() + at, n);
         joined.insert(joined.end(), part.begin(), part.end());
     }
+    const auto last = pieces.flush();
+    joined.insert(joined.end(), last.begin(), last.end());
     // The same samples, to within rounding: the place between samples is
     // carried by subtraction across calls and by addition within one.
     ASSERT_EQ(joined.size(), once.size());

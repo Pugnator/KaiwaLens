@@ -20,6 +20,10 @@
  *     kaiwa_bench [--cases DIR] [--iterations N] [--json PATH] [--case NAME]
  */
 #include "ocr/paddleocr_engine.hh"
+#include "ocr/ocr_engine_factory.hh"
+#include "settings/manager.hh"
+#include <nlohmann/json.hpp>
+#include <optional>
 #include "kaiwa_snippet.hh"
 #include "popup_text.hh"
 
@@ -234,6 +238,8 @@ struct CaseResult
     bool detOnGpu = false;
     int64_t recColumns = 0;
     bool recOnGpu = false;
+    bool detRaced = false, recRaced = false;
+    double firstCaseMs = 0.0;
     Stage tokenize;
     std::size_t tokens = 0;
     /// The card for the first dictionary word on the line - what a hover
@@ -249,12 +255,14 @@ void printUsage()
                 "  --cases DIR       corpus directory (default: the built-in test corpus)\n"
                 "  --case NAME       run one case only\n"
                 "  --iterations N    timed repeats per stage (default 10)\n"
-                "  --threads N       OCR CPU threads (default 4, the app's own default)\n"
+                "  --threads N       OCR CPU threads (default: application settings)\n"
+                "  --profile NAME    capture or watch; uses application settings (default capture)\n"
+                "  --spinning on|off override the application's worker spin policy\n"
                 "  --provider NAME   execution provider: auto, cpu, directml, coreml, or openvino\n"
                 "  --gpu-min-det-pixels N   least detector input that goes to the accelerator\n"
                 "  --gpu-min-rec-columns N  least total line width that goes to the accelerator\n"
                 "                           (auto defaults to the measured sizes; 0 sends all)\n"
-                "  --max-side N      detector longest side (default 960)\n"
+                "  --max-side N      detector longest side (default: application profile)\n"
                 "  --json PATH       write the results as JSON\n"
                 "  --text            print each region's recognised text, in reading order\n"
                 "  --japanese-only   score and tokenize Japanese regions only (Watch path)\n"
@@ -274,9 +282,11 @@ int main(int32_t argc, char **argv)
     int32_t iterations = 10;
     // The app's default (ocr.paddleocr.cpu_threads). Overridable so the
     // question "is 4 right on this machine?" can be answered with numbers.
-    int32_t threads = 4;
-    int32_t maxSide = 960;
-    std::string provider = "cpu";
+    int32_t threads = 0;
+    int32_t maxSide = 0;
+    std::string provider;
+    std::optional<bool> spinning;
+    std::string profile = "capture";
     int64_t gpuMinDetPixels = -1;
     int64_t gpuMinRecColumns = -1;
     // Off by default: the table is the report, and dumping every region
@@ -286,9 +296,7 @@ int main(int32_t argc, char **argv)
     bool japaneseOnly = false;
     // Models other than the bundled ones, so a candidate (the PP-OCRv5
     // server models, #399) is measured on the same corpus the same way.
-    std::string detModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/det.onnx";
-    std::string recModel = std::string(KAIWA_BENCH_MODEL_DIR) + "/rec.onnx";
-    std::string dictFile = std::string(KAIWA_BENCH_MODEL_DIR) + "/japan_dict.txt";
+    std::string detModel, recModel, dictFile;
     // Spec 067 T038: a video played into the screen text cache instead of the corpus.
     Kaiwa::Bench::ReplayOptions replay;
     bool replaying = false;
@@ -321,6 +329,25 @@ int main(int32_t argc, char **argv)
         else if (arg == "--max-side")
         {
             maxSide = atLeastOne(next());
+        }
+        else if (arg == "--profile")
+        {
+            profile = next();
+            if (profile != "capture" && profile != "watch")
+            {
+                std::printf("kaiwa_bench: --profile must be capture or watch\n");
+                return 2;
+            }
+        }
+        else if (arg == "--spinning")
+        {
+            const auto value = next();
+            if (value != "on" && value != "off")
+            {
+                std::printf("kaiwa_bench: --spinning must be on or off\n");
+                return 2;
+            }
+            spinning = value == "on";
         }
         else if (arg == "--provider")
         {
@@ -421,13 +448,45 @@ int main(int32_t argc, char **argv)
 
     // ── Stage 0: model load, reported once. Off the hotkey path in the app,
     // and off the timed path here for the same reason.
-    Kaiwa::OCR::PaddleOCRConfig config;
-    config.det_model_path = detModel;
-    config.rec_model_path = recModel;
-    config.dict_path = dictFile;
-    config.cpu_threads = threads;
-    config.max_side = maxSide;
-    config.execution_provider = provider;
+    auto &settings = Settings::SettingsManager::get();
+    auto config = Kaiwa::OCR::paddleConfig(settings);
+    if (!detModel.empty())
+    {
+        config.det_model_path = detModel;
+    }
+    if (!recModel.empty())
+    {
+        config.rec_model_path = recModel;
+    }
+    if (!dictFile.empty())
+    {
+        config.dict_path = dictFile;
+    }
+    if (threads > 0)
+    {
+        config.cpu_threads = threads;
+    }
+    if (!provider.empty())
+    {
+        config.execution_provider = provider;
+    }
+    if (spinning)
+    {
+        config.allow_spinning = *spinning;
+    }
+    if (profile == "watch" || !watchLatencyVideo.empty())
+    {
+        profile = "watch";
+        config.max_side = settings.getInt("ocr.watch.max_side", 480);
+    }
+    if (maxSide > 0)
+    {
+        config.max_side = maxSide;
+    }
+    threads = config.cpu_threads;
+    provider = config.execution_provider;
+    detModel = config.det_model_path;
+    recModel = config.rec_model_path;
     config.gpu_min_det_pixels = gpuMinDetPixels;
     config.gpu_min_rec_columns = gpuMinRecColumns;
 
@@ -437,13 +496,26 @@ int main(int32_t argc, char **argv)
     std::printf("[bench] requested provider: %s (active: %s)\n", provider.c_str(), engine.executionProvider().c_str());
     std::printf("[bench] models: %s + %s\n", detModel.c_str(), recModel.c_str());
 
-    // The first inference allocates; the app pays this at startup now, and a
-    // benchmark that included it would report a number no user ever sees.
-    {
-        Kaiwa::OCR::Raster::Image warm(320, 96, 3);
-        std::fill(warm.px.begin(), warm.px.end(), uint8_t{255});
-        (void)engine.recognize(warm.view());
-    }
+    const auto warmup = timeIterations(1, [&] { Kaiwa::OCR::warmUpEngine(engine); });
+    const nlohmann::json effective = {
+        {"profile", profile},
+        {"threads", threads},
+        {"max_side", engine.maxSide()},
+        {"allow_spinning", config.allow_spinning},
+        {"requested_provider", provider},
+        {"active_provider", engine.executionProvider()},
+        {"precision", config.precision},
+        {"det_threshold", engine.detThreshold()},
+        {"rec_threshold", engine.recThreshold()},
+        {"det_model", detModel},
+        {"rec_model", recModel},
+        {"dictionary", config.dict_path},
+        {"load_ms", load[0]},
+        {"app_warmup_ms", warmup[0]},
+        {"gpu_min_det_pixels", engine.gpuMinDetPixels()},
+        {"gpu_min_rec_columns", engine.gpuMinRecColumns()},
+        {"timing_scope", "engine plus separately timed language stages; no capture or UI queue"}};
+    std::printf("[bench] effective: %s\n", effective.dump().c_str());
 
     if (!watchLatencyVideo.empty())
     {
@@ -514,6 +586,8 @@ int main(int32_t argc, char **argv)
         Kaiwa::OCR::OCREngineResult recognised;
         std::vector<double> detSamples;
         std::vector<double> recSamples;
+        // Report the first encounter separately, then measure warmed repeats.
+        const auto firstCase = timeIterations(1, [&] { recognised = engine.recognize(image.view()); });
         const auto ocrSamples = timeIterations(iterations,
                                                [&]
                                                {
@@ -586,6 +660,7 @@ int main(int32_t argc, char **argv)
         // Never divides by zero: a case without expected text was skipped above.
         result.characterErrorRate =
             static_cast<double>(editDistance(expected, actual)) / static_cast<double>(expected.size());
+        result.firstCaseMs = firstCase[0];
         result.ocr = summarise(ocrSamples);
         result.det = summarise(detSamples);
         result.rec = summarise(recSamples);
@@ -593,6 +668,8 @@ int main(int32_t argc, char **argv)
         result.detOnGpu = recognised.det_on_gpu;
         result.recColumns = recognised.rec_columns;
         result.recOnGpu = recognised.rec_on_gpu;
+        result.detRaced = recognised.det_raced;
+        result.recRaced = recognised.rec_raced;
         result.tokenize = summarise(tokenizeSamples);
         result.tokens = tokenCount;
         result.card = summarise(cardSamples);
@@ -681,17 +758,20 @@ int main(int32_t argc, char **argv)
         std::ofstream out(jsonPath);
         if (out)
         {
-            out << "{\n  \"iterations\": " << iterations << ",\n  \"threads\": " << threads << ",\n  \"cases\": [\n";
+            out << "{\n  \"configuration\": " << effective.dump() << ",\n  \"iterations\": " << iterations
+                << ",\n  \"threads\": " << threads << ",\n  \"cases\": [\n";
             for (std::size_t i = 0; i < results.size(); ++i)
             {
                 const auto &r = results[i];
                 out << "    {\"case\": \"" << r.name << "\", \"expected_chars\": " << r.expectedChars
                     << ", \"recognised_chars\": " << r.recognisedChars << ", \"regions\": " << r.regions
-                    << ", \"cer\": " << r.characterErrorRate << ", \"ocr_p50_ms\": " << r.ocr.p50
-                    << ", \"ocr_p95_ms\": " << r.ocr.p95 << ", \"det_p50_ms\": " << r.det.p50
-                    << ", \"rec_p50_ms\": " << r.rec.p50 << ", \"det_pixels\": " << r.detPixels
-                    << ", \"det_gpu\": " << (r.detOnGpu ? "true" : "false") << ", \"rec_columns\": " << r.recColumns
-                    << ", \"rec_gpu\": " << (r.recOnGpu ? "true" : "false")
+                    << ", \"first_case_ms\": " << r.firstCaseMs << ", \"cer\": " << r.characterErrorRate
+                    << ", \"ocr_p50_ms\": " << r.ocr.p50 << ", \"ocr_p95_ms\": " << r.ocr.p95
+                    << ", \"det_p50_ms\": " << r.det.p50 << ", \"rec_p50_ms\": " << r.rec.p50
+                    << ", \"det_pixels\": " << r.detPixels << ", \"det_gpu\": " << (r.detOnGpu ? "true" : "false")
+                    << ", \"rec_columns\": " << r.recColumns << ", \"rec_gpu\": " << (r.recOnGpu ? "true" : "false")
+                    << ", \"det_raced\": " << (r.detRaced ? "true" : "false")
+                    << ", \"rec_raced\": " << (r.recRaced ? "true" : "false")
                     << ", \"tokenize_p50_ms\": " << r.tokenize.p50 << ", \"tokens\": " << r.tokens
                     << ", \"card_word\": \"" << r.cardWord << "\", \"card_p50_ms\": " << r.card.p50
                     << ", \"card_p95_ms\": " << r.card.p95 << ", \"card_entries\": " << r.cardEntries << "}"

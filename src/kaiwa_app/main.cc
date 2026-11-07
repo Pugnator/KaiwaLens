@@ -568,11 +568,17 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
                 // stop the capture loop after the first subtitle.
                 // Nor while Watch is on behind a card or Settings: its
                 // result is Watch's, not a capture's popups.
-                KaiwaMode expected = kaiwaCurrentMode.load(std::memory_order_relaxed);
-                if (expected != KaiwaMode::Watch && !kaiwaWatchOn.load(std::memory_order_relaxed))
-                {
-                    kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
-                }
+                KaiwaUI::Tasks::post(
+                    []
+                    {
+                        const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+                        if (Kaiwa::OCR::OCRManager::get().hasResult() &&
+                            (mode == KaiwaMode::Idle || mode == KaiwaMode::OCR_result) &&
+                            !kaiwaWatchOn.load(std::memory_order_relaxed))
+                        {
+                            kaiwaCurrentMode.store(KaiwaMode::OCR_result, std::memory_order_relaxed);
+                        }
+                    });
             });
         // Tokenize on the worker thread so the render thread only has to create the
         // popup windows when the result lands.

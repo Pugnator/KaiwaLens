@@ -77,10 +77,14 @@ void OCRManager::stop()
 
     cancel(); // cancel any pending inference
 
+    std::stop_source active;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         running_.store(false);
+        active = active_stop_;
+        background_.clear();
     }
+    active.request_stop();
     cv_.notify_all();
 
     if (worker_.joinable())
@@ -139,7 +143,8 @@ void OCRManager::reapAbandoned()
 }
 
 #ifdef KAIWA_HAS_PADDLEOCR
-void OCRManager::submitCapture(Raster::Image image, double x, double y, double w, double h)
+void OCRManager::submitCapture(Raster::Image image, double x, double y, double w, double h, Purpose purpose,
+                               int32_t side)
 {
     if (!engine_.load() || !running_.load())
     {
@@ -147,12 +152,21 @@ void OCRManager::submitCapture(Raster::Image image, double x, double y, double w
         return;
     }
 
+    const int32_t effectiveSide = side > 0 ? (std::max)(480, side) : maxSide();
+    std::stop_source superseded(std::nostopstate);
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (active_foreground_ && (active_purpose_ == Purpose::Capture || purpose == Purpose::Capture))
+        {
+            superseded = active_stop_;
+        }
         pending_image_ = std::move(image);
-        pending_region_ = {x, y, w, h};
+        pending_ = {{}, {x, y, w, h}, ++generation_, Clock::now()};
+        pending_.purpose = purpose;
+        pending_.maxSide = effectiveSide;
         has_pending_ = true;
     }
+    superseded.request_stop();
     cv_.notify_one();
     LOG_DEBUG("OCRManager: capture submitted ({:.0f}x{:.0f} at {:.0f},{:.0f})\n", w, h, x, y);
 }
@@ -183,18 +197,18 @@ void OCRManager::setBackgroundCallback(BackgroundCallback cb)
 }
 #endif
 
-OCREngineResult OCRManager::popResult()
+OCRManager::CaptureResult OCRManager::popResult()
 {
     std::lock_guard<std::mutex> lock(mutex_);
     has_result_.store(false, std::memory_order_release);
+    consumed_region_ = result_.region;
     return std::move(result_);
 }
 
 OCRManager::CaptureRegion OCRManager::lastCaptureRegion() const
 {
-    // No lock needed — reads are atomic-ish for POD; results are only read
-    // after has_result_ is true (which provides the ordering).
-    return result_region_;
+    std::lock_guard<std::mutex> lock(mutex_);
+    return consumed_region_;
 }
 
 std::string OCRManager::engineName() const
@@ -312,67 +326,30 @@ void OCRManager::requestEngineReload()
 
 void OCRManager::cancel()
 {
-    cancelled_.store(true, std::memory_order_release);
-    // clear pending so the worker doesn't pick up a stale capture
+    std::stop_source active(std::nostopstate);
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (active_foreground_)
+        {
+            active = active_stop_;
+        }
+        ++cancel_epoch_;
         has_pending_ = false;
+        has_result_.store(false, std::memory_order_release);
     }
+    active.request_stop();
     cv_.notify_all();
 }
 
-namespace
-{
-/// One throwaway inference, so the user's first capture is not the one that
-/// pays for it.
-///
-/// Loading a model is not running one: ONNX Runtime allocates its arenas and
-/// completes graph setup on the first Run(), which is measurable enough that
-/// tst_e2e_latency discards a recognize() before it starts timing. The image
-/// carries drawn glyphs rather than being blank, because a blank frame gives
-/// detection nothing to find and the recognition model would never run.
-void warmUpEngine(Kaiwa::OCR::IOCREngine &engine)
-{
 #ifdef KAIWA_HAS_PADDLEOCR
-    const auto started = std::chrono::steady_clock::now();
-    // Bars rather than letters (spec 019). This canvas exists to make the
-    // engine allocate its tensors and touch its weights once, before a
-    // user is waiting; what is drawn on it is never read back. cv::putText
-    // was the last thing in the tree pulling in a font renderer for four
-    // characters nobody sees.
-    Raster::Image canvas(320, 96, 3);
-    std::fill(canvas.px.begin(), canvas.px.end(), uint8_t{255});
-    for (int32_t i = 0; i < 4; ++i)
-    {
-        const int32_t x = 16 + i * 72;
-        for (int32_t y = 20; y < 76; ++y)
-        {
-            uint8_t *row = canvas.row(y);
-            for (int32_t w = 0; w < 24; ++w)
-            {
-                const int32_t px = x + w;
-                row[px * 3 + 0] = 0;
-                row[px * 3 + 1] = 0;
-                row[px * 3 + 2] = 0;
-            }
-        }
-    }
-    const auto result = engine.recognize(canvas.view());
-    const auto ms =
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
-    // Logged, not asserted: what matters is that the cost was paid here. An
-    // empty result is fine - the first Run() happened either way.
-    LOG_INFO("OCRManager: warm-up inference {} ms, {} region(s)\n", ms, result.items.size());
-#else
-    (void)engine;
-#endif
-}
-} // namespace
-
-#ifdef KAIWA_HAS_PADDLEOCR
-OCREngineResult OCRManager::infer(Raster::Image image, bool honourCancel)
+std::optional<OCREngineResult> OCRManager::infer(Raster::Image image, std::stop_source stop, int32_t side)
 {
     OCREngineResult result;
+    if (stop.stop_requested())
+    {
+        return std::nullopt;
+    }
+    const OCRRequest request{side, stop.get_token()};
     reapAbandoned();
     auto engine = engine_.load();
     if (engine && inflight_.load(std::memory_order_acquire) >= kMaxInflightInferences)
@@ -399,8 +376,8 @@ OCREngineResult OCRManager::infer(Raster::Image image, bool honourCancel)
         // (#F03).
         auto done = std::make_shared<std::atomic<bool>>(false);
         inflight_.fetch_add(1, std::memory_order_acq_rel);
-        auto task = std::make_shared<std::packaged_task<OCREngineResult()>>([engine, img = std::move(image)]() mutable
-                                                                            { return engine->recognize(img.view()); });
+        auto task = std::make_shared<std::packaged_task<OCREngineResult()>>(
+            [engine, request, img = std::move(image)]() mutable { return engine->recognize(img.view(), request); });
         auto future = task->get_future();
         std::thread runner(
             [this, task, done]
@@ -410,40 +387,57 @@ OCREngineResult OCRManager::infer(Raster::Image image, bool honourCancel)
                 done->store(true, std::memory_order_release);
             });
 
-        auto deadline = std::chrono::milliseconds(timeout_ms_.load());
-        if (future.wait_for(deadline) == std::future_status::ready)
+        const auto deadline = Clock::now() + std::chrono::milliseconds(timeout_ms_.load());
+        auto status = future.wait_for(std::chrono::milliseconds(0));
+        while (status != std::future_status::ready && !stop.stop_requested() && Clock::now() < deadline)
+        {
+            status = future.wait_until((std::min)(deadline, Clock::now() + std::chrono::milliseconds(10)));
+        }
+        const bool cancelled = stop.stop_requested();
+        const bool timedOut = status != std::future_status::ready && !cancelled;
+        if (cancelled || timedOut)
+        {
+            stop.request_stop(); // reaches each ONNX Run and the between-stage checks
+            status = future.wait_for(std::chrono::milliseconds(10));
+        }
+        if (status == std::future_status::ready)
         {
             runner.join();
-            if (!honourCancel || !cancelled_.load(std::memory_order_acquire))
+            if (!cancelled && !timedOut)
             {
                 result = future.get();
-            }
-            else
-            {
-                LOG_WARN("OCRManager: inference cancelled\n");
             }
         }
         else
         {
-            LOG_WARN("OCRManager: inference timed out after {} ms — abandoning it\n", timeout_ms_.load());
+            // A provider may not stop inside a kernel. Keep ownership and do
+            // not start another inference until this one has actually ended.
             std::lock_guard<std::mutex> lock(abandoned_mutex_);
             abandoned_.push_back({std::move(runner), std::move(done)});
+        }
+        if (timedOut)
+        {
+            LOG_WARN("OCRManager: inference deadline reached; cancellation requested\n");
+        }
+        if (cancelled)
+        {
+            return std::nullopt;
         }
     }
     return result;
 }
 #endif
 
-void OCRManager::runBackground(BackgroundJob job, const BackgroundCallback &deliver)
+void OCRManager::runBackground(BackgroundJob job, const BackgroundCallback &deliver, std::stop_source stop)
 {
     // The run's own failures end this job, not the worker (as a capture's do).
     OCREngineResult result;
     try
     {
-        result = infer(std::move(job.image), /*honourCancel=*/false);
+        result = infer(std::move(job.image), stop).value_or(OCREngineResult{});
         // No per-result logging here: what is on the screen stays off the
         // disk and out of the log (spec 067 FR-017).
-        if (post_process_)
+        if (!stop.stop_requested() && post_process_)
         {
             post_process_(result);
         }
@@ -499,7 +493,9 @@ void OCRManager::workerLoop()
 #ifdef KAIWA_HAS_PADDLEOCR
         Raster::Image image;
 #endif
-        CaptureRegion region;
+        CaptureResult capture;
+        std::stop_source stop;
+        uint64_t cancelEpoch = 0;
 
         {
             std::unique_lock<std::mutex> lock(mutex_);
@@ -557,8 +553,10 @@ void OCRManager::workerLoop()
                     BackgroundJob job = std::move(background_.front());
                     background_.pop_front();
                     BackgroundCallback deliver = on_background_;
+                    active_stop_ = stop;
+                    active_foreground_ = false;
                     lock.unlock();
-                    runBackground(std::move(job), deliver);
+                    runBackground(std::move(job), deliver, stop);
                 }
                 continue;
             }
@@ -566,13 +564,17 @@ void OCRManager::workerLoop()
 #ifdef KAIWA_HAS_PADDLEOCR
             image = std::move(pending_image_);
 #endif
-            region = pending_region_;
+            capture = std::move(pending_);
+            capture.startedAt = Clock::now();
+            active_stop_ = stop;
+            active_foreground_ = true;
+            active_purpose_ = capture.purpose;
+            cancelEpoch = cancel_epoch_;
             has_pending_ = false;
         }
 
         // Run OCR
         processing_.store(true, std::memory_order_release);
-        cancelled_.store(false, std::memory_order_release);
 
         // One capture that fails - an engine error, a model file gone, a
         // result the post-processing cannot handle - is that capture's
@@ -582,7 +584,13 @@ void OCRManager::workerLoop()
         try
         {
 #ifdef KAIWA_HAS_PADDLEOCR
-            ocr_result = infer(std::move(image), /*honourCancel=*/true);
+            auto answer = infer(std::move(image), stop, capture.maxSide);
+            if (!answer)
+            {
+                processing_.store(false, std::memory_order_release);
+                continue;
+            }
+            ocr_result = std::move(*answer);
 #else
             LOG_WARN("OCR capture submitted but KAIWA_HAS_PADDLEOCR not defined\n");
 #endif
@@ -593,9 +601,15 @@ void OCRManager::workerLoop()
                 LOG_INFO("[OCR] {}\n", item.text);
             }
 
-            // Prepare the result for display here rather than on the render
-            // thread, which would stall the UI between frames.
-            if (post_process_)
+            // Watch only uses raw text. It analyzes the accepted line once,
+            // after stability filtering. Superseded captures need no analysis.
+            bool current;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                current = (capture.purpose != Purpose::Capture || capture.generation == generation_) &&
+                          cancelEpoch == cancel_epoch_ && !stop.stop_requested();
+            }
+            if (capture.purpose != Purpose::Watch && current && post_process_)
             {
                 post_process_(ocr_result);
             }
@@ -614,8 +628,16 @@ void OCRManager::workerLoop()
         // Store result
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            result_ = std::move(ocr_result);
-            result_region_ = region;
+            if (!running_.load() || cancelEpoch != cancel_epoch_ ||
+                ((capture.purpose == Purpose::Capture || pending_.purpose == Purpose::Capture) &&
+                 capture.generation != generation_))
+            {
+                processing_.store(false, std::memory_order_release);
+                continue;
+            }
+            capture.result = std::move(ocr_result);
+            capture.completedAt = Clock::now();
+            result_ = std::move(capture);
             has_result_.store(true, std::memory_order_release);
         }
 

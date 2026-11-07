@@ -21,11 +21,10 @@ namespace Kaiwa::Platform::Hearing::Audio
 /// @p channels separate planes of @p frames samples each, averaged to mono.
 [[nodiscard]] std::vector<std::int16_t> mixPlanar(const float *const *planes, std::size_t frames, int channels);
 
-/// A mono stream from one rate to another, by linear interpolation: enough
-/// for speech at 16 kHz from a system that will only give 44.1 or 48 kHz
-/// (Windows, when it refuses to convert itself). Its place between samples
-/// is carried from one call to the next, so the packets a system hands over
-/// join without a click or a lost sample.
+/// A packet-continuous, band-limited mono resampler. A polyphase Blackman
+/// windowed-sinc low-pass filter prevents high frequencies folding into speech
+/// when Windows hands over 48 kHz. Coefficients are prepared once per rate pair.
+/// feed() retains the filter look-ahead; flush() emits the tail and resets it.
 class Resampler
 {
   public:
@@ -33,11 +32,18 @@ class Resampler
 
     [[nodiscard]] std::vector<std::int16_t> feed(const std::int16_t *samples, std::size_t count);
 
+    [[nodiscard]] std::vector<std::int16_t> flush();
+
   private:
-    double step_;         ///< input samples per output sample
-    double position_ = 0; ///< the next output's place, from the last input sample kept
-    std::int16_t last_ = 0;
-    bool primed_ = false; ///< last_ holds the previous call's last sample
+    std::vector<std::int16_t> render(bool finished);
+    int from_ = 1; // rate ratio in lowest terms; one coefficient bank per phase
+    int to_ = 1;
+    int radius_ = 0;
+    std::vector<std::vector<double>> weights_;
+    std::vector<std::int16_t> input_;
+    std::int64_t base_ = 0; // absolute sample index of input_[0]
+    std::int64_t received_ = 0;
+    std::int64_t position_ = 0; // next output position in input samples * to_
 };
 
 } // namespace Kaiwa::Platform::Hearing::Audio

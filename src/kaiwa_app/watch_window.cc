@@ -346,7 +346,7 @@ struct StripState
     /// Which request for the line's words is the latest. The words come
     /// back from the Local lane; an answer to an older request - a line
     /// since replaced, a colouring since asked again - is dropped.
-    uint32_t wordsAsked = 0;
+    std::atomic<uint32_t> wordsAsked{0};
 };
 
 /// How long the pointer rests on a word before its card opens. [H]
@@ -525,6 +525,10 @@ void requestWords(const std::string &text)
     KaiwaUI::Tasks::run(
         [text, rule, asked, readingMode, readingCoverage]
         {
+            if (asked != g_strip.wordsAsked.load())
+            {
+                return; // superseded while waiting on the Local lane
+            }
             // Saved to the flashcards: Anki has it, by the local record -
             // never a request to Anki per line.
             KaiwaUI::Strip::Line words = KaiwaUI::Strip::buildLine(text, KaiwaUI::Watch::tokenize(text), rule,
@@ -593,8 +597,10 @@ void onWatchRead(uint32_t session, bool got, bool refused, const std::string &wh
         // Watch mode refreshes continuously; a per-frame toast would be noise.
         hideCaptureStatus();
         // Latest-wins single-slot queue: a burst of changes never backs up.
-        Kaiwa::OCR::OCRManager::get().submitCapture(std::move(changed.image), changed.x, changed.y, changed.w,
-                                                    changed.h);
+        Kaiwa::OCR::OCRManager::get().submitCapture(
+            std::move(changed.image), changed.x, changed.y, changed.w, changed.h,
+            g_strip.enabled ? Kaiwa::OCR::OCRManager::Purpose::Watch : Kaiwa::OCR::OCRManager::Purpose::WatchPopups,
+            Settings::SettingsManager::get().getInt("ocr.watch.max_side", 480));
     }
 }
 
@@ -1351,6 +1357,9 @@ void holdWatch()
 void setWatchRegion(double x, double y, double w, double h)
 {
     RECORD_CALL();
+#ifdef KAIWA_HAS_PADDLEOCR
+    Kaiwa::OCR::OCRManager::get().cancel();
+#endif
     g_watch.x = x;
     g_watch.y = y;
     g_watch.w = w;
@@ -2023,6 +2032,9 @@ void drawKaiwa_watchWindow()
         const bool wanted = settings.getBool("strip.enabled", true);
         if (wanted != g_strip.enabled)
         {
+            // Popup results need annotations that strip requests omit.
+            ocrMgr.cancel();
+            ++g_watch.session;
             g_strip.enabled = wanted;
             LOG_INFO("Watch presentation switched to {}\n", wanted ? "the reading strip" : "popups");
             if (!wanted)
@@ -2077,8 +2089,9 @@ void drawKaiwa_watchWindow()
     g_strip.recolour = false;
     if (ocrMgr.hasResult())
     {
-        auto result = ocrMgr.popResult();
-        const auto captureRegion = ocrMgr.lastCaptureRegion();
+        auto capture = ocrMgr.popResult();
+        auto &result = capture.result;
+        const auto captureRegion = capture.region;
         auto observed = joinRecognised(result, captureRegion.x, captureRegion.y);
         if (isHearOverlayResult(observed))
         {

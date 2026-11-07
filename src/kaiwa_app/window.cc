@@ -438,6 +438,12 @@ void dismissWithEscape()
         }
     }
 
+#ifdef KAIWA_HAS_PADDLEOCR
+    if (!kaiwaWatchOn.load(std::memory_order_relaxed))
+    {
+        Kaiwa::OCR::OCRManager::get().cancel();
+    }
+#endif
     kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
     // On Wayland the overlay held the keyboard only to hear this key
     // (presentOcrResult): hidden again, the keyboard goes back to the
