@@ -19,6 +19,13 @@ on screen.
 
 ---
 
+## 0.93.9 - Watch and Hear keep up better
+
+- Watch finds subtitles again after they move, and stops retrying sooner on a blank screen.
+- Hear finishes each line sooner, and sounds cleaner from devices that need converting.
+- Stopping text recognition takes effect at once.
+- Choosing CPU or GPU for text recognition finishes faster.
+
 ## 0.93.8 - Hear can download its speech model
 
 - Download the speech model when you first start Hear. The Windows installer now includes the download information for both CPU and GPU models.
