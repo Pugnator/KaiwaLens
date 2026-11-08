@@ -289,6 +289,15 @@ void startHotkeys()
 
 namespace
 {
+/// Drops queued and running text recognition. A build without OCR, and the
+/// interface tests, have no OCRManager and nothing to cancel.
+void cancelRecognition()
+{
+#ifdef KAIWA_HAS_PADDLEOCR
+    Kaiwa::OCR::OCRManager::get().cancel();
+#endif
+}
+
 /// Ctrl+Alt+W or Ctrl+Alt+H toggles only the requested session. Both can stay
 /// active; a second press of the same hotkey stops that session.
 void toggleWatchOrHear(bool hear)
@@ -318,7 +327,7 @@ void toggleWatchOrHear(bool hear)
         }
         else
         {
-            Kaiwa::OCR::OCRManager::get().cancel();
+            cancelRecognition();
             kaiwaWatchOn.store(false, std::memory_order_relaxed);
             hideWatchReadingOverlay();
             if (!kaiwaHearSession.load(std::memory_order_relaxed))
@@ -339,7 +348,7 @@ void toggleWatchOrHear(bool hear)
     {
         if (!hear)
         {
-            Kaiwa::OCR::OCRManager::get().cancel();
+            cancelRecognition();
         }
         kaiwaHearSelecting.store(hear, std::memory_order_relaxed);
         if (hear)
@@ -390,7 +399,7 @@ void onHotkeyPressed(int32_t id)
         {
             break; // macOS: explained, or told where to allow it
         }
-        Kaiwa::OCR::OCRManager::get().cancel();
+        cancelRecognition();
         kaiwaPickWord.store(false, std::memory_order_release);
         kaiwaCurrentMode.store(KaiwaMode::OCR, std::memory_order_relaxed);
         break;
@@ -417,7 +426,7 @@ void onHotkeyPressed(int32_t id)
         }
         if (!kaiwaWatchOn.load(std::memory_order_relaxed))
         {
-            Kaiwa::OCR::OCRManager::get().cancel();
+            cancelRecognition();
         }
         // Global ESC while result popups are up — dismissal without ever
         // taking focus from the video (#278).
