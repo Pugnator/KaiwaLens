@@ -27,6 +27,7 @@ enum class LineSource : uint8_t
 {
     Screen,  ///< a job read it
     Overlay, ///< a still overlay inside a moving area (a subtitle)
+    Watch,   ///< Watch read it, in its band (FR-021): the cache never holds these
 };
 
 using CharSpan = Kaiwa::OCR::CharSpan; ///< along its line, 0..1 (R8)

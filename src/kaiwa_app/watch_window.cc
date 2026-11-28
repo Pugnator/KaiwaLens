@@ -38,6 +38,7 @@
 #include "translation_worker.hh"
 #include "ui_tasks.hh"
 #include "watch_window.hh"
+#include "watch_band.hh"
 #include "watch_screenshot.hh"
 #include "watch_cadence.hh"
 #include "watch_stability.hh"
@@ -2363,3 +2364,47 @@ void drawKaiwa_watchWindow()
     kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
 #endif
 }
+
+namespace KaiwaUI::Watch
+{
+std::optional<BandReading> bandReading()
+{
+    RECORD_CALL();
+#ifdef KAIWA_HAS_PADDLEOCR
+    if (!kaiwaWatchOn.load(std::memory_order_relaxed) || g_watch.w <= 0.0 || g_watch.h <= 0.0)
+    {
+        return std::nullopt;
+    }
+    BandReading out;
+    out.band = {static_cast<int32_t>(std::lround(g_watch.x)), static_cast<int32_t>(std::lround(g_watch.y)),
+                static_cast<int32_t>(std::lround(g_watch.w)), static_cast<int32_t>(std::lround(g_watch.h))};
+    // Each line's text is its range of the joined subtitle, in code points.
+    std::vector<std::size_t> starts; // byte offset of each code point of lastText
+    const std::string &text = g_strip.lastText;
+    for (std::size_t i = 0; i < text.size(); ++i)
+    {
+        if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80)
+        {
+            starts.push_back(i);
+        }
+    }
+    starts.push_back(text.size());
+    for (const KaiwaUI::Strip::SourceLine &source : g_strip.sourceLines)
+    {
+        if (source.beginCp >= source.endCp || source.endCp >= starts.size())
+        {
+            continue; // a range of an older text: the next frame brings the new one
+        }
+        BandLine line;
+        line.box = {static_cast<int32_t>(std::lround(source.box.x)), static_cast<int32_t>(std::lround(source.box.y)),
+                    static_cast<int32_t>(std::lround(source.box.w)), static_cast<int32_t>(std::lround(source.box.h))};
+        line.text = text.substr(starts[source.beginCp], starts[source.endCp] - starts[source.beginCp]);
+        line.vertical = source.vertical;
+        out.lines.push_back(std::move(line));
+    }
+    return out;
+#else
+    return std::nullopt; // no Watch without the recogniser
+#endif
+}
+} // namespace KaiwaUI::Watch

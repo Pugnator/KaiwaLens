@@ -1212,6 +1212,37 @@ void registerTests(ImGuiTestEngine *engine)
         restHost();
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "a_word_in_watchs_band_answers_from_watch");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // FR-021 (T066): with Watch on, its band is Watch's. The held key on
+        // Watch's subtitle opens that word's card; on the band where Watch
+        // shows nothing it asks for no read and says no "Recognizing".
+        ScreenTextFixture fixture;
+        ScreenTextFixture::start();
+        auto &session = Kaiwa::ScreenText::Session::get();
+        Kaiwa::ScreenText::CacheLine subtitle;
+        subtitle.bounds = {200, 650, 240, 40};
+        subtitle.text = "\xE5\x8B\x89\xE5\xBC\xB7"; // 勉強
+        session.setWatchBand(Kaiwa::ScreenText::Rect{0, 600, 1280, 200}, {subtitle});
+
+        const std::string recognizing = KaiwaUI::Text::tr("capture.status.recognizing");
+        session.setTestInput(Kaiwa::ScreenText::Point{900, 700}, true); // the band, no subtitle there
+        ctx->SleepNoSkip(0.5f, 0.05f);
+        std::this_thread::sleep_for(std::chrono::milliseconds(400)); // past the key's rest, in wall time
+        ctx->Yield(3);
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle);
+        IM_CHECK(CaptureToast::snapshot().text != recognizing);
+
+        session.setTestInput(Kaiwa::ScreenText::Point{210, 670}, true); // on 勉
+        IM_CHECK(waitWallClock(ctx, 3.0f,
+                               [] { return kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup; }));
+        session.setTestInput(std::nullopt, false);
+        session.setWatchBand(std::nullopt, {});
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        restHost();
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "turning_it_off_forgets_everything");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

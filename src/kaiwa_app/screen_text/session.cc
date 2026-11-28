@@ -152,6 +152,12 @@ void Session::setPainted(const std::vector<Rect> &areas)
     m_core.setPainted(areas);
 }
 
+void Session::setWatchBand(std::optional<Rect> band, std::vector<CacheLine> lines)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_core.setWatchBand(band, std::move(lines));
+}
+
 void Session::setMasked(const std::vector<Rect> &areas)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -484,7 +490,7 @@ struct Spot
 
 std::optional<Spot> spotAt(const SessionCore &core, Point p)
 {
-    const CacheLine *line = core.cache().lineAt(p);
+    const CacheLine *line = core.answerLineAt(p); // Watch's own lines inside its band (FR-021)
     if (line == nullptr)
     {
         return std::nullopt;
@@ -571,19 +577,22 @@ void Session::lookupAt(Point p)
     }
     const auto now = Clock::now();
     std::optional<Spot> spot;
+    bool inBand = false;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         spot = spotAt(m_core, p);
-        LOG_INFO("[screen text] lookup at a point: {}\n",
-                 spot.has_value() ? "a line is there" : "no current line, reading around it");
-        if (!spot.has_value())
+        inBand = !spot.has_value() && m_core.inWatchBand(p);
+        LOG_INFO("[screen text] lookup at a point: {}\n", spot.has_value() ? "a line is there"
+                                                          : inBand         ? "in Watch's band, where Watch has no line"
+                                                                           : "no current line, reading around it");
+        if (!spot.has_value() && !inBand)
         {
             // Stale or unread: read around the point, and answer when it lands.
             m_core.lookupAt(p, now);
             m_pending = Pending{p, now};
         }
     }
-    if (!spot.has_value())
+    if (!spot.has_value() && !inBand)
     {
         sayReading(p);
     }
@@ -753,7 +762,7 @@ void Session::pollLoop()
                 LOG_INFO("[screen text] card opened by hovering (rest {} ms)\n", hover.count());
                 {
                     std::lock_guard<std::mutex> lock(m_mutex);
-                    if (const CacheLine *line = m_core.cache().lineAt(p))
+                    if (const CacheLine *line = m_core.answerLineAt(p))
                     {
                         m_hoverCard = HoverCard{m_hoverCard.serial + 1, line->bounds};
                     }
@@ -774,8 +783,20 @@ void Session::pollLoop()
         }
 
         // Over text that is stale or not read yet: read around the pointer
-        // first, and open the card when that read lands (FR-010).
+        // first, and open the card when that read lands (FR-010). Not in
+        // Watch's band, which Watch reads (FR-021).
         gesture.update(true, std::nullopt, now);
+        bool inBand = false;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            inBand = m_core.inWatchBand(p);
+        }
+        if (inBand)
+        {
+            restingAt.reset();
+            asked = false;
+            continue;
+        }
         if (!restingAt || restingAt->x != p.x || restingAt->y != p.y)
         {
             restingAt = p;

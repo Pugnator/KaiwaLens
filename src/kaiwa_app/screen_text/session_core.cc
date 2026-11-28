@@ -263,6 +263,12 @@ bool SessionCore::onResult(uint64_t jobId, std::vector<CacheLine> lines, const R
                           return false;
                       });
     }
+    if (m_band)
+    {
+        // A read begun before Watch's band was drawn, or wider than it: what it
+        // found in the band is Watch's to answer for (FR-021).
+        std::erase_if(lines, [&](const CacheLine &l) { return intersects(*m_band, l.bounds); });
+    }
     const std::size_t count = lines.size();
     // A box touching a side of the job that is not the monitor's: the line
     // goes on, once (R4). The new job reads again over a larger area.
@@ -335,11 +341,71 @@ std::vector<CacheLine> SessionCore::linesFrom(const std::vector<Kaiwa::OCR::OCRT
     return lines;
 }
 
+void SessionCore::applyMask()
+{
+    std::vector<Rect> areas = m_own;
+    if (m_band)
+    {
+        areas.push_back(*m_band);
+    }
+    m_grid.setMasked(areas);
+}
+
+void SessionCore::setWatchBand(std::optional<Rect> band, std::vector<CacheLine> lines)
+{
+    // Their own ids, apart from the cache's: the lens describes the cache's
+    // lines by id, and Watch's are not among them.
+    constexpr uint64_t kBandIds = uint64_t{1} << 62;
+    uint64_t id = kBandIds;
+    for (CacheLine &line : lines)
+    {
+        line.id = id++;
+        line.state = LineState::Current;
+        line.source = LineSource::Watch;
+    }
+    const bool bandMoved = band != m_band;
+    m_band = band;
+    m_bandLines = band ? std::move(lines) : std::vector<CacheLine>{};
+    if (bandMoved)
+    {
+        if (m_band)
+        {
+            m_cache.erase(*m_band); // Watch's to answer for now
+        }
+        applyMask();
+    }
+}
+
+bool SessionCore::inWatchBand(Point p) const
+{
+    return m_band && contains(*m_band, p);
+}
+
+const CacheLine *SessionCore::answerLineAt(Point p) const
+{
+    if (inWatchBand(p))
+    {
+        for (const CacheLine &line : m_bandLines)
+        {
+            if (contains(line.bounds, p))
+            {
+                return &line;
+            }
+        }
+        return nullptr;
+    }
+    return m_cache.lineAt(p);
+}
+
 bool SessionCore::canAnswer(const Rect &area) const
 {
     if (m_frame.empty() || area.empty() || clip(area, m_monitor) != area)
     {
         return false;
+    }
+    if (m_band && intersects(*m_band, area))
+    {
+        return false; // Watch reads there: a capture of it reads the screen as without the mode
     }
     for (const Job &job : m_jobs.jobs())
     {
@@ -353,6 +419,10 @@ bool SessionCore::canAnswer(const Rect &area) const
 
 void SessionCore::lookupAt(Point p, Clock::time_point now)
 {
+    if (inWatchBand(p))
+    {
+        return; // Watch reads its band; nothing of the cache's to read there
+    }
     // About four lines around the pointer, as wide as a long line.
     const Rect around = clip(Rect{p.x - 400, p.y - 2 * kLineHeight, 800, 4 * kLineHeight}, m_monitor);
     if (!around.empty())

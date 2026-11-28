@@ -93,11 +93,28 @@ class SessionCore
     /// again (FR-015).
     void resume(Clock::time_point now);
 
-    /// Tiles under KaiwaLens's own windows and Watch's band.
+    /// Tiles under KaiwaLens's own windows: never compared (R6).
     void setMasked(const std::vector<Rect> &areas)
     {
-        m_grid.setMasked(areas);
+        m_own = areas;
+        applyMask();
     }
+
+    /// Watch's band while Watch runs (FR-021), and the lines Watch last
+    /// accepted in it, in desktop units: the band is left out like
+    /// KaiwaLens's own windows, what the cache read there is forgotten, and a
+    /// lookup inside it answers from Watch's lines. Watch keeps reading it;
+    /// neither mode stops the other. nullopt: Watch is off.
+    void setWatchBand(std::optional<Rect> band, std::vector<CacheLine> lines);
+    const std::optional<Rect> &watchBand() const
+    {
+        return m_band;
+    }
+    bool inWatchBand(Point p) const;
+
+    /// The line a lookup at @p p answers from: Watch's inside its band, the
+    /// cache's current line anywhere else; nullptr where neither has one.
+    const CacheLine *answerLineAt(Point p) const;
 
     /// Lens Mode's marks, where the stream shows its window (spec 068 R2).
     void setPainted(const std::vector<Rect> &areas)
@@ -149,6 +166,12 @@ class SessionCore
   private:
     void readEverything(Clock::time_point now, JobReason why);
     void applyMoving(Clock::time_point now);
+    /// The grid's mask: KaiwaLens's own windows, and Watch's band while it runs.
+    void applyMask();
+
+    std::vector<Rect> m_own;
+    std::optional<Rect> m_band;
+    std::vector<CacheLine> m_bandLines;
 
     std::chrono::milliseconds m_still;
     TileGrid m_grid;

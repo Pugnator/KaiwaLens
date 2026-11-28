@@ -84,6 +84,11 @@ class Session
     /// left out of the comparison.
     void setMasked(const std::vector<Rect> &areas);
 
+    /// Watch's band and the lines it last accepted there, in desktop units,
+    /// each time either changes; nullopt once Watch stops (FR-021). The band
+    /// is not read, and a lookup inside it answers from these lines.
+    void setWatchBand(std::optional<Rect> band, std::vector<CacheLine> lines);
+
     /// Lens Mode's marks, on systems whose screen stream shows its window:
     /// their pixels are not a change of the page (spec 068 R2).
     void setPainted(const std::vector<Rect> &areas);

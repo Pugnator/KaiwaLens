@@ -9,10 +9,12 @@
 #include "popup_host_window.hh"
 #include "screen_text/lens.hh"
 #include "screen_text/session.hh"
+#include "watch_band.hh"
 
 #include <GLFW/glfw3.h>
 
 #include <cstdint>
+#include <optional>
 
 namespace Kaiwa::ScreenText::OwnWindows
 {
@@ -36,6 +38,33 @@ void addIfVisible(std::vector<Rect> &out, GLFWwindow *window)
 
 std::vector<Rect> g_last;
 bool g_wasOn = false;
+std::optional<KaiwaUI::Watch::BandReading> g_lastBand;
+
+bool sameBand(const std::optional<KaiwaUI::Watch::BandReading> &a, const std::optional<KaiwaUI::Watch::BandReading> &b)
+{
+    if (a.has_value() != b.has_value())
+    {
+        return false;
+    }
+    if (!a)
+    {
+        return true;
+    }
+    if (!(a->band == b->band) || a->lines.size() != b->lines.size())
+    {
+        return false;
+    }
+    for (std::size_t i = 0; i < a->lines.size(); ++i)
+    {
+        const auto &x = a->lines[i];
+        const auto &y = b->lines[i];
+        if (!(x.box == y.box) || x.text != y.text || x.vertical != y.vertical)
+        {
+            return false;
+        }
+    }
+    return true;
+}
 } // namespace
 
 std::vector<Rect> visible()
@@ -65,12 +94,39 @@ void update()
         g_wasOn = false;
         return;
     }
+    const bool fresh = !g_wasOn; // a session that just began knows nothing yet
+    g_wasOn = true;
     const std::vector<Rect> now = visible();
-    if (!g_wasOn || now != g_last)
+    if (fresh || now != g_last)
     {
-        g_wasOn = true;
         g_last = now;
         session.setMasked(now);
+    }
+
+    // Watch's band is Watch's (FR-021): handed over each time it or what
+    // Watch shows in it changes, and taken back when Watch stops.
+    std::optional<KaiwaUI::Watch::BandReading> band = KaiwaUI::Watch::bandReading();
+    if (fresh || !sameBand(band, g_lastBand))
+    {
+        std::vector<CacheLine> lines;
+        if (band)
+        {
+            for (const KaiwaUI::Watch::BandLine &l : band->lines)
+            {
+                CacheLine line;
+                line.bounds = l.box;
+                line.polygon = {{{l.box.x, l.box.y},
+                                 {l.box.x + l.box.width, l.box.y},
+                                 {l.box.x + l.box.width, l.box.y + l.box.height},
+                                 {l.box.x, l.box.y + l.box.height}}};
+                line.text = l.text;
+                line.vertical = l.vertical;
+                line.confidence = 1.0f;
+                lines.push_back(std::move(line));
+            }
+        }
+        session.setWatchBand(band ? std::optional<Rect>(band->band) : std::nullopt, std::move(lines));
+        g_lastBand = std::move(band);
     }
 }
 

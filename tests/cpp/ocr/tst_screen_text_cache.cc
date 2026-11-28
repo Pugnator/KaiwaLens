@@ -741,3 +741,68 @@ TEST(ScreenTextSession, TheLogCarriesNoTextThatWasRead)
         EXPECT_EQ(message.find("ZQX"), std::string::npos) << message;
     }
 }
+// ---- Watch's band (T066, FR-021) ----
+
+namespace
+{
+/// A monitor read once, every band of it holding a line "x" (drain), then
+/// Watch drawn over its lower quarter with one subtitle of its own.
+SessionCore withWatchBand(Clock::time_point t0)
+{
+    SessionCore core(0ms);
+    core.onFrame(frameOf(640, 400, 1), t0);
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0, reads);
+    CacheLine subtitle;
+    subtitle.bounds = {50, 320, 200, 30};
+    subtitle.text = "\xE5\xAD\x97\xE5\xB9\x95"; // 字幕
+    core.setWatchBand(Rect{0, 300, 640, 100}, {subtitle});
+    return core;
+}
+} // namespace
+
+TEST(ScreenTextWatchBand, ALookupInsideTheBandAnswersFromWatchsLines)
+{
+    const auto t0 = Clock::now();
+    SessionCore core = withWatchBand(t0);
+    const CacheLine *inBand = core.answerLineAt({60, 330});
+    ASSERT_NE(inBand, nullptr);
+    EXPECT_EQ(inBand->text, "\xE5\xAD\x97\xE5\xB9\x95");
+    EXPECT_EQ(inBand->source, LineSource::Watch);
+    EXPECT_EQ(core.answerLineAt({500, 380}), nullptr); // in the band, where Watch has no line
+    // What the cache had read in the band is gone: Watch answers there now.
+    for (const CacheLine &line : core.cache().all())
+    {
+        EXPECT_FALSE(intersects(Rect{0, 300, 640, 100}, line.bounds));
+    }
+    // Outside the band, the cache answers as before.
+    const CacheLine *outside = core.answerLineAt({10, 10});
+    ASSERT_NE(outside, nullptr);
+    EXPECT_EQ(outside->text, "x");
+}
+
+TEST(ScreenTextWatchBand, TheBandIsNotReadAndACaptureOfItReadsTheScreen)
+{
+    const auto t0 = Clock::now();
+    SessionCore core = withWatchBand(t0);
+    // A change inside the band (the subtitle changing) is Watch's: no read.
+    core.onFrame(frameOf(640, 400, 2, std::vector<Rect>{{0, 300, 640, 100}}, 9), t0 + 10ms);
+    EXPECT_FALSE(core.nextRead({60, 330}, t0 + 200ms).has_value());
+    // Nor does a lookup there ask for one.
+    core.lookupAt({500, 380}, t0 + 200ms);
+    EXPECT_FALSE(core.nextRead({500, 380}, t0 + 300ms).has_value());
+    // A capture touching the band reads the screen itself; one beside it is answered.
+    EXPECT_FALSE(core.canAnswer({0, 280, 200, 60}));
+    EXPECT_TRUE(core.canAnswer({0, 0, 120, 40}));
+}
+
+TEST(ScreenTextWatchBand, WatchStoppingGivesTheBandBackToTheCache)
+{
+    const auto t0 = Clock::now();
+    SessionCore core = withWatchBand(t0);
+    core.setWatchBand(std::nullopt, {});
+    EXPECT_FALSE(core.watchBand().has_value());
+    EXPECT_EQ(core.answerLineAt({60, 330}), nullptr); // Watch's subtitle no longer answers
+    core.onFrame(frameOf(640, 400, 2, std::vector<Rect>{{0, 300, 640, 100}}, 9), t0 + 10ms);
+    EXPECT_TRUE(core.nextRead({60, 330}, t0 + 200ms).has_value()); // the cache reads it again
+}
