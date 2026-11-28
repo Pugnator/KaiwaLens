@@ -41,6 +41,10 @@ struct Duplication
     Rect desktop; ///< the output's rectangle in desktop units
     uint32_t width = 0;
     uint32_t height = 0;
+    /// The monitor as last read, BGRA: only what changed is copied into it
+    /// (and into `staging`, which keeps the rest from the frames before).
+    std::vector<std::uint8_t> pixels;
+    bool primed = false; ///< `pixels` and `staging` hold a whole frame
 };
 
 std::mutex g_mutex;
@@ -265,27 +269,70 @@ std::optional<Frame> next(uint64_t after, std::chrono::milliseconds wait)
         ComPtr<ID3D11Texture2D> texture;
         if (SUCCEEDED(resource.As(&texture)))
         {
-            g_dup.context->CopyResource(g_dup.staging.Get(), texture.Get());
+            // Only what changed is copied, on the graphics card and then into
+            // memory: the rest of `staging` and `pixels` is the frames before
+            // (decision log 016). The first frame, and one the system gave no
+            // report for, are copied whole.
+            Frame frame;
+            readMetadata(frame, info.TotalMetadataBufferSize);
+            const bool partial = g_dup.primed && frame.damage.has_value();
+            std::vector<D3D11_BOX> boxes;
+            if (partial)
+            {
+                for (const Rect &r : *frame.damage)
+                {
+                    const LONG left = std::max<LONG>(0, r.x - g_dup.desktop.x);
+                    const LONG top = std::max<LONG>(0, r.y - g_dup.desktop.y);
+                    const LONG right = std::min<LONG>(static_cast<LONG>(g_dup.width), r.x - g_dup.desktop.x + r.width);
+                    const LONG bottom =
+                        std::min<LONG>(static_cast<LONG>(g_dup.height), r.y - g_dup.desktop.y + r.height);
+                    if (right <= left || bottom <= top)
+                    {
+                        continue;
+                    }
+                    const D3D11_BOX box{static_cast<UINT>(left),  static_cast<UINT>(top),    0,
+                                        static_cast<UINT>(right), static_cast<UINT>(bottom), 1};
+                    g_dup.context->CopySubresourceRegion(g_dup.staging.Get(), 0, box.left, box.top, 0, texture.Get(), 0,
+                                                         &box);
+                    boxes.push_back(box);
+                }
+            }
+            else
+            {
+                g_dup.context->CopyResource(g_dup.staging.Get(), texture.Get());
+            }
             D3D11_MAPPED_SUBRESOURCE mapped{};
             if (SUCCEEDED(g_dup.context->Map(g_dup.staging.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
             {
-                Frame frame;
+                const std::size_t stride = static_cast<std::size_t>(g_dup.width) * 4;
+                const auto *source = static_cast<const std::uint8_t *>(mapped.pData);
+                if (!partial)
+                {
+                    g_dup.pixels.resize(stride * g_dup.height);
+                    for (uint32_t row = 0; row < g_dup.height; ++row)
+                    {
+                        std::memcpy(g_dup.pixels.data() + row * stride, source + row * mapped.RowPitch, stride);
+                    }
+                    g_dup.primed = true;
+                }
+                for (const D3D11_BOX &box : boxes)
+                {
+                    const std::size_t from = static_cast<std::size_t>(box.left) * 4;
+                    const std::size_t bytes = static_cast<std::size_t>(box.right - box.left) * 4;
+                    for (UINT row = box.top; row < box.bottom; ++row)
+                    {
+                        std::memcpy(g_dup.pixels.data() + row * stride + from, source + row * mapped.RowPitch + from,
+                                    bytes);
+                    }
+                }
+                g_dup.context->Unmap(g_dup.staging.Get(), 0);
                 frame.image.width = static_cast<int32_t>(g_dup.width);
                 frame.image.height = static_cast<int32_t>(g_dup.height);
                 frame.image.stride = frame.image.width * 4;
                 frame.image.originX = g_dup.desktop.x;
                 frame.image.originY = g_dup.desktop.y;
                 frame.image.scale = 1.0f;
-                frame.image.pixels.resize(static_cast<std::size_t>(frame.image.stride) * g_dup.height);
-                for (uint32_t row = 0; row < g_dup.height; ++row)
-                {
-                    std::memcpy(frame.image.pixels.data() + static_cast<std::size_t>(row) * frame.image.stride,
-                                static_cast<const std::uint8_t *>(mapped.pData) +
-                                    static_cast<std::size_t>(row) * mapped.RowPitch,
-                                static_cast<std::size_t>(frame.image.stride));
-                }
-                g_dup.context->Unmap(g_dup.staging.Get(), 0);
-                readMetadata(frame, info.TotalMetadataBufferSize);
+                frame.image.pixels = g_dup.pixels; // one copy, no clearing first
                 frame.sequence = ++g_sequence;
                 if (frame.sequence > after)
                 {
