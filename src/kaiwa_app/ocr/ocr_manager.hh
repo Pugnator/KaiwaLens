@@ -207,7 +207,9 @@ class OCRManager
 #ifdef KAIWA_HAS_PADDLEOCR
     /// Cancel the actual run at its deadline. Nullopt means explicit cancellation;
     /// a timeout completes with an empty result, releasing the capture UI.
-    std::optional<OCREngineResult> infer(Raster::Image image, std::stop_source stop, int32_t maxSide = 0);
+    /// @p quiet: what is read stays out of the log (OCRRequest::quiet).
+    std::optional<OCREngineResult> infer(Raster::Image image, std::stop_source stop, int32_t maxSide = 0,
+                                         bool quiet = false);
 #endif
 
     // Engine. shared_ptr so an abandoned (timed-out) inference thread keeps

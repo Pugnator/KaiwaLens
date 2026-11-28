@@ -889,9 +889,10 @@ OCREngineResult PaddleOCREngine::recognize(const Raster::ImageView &image, const
         {
             const Line &line = lines[i];
             RecResult &rec_result = recognised[i];
+            // A quiet read's text stays out of the log (OCRRequest::quiet).
             LOG_DEBUG("PaddleOCR rec region: {}x{} (cropped) → text=\"{}\" conf={:.3f} thresh={:.3f}{}\n",
-                      line.cropWidth, line.cropHeight, rec_result.text, rec_result.confidence, rec_thresh,
-                      line.vertical ? " [vertical]" : "");
+                      line.cropWidth, line.cropHeight, request.quiet ? "-" : rec_result.text, rec_result.confidence,
+                      rec_thresh, line.vertical ? " [vertical]" : "");
 
             if (!rec_result.text.empty() && rec_result.confidence >= rec_thresh)
             {

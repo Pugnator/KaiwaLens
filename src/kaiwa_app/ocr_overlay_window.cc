@@ -419,6 +419,9 @@ namespace
 /// the results are presented, as a read capture's result is.
 std::optional<std::pair<Kaiwa::OCR::OCREngineResult, Kaiwa::OCR::OCRManager::CaptureRegion>> g_cacheAnswer;
 
+/// What the log says instead of a line of text the screen text cache read.
+const std::string kNotLogged = "(from Auto Text Tracking, not logged)";
+
 /// The capture whose word boxes follow the screen while Auto Text Tracking
 /// reads (FR-022): its area, until the learner dismisses it.
 std::optional<Kaiwa::OCR::OCRManager::CaptureRegion> g_follow;
@@ -491,6 +494,9 @@ void presentOcrResult(bool takeFocus)
     auto &ocrMgr = Kaiwa::OCR::OCRManager::get();
     Kaiwa::OCR::OCRManager::CaptureRegion region;
     Kaiwa::OCR::OCREngineResult result;
+    // Text the screen text cache read stays out of the log (spec 067 FR-017):
+    // a capture it answered, or a rebuild of the boxes it follows.
+    const bool fromCache = g_cacheAnswer.has_value();
     if (g_cacheAnswer.has_value())
     {
         region = g_cacheAnswer->second;
@@ -581,20 +587,21 @@ void presentOcrResult(bool takeFocus)
     for (const std::size_t i : PopupText::readingOrder(boxes))
     {
         const auto &item = cachedOcrResult.items[i];
+        const std::string &said = fromCache ? kNotLogged : item.text;
         if (verdicts[i] == PopupText::LineVerdict::PrintedFurigana)
         {
-            LOG_DEBUG("[OCR] Box[{}] skipped, printed furigana: {}\n", i, item.text);
+            LOG_DEBUG("[OCR] Box[{}] skipped, printed furigana: {}\n", i, said);
         }
         else if (verdicts[i] == PopupText::LineVerdict::NoJapanese)
         {
-            LOG_DEBUG("[OCR] Box[{}] skipped, no Japanese: {}\n", i, item.text);
+            LOG_DEBUG("[OCR] Box[{}] skipped, no Japanese: {}\n", i, said);
         }
         if (verdicts[i] != PopupText::LineVerdict::Shown || item.polygon.size() < 4)
         {
             continue;
         }
 
-        LOG_INFO("[OCR] Box[{}] text: {}\n", i, item.text);
+        LOG_INFO("[OCR] Box[{}] text: {}\n", i, said);
 
         createPopupFromBox(static_cast<float>(cachedOcrRegion.x), static_cast<float>(cachedOcrRegion.y),
                            item.polygon[0].x, item.polygon[0].y, item.polygon[1].x, item.polygon[1].y,

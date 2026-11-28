@@ -17,6 +17,7 @@
 #include <memory>
 #include <future>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -56,6 +57,10 @@ class FakeEngine : public IOCREngine
     OCREngineResult recognize(const Raster::ImageView &image, const OCRRequest &request) override
     {
         lastSide.store(request.maxSide);
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            quiet_.emplace_back(image.width, request.quiet);
+        }
         std::stop_callback cancelled(request.stop,
                                      [this]
                                      {
@@ -107,6 +112,20 @@ class FakeEngine : public IOCREngine
     }
 
     /// The tags seen, warm-up (320 wide) left out.
+    /// Whether the read of the image @p tag wide was asked to be quiet; nullopt: not read.
+    std::optional<bool> wasQuiet(int32_t tag)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto &[width, quiet] : quiet_)
+        {
+            if (width == tag)
+            {
+                return quiet;
+            }
+        }
+        return std::nullopt;
+    }
+
     std::vector<int32_t> calls()
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -137,6 +156,7 @@ class FakeEngine : public IOCREngine
     std::mutex mutex_;
     std::condition_variable changed_;
     std::vector<int32_t> calls_;
+    std::vector<std::pair<int32_t, bool>> quiet_; ///< each read's width, and whether it was asked to be quiet
     int32_t holdTag_ = -1;
     bool holding_ = false;
 };
@@ -456,4 +476,18 @@ TEST(OcrManagerLanes, ABackgroundResultComesBackWithItsId)
     std::lock_guard<std::mutex> lock(lanes.mutex);
     EXPECT_EQ(lanes.ids, (std::vector<uint64_t>{7, 9}));
     EXPECT_FALSE(manager.hasResult()); // the foreground slot saw nothing
+}
+
+TEST(OcrManagerLanes, ABackgroundReadIsQuietAndACaptureIsNot)
+{
+    // Spec 067 FR-017: the engine is told not to log what a background read
+    // finds, even at debug level; a capture's text is logged as it always was.
+    Lanes lanes;
+    auto &manager = OCRManager::get();
+    manager.submitBackground(1, tagged(33), 0, 0, 33, 8);
+    manager.submitCapture(tagged(43), 0, 0, 43, 8);
+    ASSERT_TRUE(
+        waitUntil([&] { return lanes.engine->wasQuiet(33).has_value() && lanes.engine->wasQuiet(43).has_value(); }));
+    EXPECT_EQ(lanes.engine->wasQuiet(33), std::optional<bool>(true));
+    EXPECT_EQ(lanes.engine->wasQuiet(43), std::optional<bool>(false));
 }

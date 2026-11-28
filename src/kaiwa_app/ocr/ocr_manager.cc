@@ -342,14 +342,14 @@ void OCRManager::cancel()
 }
 
 #ifdef KAIWA_HAS_PADDLEOCR
-std::optional<OCREngineResult> OCRManager::infer(Raster::Image image, std::stop_source stop, int32_t side)
+std::optional<OCREngineResult> OCRManager::infer(Raster::Image image, std::stop_source stop, int32_t side, bool quiet)
 {
     OCREngineResult result;
     if (stop.stop_requested())
     {
         return std::nullopt;
     }
-    const OCRRequest request{side, stop.get_token()};
+    const OCRRequest request{side, stop.get_token(), quiet};
     reapAbandoned();
     auto engine = engine_.load();
     if (engine && inflight_.load(std::memory_order_acquire) >= kMaxInflightInferences)
@@ -434,9 +434,9 @@ void OCRManager::runBackground(BackgroundJob job, const BackgroundCallback &deli
     OCREngineResult result;
     try
     {
-        result = infer(std::move(job.image), stop).value_or(OCREngineResult{});
-        // No per-result logging here: what is on the screen stays off the
-        // disk and out of the log (spec 067 FR-017).
+        // Quiet, and no per-result logging here either: what is on the screen
+        // stays off the disk and out of the log (spec 067 FR-017), at any level.
+        result = infer(std::move(job.image), stop, 0, /*quiet=*/true).value_or(OCREngineResult{});
         if (!stop.stop_requested() && post_process_)
         {
             post_process_(result);

@@ -90,6 +90,9 @@ struct OCRRequest
 {
     int32_t maxSide = 0;
     std::stop_token stop;
+    /// What is read is not written to the log, even at debug level: the
+    /// screen text cache's reads, whose text stays in memory (spec 067 FR-017).
+    bool quiet = false;
 };
 
 /// Abstract OCR engine interface.
