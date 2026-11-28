@@ -1628,8 +1628,7 @@ void    ImGuiTestContext::ScrollToTabItem(ImGuiTabBar* tab_bar, ImGuiID tab_id)
 
     const int selected_tab_index = tab_bar->Tabs.index_from_ptr(selected_tab_item);
     const int target_tab_index = tab_bar->Tabs.index_from_ptr(target_tab_item);
-    if (selected_tab_index == target_tab_index)
-        return;
+    // We can't early out on selected_tab_index==target_tab_index as Selection doesn't imply visibility.
 
     ImGuiTestRef backup_ref = GetRef();
     SetRef(tab_bar->ID);
@@ -1894,7 +1893,7 @@ void    ImGuiTestContext::ItemMakeVisible(ImGuiTestRef ref, ImGuiTestOpFlags fla
 #else
     const ImVec2 hover_padding = ImVec2(g.WindowsBorderHoverPadding, g.WindowsBorderHoverPadding);
 #endif
-    if (item.NavLayer == ImGuiNavLayer_Main)
+    if (item.ID != 0 && item.NavLayer == ImGuiNavLayer_Main)
     {
         float min_visible_size = 10.0f;
         float min_window_size_x = window->DecoInnerSizeX1 + window->DecoOuterSizeX1 + window->DecoOuterSizeX2 + min_visible_size + hover_padding.x * 2.0f;
@@ -1921,7 +1920,7 @@ void    ImGuiTestContext::ItemMakeVisible(ImGuiTestRef ref, ImGuiTestOpFlags fla
 
     // In theory all we need is one visible point, but it is generally nicer if we scroll toward visibility.
     // Bias toward reducing amount of horizontal scroll.
-    if ((flags & ImGuiTestOpFlags_NoScroll) == 0)
+    if (item.ID != 0 && (flags & ImGuiTestOpFlags_NoScroll) == 0)
     {
         float visibility_ratio_x = (item_r_clipped.GetWidth() + 1.0f) / (item.RectFull.GetWidth() + 1.0f);
         float visibility_ratio_y = (item_r_clipped.GetHeight() + 1.0f) / (item.RectFull.GetHeight() + 1.0f);
@@ -2186,6 +2185,11 @@ bool    ImGuiTestContext::WindowTeleportToMakePosVisible(ImGuiTestRef ref, ImVec
     ImRect visible_r;
     visible_r.Min = GetMainMonitorWorkPos();
     visible_r.Max = visible_r.Min + GetMainMonitorWorkSize();
+#ifdef IMGUI_HAS_DOCK
+    if (window->Viewport)
+        visible_r = window->Viewport->GetWorkRect();
+#endif
+
     if (!visible_r.Contains(pos))
     {
         // Fallback move window directly to make our item reachable with the mouse.
@@ -4437,6 +4441,7 @@ void    ImGuiTestContext::DockInto(ImGuiTestRef src_id, ImGuiTestRef dst_id, ImG
     else
         Yield(); // A yield is necessary to start the moving, otherwise if by the time we call MouseSetViewport() no frame has elapsed and the viewports differs, dragging will fail.
     // (Button still held)
+    //IM_CHECK_SILENT(g.MovingWindow == window_src);
 
     // Locate target
     ImVec2 drop_pos;
