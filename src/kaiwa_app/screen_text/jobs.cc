@@ -168,7 +168,7 @@ std::optional<Rect> JobQueue::regrow(uint64_t id, const Rect &box, const Rect &m
         {
             continue;
         }
-        if (job.grown)
+        if (job.grows >= kMaxGrows)
         {
             return std::nullopt;
         }
@@ -177,22 +177,24 @@ std::optional<Rect> JobQueue::regrow(uint64_t id, const Rect &box, const Rect &m
         // A box touching a side of the job that is not a side of the monitor.
         if (box.x <= job.rect.x && job.rect.x > monitor.x)
         {
-            grown = unite(grown, Rect{job.rect.x - kLineHeight, job.rect.y, kLineHeight, job.rect.height});
+            const int32_t by = std::max(kLineHeight, box.width);
+            grown = unite(grown, Rect{job.rect.x - by, job.rect.y, by, job.rect.height});
             any = true;
         }
         if (right(box) >= right(job.rect) && right(job.rect) < right(monitor))
         {
-            grown = unite(grown, Rect{right(job.rect), job.rect.y, kLineHeight, job.rect.height});
+            grown = unite(grown, Rect{right(job.rect), job.rect.y, std::max(kLineHeight, box.width), job.rect.height});
             any = true;
         }
         if (box.y <= job.rect.y && job.rect.y > monitor.y)
         {
-            grown = unite(grown, Rect{job.rect.x, job.rect.y - kLineHeight, job.rect.width, kLineHeight});
+            const int32_t by = std::max(kLineHeight, box.height);
+            grown = unite(grown, Rect{job.rect.x, job.rect.y - by, job.rect.width, by});
             any = true;
         }
         if (bottom(box) >= bottom(job.rect) && bottom(job.rect) < bottom(monitor))
         {
-            grown = unite(grown, Rect{job.rect.x, bottom(job.rect), job.rect.width, kLineHeight});
+            grown = unite(grown, Rect{job.rect.x, bottom(job.rect), job.rect.width, std::max(kLineHeight, box.height)});
             any = true;
         }
         if (!any)
@@ -200,9 +202,10 @@ std::optional<Rect> JobQueue::regrow(uint64_t id, const Rect &box, const Rect &m
             return std::nullopt;
         }
         grown = clip(grown, monitor);
-        job.grown = true;
+        const int32_t grows = job.grows + 1;
+        job.grows = kMaxGrows; // this read is followed once, by the read made here
         add(grown, JobReason::Damage, job.dueAt);
-        m_jobs.back().grown = true; // the second read does not grow again
+        m_jobs.back().grows = grows; // which may grow again, up to kMaxGrows
         return grown;
     }
     return std::nullopt;

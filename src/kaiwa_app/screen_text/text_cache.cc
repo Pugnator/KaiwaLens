@@ -69,6 +69,22 @@ void TextCache::replace(const Rect &area, std::vector<CacheLine> lines)
         return std::abs(a.x - b.x) <= slack && std::abs(a.y - b.y) <= slack && std::abs(right(a) - right(b)) <= slack &&
                std::abs(bottom(a) - bottom(b)) <= slack;
     };
+    // A line kept from another read that lies mostly under one read now is a
+    // piece of it: the same column or row cut by an earlier read's edge
+    // (JobQueue::regrow). The whole one replaces it, whichever read lands last.
+    const auto overlap = [](const Rect &a, const Rect &b) -> int64_t
+    {
+        const int32_t w = std::min(right(a), right(b)) - std::max(a.x, b.x);
+        const int32_t h = std::min(bottom(a), bottom(b)) - std::max(a.y, b.y);
+        return w > 0 && h > 0 ? int64_t{w} * h : 0;
+    };
+    std::erase_if(m_lines,
+                  [&](const CacheLine &old)
+                  {
+                      const int64_t area = int64_t{old.bounds.width} * old.bounds.height;
+                      return area > 0 && std::any_of(lines.begin(), lines.end(), [&](const CacheLine &line)
+                                                     { return overlap(old.bounds, line.bounds) * 10 >= area * 6; });
+                  });
     for (CacheLine &line : lines)
     {
         line.id = 0;

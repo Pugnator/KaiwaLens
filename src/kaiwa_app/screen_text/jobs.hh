@@ -16,6 +16,8 @@ namespace Kaiwa::ScreenText
 
 /// One line of text is about this tall; jobs grow and merge by it [H].
 constexpr int32_t kLineHeight = 32;
+/// How many times a read grows to follow one cut line [H].
+constexpr int32_t kMaxGrows = 4;
 
 enum class JobReason : uint8_t
 {
@@ -42,7 +44,7 @@ struct Job
     std::chrono::steady_clock::time_point dueAt{};
     uint64_t submittedFrame = 0;
     JobState state = JobState::Waiting;
-    bool grown = false; ///< already grew once for a box touching its edge
+    int32_t grows = 0; ///< how many reads before this one grew to follow a cut line
 };
 
 class JobQueue
@@ -76,8 +78,12 @@ class JobQueue
     bool finish(uint64_t id);
 
     /// A detected box touching an edge of the job that is not an edge of the
-    /// monitor means the line goes on: grow that side by one line height,
-    /// once. Returns the new rectangle to read again, or nullopt.
+    /// monitor means the line goes on: read again with that side grown by the
+    /// line's own length along it (a column cut by a band runs on below it as
+    /// far again, a row beside it), up to kMaxGrows times, so a line is read
+    /// whole however long it is (spec 067 SC-005; decision log 012). Once per
+    /// job: the other boxes of the same read are read again with it. Returns
+    /// the new rectangle to read, or nullopt.
     std::optional<Rect> regrow(uint64_t id, const Rect &box, const Rect &monitor);
 
     /// The job with this id, finished or not, until the next take() sweeps it.

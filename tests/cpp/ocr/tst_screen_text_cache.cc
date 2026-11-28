@@ -214,20 +214,61 @@ TEST(ScreenTextCache, AFinishedJobKeepsItsResult)
     EXPECT_TRUE(queue.finish(id));
 }
 
-TEST(ScreenTextCache, ABoxTouchingANonMonitorEdgeGrowsTheJobOnce)
+TEST(ScreenTextCache, ABoxTouchingANonMonitorEdgeIsFollowedUntilTheLineEnds)
 {
     JobQueue queue;
     const auto t0 = Clock::now();
     const uint64_t id = queue.add({100, 100, 400, 40}, JobReason::Damage, t0);
     queue.take({0, 0}, t0, 1);
 
-    // The line runs to the job's right edge: it goes on.
+    // The line runs to the job's right edge: it goes on, read again with that
+    // side grown by the line's own length.
     const auto grown = queue.regrow(id, {120, 105, 380, 30}, kMonitor);
     ASSERT_TRUE(grown.has_value());
-    EXPECT_GT(right(*grown), 500);
+    EXPECT_GE(right(*grown), 500 + 380);
 
-    // Once only.
+    // One new read per read; the new one may grow again, kMaxGrows reads in all.
     EXPECT_FALSE(queue.regrow(id, {120, 105, 380, 30}, kMonitor).has_value());
+    uint64_t last = queue.jobs().back().id;
+    int32_t grows = 1;
+    while (true)
+    {
+        queue.take({0, 0}, t0, last);
+        const Rect r = queue.find(last)->rect;
+        if (!queue.regrow(last, {r.x + 10, r.y + 5, r.width - 10, 30}, kMonitor).has_value())
+        {
+            break;
+        }
+        last = queue.jobs().back().id;
+        ++grows;
+    }
+    EXPECT_LE(grows, kMaxGrows);
+}
+
+TEST(ScreenTextCache, AColumnCutByABandIsReadAgainAsFarAsItGoes)
+{
+    // A vertical line cut by the bottom of a band: the band is read again
+    // grown below by the column's own length, not by one line height.
+    JobQueue queue;
+    const auto t0 = Clock::now();
+    const uint64_t id = queue.add({0, 0, 1920, 300}, JobReason::MonitorEntered, t0);
+    queue.take({0, 0}, t0, 1);
+    const auto grown = queue.regrow(id, {400, 130, 28, 170}, kMonitor);
+    ASSERT_TRUE(grown.has_value());
+    EXPECT_GE(bottom(*grown), 300 + 170);
+}
+
+TEST(ScreenTextCache, AWholeLineReadReplacesThePieceOfItAnotherReadKept)
+{
+    // Two reads met the same column: one kept its top half, the other read it
+    // whole. Only the whole one is left, whichever came last.
+    TextCache cache;
+    cache.replace({0, 0, 1920, 300}, {line({400, 130, 28, 170}, "top")});
+    // The second read's rectangle starts below the piece's top, so the piece
+    // is not inside it: only being a piece of the whole line removes it.
+    cache.replace({0, 150, 1920, 400}, {line({400, 128, 29, 263}, "whole")});
+    ASSERT_EQ(cache.size(), 1u);
+    EXPECT_EQ(cache.all()[0].text, "whole");
 }
 
 TEST(ScreenTextCache, ABoxTouchingTheMonitorEdgeDoesNotGrowTheJob)

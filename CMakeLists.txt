@@ -1023,6 +1023,9 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       tests/cpp/ocr/tst_ppocr_engine.cc
       tests/cpp/ocr/tst_image_utils.cc
       tests/cpp/ocr/tst_e2e_latency.cc
+      # Spec 067 T070: the screen text cache against a capture, on the corpus.
+      tests/cpp/ocr/tst_screen_text_capture.cc
+      src/kaiwa_app/popup_text.cc
     )
 
     add_executable(ocr_smoke_tests tests/main.cc ${OCR_SMOKE_SOURCES})
