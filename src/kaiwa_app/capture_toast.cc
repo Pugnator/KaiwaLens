@@ -103,6 +103,7 @@ Snapshot snapshot()
         s.width = r.width;
         s.height = r.height;
         s.tookFocus = Kaiwa::Platform::Overlay::isForeground(g_host.window());
+        s.text = g_text;
     }
     return s;
 }

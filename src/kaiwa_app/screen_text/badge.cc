@@ -99,6 +99,11 @@ void frame()
         ImVec4(0, 0, 0, 0));
 }
 
+bool shown()
+{
+    return g_host.visible();
+}
+
 void shutdown()
 {
     g_host.destroy();

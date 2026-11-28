@@ -36,6 +36,7 @@ struct Snapshot
     int32_t width = 0;
     int32_t height = 0;
     bool tookFocus = false;
+    std::string text; ///< what it says, while shown
 };
 Snapshot snapshot();
 

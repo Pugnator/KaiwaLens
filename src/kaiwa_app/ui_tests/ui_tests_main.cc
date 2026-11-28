@@ -18,6 +18,8 @@
  */
 
 #include "screen_text/session.hh"
+#include "screen_text/badge.hh"
+#include "screen_text/reader.hh"
 #include "host_window.hh"
 #include <memory>
 #include "tour/tour_keys.hh"
@@ -128,38 +130,44 @@ bool speakJapanese(const std::string &)
 }
 } // namespace KaiwaUI::Speech
 
-// The screen text cache's mode is never on here: its stream, recogniser and
-// platform code are not part of this host, so Settings, the tray and the
-// hotkeys, which only ask whether it is on, link against these.
+// The screen text cache's mode is the real one here (spec 067 T064), on a
+// screen the tests give it (Session::startForTests). This host has no
+// recogniser, so its reads go here and never come back: a test that needs a
+// line puts it in the cache itself.
 std::atomic<bool> kaiwaPickWord{false};
-namespace Kaiwa::ScreenText
+namespace Kaiwa::ScreenText::Reader
 {
-Session &Session::get()
+bool ready()
 {
-    static Session session;
-    return session;
+    return false; // start() refuses: only startForTests() turns the mode on here
 }
-bool Session::toggle()
-{
-    return false;
-}
-std::string Session::why() const
-{
-    return {};
-}
-bool Session::lookupAtPointer()
-{
-    return false;
-}
-void Session::toggleLens()
+void setResultCallback(std::function<void(uint64_t, Kaiwa::OCR::OCREngineResult &&)>)
 {
 }
-} // namespace Kaiwa::ScreenText
+void submit(uint64_t, const Platform::Image &)
+{
+}
+int32_t timeoutMs()
+{
+    return 5000;
+}
+} // namespace Kaiwa::ScreenText::Reader
 
 void getGlobalMousePosX(GLFWwindow *window, double *x, double *y)
 {
     RECORD_CALL();
     glfwGetCursorPos(window, x, y);
+}
+
+/// Lens Mode closes a hover card as Escape would (window.cc, not linked here:
+/// it brings the capture stack). Here a card is all there is to close.
+void dismissWithEscape()
+{
+    RECORD_CALL();
+    if (kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup)
+    {
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+    }
 }
 
 /// The card asks which monitor to keep itself on. One answer is as good as
@@ -436,6 +444,60 @@ void restHost()
     {
         glfwSetWindowOpacity(overlayWindow, 1.0f);
     }
+}
+
+/// Auto Text Tracking on a known screen (spec 067 T064): Session::startForTests
+/// gives a monitor read in full, holding line(), with the pointer and the held
+/// key the test's, never the desk's. Hovering alone would open a card too
+/// (spec 068 D3), so it is off while a fixture lives; the tests are about the key.
+struct ScreenTextFixture
+{
+    static constexpr Kaiwa::ScreenText::Rect kMonitor{0, 0, 1280, 800};
+
+    /// 日本語を勉強する, one line at (100,100), 300 wide: 日 starts it.
+    static Kaiwa::ScreenText::CacheLine line()
+    {
+        Kaiwa::ScreenText::CacheLine l;
+        l.bounds = {100, 100, 300, 30};
+        l.polygon = {{{100, 100}, {400, 100}, {400, 130}, {100, 130}}};
+        l.text = "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E\xE3\x82\x92\xE5\x8B\x89\xE5\xBC\xB7\xE3\x81\x99\xE3\x82\x8B";
+        l.confidence = 0.95f;
+        return l;
+    }
+    static void start()
+    {
+        Kaiwa::ScreenText::Session::get().startForTests(kMonitor, {line()});
+    }
+
+    int32_t savedHover = Settings::SettingsManager::get().getInt("ocr.screen_text.hover_ms", 500);
+    ScreenTextFixture()
+    {
+        Settings::SettingsManager::get().setInt("ocr.screen_text.hover_ms", 0);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+    }
+    ~ScreenTextFixture()
+    {
+        Kaiwa::ScreenText::Session::get().stop();
+        Settings::SettingsManager::get().setInt("ocr.screen_text.hover_ms", savedHover);
+    }
+    ScreenTextFixture(const ScreenTextFixture &) = delete;
+    ScreenTextFixture &operator=(const ScreenTextFixture &) = delete;
+};
+
+/// Lets frames run until @p done, or about @p seconds of wall time; whether it
+/// got there. Wall time, because the session's own waits are (a lookup gives
+/// up after 3 s): in fast mode the engine's clock runs ahead of the wall, and
+/// a wait counted in it reaches the engine's watchdog first.
+bool waitWallClock(ImGuiTestContext *ctx, float seconds, const std::function<bool()> &done)
+{
+    const auto until =
+        std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<int64_t>(seconds * 1000));
+    while (!done() && std::chrono::steady_clock::now() < until)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        ctx->Yield(); // one frame: posted tasks run, the toast draws
+    }
+    return done();
 }
 
 /// Captures of the host's own rendering, for a person to look at (spec 024:
@@ -1016,6 +1078,159 @@ void registerTests(ImGuiTestEngine *engine)
                     "max %.1f ms; a 40-line page at the mean: %.0f ms\n",
                     sorted.size(), median, mean, p95, sorted.back(), mean * 40.0);
         IM_CHECK(median < 100.0);
+    };
+
+    // ── Auto Text Tracking itself (spec 067 T064) ─────────────────────────
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "the_held_key_opens_the_card_of_a_word_read");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // US1 scenario 1, FR-009(b): the key held on a word already read opens
+        // its card, with no read in between.
+        ScreenTextFixture fixture;
+        ScreenTextFixture::start();
+        auto &session = Kaiwa::ScreenText::Session::get();
+        IM_CHECK(session.state() == Kaiwa::ScreenText::SessionState::Reading);
+
+        // The pointer resting on the line with the key up: nothing.
+        session.setTestInput(Kaiwa::ScreenText::Point{110, 115}, false);
+        ctx->SleepNoSkip(0.5f, 0.05f);
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle);
+
+        // The key down over 日: its card.
+        session.setTestInput(Kaiwa::ScreenText::Point{110, 115}, true);
+        IM_CHECK(waitWallClock(ctx, 3.0f,
+                               [] { return kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Lookup; }));
+        // And no "Recognizing": the answer came from what was read.
+        IM_CHECK(CaptureToast::snapshot().text != KaiwaUI::Text::tr("capture.status.recognizing"));
+        session.setTestInput(std::nullopt, false);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+        restHost();
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "the_key_over_text_not_read_says_so_and_gives_up");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // FR-010 (T069): the key on a place with no line read yet asks for a
+        // read there and says "Recognizing" while it waits, as a capture
+        // does; with no recogniser on this screen no read lands, and the
+        // words go away once the wait is given up, not left on screen.
+        ScreenTextFixture fixture;
+        ScreenTextFixture::start();
+        auto &session = Kaiwa::ScreenText::Session::get();
+        const std::string recognizing = KaiwaUI::Text::tr("capture.status.recognizing");
+        session.setTestInput(Kaiwa::ScreenText::Point{700, 500}, true);
+        IM_CHECK(waitWallClock(ctx, 2.0f, [&] { return CaptureToast::snapshot().text == recognizing; }));
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle);
+        IM_CHECK(waitWallClock(ctx, 5.0f, [&] { return !CaptureToast::visible(); }));
+        session.setTestInput(std::nullopt, false);
+        restHost();
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "a_capture_over_text_read_needs_no_read");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // FR-009(a), D3: a capture over lines read is answered from them, the
+        // line in the capture's own coordinates as a recogniser gives it; one
+        // that reaches off the monitor read is not.
+        ScreenTextFixture fixture;
+        ScreenTextFixture::start();
+        auto &session = Kaiwa::ScreenText::Session::get();
+        const auto known = session.answerCapture({80, 90, 400, 60});
+        IM_CHECK(known.has_value());
+        if (known)
+        {
+            IM_CHECK_EQ(known->items.size(), 1u);
+            IM_CHECK(known->items[0].text == ScreenTextFixture::line().text);
+            IM_CHECK(!known->items[0].polygon.empty() && known->items[0].polygon[0].x == 20.0f);
+        }
+        IM_CHECK(!session.answerCapture({1200, 700, 200, 200}).has_value()); // off the monitor read
+
+#ifdef KAIWA_HAS_PADDLEOCR
+        if (!known)
+        {
+            return;
+        }
+        // Shown as a capture's word boxes are, with no "Recognizing" first.
+        // Only where the host has the capture path (KAIWA_HAS_PADDLEOCR).
+        KaiwaUI::Popups::setHeadless(true);
+        submitCachedCapture(std::move(*known), 80, 90, 400, 60);
+        ctx->Yield(4);
+        IM_CHECK(KaiwaUI::Popups::any());
+        IM_CHECK(CaptureToast::snapshot().text != KaiwaUI::Text::tr("capture.status.recognizing"));
+        KaiwaUI::Popups::clear();
+        KaiwaUI::Popups::setHeadless(false);
+        kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
+#else
+        (void)ctx;
+#endif
+        restHost();
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "the_badge_and_the_tray_say_it_is_on");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // FR-013: the learner can see the mode reads - the badge and the tray's
+        // check - and FR-015: nothing shows it reading while the session is
+        // locked, as nothing is read.
+        const auto trayChecked = []
+        {
+            const std::string label = KaiwaUI::Text::tr("tray.screen_text");
+            for (const auto &item : KaiwaTray::buildMenu().items)
+            {
+                if (item.label == label)
+                {
+                    return std::optional<bool>(item.checkable && item.checked);
+                }
+            }
+            return std::optional<bool>();
+        };
+        ScreenTextFixture fixture;
+        auto &session = Kaiwa::ScreenText::Session::get();
+        Kaiwa::ScreenText::Badge::update();
+        IM_CHECK(!Kaiwa::ScreenText::Badge::shown());
+        IM_CHECK(trayChecked() == std::optional<bool>(false));
+
+        ScreenTextFixture::start();
+        Kaiwa::ScreenText::Badge::update();
+        ctx->Yield(2);
+        IM_CHECK(Kaiwa::ScreenText::Badge::shown());
+        IM_CHECK(trayChecked() == std::optional<bool>(true));
+
+        session.onLock(true);
+        IM_CHECK(session.state() == Kaiwa::ScreenText::SessionState::Paused);
+        Kaiwa::ScreenText::Badge::update();
+        IM_CHECK(!Kaiwa::ScreenText::Badge::shown());
+        session.onLock(false);
+        Kaiwa::ScreenText::Badge::update();
+        IM_CHECK(Kaiwa::ScreenText::Badge::shown());
+
+        session.stop();
+        Kaiwa::ScreenText::Badge::update();
+        ctx->Yield(2);
+        IM_CHECK(!Kaiwa::ScreenText::Badge::shown());
+        IM_CHECK(trayChecked() == std::optional<bool>(false));
+        restHost();
+    };
+
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "turning_it_off_forgets_everything");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // FR-014, SC-007: off, nothing read before can be looked up or captured
+        // from, and the held key does nothing.
+        ScreenTextFixture fixture;
+        ScreenTextFixture::start();
+        auto &session = Kaiwa::ScreenText::Session::get();
+        IM_CHECK(!session.currentLines().empty());
+        session.stop();
+        IM_CHECK(session.currentLines().empty());
+        IM_CHECK(session.withCore([](Kaiwa::ScreenText::SessionCore &core) { return core.cache().size(); }) == 0u);
+        IM_CHECK(!session.answerCapture({80, 90, 400, 60}).has_value());
+        session.setTestInput(Kaiwa::ScreenText::Point{110, 115}, true);
+        session.lookupAt({110, 115});
+        ctx->SleepNoSkip(0.5f, 0.05f);
+        IM_CHECK(kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle);
+        session.setTestInput(std::nullopt, false);
+        restHost();
     };
 
     test = IM_REGISTER_TEST(engine, "kaiwa_tour", "the_tour_window_opens_and_leaves");

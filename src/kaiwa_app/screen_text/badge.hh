@@ -17,6 +17,9 @@ void update();
 /// Once per loop: draws it when it changed.
 void frame();
 
+/// Whether the badge is on screen now (FR-013).
+bool shown();
+
 /// At exit, before GLFW goes.
 void shutdown();
 

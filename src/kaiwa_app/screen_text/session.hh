@@ -7,6 +7,7 @@
 /// FR-014). The mode is started only by the learner (D2).
 #pragma once
 
+#include "kaiwa/platform/display.hh"
 #include "screen_text/lookup_gesture.hh"
 #include "screen_text/session_core.hh"
 
@@ -147,11 +148,32 @@ class Session
     /// main thread without holding the cache.
     std::vector<CacheLine> currentLines() const;
 
+#ifdef KAIWA_UI_TESTS
+    /// The interface tests' screen (spec 067 T064): the mode reading
+    /// @p monitor as if all of it had been read and held @p lines, with no
+    /// stream, no recogniser and no permission. The held-key loop runs on
+    /// setTestInput() instead of the system's pointer and keyboard, so a
+    /// test cannot be steered by the desk it runs at. stop() ends it.
+    void startForTests(const Rect &monitor, std::vector<CacheLine> lines);
+
+    /// What the held-key loop sees while startForTests() runs: the pointer
+    /// (nothing: the system says no pointer) and whether the lookup key is down.
+    void setTestInput(std::optional<Point> pointer, bool lookupKeyHeld);
+#endif
+
   private:
+    /// The pointer and the lookup key as the held-key loop reads them: the
+    /// system's, or the interface tests' (startForTests).
+    std::optional<std::pair<int32_t, int32_t>> pointerNow();
+    std::optional<bool> keyHeld(Platform::Display::Modifier m, bool isLookupKey);
+
     Session() = default;
     void loop();
     void pollLoop();
     void onBackgroundResult(uint64_t id, Kaiwa::OCR::OCREngineResult &&result);
+    /// A lookup waiting for its read longer than kLookupWait is dropped,
+    /// and its "Recognizing" taken back (FR-010).
+    void giveUpStaleLookup(SessionCore::Clock::time_point now);
 
     struct Inflight
     {
@@ -189,6 +211,11 @@ class Session
     Hover m_hover;                                ///< under m_mutex
     HoverCard m_hoverCard;                        ///< under m_mutex
     std::vector<Rect> m_own; ///< KaiwaLens's own windows (setMasked), under m_mutex: no hover over a card
+#ifdef KAIWA_UI_TESTS
+    std::atomic<bool> m_testScreen{false}; ///< startForTests() runs
+    std::optional<Point> m_testPointer;    ///< under m_mutex
+    bool m_testHeld = false;               ///< under m_mutex
+#endif
 };
 
 } // namespace Kaiwa::ScreenText

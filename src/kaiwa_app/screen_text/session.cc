@@ -8,11 +8,13 @@
 #include "kaiwa/platform/display.hh"
 #include "ocr_popups.hh"
 #include "kaiwa/platform/screen_stream.hh"
-#include "ocr/image_utils.hh"
 #include "ocr/ocr_engine.hh"
 #include "ocr/ocr_log.hh"
-#include "ocr/ocr_manager.hh"
+#include "screen_text/reader.hh"
 #include "settings/manager.hh"
+#include "capture_toast.hh"
+#include "ui_tasks.hh"
+#include "ui_text.hh"
 
 #include <algorithm>
 #include <chrono>
@@ -34,6 +36,27 @@ int64_t nowMs()
 constexpr int32_t kDefaultIntervalMs = 100; ///< ocr.screen_text.interval_ms [H]
 constexpr int64_t kLensToggleMs = 10000;    ///< a lens shown by its shortcut hides by itself after this [H] (R3)
 constexpr auto kMinuteLog = 60s;
+/// How long a lookup waits for the read of the text under it before it is given up.
+constexpr auto kLookupWait = 3s;
+
+/// A lookup landed on text not read yet and waits for its read: say so by
+/// the pointer, as a capture says so while it reads (FR-010). On the UI
+/// thread, where the toast lives.
+void sayReading(Point p)
+{
+    KaiwaUI::Tasks::post(
+        [p]
+        {
+            ::CaptureToast::show(KaiwaUI::Text::tr("capture.status.recognizing"), /*error=*/false, p.x + 16, p.y + 16);
+        });
+}
+
+/// The wait is over: the card opened, the wait was given up, or the mode
+/// stopped. Takes back only its own words.
+void stopSayingReading()
+{
+    KaiwaUI::Tasks::post([] { ::CaptureToast::hideIf(KaiwaUI::Text::tr("capture.status.recognizing")); });
+}
 } // namespace
 
 Session &Session::get()
@@ -158,8 +181,7 @@ bool Session::start()
     {
         return true;
     }
-    auto &ocr = Kaiwa::OCR::OCRManager::get();
-    if (!ocr.isReady())
+    if (!Reader::ready())
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         m_why = "Text recognition is not ready yet.";
@@ -191,9 +213,8 @@ bool Session::start()
         m_core = SessionCore(std::chrono::milliseconds(std::max(10, interval)));
         m_inflight.reset();
     }
-    ocr.setBackgroundCallback(
-        [this](uint64_t id, Kaiwa::OCR::OCREngineResult &&result, const Kaiwa::OCR::OCRManager::CaptureRegion &)
-        { onBackgroundResult(id, std::move(result)); });
+    Reader::setResultCallback([this](uint64_t id, Kaiwa::OCR::OCREngineResult &&result)
+                              { onBackgroundResult(id, std::move(result)); });
 
     m_locked.store(false);
     m_state.store(SessionState::Starting, std::memory_order_release);
@@ -219,8 +240,7 @@ void Session::stop()
     {
         m_pollThread.join();
     }
-    auto &ocr = Kaiwa::OCR::OCRManager::get();
-    ocr.setBackgroundCallback(nullptr);
+    Reader::setResultCallback(nullptr);
     Platform::ScreenStream::stop();
     {
         // Everything the screen showed is forgotten (FR-014).
@@ -229,6 +249,7 @@ void Session::stop()
         m_inflight.reset();
         m_pending.reset();
     }
+    stopSayingReading();
     m_lensHeld.store(false, std::memory_order_release);
     m_lensToggledUntilMs.store(0, std::memory_order_release);
     {
@@ -236,6 +257,9 @@ void Session::stop()
         m_hover = {};
     }
     m_state.store(SessionState::Off, std::memory_order_release);
+#ifdef KAIWA_UI_TESTS
+    m_testScreen.store(false, std::memory_order_release);
+#endif
     LOG_INFO("[screen text] off, everything forgotten\n");
 }
 
@@ -246,16 +270,27 @@ void Session::onLock(bool locked)
         return;
     }
     m_locked.store(locked, std::memory_order_release);
-    if (!locked)
+    if (locked)
+    {
+        // At once, not a loop later: the badge goes with the lock (FR-015),
+        // and the held key reads nothing meanwhile. The loop stops the stream.
+        m_state.store(SessionState::Paused, std::memory_order_release);
+    }
+    else
     {
         m_resume.store(true, std::memory_order_release);
+#ifdef KAIWA_UI_TESTS
+        if (m_testScreen.load(std::memory_order_acquire))
+        {
+            m_state.store(SessionState::Reading, std::memory_order_release); // no stream to bring it back
+        }
+#endif
     }
     LOG_INFO("[screen text] {}\n", locked ? "paused: the session is locked" : "resuming: reading everything again");
 }
 
 void Session::loop()
 {
-    auto &ocr = Kaiwa::OCR::OCRManager::get();
     int32_t intervalMs = 0;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
@@ -345,7 +380,7 @@ void Session::loop()
 
             // One read at a time: the next is chosen when the last is back, so
             // the one nearest the pointer goes first (FR-005).
-            if (m_inflight && now - m_inflight->since > std::chrono::milliseconds(ocr.timeoutMs() + 1000))
+            if (m_inflight && now - m_inflight->since > std::chrono::milliseconds(Reader::timeoutMs() + 1000))
             {
                 m_inflight.reset(); // the engine never answered
             }
@@ -359,11 +394,8 @@ void Session::loop()
                     flight.originY = read->crop.originY;
                     flight.scale = read->crop.scale;
                     flight.since = now;
-                    auto image = Kaiwa::OCR::captureToImage(read->crop);
-                    const double w = image.width;
-                    const double h = image.height;
                     m_inflight = flight;
-                    ocr.submitBackground(read->jobId, std::move(image), flight.originX, flight.originY, w, h);
+                    Reader::submit(read->jobId, read->crop);
                 }
             }
 
@@ -551,11 +583,88 @@ void Session::lookupAt(Point p)
             m_pending = Pending{p, now};
         }
     }
+    if (!spot.has_value())
+    {
+        sayReading(p);
+    }
     if (spot.has_value())
     {
         KaiwaUI::Popups::lookupFromScreenText(std::move(spot->fromPoint), std::move(spot->line));
     }
 }
+
+std::optional<std::pair<int32_t, int32_t>> Session::pointerNow()
+{
+#ifdef KAIWA_UI_TESTS
+    if (m_testScreen.load(std::memory_order_acquire))
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (!m_testPointer)
+        {
+            return std::nullopt;
+        }
+        return std::pair<int32_t, int32_t>{m_testPointer->x, m_testPointer->y};
+    }
+#endif
+    return Platform::Display::pointer();
+}
+
+std::optional<bool> Session::keyHeld(Platform::Display::Modifier m, bool isLookupKey)
+{
+#ifdef KAIWA_UI_TESTS
+    if (m_testScreen.load(std::memory_order_acquire))
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        return isLookupKey && m_testHeld; // the lens key is never down in a test
+    }
+#endif
+    (void)isLookupKey;
+    return Platform::Display::modifierHeld(m);
+}
+
+#ifdef KAIWA_UI_TESTS
+void Session::startForTests(const Rect &monitor, std::vector<CacheLine> lines)
+{
+    stop();
+    const auto now = Clock::now();
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        // A blank monitor's first frame, every read of it finished empty,
+        // then the test's lines: all of the monitor known, as after a while
+        // reading a still page.
+        m_core = SessionCore(0ms);
+        Platform::ScreenStream::Frame frame;
+        frame.image.width = monitor.width;
+        frame.image.height = monitor.height;
+        frame.image.stride = monitor.width * 4;
+        frame.image.originX = monitor.x;
+        frame.image.originY = monitor.y;
+        frame.image.pixels.assign(
+            static_cast<std::size_t>(frame.image.stride) * static_cast<std::size_t>(monitor.height), 0);
+        frame.sequence = 1;
+        m_core.onFrame(std::move(frame), now);
+        while (auto read = m_core.nextRead({monitor.x, monitor.y}, now))
+        {
+            m_core.onResult(read->jobId, {}, {}, now);
+        }
+        m_core.cache().add(std::move(lines));
+        m_testPointer.reset();
+        m_testHeld = false;
+        m_pending.reset();
+    }
+    m_testScreen.store(true, std::memory_order_release);
+    m_running.store(true, std::memory_order_release);
+    m_state.store(SessionState::Reading, std::memory_order_release);
+    m_pollThread = std::thread(&Session::pollLoop, this);
+}
+
+void Session::setTestInput(std::optional<Point> pointer, bool lookupKeyHeld)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_testPointer = pointer;
+    m_testHeld = lookupKeyHeld;
+}
+#endif
 
 void Session::pollLoop()
 {
@@ -572,6 +681,7 @@ void Session::pollLoop()
     while (m_running.load(std::memory_order_acquire))
     {
         std::this_thread::sleep_for(33ms);
+        giveUpStaleLookup(Clock::now());
         if (++settingsTick >= 15) // twice a second: Settings may have changed a key
         {
             settingsTick = 0;
@@ -590,7 +700,7 @@ void Session::pollLoop()
         // Lens Mode (spec 068): the lens shows while its key is held. On the
         // press, the foreground application is told the key was part of a
         // combination, so its release opens no menu (research R3).
-        const bool lensHeld = (lensKey && Platform::Display::modifierHeld(*lensKey).value_or(false)) ||
+        const bool lensHeld = (lensKey && keyHeld(*lensKey, /*isLookupKey=*/false).value_or(false)) ||
                               nowMs() < m_lensToggledUntilMs.load(std::memory_order_acquire);
         if (lensHeld && !lensWasHeld)
         {
@@ -601,8 +711,8 @@ void Session::pollLoop()
 
         // Where the system cannot say whether the key is held, nothing looks
         // anything up from the keyboard (Wayland has its own gesture, US4).
-        const bool held = Platform::Display::modifierHeld(modifier).value_or(false);
-        const auto at = Platform::Display::pointer();
+        const bool held = keyHeld(modifier, /*isLookupKey=*/true).value_or(false);
+        const auto at = pointerNow();
         if (!at)
         {
             gesture.update(false, std::nullopt, Clock::now());
@@ -675,9 +785,12 @@ void Session::pollLoop()
         else if (!asked && now - restingSince >= LookupGesture::kRest)
         {
             asked = true;
-            std::lock_guard<std::mutex> lock(m_mutex);
-            m_core.lookupAt(p, now);
-            m_pending = Pending{p, now};
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                m_core.lookupAt(p, now);
+                m_pending = Pending{p, now};
+            }
+            sayReading(p);
         }
     }
 }
@@ -702,17 +815,40 @@ void Session::onBackgroundResult(uint64_t id, Kaiwa::OCR::OCREngineResult &&resu
     m_core.onResult(id, std::move(lines), stats, now);
 
     // A lookup waited for this read: answer it now the line is there.
-    if (m_pending && now - m_pending->since > 3s)
+    if (m_pending && now - m_pending->since > kLookupWait)
     {
         m_pending.reset();
+        stopSayingReading();
     }
     if (m_pending)
     {
         if (auto spot = spotAt(m_core, m_pending->point))
         {
+            stopSayingReading();
             KaiwaUI::Popups::lookupFromScreenText(std::move(spot->fromPoint), std::move(spot->line));
             m_pending.reset();
         }
+    }
+}
+
+void Session::giveUpStaleLookup(SessionCore::Clock::time_point now)
+{
+    bool gaveUp = false;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_pending && now - m_pending->since > kLookupWait)
+        {
+            m_pending.reset();
+            gaveUp = true;
+        }
+    }
+    if (gaveUp)
+    {
+        // No read landed in time (nothing there to read, or reading stopped):
+        // the toast does not stay up for a card that will not come.
+        LOG_INFO("[screen text] lookup given up: no read landed within {} s\n",
+                 std::chrono::duration_cast<std::chrono::seconds>(kLookupWait).count());
+        stopSayingReading();
     }
 }
 

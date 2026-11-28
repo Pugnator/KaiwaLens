@@ -94,8 +94,10 @@ set(CPPSRC
   release_notes.cc
   refusals.cc
   watch_lock.cc
-  # Spec 067: the screen text cache's mode (its core is in kaiwa_ocr).
+  # Spec 067: the screen text cache's mode (its core is in kaiwa_ocr), and
+  # its reads on the recogniser's background lane.
   screen_text/session.cc
+  screen_text/reader.cc
   screen_text/own_windows.cc
   screen_text/badge.cc
   # Spec 068: Lens Mode, the annotator and the lens's window.
@@ -343,6 +345,20 @@ kaiwa_ui_test_host(KAIWA_UI_TESTS
   # Lens Mode's annotator against the real dictionaries (spec 068 T015).
   screen_text/annotator.cc
   screen_text/lens_layout.cc
+  # Auto Text Tracking itself (spec 067 T064): the real session, its badge
+  # and the lens, on a screen the tests give it (Session::startForTests).
+  # The core is compiled here, not taken from kaiwa_ocr, which would bring
+  # the recogniser and KAIWA_HAS_PADDLEOCR with it; the session's reads go
+  # to a stand-in instead of reader.cc (ui_tests_main.cc).
+  screen_text/session.cc
+  screen_text/badge.cc
+  screen_text/lens.cc
+  screen_text/tile_grid.cc
+  screen_text/text_cache.cc
+  screen_text/jobs.cc
+  screen_text/session_core.cc
+  screen_text/lookup_gesture.cc
+  screen_text/moving_areas.cc
 )
 target_link_libraries(KAIWA_UI_TESTS PRIVATE ZLIB::ZLIB)
 target_include_directories(KAIWA_UI_TESTS PRIVATE ${CMAKE_SOURCE_DIR}/src)
