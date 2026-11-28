@@ -12,6 +12,7 @@
 #include "screen_text/text_cache.hh"
 #include "screen_text/tile_grid.hh"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -100,6 +101,18 @@ class SessionCore
     void readCaptionsOverVideo(bool read)
     {
         m_readCaptions = read;
+    }
+
+    /// Whether the pointer is on a monitor the learner did not share (Wayland,
+    /// contracts/interface.md): it is known, there are shared monitors, and it
+    /// is on none of them. Unknown pointer or no list: false, nothing to say.
+    static bool offSharedMonitors(std::optional<Point> pointer, const std::vector<Rect> &shared)
+    {
+        if (!pointer || shared.empty())
+        {
+            return false;
+        }
+        return std::none_of(shared.begin(), shared.end(), [&](const Rect &r) { return contains(r, *pointer); });
     }
 
     /// Tiles under KaiwaLens's own windows: never compared (R6).

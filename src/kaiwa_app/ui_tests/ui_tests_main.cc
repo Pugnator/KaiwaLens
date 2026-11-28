@@ -1289,6 +1289,31 @@ void registerTests(ImGuiTestEngine *engine)
         restHost();
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "the_badge_says_when_the_pointers_screen_is_not_shared");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // T045, contracts/interface.md: on Wayland only the shared monitors are
+        // read. The pointer on another one: the badge says that screen is not
+        // shared and what to do; back on the shared one, the mode's name again.
+        ScreenTextFixture fixture;
+        ScreenTextFixture::start();
+        auto &session = Kaiwa::ScreenText::Session::get();
+        session.setTestShared({ScreenTextFixture::kMonitor});
+        const std::string name = KaiwaUI::Text::tr("screen_text.name");
+        const std::string notShared = KaiwaUI::Text::fill("screen_text.not_shared", {{"mode", name}});
+
+        session.setTestInput(Kaiwa::ScreenText::Point{3000, 300}, false); // off the shared monitor
+        IM_CHECK(waitWallClock(ctx, 2.0f, [&] { return session.notShared(); }));
+        Kaiwa::ScreenText::Badge::update();
+        IM_CHECK(Kaiwa::ScreenText::Badge::shownText() == notShared);
+
+        session.setTestInput(Kaiwa::ScreenText::Point{300, 300}, false); // back on it
+        IM_CHECK(waitWallClock(ctx, 2.0f, [&] { return !session.notShared(); }));
+        Kaiwa::ScreenText::Badge::update();
+        IM_CHECK(Kaiwa::ScreenText::Badge::shownText() == name);
+        session.setTestInput(std::nullopt, false);
+        restHost();
+    };
     test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "turning_it_off_forgets_everything");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

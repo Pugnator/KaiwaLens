@@ -121,6 +121,13 @@ class Session
     /// read around it first.
     void lookupAt(Point p);
 
+    /// The pointer is on a monitor the learner did not share (Wayland): the
+    /// badge says so there (contracts/interface.md). Checked twice a second.
+    bool notShared() const
+    {
+        return m_notShared.load(std::memory_order_acquire);
+    }
+
     /// Lens Mode (spec 068): the lens key is held now, while the mode reads.
     bool lensHeld() const
     {
@@ -170,6 +177,10 @@ class Session
     /// What the held-key loop sees while startForTests() runs: the pointer
     /// (nothing: the system says no pointer) and whether the lookup key is down.
     void setTestInput(std::optional<Point> pointer, bool lookupKeyHeld);
+
+    /// The monitors the stream may follow, as the test says (on Wayland, the
+    /// ones shared); empty: the system's.
+    void setTestShared(std::vector<Rect> shared);
 #endif
 
   private:
@@ -217,6 +228,7 @@ class Session
     std::thread m_thread;
     std::thread m_pollThread; ///< the held key, about 30 times a second
     std::string m_why;
+    std::atomic<bool> m_notShared{false};         ///< notShared()
     std::atomic<bool> m_lensHeld{false};          ///< spec 068: the lens key, polled with the lookup key
     std::atomic<int64_t> m_lensToggledUntilMs{0}; ///< Wayland: the lens shown by its shortcut until then
     Hover m_hover;                                ///< under m_mutex
@@ -224,6 +236,7 @@ class Session
     std::vector<Rect> m_own; ///< KaiwaLens's own windows (setMasked), under m_mutex: no hover over a card
 #ifdef KAIWA_UI_TESTS
     std::atomic<bool> m_testScreen{false}; ///< startForTests() runs
+    std::vector<Rect> m_testShared;        ///< under m_mutex
     std::optional<Point> m_testPointer;    ///< under m_mutex
     bool m_testHeld = false;               ///< under m_mutex
 #endif

@@ -4,6 +4,9 @@
 # The badge in the corner of the screen being read, and nothing else on it.
 screen_text.name = Auto Text Tracking
 
+# The badge when the pointer is on a monitor the learner did not share (Wayland); {mode} is the name above.
+screen_text.not_shared = {mode}: this screen isn't shared. Turn {mode} off and on to share it.
+
 # Settings, Shortcuts: the key held over a word.
 screen_text.lookup_key = Key to hold over a word
 screen_text.lookup_key.hint = While Auto Text Tracking is on, hold it over a word to open its card.

@@ -288,8 +288,13 @@ void Session::stop()
         m_hover = {};
     }
     m_state.store(SessionState::Off, std::memory_order_release);
+    m_notShared.store(false, std::memory_order_release);
 #ifdef KAIWA_UI_TESTS
     m_testScreen.store(false, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_testShared.clear();
+    }
 #endif
     LOG_INFO("[screen text] off, everything forgotten\n");
 }
@@ -692,6 +697,12 @@ void Session::startForTests(const Rect &monitor, std::vector<CacheLine> lines)
     m_pollThread = std::thread(&Session::pollLoop, this);
 }
 
+void Session::setTestShared(std::vector<Rect> shared)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_testShared = std::move(shared);
+}
+
 void Session::setTestInput(std::optional<Point> pointer, bool lookupKeyHeld)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -719,6 +730,34 @@ void Session::pollLoop()
         if (++settingsTick >= 15) // twice a second: Settings may have changed a key
         {
             settingsTick = 0;
+            // Where the pointer is, against what the stream may follow: on a
+            // monitor the learner did not share, the badge says so there.
+            std::vector<Rect> shared;
+#ifdef KAIWA_UI_TESTS
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                shared = m_testShared;
+            }
+            if (shared.empty() && !m_testScreen.load(std::memory_order_acquire))
+#endif
+            {
+                for (const auto &r : Platform::ScreenStream::followableMonitors())
+                {
+                    shared.push_back(r);
+                }
+            }
+            std::optional<Point> where;
+            if (const auto at = pointerNow())
+            {
+                where = Point{at->first, at->second};
+            }
+            else
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                where = m_streamPointer;
+            }
+            m_notShared.store(state() == SessionState::Reading && SessionCore::offSharedMonitors(where, shared),
+                              std::memory_order_release);
             modifier = lookupModifier();
             lensKey = lensModifier();
             hover = hoverRest();

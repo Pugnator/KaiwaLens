@@ -877,3 +877,14 @@ TEST(ScreenTextVideo, ByDefaultNothingOverAPlayingVideoIsRead)
     }
     EXPECT_FALSE(core.movingAreas().areas().empty());
 }
+
+TEST(ScreenTextSession, ThePointerOffEverySharedMonitorIsNotShared)
+{
+    // Wayland (contracts/interface.md): with one monitor of two shared, the
+    // pointer on the other is "not shared"; unknown pointer or no list says nothing.
+    const std::vector<Rect> shared{{0, 0, 1920, 1080}};
+    EXPECT_FALSE(SessionCore::offSharedMonitors(Point{100, 100}, shared));
+    EXPECT_TRUE(SessionCore::offSharedMonitors(Point{2000, 100}, shared));
+    EXPECT_FALSE(SessionCore::offSharedMonitors(std::nullopt, shared));
+    EXPECT_FALSE(SessionCore::offSharedMonitors(Point{2000, 100}, {}));
+}

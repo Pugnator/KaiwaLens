@@ -5,6 +5,9 @@
 # en: Auto Text Tracking
 screen_text.name = Авто подстрочник
 
+# en: {mode}: this screen isn't shared. Turn {mode} off and on to share it.
+screen_text.not_shared = {mode}: этот экран не открыт для чтения. Выключите и снова включите {mode}, чтобы открыть его.
+
 # en: Key to hold over a word
 screen_text.lookup_key = Клавиша над словом
 # en: While Auto Text Tracking is on, hold it over a word to open its card.

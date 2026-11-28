@@ -8,6 +8,8 @@
 #include "screen_text/session.hh"
 #include "ui_text.hh"
 
+#include <GLFW/glfw3.h>
+
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -21,6 +23,7 @@ namespace
 {
 KaiwaUI::HostWindow g_host({"KaiwaLens Auto Text Tracking", /*ordinary=*/false, /*clickThrough=*/true});
 Platform::Rect g_placedOn; ///< the monitor the badge sits on now
+std::string g_text;        ///< what it says
 bool g_dirty = false;
 
 constexpr float kHeight = 26.0f;
@@ -34,12 +37,31 @@ ImU32 rgba(int32_t r, int32_t g, int32_t b, float a = 1.0f)
     return ImGui::ColorConvertFloat4ToU32(
         ImVec4(static_cast<float>(r) / 255.0f, static_cast<float>(g) / 255.0f, static_cast<float>(b) / 255.0f, a));
 }
+
+/// The work area of the monitor under the pointer, in desktop units.
+Platform::Rect pointerMonitor()
+{
+    GLFWmonitor *m = Platform::Display::monitorAtPointer();
+    int32_t x = 0, y = 0, w = 0, h = 0;
+    if (m != nullptr)
+    {
+        glfwGetMonitorWorkarea(m, &x, &y, &w, &h);
+    }
+    return {x, y, w, h};
+}
 } // namespace
 
 void update()
 {
     const auto &session = Session::get();
-    const Platform::Rect monitor = session.state() == SessionState::Reading ? session.monitor() : Platform::Rect{};
+    const bool reading = session.state() == SessionState::Reading;
+    // The pointer on a monitor the learner did not share (Wayland): said on
+    // that monitor, with what to do, since the badge takes no hover.
+    const bool notShared = reading && session.notShared();
+    const Platform::Rect monitor = !reading ? Platform::Rect{} : notShared ? pointerMonitor() : session.monitor();
+    const std::string text =
+        notShared ? KaiwaUI::Text::fill("screen_text.not_shared", {{"mode", KaiwaUI::Text::tr("screen_text.name")}})
+                  : std::string(KaiwaUI::Text::tr("screen_text.name"));
     if (monitor.empty())
     {
         if (g_host.visible())
@@ -49,7 +71,7 @@ void update()
         g_placedOn = Platform::Rect{};
         return;
     }
-    if (g_host.visible() && monitor == g_placedOn)
+    if (g_host.visible() && monitor == g_placedOn && text == g_text)
     {
         return;
     }
@@ -57,7 +79,7 @@ void update()
     {
         return;
     }
-    const std::string text = KaiwaUI::Text::tr("screen_text.name");
+    g_text = text;
     float scale = Platform::Display::scale(Platform::Display::monitorAtPointer());
     if (scale <= 0.0f)
     {
@@ -84,7 +106,7 @@ void frame()
         return;
     }
     g_dirty = false;
-    const std::string text = KaiwaUI::Text::tr("screen_text.name");
+    const std::string &text = g_text;
     g_host.frame(
         [&]
         {
@@ -102,6 +124,11 @@ void frame()
 bool shown()
 {
     return g_host.visible();
+}
+
+std::string shownText()
+{
+    return g_host.visible() ? g_text : std::string();
 }
 
 void shutdown()

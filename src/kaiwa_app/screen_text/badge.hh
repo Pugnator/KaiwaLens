@@ -7,6 +7,8 @@
 /// and is one of KaiwaLens's own windows, so it is never read itself.
 #pragma once
 
+#include <string>
+
 namespace Kaiwa::ScreenText::Badge
 {
 
@@ -19,6 +21,10 @@ void frame();
 
 /// Whether the badge is on screen now (FR-013).
 bool shown();
+
+/// What it says while shown: the mode's name, or that the pointer's screen
+/// is not shared (Wayland, contracts/interface.md).
+std::string shownText();
 
 /// At exit, before GLFW goes.
 void shutdown();
