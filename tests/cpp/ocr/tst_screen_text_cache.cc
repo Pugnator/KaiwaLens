@@ -12,8 +12,14 @@
 #include "screen_text/session_core.hh"
 #include "screen_text/text_cache.hh"
 
+#include <tinylog/sink.hpp>
+#include <tinylog/tinylog.hpp>
+
+#include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -645,4 +651,93 @@ TEST(ScreenTextVideo, APausedPictureIsReadWholeOnceItStops)
     core.tick(t0 + 4500ms);
     EXPECT_TRUE(core.movingAreas().areas().empty());
     EXPECT_TRUE(core.nextRead({0, 0}, t0 + 5000ms).has_value()); // read whole once
+}
+
+// ---- The log never carries what was read (T065, FR-017, research R12) ----
+
+namespace
+{
+/// Every record logged while armed, for the test below. A sink stays in the
+/// logger once added, so it is added once and armed only while it is wanted.
+struct LogCatch
+{
+    std::mutex mutex;
+    std::vector<std::string> messages;
+    std::atomic<bool> armed{false};
+};
+LogCatch &logCatch()
+{
+    static LogCatch *const c = []
+    {
+        auto *catcher = new LogCatch();
+        tinylog::add_sink(std::make_shared<tinylog::CallbackSink>(
+            [catcher](const tinylog::Record &record)
+            {
+                if (catcher->armed.load(std::memory_order_acquire))
+                {
+                    std::lock_guard<std::mutex> lock(catcher->mutex);
+                    catcher->messages.emplace_back(record.message);
+                }
+            }));
+        return catcher;
+    }();
+    return *c;
+}
+} // namespace
+
+TEST(ScreenTextSession, TheLogCarriesNoTextThatWasRead)
+{
+    // A page whose every line says the marker, read, changed, looked up and
+    // counted: the log may say where and how long, never what (FR-017).
+    const std::string marker = "\xE7\xA7\x98\xE5\xAF\x86\xE3\x81\xAE\xE5\x8D\xB0ZQX"; // 秘密の印ZQX
+    LogCatch &c = logCatch();
+    {
+        std::lock_guard<std::mutex> lock(c.mutex);
+        c.messages.clear();
+    }
+    c.armed.store(true, std::memory_order_release);
+
+    SessionCore core(0ms);
+    const auto t0 = Clock::now();
+    core.onFrame(frameOf(640, 400, 1), t0);
+    int32_t reads = 0;
+    while (auto read = core.nextRead({100, 100}, t0))
+    {
+        ++reads;
+        std::vector<Kaiwa::OCR::OCRTextResult> items(1);
+        items[0].text = marker;
+        items[0].display_text = marker;
+        items[0].confidence = 0.9f;
+        items[0].polygon = {{10, 10}, {300, 10}, {300, 40}, {10, 40}};
+        auto lines = SessionCore::linesFrom(items, read->crop.originX, read->crop.originY, 1.0, t0);
+        ReadStats stats;
+        stats.readMs = 12.0;
+        core.onResult(read->jobId, std::move(lines), stats, t0);
+    }
+    ASSERT_GT(reads, 0);
+    ASSERT_NE(core.cache().lineAt({50, 20}), nullptr); // the marker was kept
+
+    // The page changes under a line, is read again, and a lookup asks there.
+    core.onFrame(frameOf(640, 400, 2, std::vector<Rect>{{0, 0, 640, 60}}, 7), t0 + 10ms);
+    core.lookupAt({50, 20}, t0 + 10ms);
+    while (auto read = core.nextRead({50, 20}, t0 + 50ms))
+    {
+        std::vector<Kaiwa::OCR::OCRTextResult> items(1);
+        items[0].text = marker;
+        items[0].confidence = 0.9f;
+        items[0].polygon = {{10, 10}, {300, 10}, {300, 40}, {10, 40}};
+        core.onResult(read->jobId, SessionCore::linesFrom(items, read->crop.originX, read->crop.originY, 1.0, t0), {},
+                      t0 + 60ms);
+    }
+    (void)core.takeCounters();
+    tinylog::flush();
+    c.armed.store(false, std::memory_order_release);
+
+    std::lock_guard<std::mutex> lock(c.mutex);
+    EXPECT_FALSE(c.messages.empty()); // the reads were logged, so the check means something
+    for (const std::string &message : c.messages)
+    {
+        EXPECT_EQ(message.find(marker), std::string::npos) << message;
+        EXPECT_EQ(message.find("ZQX"), std::string::npos) << message;
+    }
 }
