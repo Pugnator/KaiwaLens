@@ -21,6 +21,9 @@ struct ReplayOptions
     double seconds = 60.0; ///< how much of it to play
     double startAt = 0.0;  ///< where in it to start
     int32_t frameMs = 100; ///< the cache's frame interval
+    /// Read captions that hold still over the moving picture, as decision 004
+    /// tried. Off, as in the application (decision 013).
+    bool readCaptions = false;
 };
 
 /// Plays the video as 1280x720 (by default) frames at 10 a second into the

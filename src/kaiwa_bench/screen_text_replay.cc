@@ -213,7 +213,7 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
 
     const std::vector<Cue> cues = o.srt.empty() ? std::vector<Cue>{} : readCues(o.srt);
     SessionCore core(std::chrono::milliseconds(o.frameMs));
-    core.readCaptionsOverVideo(true); // what this replay measures (decision 004); the app does not (013)
+    core.readCaptionsOverVideo(o.readCaptions); // off as in the app (013); --read-captions for 004's way
     const auto epoch = Clock::now();
     const std::size_t frameBytes = static_cast<std::size_t>(o.width) * static_cast<std::size_t>(o.height) * 4;
     std::vector<std::uint8_t> raw(frameBytes);
@@ -229,6 +229,7 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
 
     int64_t frames = 0;
     double readMs = 0.0;
+    double compareMs = 0.0; ///< the cache's own work on each frame: the tiles, the moving areas
     int32_t readsDamage = 0, readsOverlay = 0, readsOther = 0, dropped = 0;
     double msDamage = 0, msOverlay = 0, msOther = 0;
     int64_t overlayPixels = 0;
@@ -252,7 +253,9 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
         f.image.scale = 1.0f;
         f.image.pixels = raw;
         f.sequence = static_cast<uint64_t>(frames + 1);
+        const auto compareStart = Clock::now();
         core.onFrame(std::move(f), now);
+        compareMs += std::chrono::duration<double, std::milli>(Clock::now() - compareStart).count();
         ++frames;
 
         if (firstMoving < 0 && !core.movingAreas().areas().empty())
@@ -380,6 +383,11 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
         msDamage, msOverlay, readsOverlay > 0 ? static_cast<double>(overlayPixels) / readsOverlay : 0.0, msOther);
     std::printf("[replay] reading time %.0f ms in %.1f s = %.1f%% of one core (median read %.0f ms)\n", readMs, seconds,
                 seconds > 0 ? 100.0 * readMs / (seconds * 1000.0) : 0.0, median(perRead));
+    std::printf("[replay] comparing frames %.0f ms = %.1f%% of one core; with the reading, %.1f%% (captions %s; the "
+                "stream's own copy of each frame is not counted)\n",
+                compareMs, seconds > 0 ? 100.0 * compareMs / (seconds * 1000.0) : 0.0,
+                seconds > 0 ? 100.0 * (compareMs + readMs) / (seconds * 1000.0) : 0.0,
+                o.readCaptions ? "read" : "not read");
     if (!cues.empty())
     {
         std::printf("[replay] a whole-frame read at mid-cue finds %d of %d cues\n", ceilingFound, inWindow);

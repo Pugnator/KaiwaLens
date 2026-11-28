@@ -270,7 +270,8 @@ void printUsage()
                 "  --rec PATH        recognition model instead of the bundled one\n"
                 "  --dict PATH       character dictionary instead of the bundled one (one entry per line)\n"
                 "  --screen-text-replay VIDEO  play a video into the screen text cache and report (with\n"
-                "                    --srt FILE, --start S, --seconds S, --windowed, --size WxH)\n");
+                "                    --srt FILE, --start S, --seconds S, --windowed, --size WxH,\n"
+                "                    --read-captions: also read captions over the picture, as decision 004 tried)\n");
 }
 } // namespace
 
@@ -426,6 +427,10 @@ int main(int32_t argc, char **argv)
         else if (arg == "--windowed")
         {
             replay.windowed = true;
+        }
+        else if (arg == "--read-captions")
+        {
+            replay.readCaptions = true;
         }
         else if (arg == "--size")
         {
