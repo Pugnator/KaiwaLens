@@ -143,7 +143,7 @@ void drawSearch(const PretendScreen &screen, const Canvas &canvas, const ScreenC
     const MockSet &set = *context.set;
     if (beginPanel("##tour_search", canvas, kSearch))
     {
-        kaiwaSectionHeader(ui::tr("dictionary.search"), 1.0f);
+        kaiwaSectionHeader(ui::tr("dictionary.search"));
         ImGui::SetNextItemWidth(-1.0f);
         // A demonstration types too: while it plays, the field shows what
         // the screen holds; otherwise it is the learner's.
@@ -191,7 +191,7 @@ void drawSettings(const PretendScreen &screen, const Canvas &canvas, const Scree
     {
         ImGui::TextUnformatted(ui::tr("settings.heading"));
         ImGui::Separator();
-        kaiwaSectionHeader(ui::tr("settings.appearance"), 1.0f);
+        kaiwaSectionHeader(ui::tr("settings.appearance"));
         // The theme: the pretend screen's own (US4 scenario 3).
         ImGui::TextUnformatted(ui::tr("settings.theme"));
         ImGui::SameLine();
@@ -210,13 +210,13 @@ void drawSettings(const PretendScreen &screen, const Canvas &canvas, const Scree
         ImGui::Checkbox(ui::label("settings.strip.enabled"), &state.stripSwitch);
 
         // The status line the real Settings shows when nothing newer is out.
-        kaiwaSectionHeader(ui::tr("settings.dictionaries"), 1.0f);
+        kaiwaSectionHeader(ui::tr("settings.dictionaries"));
         kaiwaStatusText(KaiwaStatus::Success,
                         ui::fill("settings.dictionaries.up_to_date", {{"installed", "2026-10-02"}}));
 
         // The shortcuts, listed as the real Settings list them: they are
         // changed in the settings file, not here.
-        kaiwaSectionHeader(ui::tr("settings.hotkeys"), 1.0f);
+        kaiwaSectionHeader(ui::tr("settings.hotkeys"));
         if (ImGui::BeginTable("##tour_shortcuts", 2, ImGuiTableFlags_SizingFixedFit))
         {
             for (const auto &[shortcut, what] : context.shortcuts)

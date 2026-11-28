@@ -112,9 +112,10 @@ void drawWhatsNew()
 {
     const KaiwaPalette &palette = kaiwaTheme();
 
-    ImGui::SetWindowFontScale(0.62f);
+    kaiwaPushFontScale(0.62f);
     ImGui::TextColored(palette.accentText, "%s", ui::fill("welcome.heading", {{"version", KAIWA_VERSION}}).c_str());
-    ImGui::SetWindowFontScale(0.5f);
+    ImGui::PopFont();
+    kaiwaPushFontScale(0.5f);
     ImGui::Spacing();
     // The new tour, offered once to whoever finished the old one (spec 031
     // FR-017): the offer is the line and the Show me around below it.
@@ -150,7 +151,7 @@ void drawWhatsNew()
     }
     for (const Release::Entry &entry : g_state.notes)
     {
-        ImGui::SetWindowFontScale(0.56f);
+        kaiwaPushFontScale(0.56f / 0.5f); // 0.56 of the 2x size, in the body's 0.5
         if (entry.headline.empty())
         {
             ImGui::TextColored(palette.accentText, "%s", entry.version.c_str());
@@ -161,7 +162,7 @@ void drawWhatsNew()
             ImGui::SameLine();
             ImGui::TextDisabled("%s", entry.version.c_str());
         }
-        ImGui::SetWindowFontScale(0.5f);
+        ImGui::PopFont();
         ImGui::Spacing();
         for (const std::string &item : entry.items)
         {
@@ -185,6 +186,7 @@ void drawWhatsNew()
     {
         showTour();
     }
+    ImGui::PopFont();
 }
 
 } // namespace
@@ -268,7 +270,6 @@ void draw()
     ImGui::Begin(ui::label("welcome.title", "KaiwaLensWelcome"), nullptr, flags);
     drawWhatsNew();
     ImGui::End();
-    ImGui::SetWindowFontScale(1.0f);
 }
 
 } // namespace KaiwaUI::Welcome

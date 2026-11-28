@@ -274,7 +274,6 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
     if (showCloseButton)
     {
         ImGui::Spacing();
-        ImGui::SetWindowFontScale(0.5f);
         ImGui::BeginDisabled(!view.running);
         if (kaiwaButton(view.cancelRequested ? ui::label("update.dict.cancelling", "update.dict.cancel")
                                              : ui::label("update.dict.cancel"),
@@ -293,7 +292,6 @@ bool drawDictionaryUpdateContent(bool showCloseButton)
             requestClose = true;
         }
         ImGui::EndDisabled();
-        ImGui::SetWindowFontScale(1.0f);
     }
 
     return requestClose;

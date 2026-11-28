@@ -199,7 +199,7 @@ void drawHeadline(const View &view)
         ImGui::Dummy(ImVec2(0.0f, 6.0f));
     }
 
-    ImGui::SetWindowFontScale(headlineScale);
+    kaiwaPushFontScale(headlineScale);
     const ImVec2 headPos = ImGui::GetCursorScreenPos();
     const float headRight = headPos.x + ImGui::GetContentRegionAvail().x;
     ImGui::TextUnformatted(cardModel.surface.c_str());
@@ -284,7 +284,7 @@ void drawHeadline(const View &view)
             }
         }
     }
-    ImGui::SetWindowFontScale(1.0f);
+    ImGui::PopFont();
 
     // No NewLine() here, and that is the point. TextUnformatted has already
     // ended the line; a NewLine() after it bought a whole blank line of the
@@ -626,9 +626,9 @@ void drawSummary(const View &view, State &state, const Sink &sink)
     if (!cardModel.dictionaryForm.empty() && cardModel.dictionaryForm != cardModel.surface)
     {
         ImGui::Spacing();
-        ImGui::SetWindowFontScale(1.2f);
+        kaiwaPushFontScale(1.2f);
         ImGui::TextUnformatted(cardModel.dictionaryForm.c_str());
-        ImGui::SetWindowFontScale(1.0f);
+        ImGui::PopFont();
         ImGui::SetItemTooltip("%s", ui::tr("card.dictionary_form.tip"));
     }
     // Pitch accent on the dictionary reading (#338 Q2/#341): the contour

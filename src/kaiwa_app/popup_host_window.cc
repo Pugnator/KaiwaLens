@@ -144,7 +144,8 @@ bool create()
     // The same font at the same size as the main window, in an atlas of its
     // own: an atlas shared between two renderer backends would be updated
     // by both (research R3).
-    KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f, JText::installVerticalFont)->Scale = 2.0f; // columns too (R12)
+    KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f, JText::installVerticalFont); // columns too (R12)
+    ImGui::GetStyle().FontScaleMain = 2.0f;                                  // as main.cc sizes it
     ImGui_ImplOpenGL3_Init("#version 330");
 
     g_hand = glfwCreateStandardCursor(GLFW_HAND_CURSOR);

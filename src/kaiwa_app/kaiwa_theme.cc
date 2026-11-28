@@ -402,16 +402,22 @@ void kaiwaClearToGround()
     glClearColor(g.x, g.y, g.z, 1.0f);
 }
 
-void kaiwaSectionHeader(const char *label, float bodyScale)
+void kaiwaPushFontScale(float factor)
+{
+    RECORD_CALL();
+    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * factor);
+}
+
+void kaiwaSectionHeader(const char *label)
 {
     RECORD_CALL();
     const KaiwaPalette &p = kaiwaTheme();
     ImGui::Spacing();
-    ImGui::SetWindowFontScale(bodyScale * 1.25f);
+    kaiwaPushFontScale(1.25f);
     ImGui::PushStyleColor(ImGuiCol_Text, p.ink);
     ImGui::TextUnformatted(label);
     ImGui::PopStyleColor();
-    ImGui::SetWindowFontScale(bodyScale);
+    ImGui::PopFont();
 
     // A hairline the width of the content, drawn rather than Separator()'d so
     // it sits tight under the label instead of a full item-spacing away.
@@ -554,7 +560,7 @@ bool kaiwaSecondaryButton(const char *label, const ImVec2 &size)
     return themedButton(label, size, p.surfaceAlt, hover, p.ink, p.line);
 }
 
-bool kaiwaBeginCard(const char *id, const ImVec2 &size, float bodyScale)
+bool kaiwaBeginCard(const char *id, const ImVec2 &size)
 {
     RECORD_CALL();
     const KaiwaPalette &p = kaiwaTheme();
@@ -572,12 +578,7 @@ bool kaiwaBeginCard(const char *id, const ImVec2 &size, float bodyScale)
         flags |= ImGuiChildFlags_AutoResizeY;
     }
 
-    const bool open = ImGui::BeginChild(id, size, flags);
-    if (open)
-    {
-        ImGui::SetWindowFontScale(bodyScale);
-    }
-    return open;
+    return ImGui::BeginChild(id, size, flags);
 }
 
 void kaiwaEndCard()

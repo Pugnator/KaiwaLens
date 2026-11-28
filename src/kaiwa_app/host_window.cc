@@ -382,6 +382,9 @@ void HostWindow::frame(const std::function<void()> &draw, const ImVec4 &clear, K
     if (previousContext != nullptr)
     {
         ImGui::GetStyle() = mainStyle;
+        // Not the main window's font size, though: that one is at 2x
+        // (main.cc), this window's font at the size it is drawn.
+        ImGui::GetStyle().FontScaleMain = 1.0f;
     }
 
     ImGuiIO &io = ImGui::GetIO();

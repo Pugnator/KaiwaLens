@@ -545,7 +545,10 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     // kana against the live atlas (spec 024, research R12).
     // The bundled fonts through FreeType, with the fallback merged and the
     // Japanese font's own vertical glyphs reachable (app_fonts.hh).
-    KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f, JText::installVerticalFont)->Scale = 2.0f;
+    KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f, JText::installVerticalFont);
+    // Every size at 2x; the screens push 0.5 for body copy
+    // (kaiwaPushFontScale). This was ImFont::Scale, obsolete since 1.92.
+    ImGui::GetStyle().FontScaleMain = 2.0f;
 
     // OPENGLFW
 

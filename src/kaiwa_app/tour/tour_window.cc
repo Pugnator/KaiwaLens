@@ -740,11 +740,12 @@ void draw()
                                         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
     ImGui::Begin(ui::label("tour.window_title", "KaiwaLensTour"), nullptr, kFlags);
     // The body text at the size the other screens use for theirs.
-    ImGui::SetWindowFontScale(0.5f);
+    kaiwaPushFontScale(0.5f);
 
     const Step *step = s.model->current();
     if (step == nullptr)
     {
+        ImGui::PopFont();
         ImGui::End();
         closeTour();
         return;
@@ -752,12 +753,14 @@ void draw()
     drawCaption(*step);
     if (!g_session)
     {
+        ImGui::PopFont();
         ImGui::End();
         return; // left from the caption bar
     }
     step = s.model->current();
     if (step == nullptr)
     {
+        ImGui::PopFont();
         ImGui::End();
         return;
     }
@@ -766,6 +769,7 @@ void draw()
     readShortcuts();
     if (!g_session)
     {
+        ImGui::PopFont();
         ImGui::End();
         return;
     }
@@ -773,6 +777,7 @@ void draw()
     tickVideo();
     if (!g_session)
     {
+        ImGui::PopFont();
         ImGui::End();
         return;
     }
@@ -819,9 +824,9 @@ void draw()
         context.shortcuts = activeHotkeys();
         s.canvas = canvas;
         // The body font back to the window's own for the canvas's measures.
-        ImGui::SetWindowFontScale(1.0f);
+        ImGui::PopFont();
         const auto acts = drawScreen(s.screen, canvas, context, s.geometry, s.draw);
-        ImGui::SetWindowFontScale(0.5f);
+        kaiwaPushFontScale(0.5f);
         for (const auto &act : acts)
         {
             if (!g_session)
@@ -831,6 +836,7 @@ void draw()
             learnerDid(act.event, act.detail);
         }
     }
+    ImGui::PopFont();
     ImGui::End();
 
     if (g_session && !g_session->openedLogged)

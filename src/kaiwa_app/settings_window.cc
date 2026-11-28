@@ -305,7 +305,7 @@ void drawRomanizationChoice()
 
 void drawAppearance()
 {
-    kaiwaSectionHeader(ui::tr("settings.appearance"), 1.0f);
+    kaiwaSectionHeader(ui::tr("settings.appearance"));
     // Applied on the spot rather than on restart: a theme you cannot see
     // until next launch is a theme nobody picks correctly first time.
     // applyKaiwaTheme only rewrites ImGuiStyle, which is safe between frames.
@@ -584,7 +584,7 @@ void drawReadingStrip()
 /// missing, and a note type that must exist.
 void drawAnki()
 {
-    kaiwaSectionHeader(ui::tr("settings.flashcards"), 1.0f);
+    kaiwaSectionHeader(ui::tr("settings.flashcards"));
     kaiwaHint(ui::tr("settings.flashcards.hint"));
     if (ImGui::BeginTable("AnkiFields", 2, ImGuiTableFlags_SizingFixedFit))
     {
@@ -732,7 +732,7 @@ void drawModelSet(Settings::SettingsManager &sm)
 /// detector are in its own settings window.
 void drawHearing()
 {
-    kaiwaSectionHeader(ui::tr("settings.hearing"), 1.0f);
+    kaiwaSectionHeader(ui::tr("settings.hearing"));
     kaiwaHint(ui::tr("settings.hearing.hint"));
     // Offered where the runtime has DirectML. The device picks the model's
     // form, so the model line below follows the choice.
@@ -1181,7 +1181,7 @@ void drawSourceBuild(const DictionaryUpdateView &build, bool corpusRunning,
 void drawDictionaryInventory(const std::vector<DictionaryDisplayEntry> &dictionaries)
 {
     RECORD_CALL();
-    kaiwaSectionHeader(ui::tr("settings.dictionaries.inventory"), 1.0f);
+    kaiwaSectionHeader(ui::tr("settings.dictionaries.inventory"));
     const auto offer = getCorpusOfferView();
     if (ImGui::BeginTable("InstalledDictionaries", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
     {
@@ -1415,7 +1415,7 @@ void drawHotkeys()
         return keys;
     }();
 
-    kaiwaSectionHeader(ui::tr("settings.hotkeys"), 1.0f);
+    kaiwaSectionHeader(ui::tr("settings.hotkeys"));
     bool changed = false;
     bool valid = true;
     for (std::size_t i = 0; i < edits.size(); ++i)
@@ -1493,7 +1493,7 @@ void drawHotkeys()
     // The key held over a word while Auto Text Tracking is on: one modifier,
     // not a combination (spec 067), and applied at once.
     ImGui::Spacing();
-    kaiwaSectionHeader(ui::tr("screen_text.lookup_key"), 1.0f);
+    kaiwaSectionHeader(ui::tr("screen_text.lookup_key"));
     {
         struct Choice
         {
@@ -1534,7 +1534,7 @@ void drawHotkeys()
     // and the card that opens when the pointer rests on a word. All applied
     // at once: the lens reads them again within half a second.
     ImGui::Spacing();
-    kaiwaSectionHeader(ui::tr("screen_text.lens"), 1.0f);
+    kaiwaSectionHeader(ui::tr("screen_text.lens"));
     {
         struct Choice
         {
@@ -1946,9 +1946,10 @@ void drawKaiwa_settingsWindow()
     // three unrelated screens sharing a slot. Same idiom the word card uses.
     ImGui::Begin(ui::label("settings.title", "KaiwaLensSettings"), nullptr, kInnerFlags);
 
-    ImGui::SetWindowFontScale(kBody * 1.5f);
+    kaiwaPushFontScale(kBody * 1.5f);
     ImGui::TextUnformatted(ui::tr("settings.heading"));
-    ImGui::SetWindowFontScale(kBody);
+    ImGui::PopFont();
+    kaiwaPushFontScale(kBody);
     // The version, where a screenshot of Settings catches it: a bug report
     // then carries it without the reporter being asked to hover over the
     // tray (spec 017 T023).
@@ -2011,17 +2012,13 @@ void drawKaiwa_settingsWindow()
             const bool changed = shownTab != tab.id;
             shownTab = tab.id;
             const ImVec2 size(0.0f, std::max(ImGui::GetFontSize() * 4.0f, ImGui::GetContentRegionAvail().y - closeRow));
-            const float bodySize = ImGui::GetFont()->LegacySize * 0.5f;
             if (ImGui::BeginChild(contentId, size, ImGuiChildFlags_None, ImGuiWindowFlags_None))
             {
-                ImGui::SetWindowFontScale(1.0f);
-                ImGui::PushFont(ImGui::GetFont(), bodySize);
                 if (changed)
                 {
                     ImGui::SetScrollY(0.0f);
                 }
                 tab.draw(cachedDictionaries);
-                ImGui::PopFont();
             }
             ImGui::EndChild();
             ImGui::EndTabItem();
@@ -2034,7 +2031,7 @@ void drawKaiwa_settingsWindow()
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         glfwSetWindowOpacity(overlayWindow, 0.0f);
     }
-    ImGui::SetWindowFontScale(1.0f);
+    ImGui::PopFont();
 
     ImGui::End();
 }

@@ -202,12 +202,20 @@ class ScopedPalette
 
 // ── Small painters, so the styled screens do not each reinvent them ──────
 
+/// Text at @p factor times the size in force. Pairs with ImGui::PopFont(),
+/// which must come before the window's End().
+///
+/// The fonts are sized at 2x (style.FontScaleMain, see main.cc), so a screen
+/// pushes 0.5 once after its Begin() for body copy. Unlike the window font
+/// scale it replaces (obsolete in Dear ImGui 1.92), the size is a stack:
+/// child windows begun inside it, and cards, inherit it rather than
+/// starting again at the full 2x.
+void kaiwaPushFontScale(float factor);
+
 /// A section heading: label in ink, hairline rule beneath in `line`.
 ///
-/// Drawn a little larger than body copy. `bodyScale` is what the caller's
-/// window font scale should be restored to - this project builds its atlas at
-/// 2x and treats 0.5 as normal size (see main.cc), so that is the default.
-void kaiwaSectionHeader(const char *label, float bodyScale = 0.5f);
+/// Drawn a quarter larger than the body copy around it.
+void kaiwaSectionHeader(const char *label);
 
 /// The one emphasised action on a screen. Gold fill, ink label.
 ///
@@ -257,8 +265,7 @@ std::vector<KaiwaClippedLabel> kaiwaTakeClippedLabels();
 /// card clips its own content behind a scrollbar. Give a height only for a
 /// deliberately scrolling list.
 ///
-/// `bodyScale` is applied INSIDE the card. A card is a child window and a
-/// child window carries its own font scale, so without this the contents
-/// render at full atlas size - twice everything around them.
-bool kaiwaBeginCard(const char *id, const ImVec2 &size = ImVec2(0, 0), float bodyScale = 0.5f);
+/// The card's text is the size around it: a child window inherits the font
+/// size in force (kaiwaPushFontScale).
+bool kaiwaBeginCard(const char *id, const ImVec2 &size = ImVec2(0, 0));
 void kaiwaEndCard();

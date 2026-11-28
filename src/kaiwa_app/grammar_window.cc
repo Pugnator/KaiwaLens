@@ -188,12 +188,9 @@ void drawKaiwa_grammarWindow()
 
     ImGui::Begin(ui::label("grammar.title", "KaiwaLensGrammar"), nullptr, kInnerFlags);
 
-    ImGui::SetWindowFontScale(0.5f);
-    const float bodySize = ImGui::GetFont()->LegacySize * 0.5f;
+    kaiwaPushFontScale(0.5f);
     if (ImGui::BeginChild("FillContent", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None, ImGuiWindowFlags_None))
     {
-        ImGui::SetWindowFontScale(1.0f);
-        ImGui::PushFont(ImGui::GetFont(), bodySize);
         if (ImGui::BeginTabBar("GrammarTabs"))
         {
             // ─── Tab: Analyze ─────────────────────────────────
@@ -400,9 +397,9 @@ void drawKaiwa_grammarWindow()
 
             ImGui::EndTabBar();
         }
-        ImGui::PopFont();
     }
     ImGui::EndChild();
+    ImGui::PopFont();
 
     ImGui::End();
 }

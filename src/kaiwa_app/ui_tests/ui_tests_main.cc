@@ -5096,7 +5096,8 @@ int main(int32_t argc, char **argv)
         io.Fonts->Clear();
         // No glyph-range list, as in kaiwa_app (spec 024, research R12).
         // As kaiwa_app loads them: FreeType, the fallback, the vertical glyphs.
-        KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f, JText::installVerticalFont)->Scale = 2.0f;
+        KaiwaUI::Fonts::addBundled(io.Fonts, 21.0f, JText::installVerticalFont);
+        ImGui::GetStyle().FontScaleMain = 2.0f;
     }
 
     // As kaiwa_app starts (spec 029 research R2): the learner's theme, and the
@@ -5265,9 +5266,10 @@ int main(int32_t argc, char **argv)
         }
     }
 
-    int32_t tested = 0;
-    int32_t passed = 0;
-    ImGuiTestEngine_GetResult(engine, tested, passed);
+    ImGuiTestEngineResultSummary summary;
+    ImGuiTestEngine_GetResultSummary(engine, &summary);
+    const int32_t tested = summary.CountTested;
+    const int32_t passed = summary.CountSuccess;
     const bool ok = tested > 0 && passed == tested;
 
     // Name the casualties BEFORE the engine dies: "2/3 passed" alone

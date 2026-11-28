@@ -640,12 +640,12 @@ void drawCardPreviewPopup()
 
         ImGui::Spacing();
         ImGui::Separator();
-        ImGui::SetWindowFontScale(0.5f);
+        kaiwaPushFontScale(0.5f);
         if (kaiwaButton(ui::label("anki.preview.close"), ImVec2(100, 0)))
         {
             showCardPreview = false;
         }
-        ImGui::SetWindowFontScale(1.0f);
+        ImGui::PopFont();
     }
     ImGui::End();
 
@@ -730,7 +730,7 @@ void drawKaiwa_ankiDeckWindow()
         ImGui::Spacing();
 
         // Toolbar
-        ImGui::SetWindowFontScale(0.5f);
+        kaiwaPushFontScale(0.5f);
         if (talking)
         {
             ImGui::BeginDisabled();
@@ -786,7 +786,7 @@ void drawKaiwa_ankiDeckWindow()
             ImGui::SameLine();
             ImGui::TextDisabled("%s", ui::tr("anki.preview.loading"));
         }
-        ImGui::SetWindowFontScale(1.0f);
+        ImGui::PopFont();
 
         ImGui::Spacing();
         ImGui::Separator();
@@ -833,14 +833,14 @@ void drawKaiwa_ankiDeckWindow()
             ImGui::TextUnformatted(ui::plural("anki.selected", selectedCount).c_str());
             ImGui::SameLine();
         }
-        ImGui::SetWindowFontScale(0.5f);
+        kaiwaPushFontScale(0.5f);
         if (ImGui::Button(ui::label("anki.close")))
         {
             cleanup();
             kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
             glfwSetWindowOpacity(overlayWindow, 0.0f);
         }
-        ImGui::SetWindowFontScale(1.0f);
+        ImGui::PopFont();
     }
     ImGui::EndChild();
 

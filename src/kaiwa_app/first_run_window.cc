@@ -418,7 +418,7 @@ void drawKaiwa_firstRunWindow()
     // The atlas is built at 2x and every screen scales back down (see the
     // font rig in main.cc). This screen never did, which is most of why it
     // read as unfinished: body copy was rendering at roughly 42px.
-    ImGui::SetWindowFontScale(0.5f);
+    kaiwaPushFontScale(0.5f);
 
     const DictionaryUpdateView updateView = getDictionaryUpdateView();
     const PublishedCorpusView corpusView = getPublishedCorpusView();
@@ -455,10 +455,6 @@ void drawKaiwa_firstRunWindow()
         }
 
         ImGui::BeginChild("##setupBody", ImVec2(0, -footerHeight));
-        // A child window carries its own font scale, so without this the
-        // body renders at full atlas size - twice everything around it.
-        // Same reason kaiwaBeginCard takes a bodyScale.
-        ImGui::SetWindowFontScale(0.5f);
 
         // A first run and an interrupted one need different words; which
         // this is, is the corpus check's to say. Opened from the tray before
@@ -912,6 +908,6 @@ void drawKaiwa_firstRunWindow()
         ImGui::TextWrapped("%s", ui::tr(g_statusKey));
     }
 
-    ImGui::SetWindowFontScale(1.0f);
+    ImGui::PopFont();
     ImGui::End();
 }
