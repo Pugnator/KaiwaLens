@@ -124,7 +124,8 @@ struct LensMetrics
     float underline = 2.0f;     ///< thickness, desktop units
     float underGap = 0.12f;     ///< space between the glyphs and their underline, as a share of the glyphs
     float overGap = 0.16f;      ///< space between the glyphs and their readings: the measured band sat up to
-                                ///< 15 % of the glyphs inside their top strokes (decision log 019) [H]
+                                ///< 15 % of the glyphs inside their top strokes; with it no reading
+                                ///< touches the ink at 100 % or 150 % (decision log 019)
     float labelScale = 0.36f;   ///< a pattern name's size as a share of the glyphs
     float minLabel = 9.0f;      ///< pixels
     float pixelsPerUnit = 1.0f; ///< screen pixels per desktop unit: 2 on a Retina Mac, 1 elsewhere
