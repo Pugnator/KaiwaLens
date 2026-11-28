@@ -71,11 +71,13 @@ class SessionCore
     bool onResult(uint64_t jobId, std::vector<CacheLine> lines, const ReadStats &stats, Clock::time_point now);
 
     /// Converts a recogniser result for a crop that started at desktop
-    /// (originX, originY) with @p scale pixels per desktop unit. Drops lines
-    /// the capture path drops: confidence below 0.3 (the rest of its filter is
-    /// shared with it in T013).
+    /// (originX, originY) with @p scale pixels per desktop unit. Keeps only
+    /// the lines a capture of the crop would show (PopupText::judgeLines,
+    /// FR-011): confident, Japanese, and not printed furigana while
+    /// @p hidePrintedFurigana.
     static std::vector<CacheLine> linesFrom(const std::vector<Kaiwa::OCR::OCRTextResult> &items, double originX,
-                                            double originY, double scale, Clock::time_point now);
+                                            double originY, double scale, Clock::time_point now,
+                                            bool hidePrintedFurigana = true);
 
     /// Whether a capture of @p area can be answered from what is known: the
     /// area is on the monitor read, every part of it has been read (no read

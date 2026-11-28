@@ -697,7 +697,8 @@ void Session::onBackgroundResult(uint64_t id, Kaiwa::OCR::OCREngineResult &&resu
     stats.readMs = result.elapsed_ms;
     stats.detOnGpu = result.det_on_gpu;
     stats.recOnGpu = result.rec_on_gpu;
-    auto lines = SessionCore::linesFrom(result.items, flight.originX, flight.originY, flight.scale, now);
+    auto lines = SessionCore::linesFrom(result.items, flight.originX, flight.originY, flight.scale, now,
+                                        Settings::SettingsManager::get().getBool("ocr.hide_printed_furigana", true));
     m_core.onResult(id, std::move(lines), stats, now);
 
     // A lookup waited for this read: answer it now the line is there.

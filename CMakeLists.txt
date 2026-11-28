@@ -1158,6 +1158,8 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       # Spec 068: Lens Mode's placement and the hover rest.
       tests/cpp/ocr/tst_lens_layout.cc
       src/kaiwa_app/watch_stability.cc
+      # The line rule the cache shares with the capture's word boxes (T068).
+      src/kaiwa_app/popup_text.cc
     )
 
     add_executable(ocr_unit_tests tests/main.cc ${OCR_UNIT_SOURCES})

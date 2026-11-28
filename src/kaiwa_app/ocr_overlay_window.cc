@@ -493,40 +493,35 @@ void presentOcrResult(bool takeFocus)
         boxes.back().vertical = item.vertical; // the engine's decision (R8)
     }
     g_pendingModels.clear();
-    // The page's own furigana, read as lines of their own: skipped unless the
-    // learner asked for them (Settings, Text recognition).
-    std::vector<bool> furigana(boxes.size(), false);
-    if (Settings::SettingsManager::get().getBool("ocr.hide_printed_furigana", true))
+    // Which lines are shown is the rule the screen text cache keeps too
+    // (PopupText::judgeLines): confident, Japanese - a box of English UI
+    // text, a score or noise is not shown (field report, 2026-09-24) - and
+    // not the page's own furigana unless the learner asked for them
+    // (Settings, Text recognition).
+    std::vector<std::string> texts;
+    std::vector<float> confidences;
+    texts.reserve(cachedOcrResult.items.size());
+    confidences.reserve(cachedOcrResult.items.size());
+    for (const auto &item : cachedOcrResult.items)
     {
-        std::vector<std::string> texts;
-        texts.reserve(cachedOcrResult.items.size());
-        for (const auto &item : cachedOcrResult.items)
-        {
-            texts.push_back(item.text);
-        }
-        furigana = PopupText::printedFurigana(boxes, texts);
+        texts.push_back(item.text);
+        confidences.push_back(item.confidence);
     }
+    const std::vector<PopupText::LineVerdict> verdicts = PopupText::judgeLines(
+        boxes, texts, confidences, Settings::SettingsManager::get().getBool("ocr.hide_printed_furigana", true));
     for (const std::size_t i : PopupText::readingOrder(boxes))
     {
         const auto &item = cachedOcrResult.items[i];
-        if (item.confidence < 0.3f)
-        {
-            continue;
-        }
-        if (furigana[i])
+        if (verdicts[i] == PopupText::LineVerdict::PrintedFurigana)
         {
             LOG_DEBUG("[OCR] Box[{}] skipped, printed furigana: {}\n", i, item.text);
-            continue;
         }
-        if (item.polygon.size() < 4)
-        {
-            continue;
-        }
-        // Only Japanese is read: a box of English UI text, a score or
-        // noise is not shown at all (field report, 2026-09-24).
-        if (!PopupText::hasJapanese(item.text))
+        else if (verdicts[i] == PopupText::LineVerdict::NoJapanese)
         {
             LOG_DEBUG("[OCR] Box[{}] skipped, no Japanese: {}\n", i, item.text);
+        }
+        if (verdicts[i] != PopupText::LineVerdict::Shown || item.polygon.size() < 4)
+        {
             continue;
         }
 

@@ -370,20 +370,49 @@ TEST(ScreenTextSession, ALookupOnUnreadTextIsReadBeforeAnythingElse)
 TEST(ScreenTextSession, ResultsAreMappedToDesktopUnitsAndLowConfidenceIsDropped)
 {
     std::vector<Kaiwa::OCR::OCRTextResult> items(2);
-    items[0].text = "keep";
+    items[0].text = "読む";
     items[0].confidence = 0.9f;
     items[0].polygon = {{20, 10}, {120, 10}, {120, 50}, {20, 50}};
-    items[1].text = "drop";
+    items[1].text = "書く";
     items[1].confidence = 0.1f;
     items[1].polygon = {{0, 0}, {10, 0}, {10, 10}, {0, 10}};
 
     // A crop that starts at (1000, 500) read at twice the desktop scale.
     const auto lines = SessionCore::linesFrom(items, 1000, 500, 2.0, Clock::now());
     ASSERT_EQ(lines.size(), 1u);
+    EXPECT_EQ(lines[0].text, "読む");
     EXPECT_EQ(lines[0].bounds.x, 1010);
     EXPECT_EQ(lines[0].bounds.y, 505);
     EXPECT_EQ(lines[0].bounds.width, 50);
     EXPECT_EQ(lines[0].bounds.height, 20);
+}
+
+// T068 (FR-011): the cache keeps what a capture of the same place shows,
+// through the one rule both ask (PopupText::judgeLines). Before, it kept a
+// line of English and the page's printed furigana, and a held key over them
+// answered with a card a capture would never have offered.
+TEST(ScreenTextSession, KeepsOnlyTheLinesACaptureWouldShow)
+{
+    std::vector<Kaiwa::OCR::OCRTextResult> items(3);
+    items[0].text = "研修"; // the line, 50 high
+    items[0].confidence = 0.9f;
+    items[0].polygon = {{0, 40}, {200, 40}, {200, 90}, {0, 90}};
+    items[1].text = "けんしゅう"; // its printed reading, small, just above and over it
+    items[1].confidence = 0.9f;
+    items[1].polygon = {{60, 12}, {140, 12}, {140, 32}, {60, 32}};
+    items[2].text = "Settings"; // a button's English label beside it
+    items[2].confidence = 0.95f;
+    items[2].polygon = {{300, 40}, {400, 40}, {400, 70}, {300, 70}};
+
+    const auto hidden = SessionCore::linesFrom(items, 0, 0, 1.0, Clock::now(), /*hidePrintedFurigana=*/true);
+    ASSERT_EQ(hidden.size(), 1u);
+    EXPECT_EQ(hidden[0].text, "研修");
+
+    // The learner who asked to see the page's furigana gets them, not the English.
+    const auto shown = SessionCore::linesFrom(items, 0, 0, 1.0, Clock::now(), /*hidePrintedFurigana=*/false);
+    ASSERT_EQ(shown.size(), 2u);
+    EXPECT_EQ(shown[0].text, "研修");
+    EXPECT_EQ(shown[1].text, "けんしゅう");
 }
 
 // ---- Which character is under the pointer, and when the held key fires (T024, T025) ----

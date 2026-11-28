@@ -241,4 +241,32 @@ std::vector<bool> printedFurigana(const std::vector<TextBox> &boxes, const std::
     return furigana;
 }
 
+std::vector<LineVerdict> judgeLines(const std::vector<TextBox> &boxes, const std::vector<std::string> &texts,
+                                    const std::vector<float> &confidences, bool hidePrintedFurigana)
+{
+    std::vector<LineVerdict> verdicts(boxes.size(), LineVerdict::Shown);
+    if (texts.size() != boxes.size() || confidences.size() != boxes.size())
+    {
+        return verdicts;
+    }
+    const std::vector<bool> furigana =
+        hidePrintedFurigana ? printedFurigana(boxes, texts) : std::vector<bool>(boxes.size(), false);
+    for (std::size_t i = 0; i < boxes.size(); ++i)
+    {
+        if (confidences[i] < kMinLineConfidence)
+        {
+            verdicts[i] = LineVerdict::LowConfidence;
+        }
+        else if (furigana[i])
+        {
+            verdicts[i] = LineVerdict::PrintedFurigana;
+        }
+        else if (!hasJapanese(texts[i]))
+        {
+            verdicts[i] = LineVerdict::NoJapanese;
+        }
+    }
+    return verdicts;
+}
+
 } // namespace PopupText

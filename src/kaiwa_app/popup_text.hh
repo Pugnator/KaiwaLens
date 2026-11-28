@@ -83,4 +83,31 @@ std::vector<bool> printedFurigana(const std::vector<TextBox> &boxes, const std::
 /// A recognised box without any is not what KaiwaLens reads: English UI
 /// text, a score, noise. It is not shown at all.
 bool hasJapanese(const std::string &utf8);
+
+/// What becomes of one recognised line.
+enum class LineVerdict
+{
+    Shown,
+    LowConfidence,   ///< below kMinLineConfidence
+    PrintedFurigana, ///< the page's own readings over its kanji (printedFurigana)
+    NoJapanese,      ///< English UI text, a score, noise (hasJapanese)
+};
+
+/// The engine's confidence below which a line is not shown.
+constexpr float kMinLineConfidence = 0.3f;
+
+/**
+ * @brief Which recognised lines KaiwaLens shows, and answers a lookup with.
+ *
+ * A capture's word boxes and the screen text cache ask the same question,
+ * so a word looked up from the cache is one a capture of the same place
+ * would show (spec 067 FR-011): enough confidence, some Japanese, and not
+ * the page's printed furigana while @p hidePrintedFurigana
+ * (ocr.hide_printed_furigana).
+ *
+ * @param boxes, texts, confidences One entry per line, in the same order.
+ * @return One verdict per line; every line Shown when the lists differ in length.
+ */
+std::vector<LineVerdict> judgeLines(const std::vector<TextBox> &boxes, const std::vector<std::string> &texts,
+                                    const std::vector<float> &confidences, bool hidePrintedFurigana);
 } // namespace PopupText

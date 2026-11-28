@@ -8,6 +8,7 @@
 
 #include "ocr/ocr_engine.hh"
 #include "ocr/ocr_log.hh"
+#include "popup_text.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -36,8 +37,6 @@ const char *reasonName(JobReason r)
     }
     return "?";
 }
-
-constexpr float kMinConfidence = 0.3f;
 
 /// A whole monitor is read in bands this tall [H].
 constexpr int32_t kBandHeight = 270;
@@ -278,12 +277,32 @@ bool SessionCore::onResult(uint64_t jobId, std::vector<CacheLine> lines, const R
 }
 
 std::vector<CacheLine> SessionCore::linesFrom(const std::vector<Kaiwa::OCR::OCRTextResult> &items, double originX,
-                                              double originY, double scale, Clock::time_point now)
+                                              double originY, double scale, Clock::time_point now,
+                                              bool hidePrintedFurigana)
 {
-    std::vector<CacheLine> lines;
+    std::vector<PopupText::TextBox> boxes;
+    std::vector<std::string> texts;
+    std::vector<float> confidences;
     for (const auto &item : items)
     {
-        if (item.confidence < kMinConfidence || item.polygon.size() < 4 || item.text.empty())
+        std::vector<std::pair<float, float>> corners;
+        for (const auto &p : item.polygon)
+        {
+            corners.emplace_back(p.x, p.y);
+        }
+        boxes.push_back(PopupText::boxAround(corners));
+        boxes.back().vertical = item.vertical;
+        texts.push_back(item.text);
+        confidences.push_back(item.confidence);
+    }
+    const std::vector<PopupText::LineVerdict> verdicts =
+        PopupText::judgeLines(boxes, texts, confidences, hidePrintedFurigana);
+
+    std::vector<CacheLine> lines;
+    for (std::size_t n = 0; n < items.size(); ++n)
+    {
+        const auto &item = items[n];
+        if (verdicts[n] != PopupText::LineVerdict::Shown || item.polygon.size() < 4 || item.text.empty())
         {
             continue;
         }
