@@ -213,6 +213,7 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
 
     const std::vector<Cue> cues = o.srt.empty() ? std::vector<Cue>{} : readCues(o.srt);
     SessionCore core(std::chrono::milliseconds(o.frameMs));
+    core.readCaptionsOverVideo(true); // what this replay measures (decision 004); the app does not (013)
     const auto epoch = Clock::now();
     const std::size_t frameBytes = static_cast<std::size_t>(o.width) * static_cast<std::size_t>(o.height) * 4;
     std::vector<std::uint8_t> raw(frameBytes);

@@ -139,8 +139,8 @@ void SessionCore::applyMoving(Clock::time_point now)
         // reading of it is left waiting.
         m_cache.erase(area);
         m_jobs.withdrawWithin(area);
-        LOG_INFO("[screen text] moving picture at ({},{} {}x{}): left alone, its still overlays are read\n", area.x,
-                 area.y, area.width, area.height);
+        LOG_INFO("[screen text] moving picture at ({},{} {}x{}): left alone{}\n", area.x, area.y, area.width,
+                 area.height, m_readCaptions ? ", its still captions are read" : " (its subtitles are Watch's)");
     }
     for (const Rect &area : change.stopped)
     {
@@ -149,7 +149,7 @@ void SessionCore::applyMoving(Clock::time_point now)
         LOG_INFO("[screen text] picture at ({},{} {}x{}) stopped: read again\n", area.x, area.y, area.width,
                  area.height);
     }
-    for (const Rect &overlay : change.overlays)
+    for (const Rect &overlay : m_readCaptions ? change.overlays : std::vector<Rect>{})
     {
         // A caption that holds still over the picture, read as it is.
         const Rect wanted = clip(grow(overlay, kLineHeight), m_monitor);

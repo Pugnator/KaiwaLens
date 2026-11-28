@@ -41,9 +41,9 @@ the mode is on). When the badge is gone, nothing is being read.
   Tracking does not read it, and a word looked up there answers from what
   Watch shows. Turning either one on or off leaves the other as it is.
 - **Moving pictures are left alone.** A playing video is recognised as
-  moving and not read over and over; only captions that hold still over it
-  are read, and the video is read once more when it stops. For subtitles on
-  a playing video, Watch is still the better tool.
+  moving and not read while it plays, its subtitles included: those are
+  Watch's to read. When it stops (paused on a page of text), it is read once
+  more as ordinary screen.
 - **Nothing while locked.** Locking the screen pauses it, and so does the
   screen saver where the desktop reports it (macOS, GNOME); everything is
   read again when you come back.
@@ -121,8 +121,7 @@ The settings, all in `settings.yml`:
 | `ocr.screen_text.hover_ms` | `500` | the rest that opens a card with no key; 0 turns it off |
 | `ocr.hide_printed_furigana` | `true` | leave the page's own furigana out, as a capture does |
 
-Known limits, each in the decision log: captions over a playing video are
-found less often than Watch finds them (004); on a still GNOME Wayland screen
+Known limits, each in the decision log: on a still GNOME Wayland screen
 the app holds about 6% of a core, not yet the goal of under 2% (handoff
 findings-linux); macOS reads its frames at the display's own pixels, while a
-one-off capture there reads one pixel per point (findings-macos).
+one-off capture there reads one pixel per point (findings-macos; the capture is to\nread native pixels too, decision 013).

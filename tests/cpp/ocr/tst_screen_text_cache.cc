@@ -617,7 +617,9 @@ Frame videoFrame(uint64_t sequence, uint8_t picture, uint8_t caption)
 
 TEST(ScreenTextVideo, AMovingPictureIsNotReadButItsStillCaptionIs)
 {
+    // The caption reading decision 004 tried, still measured by the replay bench.
     SessionCore core(100ms);
+    core.readCaptionsOverVideo(true);
     const auto t0 = Clock::now();
     core.onFrame(videoFrame(1, 10, 200), t0);
     int32_t reads = 0;
@@ -649,7 +651,9 @@ TEST(ScreenTextVideo, AMovingPictureIsNotReadButItsStillCaptionIs)
 
 TEST(ScreenTextVideo, ALineReadFromAnOverlayJobIsKeptAsAnOverlay)
 {
+    // The caption reading decision 004 tried, still measured by the replay bench.
     SessionCore core(100ms);
+    core.readCaptionsOverVideo(true);
     const auto t0 = Clock::now();
     core.onFrame(videoFrame(1, 10, 200), t0);
     int32_t reads = 0;
@@ -846,4 +850,30 @@ TEST(ScreenTextWatchBand, WatchStoppingGivesTheBandBackToTheCache)
     EXPECT_EQ(core.answerLineAt({60, 330}), nullptr); // Watch's subtitle no longer answers
     core.onFrame(frameOf(640, 400, 2, std::vector<Rect>{{0, 300, 640, 100}}, 9), t0 + 10ms);
     EXPECT_TRUE(core.nextRead({60, 330}, t0 + 200ms).has_value()); // the cache reads it again
+}
+TEST(ScreenTextVideo, ByDefaultNothingOverAPlayingVideoIsRead)
+{
+    // The owner's decision (log 013): subtitles on a playing video are Watch's.
+    // The picture is found and left alone, captions over it included.
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    core.onFrame(videoFrame(1, 10, 200), t0);
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0 + 50ms, reads);
+    int32_t afterwards = 0;
+    for (int32_t i = 1; i <= 20; ++i)
+    {
+        const auto now = t0 + std::chrono::milliseconds(100 * i);
+        core.onFrame(videoFrame(static_cast<uint64_t>(i + 1), static_cast<uint8_t>(10 + i * 9), 200), now);
+        while (auto read = core.nextRead({0, 0}, now))
+        {
+            EXPECT_NE(read->reason, JobReason::Overlay);
+            EXPECT_FALSE(intersects(Rect{64, 64, 320, 160},
+                                    Rect{read->crop.originX, read->crop.originY, read->crop.width, read->crop.height}))
+                << "read over the picture";
+            ++afterwards;
+            core.onResult(read->jobId, {}, {}, now);
+        }
+    }
+    EXPECT_FALSE(core.movingAreas().areas().empty());
 }

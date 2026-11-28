@@ -93,6 +93,15 @@ class SessionCore
     /// again (FR-015).
     void resume(Clock::time_point now);
 
+    /// Whether captions holding still over a playing video are read. Off:
+    /// the owner left subtitles on a playing video to Watch (decision log
+    /// 013), so the picture is left alone whole. The replay bench turns it on
+    /// to measure the caption reading that was tried (decision 004).
+    void readCaptionsOverVideo(bool read)
+    {
+        m_readCaptions = read;
+    }
+
     /// Tiles under KaiwaLens's own windows: never compared (R6).
     void setMasked(const std::vector<Rect> &areas)
     {
@@ -169,6 +178,7 @@ class SessionCore
     /// The grid's mask: KaiwaLens's own windows, and Watch's band while it runs.
     void applyMask();
 
+    bool m_readCaptions = false;
     std::vector<Rect> m_own;
     std::optional<Rect> m_band;
     std::vector<CacheLine> m_bandLines;
