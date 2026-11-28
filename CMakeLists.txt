@@ -1026,6 +1026,8 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       # Spec 067 T070: the screen text cache against a capture, on the corpus.
       tests/cpp/ocr/tst_screen_text_capture.cc
       src/kaiwa_app/popup_text.cc
+      # Spec 067 T019: the character spans against lines drawn with FreeType.
+      tests/cpp/ocr/tst_char_spans_corpus.cc
     )
 
     add_executable(ocr_smoke_tests tests/main.cc ${OCR_SMOKE_SOURCES})
@@ -1052,12 +1054,14 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       kaiwa_gtest
       kaiwa_ocr
       kaiwa_ocr_png
+      freetype # T019 draws its own lines (tst_char_spans_corpus.cc)
       KAIWA_CORE tinyLog
       onnxruntime::onnxruntime
     )
 
     target_compile_definitions(ocr_smoke_tests PRIVATE
       KAIWA_HAS_PADDLEOCR
+      KAIWA_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts"
       PPOCR_MODEL_DIR="${PPOCR_MODELS_DIR}"
       OCR_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data"
     )
