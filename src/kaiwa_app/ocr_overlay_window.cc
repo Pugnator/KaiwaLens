@@ -420,7 +420,7 @@ namespace
 std::optional<std::pair<Kaiwa::OCR::OCREngineResult, Kaiwa::OCR::OCRManager::CaptureRegion>> g_cacheAnswer;
 
 /// What the log says instead of a line of text the screen text cache read.
-const std::string kNotLogged = "(from Auto Text Tracking, not logged)";
+const std::string kNotLogged = "-";
 
 /// The capture whose word boxes follow the screen while Auto Text Tracking
 /// reads (FR-022): its area, until the learner dismisses it.
@@ -601,7 +601,8 @@ void presentOcrResult(bool takeFocus)
             continue;
         }
 
-        LOG_INFO("[OCR] Box[{}] text: {}\n", i, said);
+        LOG_INFO("[OCR] Box[{}] text: {}{}\n", i, said,
+                 fromCache ? " (Auto Text Tracking: its text is not logged)" : "");
 
         createPopupFromBox(static_cast<float>(cachedOcrRegion.x), static_cast<float>(cachedOcrRegion.y),
                            item.polygon[0].x, item.polygon[0].y, item.polygon[1].x, item.polygon[1].y,
