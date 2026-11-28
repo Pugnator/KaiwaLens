@@ -478,7 +478,7 @@ void drawCaption(const Step &step)
     // The controls on the right, one row; the words on the left, wrapped
     // short of them.
     const ImVec2 start = ImGui::GetCursorPos();
-    const float right = ImGui::GetWindowContentRegionMax().x;
+    const float right = start.x + ImGui::GetContentRegionAvail().x;
     const float controlsX = std::max(start.x, right - total);
     ImGui::SetCursorPos(ImVec2(controlsX, start.y));
     bool moved = false;

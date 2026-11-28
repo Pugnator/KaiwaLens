@@ -1954,7 +1954,8 @@ void drawKaiwa_settingsWindow()
     // tray (spec 017 T023).
     {
         const std::string version = ui::fill("settings.version", {{"version", KAIWA_VERSION}});
-        const float right = ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(version.c_str()).x;
+        const float right =
+            ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(version.c_str()).x;
         ImGui::SameLine(std::max(ImGui::GetCursorPosX(), right));
         ImGui::AlignTextToFramePadding();
         ImGui::TextDisabled("%s", version.c_str());
