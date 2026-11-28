@@ -9,6 +9,8 @@ screen_text.name = Авто подстрочник
 screen_text.lookup_key = Клавиша над словом
 # en: While Auto Text Tracking is on, hold it over a word to open its card.
 screen_text.lookup_key.hint = Пока включён Авто подстрочник, удерживайте её над словом, чтобы открыть его карточку.
+# en: On this desktop a held key cannot be read: press {shortcut} with the pointer on a word to open its card, or press it and then click the word.
+screen_text.lookup_key.shortcut = На этом рабочем столе удержание клавиши не распознаётся: нажмите {shortcut}, наведя указатель на слово, чтобы открыть его карточку, или нажмите и затем щёлкните по слову.
 
 # en: Lens Mode
 screen_text.lens = Режим линзы

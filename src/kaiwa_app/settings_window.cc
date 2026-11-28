@@ -1505,29 +1505,41 @@ void drawHotkeys()
                                           {"Alt", "settings.hotkeys.alt"},
                                           {"Super", "settings.hotkeys.win"}};
         auto &settings = Settings::SettingsManager::get();
-        const std::string current = settings.getString("hotkeys.screen_text_lookup", "Shift");
-        const Choice *shown = &kChoices[0];
-        for (const Choice &c : kChoices)
+        if (!Kaiwa::Platform::Display::modifierHeld(Kaiwa::Platform::Display::Modifier::Shift).has_value())
         {
-            if (current == c.value)
-            {
-                shown = &c;
-            }
+            // This desktop cannot say whether a key is held (Wayland): a key
+            // to choose would never work. What does is the shortcut pressed
+            // over a word (spec 067 D6), and a click on the word where the
+            // desktop does not say where the pointer is.
+            kaiwaHint(ui::fill("screen_text.lookup_key.shortcut",
+                               {{"shortcut", settings.getString("hotkeys.screen_text_lookup_wayland", "Ctrl+Alt+Z")}}));
         }
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
-        if (ImGui::BeginCombo("##screen_text_lookup", ui::tr(shown->label)))
+        else
         {
+            const std::string current = settings.getString("hotkeys.screen_text_lookup", "Shift");
+            const Choice *shown = &kChoices[0];
             for (const Choice &c : kChoices)
             {
-                if (ImGui::Selectable(ui::tr(c.label), current == c.value))
+                if (current == c.value)
                 {
-                    settings.setString("hotkeys.screen_text_lookup", c.value);
-                    KaiwaUI::Tasks::saveSettings();
+                    shown = &c;
                 }
             }
-            ImGui::EndCombo();
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
+            if (ImGui::BeginCombo("##screen_text_lookup", ui::tr(shown->label)))
+            {
+                for (const Choice &c : kChoices)
+                {
+                    if (ImGui::Selectable(ui::tr(c.label), current == c.value))
+                    {
+                        settings.setString("hotkeys.screen_text_lookup", c.value);
+                        KaiwaUI::Tasks::saveSettings();
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            kaiwaHint(ui::tr("screen_text.lookup_key.hint"));
         }
-        kaiwaHint(ui::tr("screen_text.lookup_key.hint"));
     }
 
     // Lens Mode (spec 068, contracts/interface.md): its key, what it draws,

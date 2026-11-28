@@ -7,6 +7,8 @@ screen_text.name = Auto Text Tracking
 # Settings, Shortcuts: the key held over a word.
 screen_text.lookup_key = Key to hold over a word
 screen_text.lookup_key.hint = While Auto Text Tracking is on, hold it over a word to open its card.
+# Wayland, where a held key cannot be read: {shortcut} as Settings writes it (Ctrl+Alt+Z).
+screen_text.lookup_key.shortcut = On this desktop a held key cannot be read: press {shortcut} with the pointer on a word to open its card, or press it and then click the word.
 
 # Settings: Lens Mode (spec 068), readings and words drawn over the page while a key is held.
 screen_text.lens = Lens Mode
