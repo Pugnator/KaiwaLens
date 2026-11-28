@@ -167,13 +167,17 @@ LensFrame layoutLens(const Rect &monitor, const std::vector<const CacheLine *> &
         // Readings over the kanji, shrunk into the room there is, or left out
         // for this line rather than over the line above (FR-013).
         float readingTop = g0;
+        // Clear of the glyphs' highest strokes, which the measured band leaves
+        // out as it does the lowest (decision log 019, the underline's gap):
+        // never more than a third of the way to the line before.
+        const float overGap = std::max(1.0f, std::min(glyph * metrics.overGap, room.before / 3.0f));
         if (layers.furigana)
         {
             float px = glyph * metrics.readingScale;
             const float band = 1.1f;
-            if (room.before - 1.0f < px * band)
+            if (room.before - overGap < px * band)
             {
-                px = (room.before - 1.0f) / band;
+                px = (room.before - overGap) / band;
             }
             if (px * metrics.pixelsPerUnit >= metrics.minReading)
             {
@@ -197,7 +201,7 @@ LensFrame layoutLens(const Rect &monitor, const std::vector<const CacheLine *> &
                         if (line->vertical)
                         {
                             mark.vertical = true;
-                            mark.x0 = g1 + 1.0f;
+                            mark.x0 = g1 + overGap;
                             mark.x1 = mark.x0 + px * band;
                             mark.y0 = a;
                             mark.y1 = b;
@@ -206,7 +210,7 @@ LensFrame layoutLens(const Rect &monitor, const std::vector<const CacheLine *> &
                         {
                             mark.x0 = a;
                             mark.x1 = b;
-                            mark.y1 = g0 - 1.0f;
+                            mark.y1 = g0 - overGap;
                             mark.y0 = mark.y1 - px * band;
                             readingTop = std::min(readingTop, mark.y0);
                         }

@@ -1028,6 +1028,8 @@ if(KAIWA_WITH_PADDLEOCR AND KAIWA_DESKTOP)
       src/kaiwa_app/popup_text.cc
       # Spec 067 T019: the character spans against lines drawn with FreeType.
       tests/cpp/ocr/tst_char_spans_corpus.cc
+      # Spec 068 T023: Lens Mode's marks against the same drawn lines.
+      tests/cpp/ocr/tst_lens_placement.cc
     )
 
     add_executable(ocr_smoke_tests tests/main.cc ${OCR_SMOKE_SOURCES})
