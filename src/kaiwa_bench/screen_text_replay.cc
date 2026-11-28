@@ -229,7 +229,22 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
 
     int64_t frames = 0;
     double readMs = 0.0;
-    double compareMs = 0.0; ///< the cache's own work on each frame: the tiles, the moving areas
+    // Lens Mode (spec 068 T026, SC-004): the lens draws a mark over each current
+    // line. Per frame: whether a current line lies over a tile that changed in it
+    // (a mark over text that moved), and for each line made stale, how long until
+    // a current line covers its place again (new text marked).
+    int64_t framesMarkOverChange = 0;
+    struct StalePlace
+    {
+        Rect place;
+        double first = 0; ///< when the line went stale
+        double last = 0;  ///< when its place last changed: a scroll's end
+    };
+    std::map<uint64_t, StalePlace> staleSince; ///< by line id
+    std::vector<double> markDelays;            ///< from the place's last change (the page settled)
+    std::vector<double> markDelaysFirst;       ///< from the first change (the scroll began)
+    int64_t goneUnmarked = 0;                  ///< stale places where no text came back (the region went blank)
+    double compareMs = 0.0;                    ///< the cache's own work on each frame: the tiles, the moving areas
     int32_t readsDamage = 0, readsOverlay = 0, readsOther = 0, dropped = 0;
     double msDamage = 0, msOverlay = 0, msOther = 0;
     int64_t overlayPixels = 0;
@@ -257,6 +272,74 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
         core.onFrame(std::move(f), now);
         compareMs += std::chrono::duration<double, std::milli>(Clock::now() - compareStart).count();
         ++frames;
+
+        {
+            const TileGrid &grid = core.grid();
+            bool overChange = false;
+            for (int32_t tile = 0; tile < grid.tileCount() && !overChange; ++tile)
+            {
+                const auto at = grid.changedAt(tile);
+                if (!at || *at != now)
+                {
+                    continue;
+                }
+                const Rect r = grid.tileRect(tile);
+                for (const CacheLine &line : core.cache().all())
+                {
+                    if (line.state == LineState::Current && intersects(line.bounds, r))
+                    {
+                        overChange = true;
+                        break;
+                    }
+                }
+            }
+            framesMarkOverChange += overChange ? 1 : 0;
+            std::set<uint64_t> present;
+            for (const CacheLine &line : core.cache().all())
+            {
+                present.insert(line.id);
+                if (line.state == LineState::Stale && !staleSince.count(line.id))
+                {
+                    staleSince[line.id] = {line.bounds, t, t};
+                }
+            }
+            for (auto it = staleSince.begin(); it != staleSince.end();)
+            {
+                for (int32_t tile : grid.tilesIn(it->second.place))
+                {
+                    const auto at = grid.changedAt(tile);
+                    if (at && *at == now)
+                    {
+                        it->second.last = t; // still changing there
+                        break;
+                    }
+                }
+                bool marked = false;
+                for (const CacheLine &line : core.cache().all())
+                {
+                    if (line.state == LineState::Current && intersects(line.bounds, it->second.place))
+                    {
+                        marked = true;
+                        break;
+                    }
+                }
+                if (marked)
+                {
+                    markDelays.push_back(t - it->second.last);
+                    markDelaysFirst.push_back(t - it->second.first);
+                    it = staleSince.erase(it);
+                }
+                else if (!present.count(it->first) && t - it->second.last > 5.0)
+                {
+                    ++goneUnmarked; // replaced by nothing for 5 s: no text there now
+                    it = staleSince.erase(it);
+                }
+                else
+                {
+                    ++it;
+                }
+            }
+        }
 
         if (firstMoving < 0 && !core.movingAreas().areas().empty())
         {
@@ -383,6 +466,20 @@ int replayScreenText(const ReplayOptions &o, Kaiwa::OCR::PaddleOCREngine &engine
         msDamage, msOverlay, readsOverlay > 0 ? static_cast<double>(overlayPixels) / readsOverlay : 0.0, msOther);
     std::printf("[replay] reading time %.0f ms in %.1f s = %.1f%% of one core (median read %.0f ms)\n", readMs, seconds,
                 seconds > 0 ? 100.0 * readMs / (seconds * 1000.0) : 0.0, median(perRead));
+    {
+        std::vector<double> sorted = markDelays;
+        std::sort(sorted.begin(), sorted.end());
+        const auto within = std::count_if(sorted.begin(), sorted.end(), [](double d) { return d <= 1.0; });
+        std::printf(
+            "[replay] lens: a mark over changed text in %lld of %lld frame(s); text marked again after the "
+            "page settled there: "
+            "%zu time(s), median %.2f s, p95 %.2f s, %.0f%% within 1 s (from the change's start: median %.2f s); "
+            "%lld place(s) left with no text\n",
+            static_cast<long long>(framesMarkOverChange), static_cast<long long>(frames), sorted.size(), median(sorted),
+            sorted.empty() ? 0.0 : sorted[static_cast<std::size_t>(0.95 * (sorted.size() - 1))],
+            sorted.empty() ? 0.0 : 100.0 * static_cast<double>(within) / static_cast<double>(sorted.size()),
+            median(markDelaysFirst), static_cast<long long>(goneUnmarked));
+    }
     std::printf("[replay] comparing frames %.0f ms = %.1f%% of one core; with the reading, %.1f%% (captions %s; the "
                 "stream's own copy of each frame is not counted)\n",
                 compareMs, seconds > 0 ? 100.0 * compareMs / (seconds * 1000.0) : 0.0,
