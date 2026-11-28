@@ -1243,6 +1243,52 @@ void registerTests(ImGuiTestEngine *engine)
         restHost();
     };
 
+    test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "open_word_boxes_follow_what_is_read");
+    test->TestFunc = [](ImGuiTestContext *ctx)
+    {
+        // FR-022 (T067): what an open capture shows follows the screen. Text
+        // the screen changed under is left out until it is read again, and
+        // what is read then is what the boxes show; a capture of Watch's band
+        // is not followed by the cache. (The rebuild of the boxes themselves
+        // needs the capture path: KAIWA_HAS_PADDLEOCR.)
+        ScreenTextFixture fixture;
+        ScreenTextFixture::start();
+        auto &session = Kaiwa::ScreenText::Session::get();
+        const Kaiwa::ScreenText::Rect area{80, 90, 400, 60};
+        auto shown = session.followCapture(area);
+        IM_CHECK(shown.has_value() && shown->items.size() == 1u);
+        const uint64_t before = session.generation();
+
+        // The page changes under the line: it is not shown, and the change is seen.
+        session.withCore([](Kaiwa::ScreenText::SessionCore &core)
+                         { return core.cache().markStale({100, 100, 300, 30}); });
+        IM_CHECK(session.generation() != before);
+        shown = session.followCapture(area);
+        IM_CHECK(shown.has_value() && shown->items.empty());
+
+        // Read again with new text: that is what shows.
+        Kaiwa::ScreenText::CacheLine again = ScreenTextFixture::line();
+        again.text = "\xE6\x9B\xB8\xE3\x81\x8F"; // 書く
+        session.withCore(
+            [&](Kaiwa::ScreenText::SessionCore &core)
+            {
+                core.cache().replace({100, 100, 300, 30}, {again});
+                return 0;
+            });
+        shown = session.followCapture(area);
+        IM_CHECK(shown.has_value() && shown->items.size() == 1u);
+        if (shown && !shown->items.empty())
+        {
+            IM_CHECK(shown->items[0].text == again.text);
+        }
+
+        session.setWatchBand(Kaiwa::ScreenText::Rect{0, 80, 1280, 100}, {});
+        IM_CHECK(!session.followCapture(area).has_value());
+        session.setWatchBand(std::nullopt, {});
+        (void)ctx;
+        restHost();
+    };
+
     test = IM_REGISTER_TEST(engine, "kaiwa_screen_text", "turning_it_off_forgets_everything");
     test->TestFunc = [](ImGuiTestContext *ctx)
     {

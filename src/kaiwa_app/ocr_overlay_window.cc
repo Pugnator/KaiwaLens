@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <GLFW/glfw3.h>
 #include "kaiwa_app.hh"
+#include "screen_text/session.hh"
 #include "ocr/ocr_engine.hh"
 #include "kaiwa_snippet.hh"
 #include "ui_text.hh"
@@ -417,7 +418,61 @@ namespace
 /// A capture the screen text cache answered (spec 067): shown the next time
 /// the results are presented, as a read capture's result is.
 std::optional<std::pair<Kaiwa::OCR::OCREngineResult, Kaiwa::OCR::OCRManager::CaptureRegion>> g_cacheAnswer;
+
+/// The capture whose word boxes follow the screen while Auto Text Tracking
+/// reads (FR-022): its area, until the learner dismisses it.
+std::optional<Kaiwa::OCR::OCRManager::CaptureRegion> g_follow;
+/// A rebuild from the cache is under way: it says nothing of its own (the
+/// capture said it already), and is not a new capture to follow.
+bool g_following = false;
 } // namespace
+
+void followScreenTextUnderCapture()
+{
+    RECORD_CALL();
+    static uint64_t seen = 0;
+    auto &session = Kaiwa::ScreenText::Session::get();
+    const KaiwaMode mode = kaiwaCurrentMode.load(std::memory_order_relaxed);
+    if (mode != KaiwaMode::OCR_result && mode != KaiwaMode::Lookup)
+    {
+        g_follow.reset(); // dismissed, or another mode took over
+    }
+    if (!session.on() || !g_follow)
+    {
+        seen = 0;
+        return;
+    }
+    const uint64_t generation = session.generation();
+    if (generation == seen)
+    {
+        return; // nothing read or changed since
+    }
+    seen = generation;
+    const Kaiwa::ScreenText::Rect area{static_cast<int32_t>(g_follow->x), static_cast<int32_t>(g_follow->y),
+                                       static_cast<int32_t>(g_follow->w), static_cast<int32_t>(g_follow->h)};
+    auto now = session.followCapture(area);
+    if (!now)
+    {
+        return;
+    }
+    if (now->items.empty())
+    {
+        // The screen holds none of it any more: no box shows text that is
+        // gone. They come back if it is read there again.
+        if (KaiwaUI::Popups::any())
+        {
+            LOG_INFO("[screen text] capture's word boxes taken down: the screen changed under them\n");
+            destroyOcrPopups();
+        }
+        return;
+    }
+    // The same text keeps its boxes (presentOcrResult compares); changed
+    // text is shown as it is now. The card, if one is open, is left alone.
+    g_cacheAnswer.emplace(std::move(*now), *g_follow);
+    g_following = true;
+    presentOcrResult(false);
+    g_following = false;
+}
 
 void submitCachedCapture(Kaiwa::OCR::OCREngineResult result, double x, double y, double w, double h)
 {
@@ -473,6 +528,20 @@ void presentOcrResult(bool takeFocus)
     cachedOcrRegion = region;
     cachedOcrResult = std::move(result);
     hasCachedOcrResult = true;
+    // A capture shown while Auto Text Tracking reads: its boxes follow the
+    // screen from now on (FR-022, followScreenTextUnderCapture). Not Watch's
+    // results (takeFocus false), and not a rebuild of the one followed.
+    if (takeFocus && !g_following)
+    {
+        if (Kaiwa::ScreenText::Session::get().on())
+        {
+            g_follow = region;
+        }
+        else
+        {
+            g_follow.reset();
+        }
+    }
 
     LOG_INFO("[OCR] Region origin: ({:.0f}, {:.0f})  size: {:.0f}x{:.0f}\n", cachedOcrRegion.x, cachedOcrRegion.y,
              cachedOcrRegion.w, cachedOcrRegion.h);
@@ -548,7 +617,11 @@ void presentOcrResult(bool takeFocus)
         // by one with nothing behind them, which reads as broken tokenizing
         // (field report, 2026-09-28). Say why, and where the fix is.
         const DictionaryState dictionaries = dictionaryState();
-        if (dictionaries == DictionaryState::Ready)
+        if (g_following)
+        {
+            // The capture said what it had to when it was shown.
+        }
+        else if (dictionaries == DictionaryState::Ready)
         {
             hideCaptureStatus();
         }
@@ -582,6 +655,10 @@ void presentOcrResult(bool takeFocus)
     }
     else
     {
+        if (g_following)
+        {
+            return; // nothing left to show; followScreenTextUnderCapture said so in the log
+        }
         // Say which: nothing read at all, or only text that is not Japanese.
         const bool readSomething =
             std::any_of(cachedOcrResult.items.begin(), cachedOcrResult.items.end(),

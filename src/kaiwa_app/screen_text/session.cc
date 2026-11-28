@@ -71,19 +71,13 @@ std::string Session::why() const
     return m_why;
 }
 
-std::optional<Kaiwa::OCR::OCREngineResult> Session::answerCapture(const Rect &area)
+namespace
 {
-    if (state() != SessionState::Reading)
-    {
-        return std::nullopt;
-    }
-    std::lock_guard<std::mutex> lock(m_mutex);
-    if (!m_core.canAnswer(area))
-    {
-        return std::nullopt;
-    }
+/// Lines as a recogniser's result for a capture of @p area: polygons from its corner.
+Kaiwa::OCR::OCREngineResult resultFrom(const std::vector<const CacheLine *> &lines, const Rect &area)
+{
     Kaiwa::OCR::OCREngineResult result;
-    for (const CacheLine *line : m_core.cache().linesIn(area))
+    for (const CacheLine *line : lines)
     {
         Kaiwa::OCR::OCRTextResult item;
         item.text = line->text;
@@ -99,8 +93,39 @@ std::optional<Kaiwa::OCR::OCREngineResult> Session::answerCapture(const Rect &ar
         }
         result.items.push_back(std::move(item));
     }
+    return result;
+}
+} // namespace
+
+std::optional<Kaiwa::OCR::OCREngineResult> Session::answerCapture(const Rect &area)
+{
+    if (state() != SessionState::Reading)
+    {
+        return std::nullopt;
+    }
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (!m_core.canAnswer(area))
+    {
+        return std::nullopt;
+    }
+    Kaiwa::OCR::OCREngineResult result = resultFrom(m_core.cache().linesIn(area), area);
     LOG_INFO("[screen text] capture answered from what is known: {} line(s)\n", result.items.size());
     return result;
+}
+
+std::optional<Kaiwa::OCR::OCREngineResult> Session::followCapture(const Rect &area)
+{
+    if (state() != SessionState::Reading)
+    {
+        return std::nullopt;
+    }
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (m_core.watchBand() && intersects(*m_core.watchBand(), area))
+    {
+        return std::nullopt; // Watch's band: its own boxes follow it
+    }
+    // Current lines only: one the screen changed under is left out until it is read again.
+    return resultFrom(m_core.cache().linesIn(area), area);
 }
 
 Session::Hover Session::hovered() const

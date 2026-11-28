@@ -80,6 +80,12 @@ class Session
     /// is off or any part is stale or unread.
     std::optional<Kaiwa::OCR::OCREngineResult> answerCapture(const Rect &area);
 
+    /// What an open capture of @p area should show now (FR-022): its lines
+    /// the cache holds current, as answerCapture() gives them, leaving out
+    /// any the screen changed under until they are read again. Nothing when
+    /// the mode is off or the area touches Watch's band.
+    std::optional<Kaiwa::OCR::OCREngineResult> followCapture(const Rect &area);
+
     /// KaiwaLens's own windows, which are never read (R6): their tiles are
     /// left out of the comparison.
     void setMasked(const std::vector<Rect> &areas);

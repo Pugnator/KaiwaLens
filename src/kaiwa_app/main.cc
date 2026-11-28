@@ -769,8 +769,11 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
     while (isAppRunning)
     {
         Kaiwa::ScreenText::OwnWindows::update(); // spec 067 R6: the cache never reads KaiwaLens itself
-        Kaiwa::ScreenText::Badge::update();      // spec 067 FR-013: the learner can see it is on
-        Kaiwa::ScreenText::Lens::update();       // spec 068: the lens while its key is held
+#ifdef KAIWA_HAS_PADDLEOCR
+        followScreenTextUnderCapture(); // spec 067 FR-022: open word boxes follow the screen
+#endif
+        Kaiwa::ScreenText::Badge::update(); // spec 067 FR-013: the learner can see it is on
+        Kaiwa::ScreenText::Lens::update();  // spec 068: the lens while its key is held
         // `kaiwa_app --capture` with nothing running: this copy started, and
         // captures as the hotkey would once it is idle.
         if (captureOnStart && kaiwaCurrentMode.load(std::memory_order_relaxed) == KaiwaMode::Idle)

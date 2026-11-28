@@ -399,6 +399,12 @@ void presentOcrResult(bool takeFocus);
 /// A capture the screen text cache answered (spec 067): presented as a read
 /// capture is, from the same place, without the recogniser.
 void submitCachedCapture(Kaiwa::OCR::OCREngineResult result, double x, double y, double w, double h);
+
+/// Once per loop: the word boxes of a capture shown while Auto Text Tracking
+/// reads follow the screen under them (spec 067 FR-022): rebuilt when what
+/// the cache holds there changes, taken down when none of it is left. An open
+/// card stays as it is.
+void followScreenTextUnderCapture();
 #endif
 
 /// Watch mode (issue #273): remember the selected screen region and reset the
