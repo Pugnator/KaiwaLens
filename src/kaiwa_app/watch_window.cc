@@ -61,6 +61,7 @@
 #include "kaiwa/platform/overlay.hh"
 #include "kaiwa/platform/display.hh"
 #include "imgui.h"
+#include "hear_layout.hh"
 
 #ifdef KAIWA_HAS_PADDLEOCR
 #include "kaiwa_snippet.hh"
@@ -1106,20 +1107,7 @@ void composeHear()
     // by halving (a line holds fewer rows the fewer sentences it has), not by
     // building the whole line again for each one dropped.
     const auto fits = [&](std::size_t from) { return KaiwaUI::Strip::desiredSize(build(from), width).h <= height; };
-    std::size_t low = 0;
-    std::size_t high = g_hear.history.size(); // dropping all of them always stands
-    while (low < high)
-    {
-        const std::size_t middle = low + (high - low) / 2;
-        if (fits(middle))
-        {
-            high = middle;
-        }
-        else
-        {
-            low = middle + 1;
-        }
-    }
+    const std::size_t low = KaiwaUI::HearLayout::oldestKept(g_hear.history.size(), fits);
     // Keep the newest suffix that fits. When a partial sentence is present,
     // dropping the whole history makes a two-line Hear area look like a
     // one-line area: every update clears the first row before the second can
@@ -1770,9 +1758,11 @@ void drawHearSelectionPreview(float x, float y, float w, float h)
     const bool readings = readingMode != "off";
     ImFont *font = ImGui::GetFont();
     ImDrawList *draw = ImGui::GetForegroundDrawList();
-    const float rubySize = px * 0.5f;
-    const float rubyGap = std::max(1.0f, px * 0.06f);
-    const float rowHeight = readings ? px + rubySize + rubyGap : px * 1.35f;
+    // The strip's own numbers: a preview with its own promised rows the strip
+    // could not show (no padding, a narrower gap, less room without readings).
+    const KaiwaUI::Strip::Metrics strip = KaiwaUI::Strip::metrics(px);
+    const float rubySize = px * strip.rubyScale;
+    const float rowHeight = strip.rowHeight;
     struct SampleWord
     {
         const char *surface;
@@ -1781,27 +1771,25 @@ void drawHearSelectionPreview(float x, float y, float w, float h)
     const char *firstReading = readingMode == "romaji" ? "nihongo" : readingMode == "kiriji" ? "нихонго" : "にほんご";
     const char *secondReading = readingMode == "romaji" ? "benkyou" : readingMode == "kiriji" ? "бэнкё:" : "べんきょう";
     const SampleWord sample[] = {{"日本語", firstReading}, {"を", ""}, {"勉強", secondReading}, {"しています", ""}};
-    const float gap = std::max(2.0f, px * 0.12f);
-    int columns = 0;
-    float sampleWidth = 0.0f;
+    std::vector<float> cells;
     for (const SampleWord &word : sample)
     {
         const float baseWidth = font->CalcTextSizeA(px, FLT_MAX, 0.0f, word.surface).x;
         const float rubyWidth = readings ? font->CalcTextSizeA(rubySize, FLT_MAX, 0.0f, word.reading).x : 0.0f;
-        sampleWidth += std::max(baseWidth, rubyWidth) + gap;
-        if (sampleWidth <= w)
-        {
-            ++columns;
-        }
+        cells.push_back(std::max(baseWidth, rubyWidth));
     }
-    const int rows = static_cast<int>(h / rowHeight);
+    const KaiwaUI::HearLayout::PreviewFit fit =
+        KaiwaUI::HearLayout::previewFit(cells, strip.tokenGap, rowHeight, strip.padX, strip.padY, w, h);
+    const int32_t columns = fit.columns;
+    const int32_t rows = fit.rows;
     draw->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + h), IM_COL32(20, 20, 24, 235));
     draw->PushClipRect(ImVec2(x, y), ImVec2(x + w, y + h), true);
-    for (int row = 0; row < rows && columns > 0; ++row)
+    for (int32_t row = 0; row < rows && columns > 0; ++row)
     {
-        float cursor = x;
-        const float baseY = y + static_cast<float>(row) * rowHeight + (readings ? rubySize + rubyGap : 0.0f);
-        for (int column = 0; column < columns; ++column)
+        float cursor = x + strip.padX;
+        // The glyphs sit at the foot of the row, their reading's room above.
+        const float baseY = y + strip.padY + static_cast<float>(row + 1) * rowHeight - px;
+        for (int32_t column = 0; column < columns; ++column)
         {
             const SampleWord &word = sample[column % (sizeof(sample) / sizeof(sample[0]))];
             const float baseWidth = font->CalcTextSizeA(px, FLT_MAX, 0.0f, word.surface).x;
@@ -1809,13 +1797,12 @@ void drawHearSelectionPreview(float x, float y, float w, float h)
             const float cellWidth = std::max(baseWidth, rubyWidth);
             if (readings && rubyWidth > 0.0f)
             {
-                draw->AddText(font, rubySize,
-                              ImVec2(cursor + (cellWidth - rubyWidth) * 0.5f, baseY - rubySize - rubyGap),
+                draw->AddText(font, rubySize, ImVec2(cursor + (cellWidth - rubyWidth) * 0.5f, baseY - rubySize - 1.0f),
                               IM_COL32(180, 220, 255, 255), word.reading);
             }
             draw->AddText(font, px, ImVec2(cursor + (cellWidth - baseWidth) * 0.5f, baseY),
                           IM_COL32(240, 240, 240, 255), word.surface);
-            cursor += cellWidth + gap;
+            cursor += cellWidth + strip.tokenGap;
         }
     }
     draw->PopClipRect();

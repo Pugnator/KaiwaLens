@@ -154,6 +154,20 @@ Hover draw();
 Hover draw(const Line &line, const std::string &note = {});
 Rect desiredSize(const Line &line, float maxWidth, const std::string &note = {});
 
+/// The numbers a line is laid out with at @p fontSize (a Line's fontSize):
+/// one row's height, its readings' room included (kept even where a word has
+/// none), the padding, and the gap after each word. For a preview that must
+/// promise what the strip will show (spec 066). Inside an ImGui frame.
+struct Metrics
+{
+    float rowHeight = 0.0f;
+    float padX = 0.0f;
+    float padY = 0.0f;
+    float tokenGap = 0.0f;
+    float rubyScale = 0.0f; ///< a reading's size as a share of the glyphs'
+};
+Metrics metrics(float fontSize);
+
 /// The font size the strip drew its words at last (spec 036), for the
 /// interface tests: the source's glyph size turned into this font's size.
 float lastWordSize();

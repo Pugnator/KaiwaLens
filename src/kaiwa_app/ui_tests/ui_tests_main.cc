@@ -46,6 +46,7 @@
 #include "kaiwa_runtime.hh"
 #include "kaiwa_snippet.hh"
 #include "reading_strip_window.hh"
+#include "hear_layout.hh"
 #include "watch_screenshot.hh"
 #include "watch_window.hh"
 #include "watch_tuning.hh"
@@ -3648,6 +3649,39 @@ void registerTests(ImGuiTestEngine *engine)
         Strip::clearLine();
         kaiwaCurrentMode.store(KaiwaMode::Idle, std::memory_order_relaxed);
         ctx->Yield(2);
+    };
+
+    // Spec 066 T012: Hear's selection preview promises the rows its strip shows.
+    test = IM_REGISTER_TEST(engine, "kaiwa_strip", "the_hear_preview_promises_the_strips_rows");
+    test->TestFunc = [](ImGuiTestContext *)
+    {
+        using namespace KaiwaUI;
+        Strip::Token word;
+        word.surface = "\xe4\xb8\x96\xe7\x95\x8c"; // 世界
+        word.reading = "\xe3\x81\x9b\xe3\x81\x8b\xe3\x81\x84";
+        word.entryId = 1;
+        for (const float px : {24.0f, 32.0f, 48.0f})
+        {
+            const Strip::Metrics m = Strip::metrics(px);
+            Strip::Line line;
+            line.fontSize = px;
+            line.showTranslation = false;
+            line.maxRows = 64;
+            line.text = word.surface;
+            line.tokens = {word};
+            IM_CHECK_LE_NO_RET(std::fabs(Strip::desiredSize(line, 1800.0f).h - (m.rowHeight + 2.0f * m.padY)), 0.5f);
+
+            line.tokens.assign(20, word);
+            const Strip::Rect wrapped = Strip::desiredSize(line, 300.0f);
+            const auto rows = static_cast<int32_t>(std::lround((wrapped.h - 2.0f * m.padY) / m.rowHeight));
+            IM_CHECK_GE_NO_RET(rows, 2);
+            IM_CHECK_LE_NO_RET(std::fabs(wrapped.h - (static_cast<float>(rows) * m.rowHeight + 2.0f * m.padY)), 0.5f);
+            IM_CHECK_EQ_NO_RET(
+                HearLayout::previewFit({}, m.tokenGap, m.rowHeight, m.padX, m.padY, 300.0f, wrapped.h).rows, rows);
+            IM_CHECK_EQ_NO_RET(
+                HearLayout::previewFit({}, m.tokenGap, m.rowHeight, m.padX, m.padY, 300.0f, wrapped.h - 1.0f).rows,
+                rows - 1);
+        }
     };
 
     test = IM_REGISTER_TEST(engine, "kaiwa_strip", "a_line_with_no_words_still_says_something");

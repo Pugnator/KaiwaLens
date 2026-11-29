@@ -898,6 +898,21 @@ Rect desiredSize(float maxWidth)
     return desiredSize(g_line, maxWidth, g_note);
 }
 
+Metrics metrics(float fontSize)
+{
+    Line line;
+    line.fontSize = fontSize;
+    const SourceSize size(line);
+    Metrics m;
+    // As measureLine: every word's ruby layout keeps its reading's room.
+    m.rowHeight = ImGui::GetTextLineHeight() * (1.0f + kRubyScale) + kLineGap;
+    m.padX = kPadX;
+    m.padY = kPadY;
+    m.tokenGap = kTokenGap;
+    m.rubyScale = kRubyScale;
+    return m;
+}
+
 Rect desiredSize(const Line &line, float maxWidth, const std::string &note)
 {
     const SourceSize size(line);
