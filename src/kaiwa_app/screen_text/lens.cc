@@ -138,7 +138,10 @@ void followHoverCard()
         return;
     }
     g.hoverCardSeenUp = true;
-    if (overlayWindow != nullptr && glfwGetWindowAttrib(overlayWindow, GLFW_FOCUSED) == GLFW_TRUE)
+    // What the system says has the keyboard: GLFW's own attribute is the
+    // thread's active window on Windows, which names a card shown without
+    // activation too, so every card read as clicked into and none closed.
+    if (overlayWindow != nullptr && Platform::Overlay::isForeground(overlayWindow))
     {
         g.hoverCardOpen = false; // clicked into: it stays until closed
         return;

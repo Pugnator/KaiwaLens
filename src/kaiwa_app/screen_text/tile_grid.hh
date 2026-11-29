@@ -121,6 +121,7 @@ class TileGrid
     std::vector<int32_t> m_stillRun;
     std::vector<int32_t> m_stillStart;
     std::vector<bool> m_masked;
+    std::vector<bool> m_uncovered; ///< masked until now: compared next frame, reported or not
     std::vector<Rect> m_maskAreas;
     std::vector<Rect> m_painted;       ///< the lens's marks now
     std::vector<Rect> m_paintedBefore; ///< the marks it showed before

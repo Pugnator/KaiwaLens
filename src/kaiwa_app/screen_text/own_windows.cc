@@ -25,7 +25,11 @@ using Kaiwa::Platform::Rect;
 
 void addIfVisible(std::vector<Rect> &out, GLFWwindow *window)
 {
-    if (window == nullptr || !Platform::Display::isVisible(window))
+    // A window at zero opacity shows nothing: the card's window stays shown at
+    // the card's size once closed (Idle makes it transparent, main.cc), and
+    // counted, it hid that part of the page from the cache and from hovering
+    // for the rest of the session (found 2026-11-29, decision log 026).
+    if (window == nullptr || !Platform::Display::isVisible(window) || glfwGetWindowOpacity(window) <= 0.0f)
     {
         return;
     }

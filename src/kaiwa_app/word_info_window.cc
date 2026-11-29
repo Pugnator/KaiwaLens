@@ -493,8 +493,23 @@ void drawKaiwa_wordInfoWindow()
 
     if (glfwGetWindowAttrib(overlayWindow, GLFW_VISIBLE) == GLFW_FALSE)
     {
-        restoreAndShow(overlayWindow);
-        glfwFocusWindow(overlayWindow);
+        if (kaiwaCardWithoutFocus.exchange(false, std::memory_order_relaxed))
+        {
+            // Opened by resting the pointer: the application under it keeps
+            // the keyboard, and the card closes once the pointer leaves it
+            // (spec 068 FR-021). A restore would activate it (SW_RESTORE), so
+            // it is shown as an overlay is; a click into it still focuses it.
+            Kaiwa::Platform::Overlay::show(overlayWindow);
+        }
+        else
+        {
+            restoreAndShow(overlayWindow);
+            glfwFocusWindow(overlayWindow);
+        }
+    }
+    else
+    {
+        kaiwaCardWithoutFocus.store(false, std::memory_order_relaxed);
     }
 
     // Ensure the word info overlay stays above OCR popup windows

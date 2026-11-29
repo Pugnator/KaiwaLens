@@ -45,6 +45,7 @@ void TileGrid::reset(const Platform::Image &image)
     m_stillRun.assign(static_cast<std::size_t>(tileCount()), 0);
     m_stillStart.assign(static_cast<std::size_t>(tileCount()), 0);
     m_masked.assign(static_cast<std::size_t>(tileCount()), false);
+    m_uncovered.assign(static_cast<std::size_t>(tileCount()), false);
     m_framesSeen = 0;
     setMasked(m_maskAreas);
 }
@@ -66,12 +67,25 @@ void TileGrid::setPainted(const std::vector<Rect> &areas)
 void TileGrid::setMasked(const std::vector<Rect> &areas)
 {
     m_maskAreas = areas;
+    const std::vector<bool> before = m_masked;
     std::fill(m_masked.begin(), m_masked.end(), false);
     for (const Rect &area : areas)
     {
         for (int32_t index : tilesIn(area))
         {
             m_masked[static_cast<std::size_t>(index)] = true;
+        }
+    }
+    // A window of ours that went away uncovered what the system already
+    // reported changing while it was masked: a closed card's page came back
+    // in a frame its mask hid, and no report would name it again, so the lines
+    // under it stayed stale for good (found 2026-11-29, decision log 026).
+    m_uncovered.resize(m_masked.size(), false);
+    for (std::size_t i = 0; i < m_masked.size() && i < before.size(); ++i)
+    {
+        if (before[i] && !m_masked[i])
+        {
+            m_uncovered[i] = true;
         }
     }
 }
@@ -183,7 +197,21 @@ std::vector<int32_t> TileGrid::update(const Platform::Image &image, const std::o
                 }
             }
         }
+        for (int32_t i = 0; i < tileCount(); ++i)
+        {
+            if (m_uncovered[static_cast<std::size_t>(i)] && !seen[static_cast<std::size_t>(i)])
+            {
+                candidates.push_back(i);
+            }
+        }
         std::sort(candidates.begin(), candidates.end());
+    }
+    for (int32_t index : candidates)
+    {
+        if (!m_masked[static_cast<std::size_t>(index)])
+        {
+            m_uncovered[static_cast<std::size_t>(index)] = false; // compared now
+        }
     }
 
     for (uint32_t &h : m_history)

@@ -53,6 +53,12 @@ extern std::atomic<bool> kaiwaWatchOn;
 /// is the lookup point instead of a selection.
 extern std::atomic<bool> kaiwaPickWord;
 
+/// The word card about to open is shown without taking the keyboard (spec 068
+/// FR-021): one opened by resting the pointer, which closes again once the
+/// pointer leaves it unless the learner clicks into it. Read when the card's
+/// window is shown.
+extern std::atomic<bool> kaiwaCardWithoutFocus;
+
 /// Hear's independent session flag (spec 066). Watch and Hear may run at the
 /// same time; each mode's hotkey toggles only its own flag.
 extern std::atomic<bool> kaiwaHearSession;

@@ -109,6 +109,36 @@ TEST(TileGrid, AMaskedTileIsNeverComparedOrMarked)
     EXPECT_EQ(grid.history(0) & 1u, 0u); // no change recorded in the last frame
 }
 
+TEST(TileGrid, ATileUncoveredByOurWindowIsComparedThoughNoReportNamesIt)
+{
+    // A card over tile 0 closes; the frame that shows the page again came
+    // while the tile was still masked, and the system will not report it twice.
+    TileGrid grid;
+    auto frame = blank(128, 64);
+    grid.update(frame, std::nullopt, Clock::now());
+    grid.setMasked({{0, 0, 32, 32}});
+    poke(frame, 5, 5);
+    EXPECT_FALSE(has(grid.update(frame, std::vector<Rect>{{0, 0, 32, 32}}, Clock::now()), 0));
+
+    grid.setMasked({});
+    const auto changed = grid.update(frame, std::vector<Rect>{}, Clock::now()); // nothing reported
+    EXPECT_TRUE(has(changed, 0));
+    EXPECT_FALSE(has(changed, 1));
+    // Compared once: the next silent frame leaves it alone.
+    EXPECT_FALSE(has(grid.update(frame, std::vector<Rect>{}, Clock::now()), 0));
+}
+
+TEST(TileGrid, AnUncoveredTileThatDidNotChangeIsNotReported)
+{
+    TileGrid grid;
+    auto frame = blank(128, 64);
+    grid.update(frame, std::nullopt, Clock::now());
+    grid.setMasked({{0, 0, 32, 32}});
+    grid.update(frame, std::vector<Rect>{}, Clock::now());
+    grid.setMasked({});
+    EXPECT_TRUE(grid.update(frame, std::vector<Rect>{}, Clock::now()).empty());
+}
+
 TEST(TileGrid, ASizeOrScaleChangeResetsAndMarksEveryTile)
 {
     TileGrid grid;

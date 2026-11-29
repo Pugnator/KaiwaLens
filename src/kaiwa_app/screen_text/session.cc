@@ -820,7 +820,14 @@ void Session::pollLoop()
                 // id (TextCache::replace) if the pointer stayed.
                 continue;
             }
-            const bool armed = hover.count() > 0 && spot.has_value() && !overOwn;
+            if (overOwn)
+            {
+                // Over the card this rest opened: still the same rest. Reset
+                // here, it fired again the moment the card was closed with
+                // Escape under a pointer that never moved (decision log 026).
+                continue;
+            }
+            const bool armed = hover.count() > 0 && spot.has_value();
             if (gesture.update(armed, spot ? std::optional{spot->target} : std::nullopt, now, hover))
             {
                 LOG_INFO("[screen text] card opened by hovering (rest {} ms)\n", hover.count());
@@ -831,7 +838,8 @@ void Session::pollLoop()
                         m_hoverCard = HoverCard{m_hoverCard.serial + 1, line->bounds};
                     }
                 }
-                KaiwaUI::Popups::lookupFromScreenText(std::move(spot->fromPoint), std::move(spot->line));
+                KaiwaUI::Popups::lookupFromScreenText(std::move(spot->fromPoint), std::move(spot->line),
+                                                      /*withoutFocus=*/true);
             }
             continue;
         }

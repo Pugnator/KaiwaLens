@@ -1034,7 +1034,10 @@ static int32_t runKaiwaLens(int32_t argc, char **argv)
             // from the keyboard itself, once per press, and only while the
             // window does not have the key (when it does, its own callback
             // handles it).
-            const bool windowHasKey = glfwGetWindowAttrib(overlayWindow, GLFW_FOCUSED) == GLFW_TRUE;
+            // The system's answer, not GLFW's: on Windows GLFW_FOCUSED is the
+            // thread's active window, true for a card shown without activation
+            // (one opened by hovering, spec 068) while the page has the key.
+            const bool windowHasKey = Kaiwa::Platform::Overlay::isForeground(overlayWindow);
             // Cards opened over another application do not receive an ImGui
             // click when the learner clicks outside them; focus simply moves
             // back to the application underneath. Treat that focus loss as

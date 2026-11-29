@@ -43,6 +43,7 @@ std::atomic<KaiwaMode> kaiwaCurrentMode(KaiwaMode::Idle);
 std::atomic<KaiwaMode> kaiwaLookupReturnMode(KaiwaMode::OCR_result);
 std::atomic<bool> kaiwaWatchOn(false);
 std::atomic<bool> kaiwaPickWord(false);
+std::atomic<bool> kaiwaCardWithoutFocus(false);
 std::atomic<bool> kaiwaHearSession(false);
 std::atomic<bool> kaiwaHearSelecting(false);
 

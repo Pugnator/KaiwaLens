@@ -299,7 +299,7 @@ std::vector<PopupHost::Rect> drawAll(const ImVec2 &origin)
 
 } // namespace
 
-void lookupFromScreenText(std::string fromPoint, std::string context)
+void lookupFromScreenText(std::string fromPoint, std::string context, bool withoutFocus)
 {
     RECORD_CALL();
     if (fromPoint.empty())
@@ -307,16 +307,17 @@ void lookupFromScreenText(std::string fromPoint, std::string context)
         return;
     }
     Tasks::run(
-        [text = std::move(fromPoint), context = std::move(context)]
+        [text = std::move(fromPoint), context = std::move(context), withoutFocus]
         {
             std::string resolved = Grammar::scanLookupPrefix(text);
             Tasks::post(
-                [resolved = std::move(resolved), context]
+                [resolved = std::move(resolved), context, withoutFocus]
                 {
                     if (resolved.empty())
                     {
                         return;
                     }
+                    kaiwaCardWithoutFocus.store(withoutFocus, std::memory_order_relaxed);
                     requestWordInfo(resolved, context);
                     // Escape goes back to nothing: there is no capture result behind this card.
                     kaiwaLookupReturnMode.store(KaiwaMode::Idle, std::memory_order_relaxed);

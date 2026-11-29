@@ -43,7 +43,10 @@ void clear();
 /// the character under the pointer to its end), as hovering a word opens it:
 /// the scan resolves verb chains whole. @p context is the line, for the
 /// lookup history. Used by the screen text cache's held key (spec 067).
-void lookupFromScreenText(std::string fromPoint, std::string context);
+/// @p withoutFocus: the card opens without taking the keyboard from the
+/// application under it, as one opened by resting the pointer must (spec 068
+/// FR-021: it closes once the pointer leaves, unless the learner clicks in).
+void lookupFromScreenText(std::string fromPoint, std::string context, bool withoutFocus = false);
 
 bool any();
 

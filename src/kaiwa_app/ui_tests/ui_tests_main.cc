@@ -135,6 +135,7 @@ bool speakJapanese(const std::string &)
 // recogniser, so its reads go here and never come back: a test that needs a
 // line puts it in the cache itself.
 std::atomic<bool> kaiwaPickWord{false};
+std::atomic<bool> kaiwaCardWithoutFocus{false};
 namespace Kaiwa::ScreenText::Reader
 {
 bool ready()
