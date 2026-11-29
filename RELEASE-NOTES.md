@@ -19,6 +19,15 @@ on screen.
 
 ---
 
+## 0.93.10 - Auto Text Tracking and Lens Mode settle in
+
+- Auto Text Tracking leaves a playing video and its controls to Watch.
+- The tray icon shows when Auto Text Tracking is on.
+- A card opened by hovering no longer takes the keyboard from the page, and closes when you move away.
+- Text behind a card you closed is read again.
+- Lens Mode's readings stay clear of the kanji they sit over.
+- Hear's selection preview shows only the lines Hear will show.
+
 ## 0.93.9 - Watch and Hear keep up better
 
 - Watch finds subtitles again after they move, and stops retrying sooner on a blank screen.
