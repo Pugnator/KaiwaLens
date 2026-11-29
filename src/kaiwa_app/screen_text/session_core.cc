@@ -116,7 +116,15 @@ void SessionCore::onFrame(Platform::ScreenStream::Frame frame, Clock::time_point
         {
             m_cache.markStale(tile);
         }
-        if (inPicture)
+        // Around and among the moving tiles, a playing picture's box holds
+        // what changes less often: the player's controls and progress bar,
+        // quiet parts of the picture, tiles half on its edge. With captions
+        // left to Watch nothing there is text to read while it plays, and
+        // reading it cost a fifth of a core beside a video (decision log 024).
+        const bool besidePicture = !m_readCaptions && std::any_of(m_moving.areas().begin(), m_moving.areas().end(),
+                                                                  [&](const MovingAreas::Area &a)
+                                                                  { return intersects(grow(a.bounds, kTile), tile); });
+        if (inPicture || besidePicture)
         {
             continue;
         }

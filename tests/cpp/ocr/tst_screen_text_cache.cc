@@ -675,6 +675,59 @@ TEST(ScreenTextVideo, ALineReadFromAnOverlayJobIsKeptAsAnOverlay)
     EXPECT_EQ(caption->source, LineSource::Overlay);
 }
 
+TEST(ScreenTextVideo, NothingInOrBesideAPlayingPictureIsReadButTextElsewhereIs)
+{
+    // As the app runs it: captions are Watch's. A picture at (64,64) 320x160
+    // changes every frame; its controls bar (64,192 320x32) every fourth; a
+    // strip half on its right edge (384,64 32x160) every third; a word far
+    // away (512,300) once. Only the word may be read once the picture is known.
+    const Rect picture{64, 64, 320, 160};
+    SessionCore core(100ms);
+    const auto t0 = Clock::now();
+    auto frame = [&](int32_t i)
+    {
+        Frame f = frameOf(640, 360, static_cast<uint64_t>(i + 1));
+        auto paint = [&](int32_t x0, int32_t y0, int32_t w, int32_t h, uint8_t v)
+        {
+            for (int32_t y = y0; y < y0 + h; ++y)
+            {
+                for (int32_t x = x0; x < x0 + w; ++x)
+                {
+                    f.image.pixels[static_cast<std::size_t>(y) * f.image.stride + static_cast<std::size_t>(x) * 4] = v;
+                }
+            }
+        };
+        paint(64, 64, 320, 160, static_cast<uint8_t>(10 + i * 9));
+        paint(64, 192, 320, 32, static_cast<uint8_t>(40 + (i / 4) * 7));
+        paint(384, 64, 32, 160, static_cast<uint8_t>(90 + (i / 3) * 5));
+        paint(512, 300, 64, 32, i >= 25 ? 250 : 0);
+        return f;
+    };
+    core.onFrame(frame(0), t0);
+    int32_t reads = 0;
+    drain(core, {0, 0}, t0 + 50ms, reads);
+    int32_t besidePicture = 0;
+    bool wordRead = false;
+    for (int32_t i = 1; i <= 40; ++i)
+    {
+        const auto now = t0 + std::chrono::milliseconds(100 * i);
+        core.onFrame(frame(i), now);
+        while (auto read = core.nextRead({0, 0}, now))
+        {
+            const Rect crop{read->crop.originX, read->crop.originY, read->crop.width, read->crop.height};
+            if (i > 12 && intersects(grow(picture, kTile), crop))
+            {
+                ++besidePicture;
+            }
+            wordRead = wordRead || intersects(crop, Rect{512, 300, 64, 32});
+            core.onResult(read->jobId, {}, {}, now);
+        }
+    }
+    ASSERT_FALSE(core.movingAreas().areas().empty());
+    EXPECT_EQ(besidePicture, 0);
+    EXPECT_TRUE(wordRead);
+}
+
 TEST(ScreenTextVideo, APausedPictureIsReadWholeOnceItStops)
 {
     SessionCore core(100ms);
