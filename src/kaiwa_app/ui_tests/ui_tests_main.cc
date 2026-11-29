@@ -2662,9 +2662,25 @@ void registerTests(ImGuiTestEngine *engine)
         IM_CHECK(memory.needsRecognition(black, 2, {{300, 68, 4, 4}}, false, 2.0)); // new region discards old spans
         IM_CHECK(!memory.needsRecognition(sparse, 2, {}, false, 2.0));
         IM_CHECK(memory.needsRecognition(sparse, 2, {}, true, 2.0)); // confirmation still forces recognition
+        // Before any text is located (53317f2ef): a small caption changes its
+        // 32 px tiles and is read at once; a change too faint for any tile
+        // (one pixel) waits for the bounded probe, and is read then.
+        const auto t0 = Watch::FrameMemory::Clock::now();
+        auto caption = black;
+        for (int32_t y = 64; y < 80; ++y)
+        {
+            for (int32_t x = 192; x < 240; ++x)
+            {
+                caption.row(y)[x * 3] = 255;
+            }
+        }
         Watch::FrameMemory unlocated;
-        IM_CHECK(unlocated.needsRecognition(black, 1, {}, false, 2.0));
-        IM_CHECK(unlocated.needsRecognition(sparse, 1, {}, false, 2.0)); // first sparse caption is not missed
+        IM_CHECK(unlocated.needsRecognition(black, 1, {}, false, 2.0, t0));
+        IM_CHECK(unlocated.needsRecognition(caption, 1, {}, false, 2.0, t0 + std::chrono::milliseconds(100)));
+        Watch::FrameMemory faint;
+        IM_CHECK(faint.needsRecognition(black, 1, {}, false, 2.0, t0));
+        IM_CHECK(!faint.needsRecognition(sparse, 1, {}, false, 2.0, t0 + std::chrono::milliseconds(100)));
+        IM_CHECK(faint.needsRecognition(sparse, 1, {}, false, 2.0, t0 + Watch::FrameMemory::discoveryInterval));
         const bool report = Kaiwa::Metrics::enabled() ? Kaiwa::Metrics::dump("../059-watch-capture-profile") : true;
         IM_CHECK(report);
         host.destroy();
