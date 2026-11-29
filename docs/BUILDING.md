@@ -72,7 +72,7 @@ All cache variables.
 | `KAIWA_TELEMETRY` | `OFF` (always on in Debug) | Process telemetry: CPU, memory, handles, threads, GDI/USER objects and GPU, read through PDH on Windows once a second into `telemetry.csv` beside `log.txt`, with a `[telemetry]` line in the log every 30 s and the run's peaks at exit. `ON` adds it to a Release build being measured. Behind the `KAIWA_TELEMETRY` define, so a learner's build has none of it; Linux and macOS have no reader yet. |
 | `KAIWA_USE_CCACHE` | `ON` | Use ccache when it is installed. |
 | `KAIWA_WERROR` | `OFF` | Warnings in in-house code are errors. CI and the release builds set it. |
-| `KAIWA_BUILD_NUMBER` | the highest tag `v<major>.<minor>.<n>`, else 99999 | The third part of the version; `tools/release_upload.cmd` passes the number it tags. |
+| `KAIWA_RELEASE` | `OFF` | `ON` builds the version `src/kaiwa_core/VERSION.txt` names as released; `OFF` builds `<version>-dev`, which is never offered an update. `tools/release_upload.cmd` passes `ON`. |
 | `KAIWA_CODESIGN_IDENTITY` | ad hoc | macOS: the signing identity for `KaiwaLens.app`. |
 | `KAIWA_WITH_ASR` | `OFF` | Build `kaiwa_asr`, the speech helper (spec 065). See "Speech helper" below. |
 
@@ -174,7 +174,7 @@ minutes for it.
 ### When the suites run
 
 Before a version, not before a commit (constitution 1.2.0).
-`tools/release_upload.cmd` runs them before it bumps the build number and stops
+`tools/release_upload.cmd` runs them before it tags the version and stops
 the release if one fails; nothing runs them on a commit or a push.
 
 | Suite | Binary | Before a version | CI, on demand |
@@ -212,7 +212,7 @@ The ones that cost seconds and compile nothing (`format_check.yml`):
 ## Releasing
 
 `tools/release_upload.cmd` does the whole thing in one command: run the checks and
-the suites, then bump the build number and commit it, build the Windows
+the suites, then tag the version `VERSION.txt` names, build the Windows
 installer and the Linux `.deb` at that version, and upload them with their
 manifests (and the corpus, unless told `nocorpus`). The GitHub release is a
 copy of what kaiwalens.org then offers, made by the `release.yml` workflow on

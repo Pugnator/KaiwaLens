@@ -125,8 +125,7 @@ jobs:
           -DKAIWA_LENS_WITH_APP=ON \
           -DKAIWA_WITH_PADDLEOCR=ON \
           -DKAIWA_REQUIRE_OCR=ON \
-          -DKAIWA_WERROR=ON \
-          -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
+          -DKAIWA_WERROR=ON
         cmake --build build --target KaiwaCPP_tests KAIWA_CLI KAIWA_APP KAIWA_UI_TESTS \
           kaiwa_bench ocr_unit_tests ocr_smoke_tests platform_linux_tests
       env:

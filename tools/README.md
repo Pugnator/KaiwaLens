@@ -30,7 +30,7 @@ the root from its own location. The scripts under *Checks* are the ones CI runs
 |---|---|
 | `release_upload.cmd` | Publishes a release to kaiwalens.org: runs the checks, takes the version, tags it, builds the installer (and the Linux package unless told `nodeb`), uploads and verifies. |
 | `release_check.py` | Answers "is this tree ready to ship?": the static gates, the suites and the manual checks a person must still do. |
-| `build_number.py` | The build number, from git tags (`latest`, `next`, `tag`). |
+| `release_version.py` | The release's version, VERSION.txt's, checked against the tags (`current`, `latest`, `check`, `tag`). |
 | `release_notes_entry.py` | Prints one version's entry from `RELEASE-NOTES.md` as Markdown. |
 | `check_shipped_dlls.py` | Verifies every DLL the shipped binaries need is in the build's `bin`. |
 | `publish_macos_dmg.sh` | Publishes the Mac disk image beside the Windows installer and the Linux package. |

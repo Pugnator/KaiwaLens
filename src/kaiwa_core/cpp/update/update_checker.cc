@@ -5,6 +5,7 @@
  */
 
 #include "update/update_checker.hh"
+#include "update/version.hh"
 #include "dicts/transfer_timeouts.hh"
 #include "update/model_updater.hh"
 #include "logger/log.hpp"
@@ -189,27 +190,6 @@ std::string getField(const std::vector<std::pair<std::string, std::string>> &fie
     return {};
 }
 
-// ─── version parsing ──────────────────────────────────────────────
-
-std::vector<int32_t> parseVersion(const std::string &ver)
-{
-    std::vector<int32_t> parts;
-    std::istringstream ss(ver);
-    std::string token;
-    while (std::getline(ss, token, '.'))
-    {
-        // from_chars, not stoi: a part that is not a number, or too large
-        // for one, counts as 0. stoi threw out_of_range for "99999999999",
-        // which nothing caught, on the update check's thread.
-        int32_t value = 0;
-        const char *first = token.data();
-        const char *last = token.data() + token.size();
-        const auto [end, error] = std::from_chars(first, last, value);
-        parts.push_back(error == std::errc{} && end != first ? value : 0);
-    }
-    return parts;
-}
-
 } // anonymous namespace
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -269,31 +249,16 @@ std::uint64_t pruneInstallerStaging(const std::string &stagingDir, const std::st
 
 bool isNewerVersion(const std::string &localVersion, const std::string &remoteVersion)
 {
-    auto local = parseVersion(localVersion);
-    auto remote = parseVersion(remoteVersion);
-
-    // Pad to same length
-    while (local.size() < remote.size())
+    // Not newer whenever either side is not a version, or is a dev build: a
+    // build from a tree is never offered an update, and no manifest may
+    // offer one (update/version.hh).
+    const auto local = parseVersion(localVersion);
+    const auto remote = parseVersion(remoteVersion);
+    if (!local || !remote || local->dev || remote->dev)
     {
-        local.push_back(0);
+        return false;
     }
-    while (remote.size() < local.size())
-    {
-        remote.push_back(0);
-    }
-
-    for (size_t i = 0; i < local.size(); ++i)
-    {
-        if (remote[i] > local[i])
-        {
-            return true;
-        }
-        if (remote[i] < local[i])
-        {
-            return false;
-        }
-    }
-    return false;
+    return compareVersions(*remote, *local) > 0;
 }
 
 namespace

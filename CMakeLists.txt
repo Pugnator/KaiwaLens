@@ -267,75 +267,66 @@ endif()
 file(STRINGS "${KAIWA_VERSION_FILE}" KAIWA_VERSION_RAW LIMIT_COUNT 1)
 string(STRIP "${KAIWA_VERSION_RAW}" KAIWA_VERSION_RAW)
 
-# VERSION.txt contains "major.minor" (e.g. "0.70"); the third part is the
-# build number, below.
-string(REPLACE "." ";" _kaiwa_version_parts "${KAIWA_VERSION_RAW}")
-list(LENGTH _kaiwa_version_parts _kaiwa_version_part_count)
+# VERSION.txt holds the whole public version, named by the owner for the next
+# release: 0.99.0, 1.0.0-rc.1, 1.0.0 (docs/VERSIONING-AND-LAUNCH-PLAN.md,
+# section 1; update/version.hh orders them). tools/release_version.py tags it.
+if(NOT KAIWA_VERSION_RAW MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(-(beta|rc)\\.([0-9]+))?$")
+  message(FATAL_ERROR "${KAIWA_VERSION_FILE} says '${KAIWA_VERSION_RAW}': "
+                      "a version is major.minor.patch, optionally -beta.K or -rc.K")
+endif()
+set(KAIWA_VERSION_MAJOR ${CMAKE_MATCH_1})
+set(KAIWA_VERSION_MINOR ${CMAKE_MATCH_2})
+set(KAIWA_VERSION_PATCH ${CMAKE_MATCH_3})
+set(_kaiwa_stage "${CMAKE_MATCH_5}")
+set(_kaiwa_stage_number "${CMAKE_MATCH_6}")
 
-list(GET _kaiwa_version_parts 0 KAIWA_VERSION_MAJOR)
-if(_kaiwa_version_part_count GREATER 1)
-  list(GET _kaiwa_version_parts 1 KAIWA_VERSION_MINOR)
+# The build number is gone: the third number is a patch the owner names, not
+# a counter. A tree configured before keeps it in its cache; drop it there.
+if(DEFINED KAIWA_BUILD_NUMBER)
+  message(WARNING "KAIWA_BUILD_NUMBER is no longer read: the version is VERSION.txt's. "
+                  "Pass -DKAIWA_RELEASE=ON to build that version as released.")
+  unset(KAIWA_BUILD_NUMBER CACHE)
+  unset(KAIWA_BUILD_NUMBER)
+endif()
+
+# Every build is a dev build, <version>-dev, unless it is the release itself:
+# tools/release_upload.cmd passes KAIWA_RELEASE=ON. A dev build says on sight
+# that it is not a published version, ranks just below the one it is built
+# towards, and is never offered an update (rule 4). It replaces the custom
+# build's 99999, which outranked every release by being a number nobody would
+# count to.
+option(KAIWA_RELEASE "Build the version VERSION.txt names as released (else <version>-dev)" OFF)
+set(KAIWA_VERSION "${KAIWA_VERSION_RAW}")
+if(NOT KAIWA_RELEASE)
+  string(APPEND KAIWA_VERSION "-dev")
+endif()
+set(KAIWA_VERSION "${KAIWA_VERSION}" CACHE STRING "KaiwaLens version" FORCE)
+message(STATUS "Version: ${KAIWA_VERSION}")
+
+# Places that take only numbers: the Windows file version (four), the Mac
+# bundle and the MSIX. The fourth number says what the three cannot: K for
+# -beta.K and -rc.K, 1000 for a release, 0 for a dev build. Informative only;
+# nothing orders by it.
+if(NOT KAIWA_RELEASE)
+  set(KAIWA_VERSION_BUILD 0)
+elseif(_kaiwa_stage)
+  set(KAIWA_VERSION_BUILD ${_kaiwa_stage_number})
 else()
-  set(KAIWA_VERSION_MINOR 0)
+  set(KAIWA_VERSION_BUILD 1000)
 endif()
-
-# Build number, in order of precedence:
-#   1. -DKAIWA_BUILD_NUMBER=<n> - tools/release_upload.cmd passes the number it has
-#      just tagged; CI passes its run number.
-#   2. The highest git tag v<major>.<minor>.<n>: the last released build.
-#      Every release is such a tag on the commit it was built from, and the
-#      numbers only go up (tools/build_number.py).
-#   3. 99999, for a tree with neither (no git, or no tag yet) - a custom
-#      build. Deliberately ABOVE any number a release will reach, so a
-#      custom build always outranks the published one. With 0 it ranked
-#      below every release, so the updater offered to "upgrade" a freshly
-#      built binary to an older official build, and 0.40.0 in a bug report
-#      was indistinguishable from the first CI build of 0.40. A number
-#      nobody can reach by counting says "not a release" on sight.
-if(NOT DEFINED KAIWA_BUILD_NUMBER)
-  find_package(Git QUIET)
-  if(GIT_FOUND AND IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.git")
-    execute_process(
-      COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" tag --list
-              "v${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.*"
-      OUTPUT_VARIABLE _kaiwa_tags
-      OUTPUT_STRIP_TRAILING_WHITESPACE
-      ERROR_QUIET
-      RESULT_VARIABLE _kaiwa_tags_rc)
-    if(_kaiwa_tags_rc EQUAL 0 AND _kaiwa_tags)
-      string(REPLACE "\n" ";" _kaiwa_tags "${_kaiwa_tags}")
-      foreach(_kaiwa_tag IN LISTS _kaiwa_tags)
-        if(_kaiwa_tag MATCHES "^v${KAIWA_VERSION_MAJOR}\\.${KAIWA_VERSION_MINOR}\\.([0-9]+)$")
-          if(NOT DEFINED KAIWA_BUILD_NUMBER)
-            set(KAIWA_BUILD_NUMBER ${CMAKE_MATCH_1})
-          elseif(CMAKE_MATCH_1 GREATER KAIWA_BUILD_NUMBER)
-            set(KAIWA_BUILD_NUMBER ${CMAKE_MATCH_1})
-          endif()
-        endif()
-      endforeach()
-    endif()
-    # A new tag configures again, so the version follows it.
-    foreach(_kaiwa_refs "${CMAKE_CURRENT_SOURCE_DIR}/.git/refs/tags" "${CMAKE_CURRENT_SOURCE_DIR}/.git/packed-refs")
-      if(EXISTS "${_kaiwa_refs}")
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_kaiwa_refs}")
-      endif()
-    endforeach()
-  endif()
-endif()
-if(NOT KAIWA_BUILD_NUMBER MATCHES "^[0-9]+$")
-  set(KAIWA_BUILD_NUMBER 99999)
-endif()
-message(STATUS "Build number: ${KAIWA_BUILD_NUMBER}")
-set(KAIWA_VERSION_PATCH ${KAIWA_BUILD_NUMBER})
-set(KAIWA_VERSION_BUILD 0)
-
-set(KAIWA_VERSION "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}" CACHE STRING "KaiwaLens version" FORCE)
+set(KAIWA_VERSION_NUMBERS "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}")
+# Debian orders "1.0.0-rc.1" ABOVE "1.0.0" (the part after the dash is the
+# package revision); a tilde sorts before everything, which is the order
+# wanted: 1.0.0~rc.1 < 1.0.0, and 0.93.10~dev < 0.93.10.
+string(REPLACE "-" "~" KAIWA_VERSION_DEB "${KAIWA_VERSION}")
 
 set(KAIWA_VERSION_MAJOR ${KAIWA_VERSION_MAJOR} CACHE INTERNAL "KaiwaLens version (major)")
 set(KAIWA_VERSION_MINOR ${KAIWA_VERSION_MINOR} CACHE INTERNAL "KaiwaLens version (minor)")
 set(KAIWA_VERSION_PATCH ${KAIWA_VERSION_PATCH} CACHE INTERNAL "KaiwaLens version (patch)")
 set(KAIWA_VERSION_BUILD ${KAIWA_VERSION_BUILD} CACHE INTERNAL "KaiwaLens version (build)")
-set(KAIWA_VERSION_STRING4 "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}.${KAIWA_VERSION_BUILD}" CACHE INTERNAL "KaiwaLens 4-part version string")
+set(KAIWA_VERSION_NUMBERS ${KAIWA_VERSION_NUMBERS} CACHE INTERNAL "KaiwaLens version, numbers only")
+set(KAIWA_VERSION_DEB ${KAIWA_VERSION_DEB} CACHE INTERNAL "KaiwaLens version, in Debian's order")
+set(KAIWA_VERSION_STRING4 "${KAIWA_VERSION_NUMBERS}.${KAIWA_VERSION_BUILD}" CACHE INTERNAL "KaiwaLens 4-part version string")
 
 if(NOT TARGET KaiwaVersion)
   add_library(KaiwaVersion INTERFACE)
@@ -744,7 +735,17 @@ endif()
 if(KAIWA_LENS_WITH_INSTALLER)
   file(TO_NATIVE_PATH "${CMAKE_BINARY_DIR}" KAIWA_INSTALLER_BINARY_DIR)
   # Stamp the Inno Setup script with the current version
-  set(KAIWA_ISS_VERSION "${KAIWA_VERSION_MAJOR}.${KAIWA_VERSION_MINOR}.${KAIWA_VERSION_PATCH}")
+  # The whole version, label included: AppVersion and the installer's name
+  # (KaiwaLensInstaller-1.0.0-rc.1.exe); the numbers alone for the file
+  # version Windows shows.
+  set(KAIWA_ISS_VERSION "${KAIWA_VERSION}")
+  set(KAIWA_ISS_VERSION4 "${KAIWA_VERSION_STRING4}")
+  # The open beta is the 0.99 line, and says so where a person installs it
+  # (docs/VERSIONING-AND-LAUNCH-PLAN.md, section 1); 1.0.0 drops it.
+  set(KAIWA_ISS_VERNAME "KaiwaLens ${KAIWA_VERSION}")
+  if(KAIWA_VERSION_MAJOR EQUAL 0 AND KAIWA_VERSION_MINOR EQUAL 99)
+    string(APPEND KAIWA_ISS_VERNAME " (open beta)")
+  endif()
   configure_file(
     "${CMAKE_SOURCE_DIR}/installer/kaiwa.iss.in"
     "${CMAKE_BINARY_DIR}/kaiwa.iss"

@@ -49,8 +49,8 @@ UPDATE_API UpdateInfo checkForUpdate(const std::string &currentVersion, const st
                                      const std::atomic<bool> *cancel = nullptr);
 
 /**
- * Compare two dotted version strings (e.g. "0.25" vs "0.26").
- * @return true if remoteVersion is strictly newer than localVersion.
+ * Whether @p remoteVersion is an update for @p localVersion, by the order of
+ * update/version.hh. Never when either is not a version or is a dev build.
  */
 UPDATE_API bool isNewerVersion(const std::string &localVersion, const std::string &remoteVersion);
 

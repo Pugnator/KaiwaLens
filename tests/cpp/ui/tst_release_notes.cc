@@ -39,6 +39,13 @@ TEST(ReleaseVersions, MissingAndMalformedComponentsAreZeroNotAThrow)
     EXPECT_EQ(compareVersions("", ""), 0);
 }
 
+TEST(ReleaseVersions, ACandidateComesBeforeItsRelease)
+{
+    EXPECT_LT(compareVersions("1.0.0-rc.2", "1.0.0"), 0);
+    EXPECT_LT(compareVersions("1.0.0-rc.2", "1.0.0-rc.10"), 0);
+    EXPECT_GT(compareVersions("1.0.0-rc.1", "0.99.12"), 0);
+}
+
 TEST(ReleaseGreeting, AFreshInstallGetsTheTourAndNotAChangelog)
 {
     // Nothing recorded: nobody has run this copy. A list of changes against
@@ -119,6 +126,21 @@ TEST(ReleaseNotesParser, MalformedInputLosesEntriesRatherThanThrowing)
     const auto bare = parseNotes("## 1.0.0\n");
     ASSERT_EQ(bare.size(), 1u);
     EXPECT_TRUE(bare[0].items.empty());
+}
+
+TEST(ReleaseNotesSelection, ADevBuildShowsTheNotesOfTheReleaseItIsBuiltTowards)
+{
+    const auto all = parseNotes("## 1.0.0\n- final\n"
+                                "## 1.0.0-rc.1\n- candidate\n"
+                                "## 0.99.3\n- beta\n");
+    // 1.0.0-rc.1-dev ranks below 1.0.0-rc.1, but it holds that release's work.
+    const auto dev = entriesSince(all, "0.99.3", "1.0.0-rc.1-dev");
+    ASSERT_EQ(dev.size(), 1u);
+    EXPECT_EQ(dev[0].version, "1.0.0-rc.1");
+    // A candidate does not announce the release after it.
+    const auto rc = entriesSince(all, "0.99.3", "1.0.0-rc.1");
+    ASSERT_EQ(rc.size(), 1u);
+    EXPECT_EQ(rc[0].version, "1.0.0-rc.1");
 }
 
 TEST(ReleaseNotesSelection, ShowsWhatWasMissedAndNothingUnreleased)

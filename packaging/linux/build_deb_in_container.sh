@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build KaiwaLens's .deb at a given build number, inside the Ubuntu 26.04
+# Build KaiwaLens's .deb at the version VERSION.txt names, inside the Ubuntu 26.04
 # baseline container (tools/release_upload.cmd runs this; docs/RELEASING.md).
 #
 # Mounts the caller provides:
@@ -9,11 +9,13 @@
 #   /ccache  the compiler cache (kaiwa-ccache-2604)
 #   /out     where the package is copied
 #
-# Usage: build_deb_in_container.sh <build-number>
+# Usage: build_deb_in_container.sh <version>
+#   <version> is what tools/release_upload.cmd read from VERSION.txt and tagged;
+#   it is checked against the mirrored VERSION.txt, so the package cannot carry
+#   a version the source does not.
 set -euo pipefail
 
-build_number="${1:?build number}"
-[[ "$build_number" =~ ^[0-9]+$ ]] || { echo "build number must be digits: $build_number" >&2; exit 1; }
+expected="${1:?version}"
 
 # The mirror, without what the build never reads: the git store, other
 # build trees, the owner's reference books and the third-party corpora
@@ -23,8 +25,8 @@ rsync -a --delete \
   --exclude '*.djvu' --exclude '*.pdf' --exclude tests/data/grammar/third_party \
   /src/ /work/src/
 
-base=$(head -1 /work/src/src/kaiwa_core/VERSION.txt | tr -d '[:space:]')
-version="${base}.${build_number}"
+version=$(head -1 /work/src/src/kaiwa_core/VERSION.txt | tr -d '[:space:]')
+[[ "$version" == "$expected" ]] || { echo "VERSION.txt says $version, the release is $expected" >&2; exit 1; }
 deb="kaiwalens_${version}_amd64.deb"
 
 # A fresh build volume has no OCR models, and this container cannot fetch
@@ -48,7 +50,7 @@ cd /work
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
   -DKAIWA_LENS_WITH_APP=ON -DKAIWA_WITH_PADDLEOCR=ON -DKAIWA_REQUIRE_OCR=ON -DKAIWA_WERROR=ON \
-  -DKAIWA_BUILD_NUMBER="$build_number" src
+  -DKAIWA_RELEASE=ON src
 cmake --build build --target kaiwa_deb KAIWA_CLI
 
 # The engine from the command line, as another program asks it (spec 038),

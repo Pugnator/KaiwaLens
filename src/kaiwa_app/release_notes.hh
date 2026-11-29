@@ -56,13 +56,10 @@ struct Entry
 std::vector<Entry> parseNotes(const std::string &markdown);
 
 /**
- * @brief Order two dotted versions: -1, 0 or +1.
- *
- * Compares numerically component by component, so 0.40.9 is older than
- * 0.40.28 — which string comparison gets backwards, and which is the whole
- * reason this exists. A missing component counts as 0, so "1.2" equals
- * "1.2.0". A component that is not a number counts as 0 rather than
- * throwing: a version somebody hand-edited should not crash the greeting.
+ * @brief Order two versions: -1, 0 or +1, by Update::compareVersions
+ * (update/version.hh), the order the update check uses too. So 0.40.9 is
+ * older than 0.40.28, 1.0.0-rc.2 older than 1.0.0, and text that is not a
+ * version ranks below every version rather than throwing.
  */
 int32_t compareVersions(const std::string &a, const std::string &b);
 

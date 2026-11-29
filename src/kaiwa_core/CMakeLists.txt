@@ -6,7 +6,11 @@ if(NOT DEFINED KAIWA_VERSION)
 endif()
 message(STATUS "VERSION: ${KAIWA_VERSION}")
 
-project(KAIWA_CORE VERSION ${KAIWA_VERSION} LANGUAGES C CXX)
+# project() takes numbers only: 1.0.0-rc.1-dev is 1.0.0 to it.
+if(NOT DEFINED KAIWA_VERSION_NUMBERS)
+  string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" KAIWA_VERSION_NUMBERS "${KAIWA_VERSION}")
+endif()
+project(KAIWA_CORE VERSION ${KAIWA_VERSION_NUMBERS} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -235,6 +239,7 @@ set(TOKENIZER_SRCS
 # Update Block
 set(UPDATE_SRCS
   ${SRCDIR}/update/update_checker.cc
+  ${SRCDIR}/update/version.cc
   ${SRCDIR}/update/model_updater.cc
   ${SRCDIR}/update/asr_model.cc
   ${SRCDIR}/update/scratch.cc

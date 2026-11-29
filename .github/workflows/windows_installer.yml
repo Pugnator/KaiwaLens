@@ -85,14 +85,13 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         set -euo pipefail
-        # Build 99999, as tools/build_installers.cmd numbers a custom build: above any
-        # release, so the update from the published version is an upgrade and
-        # not a downgrade (run 36537457851 put 0.70.5 over 0.70.42).
+        # A dev build, <VERSION.txt>-dev, as tools/build_installers.cmd makes:
+        # it names the version it is built towards, never an older one (run
+        # 36537457851 put 0.70.5 over 0.70.42 when a plain build took 0).
         cmake -B build -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
           -DKAIWA_WITH_PADDLEOCR=ON \
-          -DKAIWA_REQUIRE_OCR=ON \
-          -DKAIWA_BUILD_NUMBER=99999
+          -DKAIWA_REQUIRE_OCR=ON
         cmake --build build
         # Inno Setup is on the runner image, not on the MSYS2 PATH.
         export PATH="$PATH:/c/Program Files (x86)/Inno Setup 6"

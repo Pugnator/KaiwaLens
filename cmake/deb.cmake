@@ -26,7 +26,7 @@ function(kaiwa_add_deb)
       -DAPP_BINARY=$<TARGET_FILE:${A_TARGET}>
       -DMODELS_DIR=$<TARGET_FILE_DIR:${A_TARGET}>/models
       -DICON_DIR=${CMAKE_BINARY_DIR}/icons/${A_ICONS}
-      -DVERSION=${KAIWA_VERSION}
+      -DVERSION=${KAIWA_VERSION_DEB}
       -DOUTPUT=${_output}
       -P ${CMAKE_SOURCE_DIR}/cmake/deb_build.cmake
     DEPENDS ${A_TARGET} kaiwa_icon_${A_ICONS}

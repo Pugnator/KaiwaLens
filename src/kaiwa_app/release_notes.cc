@@ -2,6 +2,7 @@
 /// @brief Parsing the changelog, and deciding which greeting a launch earns.
 
 #include "release_notes.hh"
+#include "update/version.hh"
 
 #include <cstdint>
 #include <algorithm>
@@ -55,58 +56,11 @@ std::string stripLeadingDash(const std::string &s)
     return out;
 }
 
-/// One dotted component as a number. Anything that is not a number is 0,
-/// which is what keeps a hand-edited version out of the exception path.
-int32_t componentAt(const std::string &version, std::size_t index)
-{
-    std::size_t start = 0;
-    for (std::size_t i = 0; i < index; ++i)
-    {
-        const std::size_t dot = version.find('.', start);
-        if (dot == std::string::npos)
-        {
-            return 0;
-        }
-        start = dot + 1;
-    }
-    int32_t value = 0;
-    bool any = false;
-    for (std::size_t i = start; i < version.size() && version[i] != '.'; ++i)
-    {
-        if (std::isdigit(static_cast<uint8_t>(version[i])) == 0)
-        {
-            break;
-        }
-        value = value * 10 + (version[i] - '0');
-        any = true;
-    }
-    return any ? value : 0;
-}
-
-std::size_t componentCount(const std::string &version)
-{
-    if (version.empty())
-    {
-        return 0;
-    }
-    return static_cast<std::size_t>(std::count(version.begin(), version.end(), '.')) + 1;
-}
-
 } // namespace
 
 int32_t compareVersions(const std::string &a, const std::string &b)
 {
-    const std::size_t n = std::max(componentCount(a), componentCount(b));
-    for (std::size_t i = 0; i < n; ++i)
-    {
-        const int32_t x = componentAt(a, i);
-        const int32_t y = componentAt(b, i);
-        if (x != y)
-        {
-            return x < y ? -1 : 1;
-        }
-    }
-    return 0;
+    return Update::compareVersions(a, b);
 }
 
 std::vector<Entry> parseNotes(const std::string &markdown)
@@ -205,7 +159,8 @@ std::vector<Entry> entriesSince(const std::vector<Entry> &all, const std::string
         {
             continue;
         }
-        if (!current.empty() && compareVersions(entry.version, current) > 0)
+        // A dev build holds the notes of the release it is built towards.
+        if (!current.empty() && compareVersions(entry.version, Update::withoutDev(current)) > 0)
         {
             // A release the running build does not contain. The notes file
             // travels with the source and can be ahead of an installed

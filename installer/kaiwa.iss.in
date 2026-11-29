@@ -1,8 +1,12 @@
 ﻿; KaiwaLens Installer – generated from kaiwa.iss.in by CMake
-; Version is stamped automatically from VERSION.txt + CI build number.
+; The version is VERSION.txt's, with -dev unless CMake was given KAIWA_RELEASE.
 
 #define MyAppName "KaiwaLens"
 #define MyAppVersion "@KAIWA_ISS_VERSION@"
+; Numbers only, for the file version Windows shows (CMakeLists.txt).
+#define MyAppVersion4 "@KAIWA_ISS_VERSION4@"
+; "KaiwaLens 0.99.3 (open beta)" on the first page while the beta runs.
+#define MyAppVerName "@KAIWA_ISS_VERNAME@"
 #define MyAppPublisher "432 Works"
 #define MyAppURL "https://github.com/Pugnator/KaiwaLens"
 
@@ -21,6 +25,9 @@
 AppId={{04CD7AED-2BDD-4BF6-BD3B-FBC0740ADF50}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+AppVerName={#MyAppVerName}
+VersionInfoVersion={#MyAppVersion4}
+VersionInfoProductTextVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}

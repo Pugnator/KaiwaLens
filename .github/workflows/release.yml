@@ -164,5 +164,10 @@ jobs:
           remote="$(gh release view "v$VERSION" --json assets --jq ".assets[] | select(.name == \"$name\") | .size")"
           [ "$remote" = "$(stat -c %s "$f")" ] || { echo "::error::$name did not upload whole"; exit 1; }
         done
-        gh release edit "v$VERSION" --draft=false --latest
+        # The open beta (0.99.N) and the candidates (-beta.K, -rc.K) are
+        # pre-releases; only a release is "latest" (docs/VERSIONING-AND-LAUNCH-PLAN.md).
+        case "$VERSION" in
+          0.99.*|*-*) gh release edit "v$VERSION" --draft=false --prerelease ;;
+          *)          gh release edit "v$VERSION" --draft=false --latest ;;
+        esac
         echo "::notice::https://github.com/${GITHUB_REPOSITORY}/releases/tag/v$VERSION"

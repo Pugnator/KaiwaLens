@@ -83,8 +83,7 @@ jobs:
       run: |
         cmake -B build -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
-          -DKAIWA_WITH_PADDLEOCR=ON \
-          -DKAIWA_BUILD_NUMBER=${{ github.run_number }}
+          -DKAIWA_WITH_PADDLEOCR=ON
         cmake --build build
     
     - name: Compiler cache statistics
