@@ -19,6 +19,11 @@ on screen.
 
 ---
 
+## 0.93.11 - Updates read version numbers correctly
+
+- Checking for updates orders versions the right way, ready for release candidates and 1.0.
+- Builds made for testing are never offered an update.
+
 ## 0.93.10 - Auto Text Tracking and Lens Mode settle in
 
 - Auto Text Tracking leaves a playing video and its controls to Watch.
