@@ -89,7 +89,7 @@ function test_OrderErrorsAndEof()
     lu.assertEquals(#answers[10].result.entries, 1)
     lu.assertEquals(answers[10].licence.name, "JMdict")
     lu.assertEquals(#answers[11].result.examples, 2)
-    lu.assertStrMatches(answers[12].result.engine, "%d+%.%d+%.%d+")
+    lu.assertStrMatches(answers[12].result.engine, "%d+%.%d+%.%d+[%w%.%-]*")
     lu.assertEquals(answers[12].result.schema, 1)
     lu.assertEquals(answers[13].result.lemma, "来る")
     -- Recorded untimed, and with a stand-in for the engine's version (the

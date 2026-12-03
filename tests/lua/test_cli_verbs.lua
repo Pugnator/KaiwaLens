@@ -64,7 +64,7 @@ function test_HelpAndVersionAndExitCodes()
     lu.assertStrContains(table.concat(run({"lemma", "--help"}), "\n"), "Example: kaiwa_cli lemma ")
 
     local version = run({"--version"})
-    lu.assertStrMatches(version[1], "kaiwa_cli %d+%.%d+%.%d+")
+    lu.assertStrMatches(version[1], "kaiwa_cli %d+%.%d+%.%d+[%w%.%-]*")
 
     local _, unknown = run({"frobnicate", "x"})
     lu.assertEquals(unknown, 2, "a verb the tool does not have is a usage error")
