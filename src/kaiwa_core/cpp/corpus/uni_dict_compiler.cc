@@ -337,7 +337,10 @@ bool UniDictCompiler::deriveWordJoins(const std::string &matrixPath, Nihongo::Co
         LOG_INFO("Word joins: {} is not a joining table\n", matrixPath);
         return false;
     }
-    SQLite::Database &db = *corpus.getDatabase();
+    // Held here: a reference through the returned pointer alone would last
+    // only as long as the corpus keeps its own.
+    const auto database = corpus.getDatabase();
+    SQLite::Database &db = *database;
 
     // Each context's grouping key: UniDic's four part-of-speech fields and
     // its conjugation type and form, as the rows that carry it most say.

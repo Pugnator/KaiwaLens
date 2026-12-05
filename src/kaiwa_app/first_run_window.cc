@@ -682,13 +682,14 @@ void drawKaiwa_firstRunWindow()
             invalidateCorpusStateCache();
             drawChecking();
         }
-        else if (corpusView.hasResult && corpusCheck() == nullptr)
+        else if (const CorpusCheck *check = corpusView.hasResult ? corpusCheck() : nullptr;
+                 corpusView.hasResult && check == nullptr)
         {
             drawChecking();
         }
-        else if (corpusView.hasResult)
+        else if (check != nullptr)
         {
-            const auto &missing = corpusCheck()->missing;
+            const auto &missing = check->missing;
             const bool usable = corpusView.success && missing.empty();
 
             if (usable)
@@ -775,14 +776,15 @@ void drawKaiwa_firstRunWindow()
                 requestDictionaryUpdateCancel();
             }
         }
-        else if (updateView.hasResult && corpusCheck() == nullptr)
+        else if (const CorpusCheck *check = updateView.hasResult ? corpusCheck() : nullptr;
+                 updateView.hasResult && check == nullptr)
         {
             // The run invalidated the last answer as it ended
             // (markUpdateFinished); the verdict below waits for the corpus
             // as the run left it.
             drawChecking();
         }
-        else if (updateView.hasResult)
+        else if (check != nullptr)
         {
             // Report what actually happened. A partially built corpus must not
             // present itself as ready, so success is judged by re-reading the
@@ -792,7 +794,7 @@ void drawKaiwa_firstRunWindow()
             // itself. A run can report success and leave nothing usable —
             // that is the whole of #312 — so the screen believes the data,
             // and uses the run's report only to explain what happened.
-            const auto &missing = corpusCheck()->missing;
+            const auto &missing = check->missing;
             // Whether the user can get on with it is a question about the
             // corpus, not about the run: an install with everything it needs
             // is usable even when the run skipped a dictionary the user had

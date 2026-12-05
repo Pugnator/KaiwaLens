@@ -73,8 +73,8 @@ std::u32string toU32(const std::string &utf8)
             cp = (cp << 6) | (static_cast<unsigned char>(utf8[i + static_cast<std::size_t>(k)]) & 0x3F);
         }
         i += static_cast<std::size_t>(len);
-        // Only what carries meaning: kana, kanji, and the long vowel mark.
-        if ((cp >= 0x3041 && cp <= 0x30FF) || (cp >= 0x4E00 && cp <= 0x9FFF) || cp == 0x30FC)
+        // Only what carries meaning: kana with the long vowel mark (U+30FC), and kanji.
+        if ((cp >= 0x3041 && cp <= 0x30FF) || (cp >= 0x4E00 && cp <= 0x9FFF))
         {
             out.push_back(static_cast<char32_t>(cp));
         }

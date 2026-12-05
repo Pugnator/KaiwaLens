@@ -775,7 +775,9 @@ void Session::pollLoop()
         // combination, so its release opens no menu (research R3).
         const bool lensHeld = (lensKey && keyHeld(*lensKey, /*isLookupKey=*/false).value_or(false)) ||
                               nowMs() < m_lensToggledUntilMs.load(std::memory_order_acquire);
-        if (lensHeld && !lensWasHeld)
+        // The lens also shows by its shortcut, with no lens key when that key
+        // is the lookup key: then there is no release to mask.
+        if (lensHeld && !lensWasHeld && lensKey)
         {
             Platform::Display::maskModifierRelease(*lensKey);
         }

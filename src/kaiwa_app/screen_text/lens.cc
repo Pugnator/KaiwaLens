@@ -432,9 +432,8 @@ void drawText(ImDrawList *draw, ImFont *font, const DrawnMark &m, float ox, floa
         std::vector<std::string> chars;
         for (std::size_t i = 0; i < m.text.size();)
         {
-            std::size_t n = 1;
             const auto c = static_cast<unsigned char>(m.text[i]);
-            n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+            const std::size_t n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
             chars.push_back(m.text.substr(i, n));
             i += n;
         }

@@ -197,7 +197,8 @@ struct Lanes
             });
         manager.startWithEngine(engine, timeoutMs);
         // The warm-up read is the first thing the worker does.
-        waitUntil([this] { return engine->waitForCall(320, 10ms); });
+        EXPECT_TRUE(waitUntil([this] { return engine->waitForCall(320, 10ms); }))
+            << "the worker's warm-up read never came";
         // The manager outlives each test; a result left by the last one is not this one's.
         if (manager.hasResult())
         {
