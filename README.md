@@ -11,7 +11,7 @@ close to what you are watching, so you can look something up and get back to it.
 [Latest release](https://github.com/Pugnator/KaiwaLens/releases/latest) |
 [Report a problem](https://github.com/Pugnator/KaiwaLens/issues)
 
-![Augmented furigana over Japanese video subtitles](docs/images/augmented-furigana-demo.jpg)
+![Watch adding furigana and English meanings over a film title card](docs/images/watch.png)
 
 KaiwaLens is free and open source, with no account or subscription. Text and
 speech recognition run on your computer. Download the dictionaries and the
@@ -58,6 +58,8 @@ reading layers with **Ctrl + Alt + T** while Watch is running.
 appear. KaiwaLens listens to the program under that area and writes the
 speech there. Point at a word to look it up.
 
+![Hear writing subtitles with readings over a film scene](docs/images/hear.png)
+
 Hear runs locally after its speech model is downloaded. Recognition can
 miss words, especially specialist terms, so use the subtitles as reading
 help rather than a checked transcript.
@@ -67,6 +69,16 @@ help rather than a checked transcript.
 Press **Ctrl + Alt + X** and draw a box around Japanese text. KaiwaLens reads
 it from the image, including vertical columns, and lets you point at words
 for their meanings. This works with text you cannot select and copy.
+
+![A word card opened from recognised text in an old printed book](docs/images/ocr.png)
+
+Vertical columns work too:
+
+![Vertical text recognised in a Japanese book](docs/images/vertical.png)
+
+Hand-lettered text on a blueprint:
+
+![A word card opened from hand-lettered text on a blueprint](docs/images/handwritten.png)
 
 ### Explore a word and its grammar
 
@@ -79,6 +91,8 @@ Press **Ctrl + Alt + G** to examine a word's form, tense, politeness, and
 conjugation table. Grammar analysis also identifies patterns in phrases.
 For a direct dictionary search by word, reading, or meaning, use
 **Ctrl + Alt + D**.
+
+![A word card showing a passive verb and its dictionary entry](docs/images/grammar.png)
 
 ### Keep a word in Anki
 
