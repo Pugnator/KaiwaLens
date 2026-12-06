@@ -12,7 +12,6 @@ the root from its own location. The scripts under *Checks* are the ones CI runs
 | `win_build.bat` | The developer build: MSVC, the `msvc-full` preset, into `build-msvc-full`. Passes its arguments to `msvc_build.ps1` (`-Configure` reconfigures first). |
 | `msvc_build.ps1` | Enters the Visual Studio x64 environment itself and builds the app and the CLI. |
 | `msvc_env.cmd` | Enters that environment in the calling `cmd` session; the other `.cmd` scripts call it. |
-| `build_installers.cmd` | Builds the Windows installer and nothing else (no version number is taken, no upload). |
 | `build_msix.ps1` | Builds the MSIX package (unsigned: the Store identity is not yet supplied). |
 | `linux_build.sh` | Builds on Linux as the Linux CI job does: tests, CLI, application, interface tests, benchmark and OCR suites. |
 | `macos_dmg.sh` | Builds the Mac disk image (`.dmg` with the Applications link). |
@@ -28,12 +27,8 @@ the root from its own location. The scripts under *Checks* are the ones CI runs
 
 | Script | What it does |
 |---|---|
-| `release_upload.cmd` | Publishes a release to kaiwalens.org: runs the checks, takes the version, tags it, builds the installer (and the Linux package unless told `nodeb`), uploads and verifies. |
-| `release_check.py` | Answers "is this tree ready to ship?": the static gates, the suites and the manual checks a person must still do. |
-| `release_version.py` | The release's version, VERSION.txt's, checked against the tags (`current`, `latest`, `check`, `tag`). |
 | `release_notes_entry.py` | Prints one version's entry from `RELEASE-NOTES.md` as Markdown. |
 | `check_shipped_dlls.py` | Verifies every DLL the shipped binaries need is in the build's `bin`. |
-| `publish_macos_dmg.sh` | Publishes the Mac disk image beside the Windows installer and the Linux package. |
 
 ## Checks (CI runs these)
 
@@ -54,12 +49,7 @@ the root from its own location. The scripts under *Checks* are the ones CI runs
 | Script | What it does |
 |---|---|
 | `run_integration_tests.py` | The unified runner for the Lua and C++ integration suites (`--lua-test`, `--skip-lua`, `--skip-cpp`). |
-| `bench_tokenizer_vs_mecab.py`, `mecab_reference.py`, `mecab_reference_strip.lua` | Score the tokenizer against MeCab on the golden corpus, and the reading strip on MeCab's cuts. |
-| `bench_corpus_pragmas.py` | Measures whether the corpus database's PRAGMA settings earn what they cost. |
-| `audit_sql.py` | Audits the SQL the corpus runs, on disposable copies of the corpus. |
-| `profile_engine.lua`, `reading_margin.lua` | Measure the engine's speed, and choose the stemmer's acceptance margin. |
-| `profile_watch_runtime.py` | The opt-in real-model Watch experiment: recognition time and processor use (needs `psutil`). |
-| `render_jtext_reference.py` | Renders the vertical-text reference page in a headless browser. |
+| `mecab_reference.py`, `mecab_reference_strip.lua` | Score the tokenizer against MeCab on the golden corpus, and the reading strip on MeCab's cuts. |
 | `hearing_probe.cc` | A console check of the hearing service (permission, which program is under a point, one program's sound). |
 | `engine_client.py` | A small client of `kaiwa_cli serve` (`docs/ENGINE-CLI.md`). |
 
@@ -67,12 +57,8 @@ the root from its own location. The scripts under *Checks* are the ones CI runs
 
 | Script | What it does |
 |---|---|
-| `decode_char_bin.py` | Turns UniDic's character classes into the Lua table the analyser reads. |
 | `fetch_grammar_cases.py`, `fetch_yomitan_cases.py` | Fetch other projects' inflection tests as test sets for the engine (never committed; Yomitan's are GPL-3.0). |
-| `grammar_corpus.py`, `grammar_review_import.py`, `grammar_corpus_ocr_night.cmd` | The grammar-corpus tool: from the owner's reference books to confirmed facts with citations. The books and their text never enter the repository. |
 
 ## Folders
 
-- `asr_bench/` measures the speech models (its own `README.md`).
-- `grammar_corpus/` is the package behind `grammar_corpus.py`.
 - `data/` holds `VerticalOrientation.txt`, the Unicode file the generator reads.

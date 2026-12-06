@@ -253,3 +253,24 @@ ui-test-failures/
 !/docs/images/
 /TODO.md
 /AGENTS.md
+
+# Release, deploy, audit and benchmark tooling stays on the owner's disk.
+/tools/asr_bench/
+/tools/audit_sql.py
+/tools/bench_corpus_pragmas.py
+/tools/bench_tokenizer_vs_mecab.py
+/tools/build_installers.cmd
+/tools/decode_char_bin.py
+/tools/grammar_corpus.py
+/tools/grammar_corpus/
+/tools/grammar_corpus_ocr_night.cmd
+/tools/grammar_review_import.py
+/tools/profile_engine.lua
+/tools/profile_watch_runtime.py
+/tools/publish_macos_dmg.sh
+/tools/reading_margin.lua
+/tools/release_check.py
+/tools/release_upload.cmd
+/tools/release_version.py
+/tools/render_jtext_reference.py
+/tools/video_ocr_bench.py

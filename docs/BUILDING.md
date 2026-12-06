@@ -70,7 +70,7 @@ All cache variables.
 | `KAIWA_TELEMETRY` | `OFF` (always on in Debug) | Process telemetry: CPU, memory, handles, threads, GDI/USER objects and GPU, read through PDH on Windows once a second into `telemetry.csv` beside `log.txt`, with a `[telemetry]` line in the log every 30 s and the run's peaks at exit. `ON` adds it to a Release build being measured. Behind the `KAIWA_TELEMETRY` define, so a learner's build has none of it; Linux and macOS have no reader yet. |
 | `KAIWA_USE_CCACHE` | `ON` | Use ccache when it is installed. |
 | `KAIWA_WERROR` | `OFF` | Warnings in in-house code are errors. CI and the release builds set it. |
-| `KAIWA_RELEASE` | `OFF` | `ON` builds the version `src/kaiwa_core/VERSION.txt` names as released; `OFF` builds `<version>-dev`, which is never offered an update. `tools/release_upload.cmd` passes `ON`. |
+| `KAIWA_RELEASE` | `OFF` | `ON` builds the version `src/kaiwa_core/VERSION.txt` names as released; `OFF` builds `<version>-dev`, which is never offered an update. The release build passes `ON`. |
 | `KAIWA_CODESIGN_IDENTITY` | ad hoc | macOS: the signing identity for `KaiwaLens.app`. |
 | `KAIWA_WITH_ASR` | `OFF` | Build `kaiwa_asr`, the speech helper (spec 065). See "Speech helper" below. |
 
@@ -171,9 +171,9 @@ minutes for it.
 
 ### When the suites run
 
-Before a version, not before a commit (constitution 1.2.0).
-`tools/release_upload.cmd` runs them before it tags the version and stops
-the release if one fails; nothing runs them on a commit or a push.
+Before a version, not before a commit. The release process runs them
+before it tags the version and stops if one fails; nothing runs them on a
+commit or a push.
 
 | Suite | Binary | Before a version | CI, on demand |
 | --- | --- | :---: | :---: |
@@ -209,12 +209,11 @@ The ones that cost seconds and compile nothing (`format_check.yml`):
 
 ## Releasing
 
-`tools/release_upload.cmd` does the whole thing in one command: run the checks and
-the suites, then tag the version `VERSION.txt` names, build the Windows
-installer and the Linux `.deb` at that version, and upload them with their
-manifests (and the corpus, unless told `nocorpus`). The GitHub release is a
-copy of what kaiwalens.org then offers, made by the `release.yml` workflow on
-demand.
+Releases are cut by the maintainer: the checks and the suites run, the version
+`VERSION.txt` names is tagged, and the Windows installer and the Linux `.deb`
+are built at that version and published with their manifests. The GitHub
+release is a copy of what kaiwalens.org then offers, made by the `release.yml`
+workflow on demand.
 
 ## Repository layout
 
@@ -262,7 +261,7 @@ below).
 ## Linux
 
 The supported system is Ubuntu 26.04 LTS, and packages are built on it: in the
-`ubuntu:26.04` container, as `linux.yml` and `tools/release_upload.cmd` build them.
+`ubuntu:26.04` container, as `linux.yml` builds them.
 Other distributions are best effort. On Ubuntu 26.04:
 
 ```shell
@@ -462,8 +461,7 @@ defined: `reazonspeech-k2-v2`, `sensevoice-small` (and `-noitn`),
 `parakeet-tdt-ctc-ja`, `nemotron-3.5-streaming`. `kaiwa_asr` can also be built
 alone: `cmake -S src/kaiwa_asr -B build-asr -G Ninja -DCMAKE_PREFIX_PATH=/opt/homebrew`.
 
-The bench that measures them is `tools/asr_bench/` (its README); the contract
-is `specs/065-speech-subtitles/contracts/kaiwa-asr.md`. Hear is switched on by
+Hear is switched on by
 its hotkey, which asks to download the model on first use (Settings > Hear
 shows it too); `asr.model` names the model folder under `models/asr/`.
 `tests/cpp/asr/tst_inprocess.cc` (`asr_inprocess_tests`, with
