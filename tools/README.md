@@ -45,7 +45,7 @@ the root from its own location. The scripts under *Checks* are the ones CI runs
 | `check_contrast.py` | Text contrast in both themes. |
 | `check_imgui_frames.py` | The render loop owns the ImGui frame; windows only draw. |
 | `check_tour_isolation.py` | The tour uses nothing live. |
-| `check_engine_doc.py`, `check_engine_cli.py` | `docs/ENGINE.md` and `docs/ENGINE-CLI.md` match what the code and `kaiwa_cli` do. |
+| `check_engine_cli.py` | `docs/ENGINE-CLI.md` matches what `kaiwa_cli` answers. |
 | `check_vertical_forms.py` | Reads the bundled font's vertical tables with fontTools, for the C++ reader to be held against. |
 | `run_clang_tidy.py` | clang-tidy over the in-house code, as CI runs it. |
 
@@ -56,7 +56,7 @@ the root from its own location. The scripts under *Checks* are the ones CI runs
 | `run_integration_tests.py` | The unified runner for the Lua and C++ integration suites (`--lua-test`, `--skip-lua`, `--skip-cpp`). |
 | `bench_tokenizer_vs_mecab.py`, `mecab_reference.py`, `mecab_reference_strip.lua` | Score the tokenizer against MeCab on the golden corpus, and the reading strip on MeCab's cuts. |
 | `bench_corpus_pragmas.py` | Measures whether the corpus database's PRAGMA settings earn what they cost. |
-| `audit_sql.py` | Reproduces the SQL audit (`docs/SQL-PERFORMANCE-AUDIT.md`) on disposable copies of the corpus. |
+| `audit_sql.py` | Audits the SQL the corpus runs, on disposable copies of the corpus. |
 | `profile_engine.lua`, `reading_margin.lua` | Measure the engine's speed, and choose the stemmer's acceptance margin. |
 | `profile_watch_runtime.py` | The opt-in real-model Watch experiment: recognition time and processor use (needs `psutil`). |
 | `render_jtext_reference.py` | Renders the vertical-text reference page in a headless browser. |

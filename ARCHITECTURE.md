@@ -148,8 +148,7 @@ grade which words count as common.
   reproducible slowness from I/O stalls by re-measuring rather than failing on
   one wall-clock outlier.
 - **A person using the build is the acceptance test.** Unit tests prove the
-  rules; the testbooks (`docs/testbooks/`) are where someone reads real text
-  with the build and proves the product.
+  rules; someone reading real text with the build proves the product.
 
 ## Runtime and lifecycle
 
@@ -166,6 +165,4 @@ Windows (MSYS2 UCRT64/GCC) is primary. Linux (spec 026) is released as a
 `.deb` for Ubuntu 26.04 since 0.70.43, on X11 and on Wayland through XWayland
 and the desktop's portals; it is updated by installing the new package, not by
 the program. macOS is a developer build (spec 028). The mobile port went with the
-word game to its own repository. A design review of the library boundary and its
-disposition — what was fixed, what was declined and why — is in
-[docs/design-review.md](docs/design-review.md).
+word game to its own repository.

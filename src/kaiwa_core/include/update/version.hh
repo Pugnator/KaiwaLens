@@ -2,8 +2,7 @@
 /**
  * @file version.hh
  * @brief What a KaiwaLens version is, and which of two is newer: the one
- * comparison the update check and the what's-new screen both use
- * (docs/VERSIONING-AND-LAUNCH-PLAN.md, section 1).
+ * comparison the update check and the what's-new screen both use.
  *
  * A version is `major.minor.patch`, then optionally `-beta.K` or `-rc.K`,
  * then optionally `-dev`:

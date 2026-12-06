@@ -14,8 +14,8 @@ installed build, and promising a feature that is not in your copy would be a
 lie.
 
 Write for the person reading it: what they can now do, in their words. The
-rules in `docs/UI-WRITING.md` apply to every line, because these lines end up
-on screen.
+same plain rules as the interface's apply to every line, because these lines
+end up on screen.
 
 ---
 

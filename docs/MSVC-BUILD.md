@@ -1,14 +1,12 @@
 # Building with MSVC
 
-MSVC is the default Windows toolchain, for developer builds and releases
-([windows_build_decisions.md](windows_build_decisions.md), 004):
+MSVC is the default Windows toolchain, for developer builds and releases:
 `tools/win_build.bat`, `tools/build_installers.cmd` and `tools/release_upload.cmd` all build
 `build`, and enter the developer environment themselves.
 
 The `msvc-full` preset builds the complete KaiwaLens Windows app with required
 PaddleOCR, the CLI and Windows packaging targets. The older `msvc` preset
-remains available for an engine-only build. Full-build verification is tracked
-in [spec 063](../specs/063-full-msvc-build/tasks.md).
+remains available for an engine-only build.
 
 Verified on 2026-10-12 with MSVC 14.38 x64: full app, CLI, OCR and both
 packaging targets. C++ verification passed 968 cases with 14 documented skips;
@@ -50,8 +48,7 @@ cmake --build build --target BuildMSIX
 Inno Setup is required for `BuildInstaller`; the Windows SDK provides MakeAppx
 for `BuildMSIX`. Both package the selected build directory. Installer and MSIX
 candidates appear under `build/bin`, separate from the GCC release
-artifacts. MSIX identity, signing and Store submission are described in
-[MSIX.md](MSIX.md).
+artifacts. MSIX identity, signing and Store submission are not set up yet.
 
 App fonts, release notes, tour artwork and translated strings use generated C
 arrays under MSVC. Their definitions are generated together for each executable

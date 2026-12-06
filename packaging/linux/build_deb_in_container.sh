@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build KaiwaLens's .deb at the version VERSION.txt names, inside the Ubuntu 26.04
-# baseline container (tools/release_upload.cmd runs this; docs/RELEASING.md).
+# baseline container (tools/release_upload.cmd runs this).
 #
 # Mounts the caller provides:
 #   /src     the repository, read-only

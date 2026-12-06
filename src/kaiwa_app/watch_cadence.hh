@@ -7,7 +7,7 @@
 /// look used to wait a whole interval; measured over a video with clean
 /// captions, asking for it a moment after the first look instead took the
 /// median delay from 701 ms to 451 ms with text_hold_ms 120, and from 701 ms
-/// to 601 ms with 300 (docs/screen_text_design_decisions.md 007).
+/// to 601 ms with 300.
 #pragma once
 
 #include <algorithm>

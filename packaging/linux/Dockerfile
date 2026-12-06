@@ -1,5 +1,5 @@
 # The Ubuntu 26.04 baseline the release builds KaiwaLens's .deb in
-# (build_deb_in_container.sh, docs/RELEASING.md), as code. release_upload.cmd
+# (build_deb_in_container.sh), as code. release_upload.cmd
 # builds it when it is missing:
 #
 #   docker build -t kaiwa-linux-2604:pw packaging/linux

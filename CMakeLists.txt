@@ -268,7 +268,7 @@ file(STRINGS "${KAIWA_VERSION_FILE}" KAIWA_VERSION_RAW LIMIT_COUNT 1)
 string(STRIP "${KAIWA_VERSION_RAW}" KAIWA_VERSION_RAW)
 
 # VERSION.txt holds the whole public version, named by the owner for the next
-# release: 0.99.0, 1.0.0-rc.1, 1.0.0 (docs/VERSIONING-AND-LAUNCH-PLAN.md,
+# release: 0.99.0, 1.0.0-rc.1, 1.0.0
 # section 1; update/version.hh orders them). tools/release_version.py tags it.
 if(NOT KAIWA_VERSION_RAW MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(-(beta|rc)\\.([0-9]+))?$")
   message(FATAL_ERROR "${KAIWA_VERSION_FILE} says '${KAIWA_VERSION_RAW}': "
@@ -741,7 +741,7 @@ if(KAIWA_LENS_WITH_INSTALLER)
   set(KAIWA_ISS_VERSION "${KAIWA_VERSION}")
   set(KAIWA_ISS_VERSION4 "${KAIWA_VERSION_STRING4}")
   # The open beta is the 0.99 line, and says so where a person installs it
-  # (docs/VERSIONING-AND-LAUNCH-PLAN.md, section 1); 1.0.0 drops it.
+  # (tools/release_version.py); 1.0.0 drops it.
   set(KAIWA_ISS_VERNAME "KaiwaLens ${KAIWA_VERSION}")
   if(KAIWA_VERSION_MAJOR EQUAL 0 AND KAIWA_VERSION_MINOR EQUAL 99)
     string(APPEND KAIWA_ISS_VERNAME " (open beta)")

@@ -78,7 +78,7 @@ endforeach()
 set(_asr_shipped_models reazonspeech-k2-v2)
 # With DirectML, its GPU form too: the same model with the encoder in full
 # precision, which DirectML runs about twice as fast as the CPU runs the int8
-# one (the int8 encoder is slower there than on the CPU; docs/asr_design_decisions.md).
+# one (the int8 encoder is slower there than on the CPU).
 if(WIN32 AND KAIWA_WITH_DIRECTML)
   list(APPEND _asr_shipped_models reazonspeech-k2-v2-gpu)
 endif()

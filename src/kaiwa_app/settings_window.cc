@@ -46,7 +46,7 @@
 
 namespace ui = KaiwaUI::Text;
 
-// Settings, laid out by the UI oracle (docs/ui/oracle, 2026-10-02): one body
+// Settings, laid out by the UI oracle: one body
 // size throughout, one heading painter, sections in the order a learner
 // meets them, and what only an expert would touch under an "Advanced" fold
 // inside its own section. A job's status sits with the job that has it, and

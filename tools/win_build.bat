@@ -1,6 +1,6 @@
 @echo off
 REM  The developer build: MSVC, the msvc-full preset, in build-msvc-full
-REM  (docs/windows_build_decisions.md, 004). tools\msvc_build.ps1 enters the
+REM  tools\msvc_build.ps1 enters the
 REM  Visual Studio environment and builds the app and the CLI; arguments pass
 REM  through, so `tools/win_build.bat -Configure` reconfigures first.
 REM

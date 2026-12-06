@@ -191,7 +191,7 @@ TEST(ReleaseNotesSelection, TheShippedChangelogParses)
 TEST(ReleaseNotesSelection, TheShippedNotesAreScreenTextNotMarkdown)
 {
     // What's New draws every line as it is written, and the lines are
-    // held to docs/UI-WRITING.md: "**Installing now asks...**" showed its
+    // held to the house style: "**Installing now asks...**" showed its
     // asterisks, and a change said "corpus" to people who never need the
     // word. The never-words are the English terms table's.
     const char *never[] = {"ocr", "snippet", "corpus", "popup", "token", "tokenizer", "unidic", "mecab"};

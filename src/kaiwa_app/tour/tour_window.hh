@@ -2,7 +2,7 @@
  * @file tour_window.hh
  * @brief The tour: a screen of the main window, a pretend desktop on it,
  *        each step shown and then done by the learner (spec 031 T009,
- *        T023; docs/tour_design_decisions.md TD-1).
+ *        T023).
  *
  * Nothing live is used (FR-002): the words come from the mock set, the
  * shortcut is only read from the settings, nothing is captured, looked up,

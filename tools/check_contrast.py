@@ -2,7 +2,7 @@
 """Measure text contrast in both KaiwaLens themes against UI-COLOR-001.
 
 UI-COLOR-001 (Tier 1, platform requirement) requires a contrast ratio of at
-least 4.5:1 for text, in BOTH themes. `docs/ui/UI_PROFILE.md` recorded NC-5:
+least 4.5:1 for text, in BOTH themes. it was once recorded that
 "Text contrast has never been measured in either theme." This measures it.
 
 The palettes are parsed out of src/kaiwa_app/kaiwa_theme.cc rather than

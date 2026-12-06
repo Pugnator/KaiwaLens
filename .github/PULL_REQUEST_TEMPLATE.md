@@ -10,7 +10,7 @@
 
 - [ ] The checks in `CONTRIBUTING.md` pass: clang-format, `record_call.py --check`, `check_lang.py`, `check_platform_boundary.py`, `check_contrast.py`.
 - [ ] A bug fix comes with the case that failed; a new rule about Japanese is a Lua entry with a test, not a C++ branch.
-- [ ] New interface text is in the language files and follows `docs/UI-WRITING.md`.
+- [ ] New interface text is in the language files and says the bare fact, with no filler.
 - [ ] A change a user can see has a line in `RELEASE-NOTES.md`, in plain language.
 - [ ] Nothing from a book is copied in; sources are cited, not quoted.
 - [ ] Commit subjects are 71 characters or fewer and say what the commit does.

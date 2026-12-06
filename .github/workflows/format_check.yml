@@ -35,7 +35,7 @@ jobs:
         #
         # This must match the version developers run locally; the PyPI
         # package ships the real LLVM binary at an exact version.
-        # Bump here and in docs/CODE-STYLE.md together, never separately.
+        # Bump here and in docs/BUILDING.md together, never separately.
         run: |
           pip install "clang-format==21.1.0"
           clang-format --version
@@ -64,7 +64,7 @@ jobs:
             echo ""
             echo "Formatting differences found. Fix them with:"
             echo "  clang-format -i <file>"
-            echo "See docs/CODE-STYLE.md for the rules (4-space Allman, braces mandatory)."
+            echo "See .clang-format for the rules (4-space Allman, braces mandatory)."
             exit 1
           fi
 
@@ -145,8 +145,8 @@ jobs:
       # take seconds.
       #
       # UI-COLOR-001: every text colour in BOTH themes clears the contrast
-      # floor. docs/ui/UI_PROFILE.md carried "contrast has never been
-      # measured" as NC-5 until 2026-09-18, when measuring it found three
+      # floor. "Contrast has never been measured" stood
+      # as a known gap until 2026-09-18, when measuring it found three
       # pairs under the floor. The script reads the palettes out of
       # kaiwa_theme.cc.
       - name: Check theme contrast (UI-COLOR-001)
@@ -166,13 +166,6 @@ jobs:
         run: |
           python tools/check_lang.py --self-test
           python tools/check_lang.py
-      # docs/ENGINE.md names files, functions and flags (spec 035): each must
-      # still exist, so a rename fails here, on the push that makes it. Its
-      # figures are checked by the release check, after the suites run.
-      - name: The engine description's names
-        run: |
-          python tools/check_engine_doc.py --self-test
-          python tools/check_engine_doc.py --names
       # docs/ENGINE-CLI.md and the answers kaiwa_cli writes (spec 038): a field
       # the program writes that the page does not name fails here, on the
       # answers the verbs suite last recorded (tests/data/cli).

@@ -260,7 +260,7 @@ TEST_F(DictSearchTest, SearchUniDicLookupFirst)
 // The user-facing dictionary search, and until now the only search path with
 // no test at all. It picks its SQL operator per query: `=` for a plain word,
 // so the index is reachable, and LIKE when the query carries a wildcard,
-// because an index cannot answer one. See docs/PERF-ANALYSIS.md.
+// because an index cannot answer one.
 
 TEST_F(DictSearchTest, SearchByReadingFindsTheWord)
 {

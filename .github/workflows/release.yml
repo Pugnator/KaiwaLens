@@ -1,5 +1,5 @@
 # The GitHub copy of a release that tools/release_upload.cmd has already published
-# to kaiwalens.org (sweep 2026-09-30, F01; docs/RELEASING.md).
+# to kaiwalens.org (sweep 2026-09-30, F01).
 #
 # Until 2026-09-30 this workflow BUILT a release: any v* tag compiled a
 # Windows build numbered by the run number, packed a ZIP in the pre-0.70
@@ -165,7 +165,7 @@ jobs:
           [ "$remote" = "$(stat -c %s "$f")" ] || { echo "::error::$name did not upload whole"; exit 1; }
         done
         # The open beta (0.99.N) and the candidates (-beta.K, -rc.K) are
-        # pre-releases; only a release is "latest" (docs/VERSIONING-AND-LAUNCH-PLAN.md).
+        # pre-releases; only a release is "latest".
         case "$VERSION" in
           0.99.*|*-*) gh release edit "v$VERSION" --draft=false --prerelease ;;
           *)          gh release edit "v$VERSION" --draft=false --latest ;;

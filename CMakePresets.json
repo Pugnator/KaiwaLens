@@ -19,7 +19,7 @@
       "name": "ucrt64",
       "inherits": "base",
       "displayName": "MSYS2 UCRT64 GCC (the alternative toolchain)",
-      "description": "GCC, what releases were built with until MSVC took over (docs/windows_build_decisions.md, 004); the CI workflows still build it. Requires an MSYS2 UCRT64 environment on PATH.",
+      "description": "GCC, what releases were built with until MSVC took over; the CI workflows still build it. Requires an MSYS2 UCRT64 environment on PATH.",
       "binaryDir": "${sourceDir}/build"
     },
     {
@@ -60,7 +60,7 @@
       "inherits": "msvc",
       "binaryDir": "${sourceDir}/build",
       "displayName": "MSVC 2022 x64 full KaiwaLens app (the shipping toolchain)",
-      "description": "What developer builds and releases use (docs/windows_build_decisions.md, 004): the full native app with required OCR, CLI, tests and Windows installer. tools/msvc_build.ps1, tools/win_build.bat, tools/build_installers.cmd and tools/release_upload.cmd enter the x64 developer environment themselves; by hand, run in an x64 Developer PowerShell with VCPKG_ROOT set.",
+      "description": "What developer builds and releases use: the full native app with required OCR, CLI, tests and Windows installer. tools/msvc_build.ps1, tools/win_build.bat, tools/build_installers.cmd and tools/release_upload.cmd enter the x64 developer environment themselves; by hand, run in an x64 Developer PowerShell with VCPKG_ROOT set.",
       "cacheVariables": {
         "KAIWA_WITH_PADDLEOCR": "ON",
         "KAIWA_REQUIRE_OCR": "ON",

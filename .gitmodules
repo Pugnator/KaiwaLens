@@ -34,10 +34,6 @@
 [submodule "src/kaiwa_app/readerwriterqueue"]
 	path = src/kaiwa_app/readerwriterqueue
 	url = https://github.com/cameron314/readerwriterqueue.git
-[submodule "docs/ui/oracle"]
-	path = docs/ui/oracle
-	url = https://github.com/Pugnator/llm-ui-design-oracle.git
-	branch = main
 [submodule "externals/freetype"]
 	path = externals/freetype
 	url = https://github.com/freetype/freetype.git

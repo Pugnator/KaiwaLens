@@ -32,8 +32,7 @@ a subset (see `docs/BUILDING.md`).
 
 ## The rules that shape where code goes
 
-These are written down in [`AGENTS.md`](AGENTS.md) and
-[`docs/CONSTITUTION.md`](docs/CONSTITUTION.md); the short version:
+These are written down in [`AGENTS.md`](AGENTS.md); the short version:
 
 - **Everything that says how Japanese works lives in Lua**, under
   `src/kaiwa_core/lua/`: deinflection, inflection, grammar patterns, the names of
@@ -44,12 +43,12 @@ These are written down in [`AGENTS.md`](AGENTS.md) and
 - **Every non-trivial function carries `RECORD_CALL()`**, which feeds the timing
   record. `python tools/record_call.py --write` adds it.
 - **Interface text goes through the language files**, never a literal in C++, and
-  follows [`docs/UI-WRITING.md`](docs/UI-WRITING.md): the bare fact, no filler.
+  says the bare fact, with no filler.
 - **Use sized integer types** (`int32_t`, `uint64_t`, `size_t`), never `int`,
   `long` or `unsigned`. Headers are `.hh`, sources `.cc`.
 - **Format with clang-format**, the version the CI pins
-  ([`docs/CODE-STYLE.md`](docs/CODE-STYLE.md) and
-  `.github/workflows/format_check.yml`); its output changes between major versions.
+  (`.github/workflows/format_check.yml`; the style is in `.clang-format`: 4-space
+  Allman, braces mandatory); its output changes between major versions.
 
 ## Before you open a pull request
 

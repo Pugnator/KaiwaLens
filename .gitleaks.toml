@@ -1,4 +1,4 @@
-# gitleaks configuration (docs/BETA-RELEASE-PLAN.md section 4).
+# gitleaks configuration.
 # What a scan of the history finds that is known and harmless. A real secret is
 # never added here: it is revoked and removed.
 

@@ -109,8 +109,7 @@ with UniDic**, on the same 543 hand-annotated UD Japanese GSD sentences.
 F1 measures how closely the predicted boundaries match the annotations.
 
 These results apply to the included cases and that dataset, rather than
-every Japanese sentence. The [engine report](docs/ENGINE.md#how-good-it-is)
-explains the measurements and remaining gaps; the
+every Japanese sentence. The
 [dated test records](tests/data/grammar/README.md#five-more-projects-tests-2026-10-02)
 document the source conversions and excluded cases.
 

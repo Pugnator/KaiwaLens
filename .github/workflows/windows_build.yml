@@ -180,7 +180,7 @@ jobs:
     # Every import resolved; the binary is fine. A GitHub Windows runner has
     # no GPU and its opengl32 is the 1.1 software path, which cannot make a
     # 3.3 core context. Giving it one means shipping Mesa's llvmpipe
-    # opengl32.dll beside the exe — see docs/TESTS.md before trying it.
+    # opengl32.dll beside the exe.
 
     - name: Nothing of OpenCV in the payload
       run: |

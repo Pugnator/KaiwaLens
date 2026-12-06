@@ -60,7 +60,7 @@ else()
     #
     # Removed because it was one flag reorder away from silently switching
     # the engine's floating point to non-IEEE semantics, while
-    # docs/perf/baseline-2026-09-06.md records the build as plain -O3. The
+    # the earlier baseline records the build as plain -O3. The
     # optimisation level is unchanged: -O3 was always what applied.
     # ld64 (macOS) has no build ID option: a Mach-O carries its LC_UUID
     # without being asked (spec 028 T006).

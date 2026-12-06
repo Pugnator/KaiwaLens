@@ -1390,7 +1390,7 @@ void drawKaiwa_appUpdatePrompt()
 
     // The same shape for a manual check that could not reach the server.
     // One line: what happened, and the only thing worth doing about it
-    // (docs/UI-WRITING.md). No curl code, no URL, no explanation of the
+    //. No curl code, no URL, no explanation of the
     // retry schedule.
     if (g_showCheckFailed.load())
     {

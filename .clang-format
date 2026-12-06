@@ -9,7 +9,7 @@ UseTab: Never
 
 ColumnLimit: 120
 
-# Allman - "Braces-Stand-Alone" in NASA SEL-94-003 7.1.2. See docs/CODE-STYLE.md.
+# Allman - "Braces-Stand-Alone" in NASA SEL-94-003 7.1.2.
 # Previously Allman for functions only, K&R for control statements.
 BreakBeforeBraces: Allman
 

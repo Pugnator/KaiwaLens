@@ -4,8 +4,7 @@ REM  Enter the MSVC x64 developer environment in the CALLING cmd session:
 REM
 REM      call "%~dp0tools\msvc_env.cmd" || exit /b 1
 REM
-REM  MSVC is the default Windows toolchain (docs/windows_build_decisions.md,
-REM  004). The release and installer scripts run from plain cmd or
+REM  MSVC is the default Windows toolchain. The release and installer scripts run from plain cmd or
 REM  PowerShell, so they enter the environment themselves, the way
 REM  tools/msvc_build.ps1 does for PowerShell:
 REM

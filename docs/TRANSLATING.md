@@ -91,9 +91,8 @@ and "корпус" appear in no Russian phrase. The build fails any phrase that
 uses a word from the `never` column. Read your language's table before you
 start, and add to it when you choose a term.
 
-The house rules for English are in `docs/UI-WRITING.md`. The same rules apply
-in every language: say what happened and what to do, in the reader's words,
-and no more.
+The house rule for English applies in every language: say what happened and
+what to do, in the reader's words, and no more.
 
 ## Placeholders and plurals
 

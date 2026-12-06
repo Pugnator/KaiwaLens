@@ -10,7 +10,7 @@
 # and added "reviewed = <name>, <date>" to it (FR-023). Machine-translated
 # or unread text is never marked reviewed.
 #
-# House style, as in docs/UI-WRITING.md:
+# House style:
 # - address the learner as "вы", lower case; buttons are verbs in the
 #   infinitive ("Скачать словари"), as Windows writes them;
 # - quotes are «ёлочки»; a dash between words is the em dash, " — ";

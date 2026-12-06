@@ -36,7 +36,7 @@ TEST(VersionCompare, SomethingThatIsNotAVersionIsNeverAnUpdate)
     EXPECT_FALSE(Update::isNewerVersion("0.70.39", ""));
 }
 
-// The public order, docs/VERSIONING-AND-LAUNCH-PLAN.md section 1: each
+// The public order: each
 // version ranks above every one before it.
 TEST(VersionOrder, ThePublicVersionsRankInTheOrderAPersonSeesThem)
 {

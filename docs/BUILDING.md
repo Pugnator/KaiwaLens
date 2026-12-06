@@ -18,7 +18,7 @@ How the code is arranged, and the rules that keep the core free of UI, is in
 | `kaiwa_ui_tests` | Windows, Linux | The interface tests: the application's windows hosted by imgui_test_engine. |
 | `kaiwa_deb` | Linux | The `.deb` for Ubuntu 26.04 (spec 026 T106): `cmake/deb.cmake`. |
 | `BuildInstaller` | Windows | The Inno Setup installer. |
-| `BuildMSIX` | Windows | Unsigned SDK-validated package candidate; see [MSIX.md](MSIX.md). |
+| `BuildMSIX` | Windows | Unsigned SDK-validated package candidate. |
 | `KaiwaLens.app` | macOS | The signed developer bundle (spec 028), built with `kaiwa_app`. |
 
 ## Prerequisites
@@ -26,9 +26,7 @@ How the code is arranged, and the rules that keep the core free of UI, is in
 - CMake **3.21** or newer.
 - A current C++ toolchain. On Windows that is MSVC 2022: the `msvc-full`
   preset is the shipping toolchain, for developer builds and releases alike,
-  in `build` ([MSVC-BUILD.md](MSVC-BUILD.md); verification in spec
-  063, the switch in [windows_build_decisions.md](windows_build_decisions.md),
-  004). MSYS2 `ucrt64` GCC still builds everything, as the `ucrt64` preset in
+  in `build` ([MSVC-BUILD.md](MSVC-BUILD.md)). MSYS2 `ucrt64` GCC still builds everything, as the `ucrt64` preset in
   `build`; the CI workflows build it.
 - Ninja, or another generator CMake supports.
 - Git, Python 3.8+, and curl or wget if you are behind a proxy.
@@ -108,7 +106,7 @@ in `%LOCALAPPDATA%\kaiwa-sherpa` or `KAIWA_SHERPA_WORK`) with
 has no DirectML; a changed patch is built again by itself. Settings > Hear
 then offers Auto, CPU and GPU (`asr.execution_provider`); the GPU uses the
 model's GPU form, `reazonspeech-k2-v2-gpu`, downloaded on first use. Why and
-what it measured: `docs/asr_design_decisions.md` 007.
+what it measured.
 
 Measured 2026-10-20 on a GTX 1650 SUPER (`kaiwa_bench`, 4 threads, two
 alternating rounds; the PC was busy, so the times are comparative):
@@ -196,7 +194,7 @@ The ones that cost seconds and compile nothing (`format_check.yml`):
 
 - `clang-format`, pinned to **21.1.0**. Match that version locally; the output
   differs between majors. Bump it here and in
-  [CODE-STYLE.md](CODE-STYLE.md) together.
+  `format_check.yml` together.
 - `tools/record_call.py --check` — every non-trivial function carries
   `RECORD_CALL()`.
 - `tools/check_platform_boundary.py --enforce` — nothing OS-specific outside
@@ -216,7 +214,7 @@ the suites, then tag the version `VERSION.txt` names, build the Windows
 installer and the Linux `.deb` at that version, and upload them with their
 manifests (and the corpus, unless told `nocorpus`). The GitHub release is a
 copy of what kaiwalens.org then offers, made by the `release.yml` workflow on
-demand. See [RELEASING.md](RELEASING.md).
+demand.
 
 ## Repository layout
 

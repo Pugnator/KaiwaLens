@@ -156,7 +156,7 @@ strip:
   familiarity:
     # Distinct DAYS a word was looked up, not raw lookups: five lookups in
     # one minute say less than one lookup on each of five days.
-    # Both are [H] - see docs/READING-STRIP-NUMBERS.md.
+    # Both are [H].
     learning_days: 2
     known_days: 5
   translator:
@@ -224,7 +224,7 @@ ocr:
 # program's sound only, never the whole machine's.
 asr:
   # A folder under models/asr/ holding a speech model (cmake/asr_models.cmake).
-  # ReazonSpeech k2 v2, the owner's choice of 2026-10-14 (docs/asr_design_decisions.md 001).
+  # ReazonSpeech k2 v2, the owner's choice of 2026-10-14.
   model: "reazonspeech-k2-v2"
   threads: 2
   # Where the model runs. auto: the GPU (DirectML, in its GPU form,
@@ -241,7 +241,7 @@ hear:
   # How long the text stays after the last line was heard, before the area is
   # cleared. The area holds the latest sentences until then.
   line_seconds: 12
-  # The voice detector (docs/asr_design_decisions.md 002): the silence that
+  # The voice detector: the silence that
   # closes a line, and how sure the sound must be speech.
   min_silence: 0.25
   threshold: 0.5
@@ -250,7 +250,7 @@ hear:
   card_opacity: 0.65
   # While someone is speaking, the speech so far is written out this often
   # (seconds; 0 = only when the sentence ends). Text first shows about 1.0 s
-  # after a sentence starts instead of 1.9 s (docs/asr_design_decisions.md 003).
+  # after a sentence starts instead of 1.9 s.
   partial_seconds: 0.5
 
 # Anki is contacted only when you press Save on a word card or open the
