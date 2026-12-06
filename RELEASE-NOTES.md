@@ -19,6 +19,11 @@ end up on screen.
 
 ---
 
+## 0.93.12 - Tidier installer and Watch screenshots
+
+- The Watch screenshot message disappears after a few seconds instead of staying on screen.
+- The installer carries only the libraries the program uses.
+
 ## 0.93.11 - Updates read version numbers correctly
 
 - Checking for updates orders versions the right way, ready for release candidates and 1.0.
