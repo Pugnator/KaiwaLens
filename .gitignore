@@ -251,3 +251,5 @@ ui-test-failures/
 !/docs/SENSE-FILTERING.md
 !/docs/TRANSLATING.md
 !/docs/images/
+/TODO.md
+/AGENTS.md

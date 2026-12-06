@@ -32,7 +32,7 @@ a subset (see `docs/BUILDING.md`).
 
 ## The rules that shape where code goes
 
-These are written down in [`AGENTS.md`](AGENTS.md); the short version:
+The short version:
 
 - **Everything that says how Japanese works lives in Lua**, under
   `src/kaiwa_core/lua/`: deinflection, inflection, grammar patterns, the names of
