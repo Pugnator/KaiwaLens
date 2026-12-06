@@ -91,7 +91,7 @@ local function units(text)
     return table.concat(out, "|")
 end
 
--- Words of GSD's test text that MeCab keeps whole and the analyser cut a
+-- Words of the reference test text that MeCab keeps whole and the analyser cut a
 -- character at a time before (spec 034 T004), each in a short phrase, with
 -- MeCab's own split of that phrase (fugashi, UniDic 3.1.0, 2026-10-02).
 -- MeCab is not right by definition: where it cuts a made-up name into words
@@ -153,7 +153,7 @@ function test_AHiraganaRunDoesNotSwallowTheLine()
 end
 
 -- Spec 037: a run of digits is one number; separators and counters are
--- words of their own, as UD Japanese GSD has them.
+-- words of their own, as the reference text has them.
 function test_ANumberIsOneWord()
     lu.assertTrue(classes.flags("NUMERIC").whole)
     local ok, err = pcall(classes.check, (function()

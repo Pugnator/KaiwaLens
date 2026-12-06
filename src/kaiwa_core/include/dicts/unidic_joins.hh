@@ -13,7 +13,7 @@
  *   - for each pair of groups, the mean of its members' costs;
  *   - the exact costs among the most-used contexts on each side.
  *
- * Measured on UD Japanese GSD: within 0.04 points of the full table, in
+ * Measured on annotated Japanese sentences: within 0.04 points of the full table, in
  * about 5.8 MB. This file derives the tables, writes them and reads them
  * back; which contexts are most used is counted by the corpus build.
  */

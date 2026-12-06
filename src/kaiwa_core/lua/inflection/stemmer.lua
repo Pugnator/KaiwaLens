@@ -1816,7 +1816,7 @@ end
 
 -- ── Scan-based lookup (#286) ────────────────────────────────────────────
 --
--- Yomitan-style: given text starting at a click/cursor position, find the
+-- Scan lookup: given text starting at a click/cursor position, find the
 -- longest prefix that is either a dictionary word as-is or deinflects (via
 -- the rule-chain engine) to a validated dictionary word. Replaces heuristic
 -- token-chain reassembly: 向いています wins over 向い regardless of how the

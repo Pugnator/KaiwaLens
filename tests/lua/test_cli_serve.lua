@@ -147,7 +147,6 @@ function test_AThousandLinesAreQuick()
         typical = math.min(typical, timed())
     end
     lu.assertTrue(typical < 5, string.format("median %.2f ms", typical))
-    dofile("tests/lua/external_cases.lua").recordFigures({["cli.serve.ms_per_request"] = typical})
 end
 
 os.exit(lu.LuaUnit.run())

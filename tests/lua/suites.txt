@@ -37,15 +37,7 @@ test_unidic_search        corpus
 test_usernotes            corpus
 test_word_info            corpus
 test_word_info_no_init    corpus
-test_yomitan_cases        none
-test_10ten_cases          none
-test_jmdictdb_cases       none
-test_ud_cases             none
-test_kamiya_cases         none
-test_deconjugator_cases   corpus
-test_word_boundaries      corpus
 test_word_joins           corpus
-test_ud_lemmas            corpus
 test_unknown_words        corpus
 test_cli_words            corpus
 test_cli_verbs            corpus

@@ -973,7 +973,7 @@ TEST_F(WordAnalyzerTest, DetectsExtendedConjugationForms)
         // with #290's principle that the written word outranks guesses about it.
         {"向いています", {{"向く", "polite progressive"}, {"向いている", "polite present"}}},
         // Rule-chain fallback (#286): forms outside the class catalogs get a
-        // Yomitan-style chain label rendered from the deinflection trace.
+        // Chain label rendered from the deinflection trace.
         {"書かれた", {{"書く", "passive"}}},
         {"食べさせられていました", {{"食べる", "causative"}}},
         {"食べてる", {{"食べる", "contracted"}}},

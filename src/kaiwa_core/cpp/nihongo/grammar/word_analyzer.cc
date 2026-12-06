@@ -145,7 +145,7 @@ class WordAnalyzer::Impl
 
     /// Issue #286: last-resort label from the rule-chain deinflection trace —
     /// covers stacks neither the catalogs nor form generation enumerate,
-    /// rendered base-outward like a Yomitan card.
+    /// rendered base-outward.
     std::optional<ConjugationInfo> conjugationFromChains(const Grammar::Stemmer &stemmer,
                                                          const std::string &dictionaryForm) const;
 

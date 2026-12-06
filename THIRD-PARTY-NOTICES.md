@@ -160,36 +160,6 @@ revision, so most lists in circulation are community reconstructions under
 varying and often unstated terms. These are not one of those. (Resolved
 in #292.)
 
-### Other projects' inflection tests — test data only
-
-Not shipped: these are test cases, converted by `tools/fetch_grammar_cases.py`
-and run by the suites `tests/lua/test_*_cases.lua` (2026-10-02).
-
-- **kamiya-codec** (Ahmed Fasih, github.com/fasiha/kamiya-codec) — public
-  domain (Unlicense). Its tests' word pairs are converted and committed in
-  `tests/data/grammar/external/kamiya/cases.lua`, with the pages of Kamiya's
-  *Handbook of Japanese Verbs* they cite.
-- **jp-verb-deconjugator** (Copyright (c) 2017 mistval,
-  github.com/mistval/jp-verb-deconjugator) — MIT. Its tests' phrase/word pairs
-  are converted and committed in
-  `tests/data/grammar/external/deconjugator/cases.lua`. The MIT notice:
-
-  > Permission is hereby granted, free of charge, to any person obtaining a
-  > copy of this software and associated documentation files (the
-  > "Software"), to deal in the Software without restriction, including
-  > without limitation the rights to use, copy, modify, merge, publish,
-  > distribute, sublicense, and/or sell copies of the Software, and to permit
-  > persons to whom the Software is furnished to do so, subject to the
-  > following conditions: The above copyright notice and this permission
-  > notice shall be included in all copies or substantial portions of the
-  > Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-  > EXPRESS OR IMPLIED.
-
-Fetched at test time into the ignored `tests/data/grammar/third_party/`, and
-never committed, because their licences do not allow it here: Yomitan's
-cases and 10ten Ja Reader's (GPL-3.0), JMdictDB's conjugation table, as
-jconj copies it (GPL-2.0+), and UD Japanese GSDLUW (CC BY-SA 4.0).
-
 ### The tour's mock set — first-party
 
 `src/kaiwa_app/tour/tour_mock.yml`, compiled into the application, holds the
@@ -286,17 +256,6 @@ product's documentation, which this line does:
 > (www.freetype.org). All rights reserved.
 
 ---
-
-## 3. Reference material — not distributed
-
-An upstream checkout may be present in a working tree. It is excluded via
-`.gitignore`, is not compiled, is not linked, and is not shipped.
-
-**`externals/yomitan-master/` — GPL-3.0.** Reference material while studying
-deinflection behaviour. No code has been copied from it. KaiwaLens's
-deinflection engine and its Japanese rule table were written independently;
-only the general algorithmic approach (rule chaining with grammatical condition
-flags) is shared, and that approach predates Yomitan.
 
 ---
 

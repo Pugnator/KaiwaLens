@@ -130,14 +130,14 @@ M.changed = {
     -- はしゃぐ. Words of one or two characters (length) are still offered.
     HIRAGANA = {group = false},
     -- A run of digits is one number (spec 037). UniDic stores each digit as
-    -- a word, so 2010 came out as 2, 0, 1, 0; UD Japanese GSD writes every
+    -- a word, so 2010 came out as 2, 0, 1, 0; annotated reference text writes every
     -- run of digits whole (124 of 124 in its test text), as a reader reads
     -- it. Separators (1.5, 2,300) and counters (年) stay words of their own:
     -- they are other classes.
     NUMERIC = {whole = true},
     -- A run of Latin letters is one word too (2026-10-03). UniDic has rows
     -- for single letters, and they are cheap enough that SMBC and GCI came
-    -- out a letter at a time (16 of the cuts GSD's test text disputed); GSD
+    -- out a letter at a time (16 of the cuts the reference text disputed); it
     -- writes every such run whole, as a reader reads it, and cuts only
     -- inside words joined in English (Ad|Planner), which no analyser can.
     ALPHA = {whole = true},

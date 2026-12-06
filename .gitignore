@@ -181,7 +181,6 @@ log.*.txt
 log.*.zst
 
 # Reference sources, not part of the build
-externals/yomitan-master/
 # Reference checkout, not a dependency: 277 MB, and mecab-jumandic alone
 # carries an 86 MB CSV. Vendoring the engine (28 .cpp, BSD) is tracked in
 # #317 and would bring in only mecab/src, never the dictionary sources.
@@ -216,10 +215,10 @@ metrics.csv
 *.djvu
 *.pdf
 
-# Third-party test data fetched by tools/, never committed (Yomitan is GPL-3.0; spec 030).
-# Also under it: cache/<source>/ (what grammar_corpus.py renders and reads from the
+# Third-party test data, fetched by the owner's local scripts, never committed.
+# Also under it: cache/<source>/ (what the grammar-corpus tool renders and reads from the
 # books: page images, OCR text, the review log) and results/ (what the corpus tests
-# computed last, read back by `grammar_corpus.py record`). Neither is ever committed.
+# computed last, read back by that tool). Neither is ever committed.
 tests/data/grammar/third_party/
 
 # Interface-test output: captures taken on request (l10n-captures/) and the
@@ -274,3 +273,20 @@ ui-test-failures/
 /tools/release_version.py
 /tools/render_jtext_reference.py
 /tools/video_ocr_bench.py
+
+# Suites and data built on other projects' tests stay local; tools/run_external_cases.cmd runs them.
+/tests/lua/test_yomitan_cases.lua
+/tests/lua/test_10ten_cases.lua
+/tests/lua/test_jmdictdb_cases.lua
+/tests/lua/test_ud_cases.lua
+/tests/lua/test_kamiya_cases.lua
+/tests/lua/test_deconjugator_cases.lua
+/tests/lua/test_word_boundaries.lua
+/tests/lua/test_ud_lemmas.lua
+/tests/lua/external_cases.lua
+/tests/data/grammar/external/
+/tools/fetch_grammar_cases.py
+/tools/fetch_yomitan_cases.py
+/tools/mecab_reference.py
+/tools/mecab_reference_strip.lua
+/tools/run_external_cases.cmd

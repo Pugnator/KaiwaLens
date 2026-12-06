@@ -145,7 +145,7 @@ jobs:
         # Dictionary-free suites only: the rest need a corpus this runner does
         # not have. Which is which comes from tests/lua/suites.txt, as in
         # tests.yml and linux.yml: this list was written out by hand here and
-        # missed test_yomitan_cases when it was added (sweep 2026-09-30, F08).
+        # missed a suite when it was added (sweep 2026-09-30, F08).
         # test_modules is the one that matters most - it checks that every
         # embedded Lua module is registered, and it had been failing unnoticed
         # precisely because nothing ran it.

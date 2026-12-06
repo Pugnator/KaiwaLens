@@ -266,7 +266,7 @@ local COVERAGE = {
     {"imperative_negative", "行くな", "行く", "v5"},
     {"ee_dialect", "知らねえ", "知る", "v5"},
     {"literary", "高き", "高い", "adj-i"},
-    -- 2026-10-02, the Yomitan cross-check made whole.
+    -- 2026-10-02.
     {"mashite", "食べまして", "食べる", "v1"},
     {"mase", "いらっしゃいませ", "いらっしゃる", "v5"},
     {"benefactive", "買ってあげました", "買う", "v5"},
@@ -297,7 +297,7 @@ local COVERAGE = {
 -- The derived spellings (transforms_ja.lua, end of file): 來 for 来, 為 for
 -- the kana of する, the ～ずる verbs on する's forms, and the historical は
 -- row of the う-verbs. Each is made from the rules above, so one case per
--- kind proves the derivation runs; the Yomitan cross-check covers the rest.
+-- kind proves the derivation runs; the cross-checks cover the rest.
 function test_DerivedSpellings()
     assertResolves("來ませんでした", "來る", "vk")
     assertResolves("為させられない", "為る", "vs")
@@ -305,15 +305,14 @@ function test_DerivedSpellings()
     assertResolves("論ぜず", "論ずる", "vz")
     assertResolves("思はれる", "思う", "v5")
     assertResolves("思ひます", "思う", "v5")
-    -- The stem kana of する is never a stem by itself (Yomitan's invalid
-    -- cases): すます and すない are not する.
+    -- The stem kana of する is never a stem by itself: すます and すない are not する.
     lu.assertIsNil(findBase(deinflector.deinflect("すます"), "する", "vs"))
     lu.assertIsNil(findBase(deinflector.deinflect("すない"), "する", "vs"))
     assertResolves("逝った", "逝く", "v5")
     assertResolves("よくなかった", "いい", "adj-i")
 end
 
--- once and whole (2026-10-02, 10ten's cases): a chain does not repeat a
+-- once and whole (2026-10-02): a chain does not repeat a
 -- group that cannot repeat, and a word's own forms are not endings.
 function test_OnceAndWhole()
     lu.assertIsNil(findBase(deinflector.deinflect("見させさせる"), "見る", "v1"))
@@ -323,7 +322,7 @@ function test_OnceAndWhole()
     lu.assertIsNil(findBase(deinflector.deinflect("知らない"), "知らある", "v5"))
 end
 
--- Katakana in the text is read through its hiragana (10ten's kana cases).
+-- Katakana in the text is read through its hiragana.
 function test_Katakana()
     assertResolves("走りマス", "走る", "v5")
     assertResolves("走ッタ", "走る", "v5")

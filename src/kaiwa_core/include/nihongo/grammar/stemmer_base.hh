@@ -191,7 +191,7 @@ class KAIWA_API BaseStemmer
 };
 
 /**
- * @brief Yomitan-style scan lookup (issue #286): the word @p utf8 starts
+ * @brief Scan lookup (issue #286): the word @p utf8 starts
  * with - the longest prefix that is a dictionary word or deinflects to one
  * via the rule chains, unless it ends inside a UniDic morpheme and a
  * shorter one does not (`Stemmer.scanPrefix`). Empty when nothing

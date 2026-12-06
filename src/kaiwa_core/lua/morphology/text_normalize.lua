@@ -15,8 +15,7 @@
     is never reached; it only fires on text that failed outright, where a
     plausible answer beats none.
 
-    Yomitan runs the equivalent set as input preprocessors. We generate variants
-    instead of rewriting the query, so a match can always be traced back to the
+    We generate variants instead of rewriting the query, so a match can always be traced back to the
     spelling that produced it.
 ]] local utf8 = require("utf8")
 

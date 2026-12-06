@@ -49,7 +49,6 @@ the root from its own location. The scripts under *Checks* are the ones CI runs
 | Script | What it does |
 |---|---|
 | `run_integration_tests.py` | The unified runner for the Lua and C++ integration suites (`--lua-test`, `--skip-lua`, `--skip-cpp`). |
-| `mecab_reference.py`, `mecab_reference_strip.lua` | Score the tokenizer against MeCab on the golden corpus, and the reading strip on MeCab's cuts. |
 | `hearing_probe.cc` | A console check of the hearing service (permission, which program is under a point, one program's sound). |
 | `engine_client.py` | A small client of `kaiwa_cli serve` (`docs/ENGINE-CLI.md`). |
 
@@ -57,7 +56,6 @@ the root from its own location. The scripts under *Checks* are the ones CI runs
 
 | Script | What it does |
 |---|---|
-| `fetch_grammar_cases.py`, `fetch_yomitan_cases.py` | Fetch other projects' inflection tests as test sets for the engine (never committed; Yomitan's are GPL-3.0). |
 
 ## Folders
 

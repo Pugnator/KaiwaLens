@@ -8,14 +8,14 @@
     (食べさせられていませんでした) resolve through a handful of generic rules
     instead of a pre-enumerated surface list.
 
-    Semantics (mirrors the classic Rikai/Yomitan approach; implementation and
+    Semantics (mirrors the classic Rikai approach; implementation and
     rule data are original to KaiwaLens):
       * A candidate starts with conditions == 0 ("raw text" — matches any rule).
       * A rule fires when its suffix_in matches the end of the text AND
         (conditions == 0 or conditions & rule.cond_in ~= 0).
       * The produced candidate carries rule.cond_out and an extended trace.
       * A group marked `once` appears at most once in a chain: 見させさせる
-        and 見ていている are not forms of 見る (2026-10-02, 10ten's cases).
+        and 見ていている are not forms of 見る (2026-10-02).
       * A group marked `whole` fires only on the whole text: the copula's
         だった, ある's ない - forms that are words, not endings.
       * A group marked `scan = false` is a reading, not a reason for the line
