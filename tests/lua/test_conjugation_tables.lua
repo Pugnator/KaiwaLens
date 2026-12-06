@@ -1,6 +1,6 @@
 -- ============================================================================
 -- test_conjugation_tables.lua - inflection/conjugation_tables.lua, rule by
--- rule (AGENTS.md: every language rule is a Lua entry proven by a case).
+-- rule (every language rule is a Lua entry proven by a case).
 --
 -- The word classes, the analyzer's rows and the card's label rule moved here
 -- from C++ on 2026-09-30. tests/cpp/grammar/tst_conjugation_tables.cc holds

@@ -1,6 +1,6 @@
 /**
  * @file conjugation_tables.cc
- * @brief Bridge to the Lua ConjugationTables module (AGENTS.md: all
+ * @brief Bridge to the Lua ConjugationTables module (all
  *        language rules go through Lua).
  */
 

@@ -38,7 +38,7 @@ local entryPoints = {
     Stemmer = {"getPlainForms", "getBestPlainForm", "scanPrefix", "segment", "inflectionForms", "stemIfInflected"},
     Deinflector = {"deinflect", "candidates", "conditionNames", "features"},
     Constructions = {"find"},
-    -- AGENTS.md: the analyzer's classes, rows and card labels (conjugation_tables.cc).
+    -- The analyzer's classes, rows and card labels (conjugation_tables.cc).
     ConjugationTables = {"classOf", "rows", "cardLabel"},
     TextNormalize = {"variants", "collapseEmphatic", "composeVoicedMarks", "narrowAlphanumerics"},
     -- spec 022 US5: voice_setup.cc calls every one of these.

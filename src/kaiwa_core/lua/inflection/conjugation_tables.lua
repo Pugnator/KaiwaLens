@@ -1,7 +1,7 @@
 --[[
     What a word's class is, which forms the analyzer generates for it, in
     which order and under which name, and what the word card calls the form
-    it read (AGENTS.md: all language rules go through Lua).
+    it read (all language rules go through Lua).
 
     Until 2026-09-30 C++ held all of this. WordAnalyzer decided from the
     part of speech which words conjugate and which verb records to read,

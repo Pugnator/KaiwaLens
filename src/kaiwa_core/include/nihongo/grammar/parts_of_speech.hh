@@ -3,7 +3,7 @@
  * @brief What class of word JMdict and UniDic say an entry is, from
  *        `grammar/parts_of_speech.lua`, read for C++ (spec 015 C003).
  *
- * Every language rule lives in Lua (AGENTS.md). This bridge carries the
+ * Every language rule lives in Lua. This bridge carries the
  * answers across and holds no list of its own.
  *
  * Same threading contract as the stemmer: each call takes the Lua lock for

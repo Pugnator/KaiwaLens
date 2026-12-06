@@ -66,7 +66,7 @@ struct ConjugationInfo
     std::string formality; ///< Politeness: "plain" or "polite"
     std::string form_type; ///< Specific grammatical form (e.g., "te-form", "potential")
     /// The form is the dictionary form itself. Set from the Lua tables'
-    /// own flag, so nothing compares form_type's wording (AGENTS.md).
+    /// own flag, so nothing compares form_type's wording.
     bool dictionary_form = false;
     /// The generator method that makes the form ("pastSimpleNegativeForm"),
     /// when one named it; empty for a form found through a rule chain. What
@@ -218,7 +218,7 @@ class KAIWA_API WordAnalyzer
      * @p pos: what analyze() puts in conjugation_table, without asking the
      * dictionary. Which forms the table shows, their names and their order
      * come from Lua (inflection/conjugation_tables.lua), as every language
-     * rule does (AGENTS.md).
+     * rule does.
      */
     std::vector<ConjugationForm> conjugationTable(const std::string &dictionaryForm, const std::string &pos) const;
 

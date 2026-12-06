@@ -1,7 +1,7 @@
 /**
  * @file tst_conjugation_tables.cc
  * @brief The analyzer's conjugation tables and its generated-form match,
- *        row by row, with no dictionary (AGENTS.md: all language rules go
+ *        row by row, with no dictionary (all language rules go
  *        through Lua).
  *
  * Which class a part of speech makes a word, which forms that class shows,

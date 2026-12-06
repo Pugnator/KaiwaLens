@@ -4,7 +4,7 @@
  *        read for C++ (spec 032 T060, T061).
  *
  * Which words count toward a sentence's known share, and the order to offer
- * sentences in, are Lua's (AGENTS.md); this bridge carries them across with
+ * sentences in, are Lua's; this bridge carries them across with
  * the learner's KnownWords as the known set. It holds no rule of its own.
  *
  * Threading: each call takes the Lua lock for itself.

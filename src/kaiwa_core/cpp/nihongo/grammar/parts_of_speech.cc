@@ -1,6 +1,6 @@
 /**
  * @file parts_of_speech.cc
- * @brief Bridge to the Lua PartsOfSpeech module (AGENTS.md: all language
+ * @brief Bridge to the Lua PartsOfSpeech module (all language
  *        rules go through Lua). Was word_analyzer.cc's normalizePosFromJmdict
  *        and normalizePosFromUniDic until spec 032 T049.
  */

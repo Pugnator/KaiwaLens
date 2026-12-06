@@ -5,7 +5,7 @@
  * engine, with what loaded.
  *
  * Every answer is said about Japanese by the engine; this file only carries
- * it into the answer's fields (AGENTS.md).
+ * it into the answer's fields.
  */
 
 #pragma once

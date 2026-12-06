@@ -1,7 +1,7 @@
 /**
  * @file char_class_table.hh
  * @brief The character classes of char_classes.lua, read once into the
- *        arrays the analyser looks them up in (spec 034; AGENTS.md: the
+ *        arrays the analyser looks them up in (spec 034; the
  *        rule is Lua's, C++ only reads it).
  */
 #pragma once

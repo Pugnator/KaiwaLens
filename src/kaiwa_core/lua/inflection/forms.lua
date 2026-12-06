@@ -12,7 +12,7 @@
     The eight tense-grid labels and "te-form" are the legacy strings the
     interface translates (spec 001 data-model); they stay exactly as they are.
     `dictionary = true` marks the dictionary form itself: C++ asks this flag,
-    not the wording of the label (AGENTS.md). `stem = true` marks the bare
+    not the wording of the label. `stem = true` marks the bare
     stem (し, 読み), which the card shows as itself (spec 030 T045).
 ]] return {
     presentSimpleForm = {tense = "present", polarity = "positive", formality = "plain", label = "dictionary form", dictionary = true},

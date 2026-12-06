@@ -17,7 +17,7 @@
     back as given, so a new kind of POS shows up as itself, not as a guess.
 
     The rules were word_analyzer.cc's normalizePosFromJmdict and
-    normalizePosFromUniDic until 2026-10-02 (AGENTS.md: all language rules
+    normalizePosFromUniDic until 2026-10-02 (all language rules
     go through Lua). The order of each list is the order the C++ asked its
     questions in, and it matters: "irregular nu verb" is a godan verb, and
     must be asked before "irregular"; "adverbial noun" is asked as an adverb

@@ -3,7 +3,7 @@
  * @brief The word classes, conjugation rows and card labels of
  *        `inflection/conjugation_tables.lua`, read for C++.
  *
- * Every language rule lives in Lua (AGENTS.md). This bridge only carries the
+ * Every language rule lives in Lua. This bridge only carries the
  * answers across: which class a part of speech makes a word, which forms
  * the analyzer generates for that class and under which names, and what the
  * word card calls a form. It holds no list of its own.

@@ -968,7 +968,7 @@ void registerTests(ImGuiTestEngine *engine)
             }
         }
         IM_CHECK(benkyouHasPos);
-        // The catalogue's obligation pattern, by its id (FR-012, AGENTS.md).
+        // The catalogue's obligation pattern, by its id (FR-012).
         bool obligation = false;
         for (const auto &p : line->patterns)
         {

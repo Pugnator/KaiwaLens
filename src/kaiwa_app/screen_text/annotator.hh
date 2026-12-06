@@ -1,7 +1,7 @@
 /// @file annotator.hh
 /// @brief Lens Mode (spec 068, contracts/annotation.md): what the engine says
 /// of one line of the screen, from the calls the strip, the capture popups and
-/// the card already make. No Japanese rule of its own (AGENTS.md).
+/// the card already make. No Japanese rule of its own.
 #pragma once
 
 #include "familiarity.hh"

@@ -1,6 +1,6 @@
 /**
  * @file sentence_search.cc
- * @brief Bridge to the Lua SentenceSearch module (AGENTS.md: all language
+ * @brief Bridge to the Lua SentenceSearch module (all language
  *        rules go through Lua).
  */
 

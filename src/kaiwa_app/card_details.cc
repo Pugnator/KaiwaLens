@@ -119,7 +119,7 @@ std::shared_ptr<const CardDetails> buildCardDetails(Search::DictSearch &search, 
             {
                 const auto &c = *analysis.conjugation;
                 // Which grammar goes into the bracket, and in which order, is
-                // inflection/conjugation_tables.lua's (AGENTS.md).
+                // inflection/conjugation_tables.lua's.
                 const auto label = Grammar::ConjugationTables::cardLabel(c.tense, c.polarity, c.formality, c.form_type);
                 details->inflectionFamily = label.family;
                 details->inflectionKey = label.key;

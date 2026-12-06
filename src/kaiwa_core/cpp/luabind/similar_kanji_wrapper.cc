@@ -3,7 +3,7 @@
 /// D001, spec 032 T045): the card's look-alikes, from the same shared pool.
 ///
 /// Not a language rule: a similarity measure over the dictionary's own
-/// decompositions, which is ranking by data (AGENTS.md).
+/// decompositions, which is ranking by data.
 
 #include <cstdint>
 #include <lua.hpp>
