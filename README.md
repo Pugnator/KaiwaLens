@@ -166,6 +166,22 @@ The Windows installer is unsigned, so Windows may display a SmartScreen
 warning. The download page provides its SHA-256 checksum. On Windows,
 KaiwaLens checks for updates and installs them when you agree.
 
+**KaiwaLens is a work in progress.** It changes often, and some recognition
+and grammar results will be wrong. Reports of what it gets wrong are the most
+useful thing you can send.
+
+### What it needs
+
+- **A graphics card is not required.** Text and speech recognition run on
+  the processor. On Windows, **Auto** (the default in **Settings**) also asks
+  a Direct3D 12 graphics card for help where that is faster: large pages for
+  text recognition, and speech recognition once its GPU speech model (about
+  600 MB) is downloaded. Small captures, such as a subtitle line, stay on the
+  processor. Choose **CPU** or **GPU** in Settings to force either; without a
+  usable GPU, everything stays on the CPU.
+- **Disk space and a download** for the dictionaries and recognition models,
+  fetched once. The optional pitch accent dictionary is about 1 GB.
+
 ## Shortcuts
 
 | Press | Action |
