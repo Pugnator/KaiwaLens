@@ -250,41 +250,29 @@ its dictionary download is no longer offered.
 
 ### The Windows installer's runtime libraries
 
-The Windows build is made with MSYS2's UCRT64 toolchain, and the installer
-carries the libraries from it that the program loads, each as the unmodified
-DLL MSYS2 builds (`CMakeLists.txt`, "Copy UCRT64 / MinGW runtime DLLs";
-`tools/check_shipped_dlls.py` checks that the set is complete). Their sources
-are MSYS2's packages of the same names. The licences below are as each project
-declares them; check them against the MSYS2 packages at a release that changes
-the set.
+The Windows release is built with MSVC, its dependencies from vcpkg. Beside
+the program the installer carries the DLLs that the application and the
+command-line tool load, and nothing else: `tools/check_shipped_dlls.py`
+checks that none is missing and that none is left over from an earlier
+toolchain. The code libraries among them (GLFW, SQLite, SQLiteCpp, libxml2,
+libcurl, yaml-cpp, TinyLog, ONNX Runtime, libarchive, sherpa-onnx) are listed
+above. The rest:
 
 | Library (DLL) | Licence |
 |---|---|
-| GCC runtime (`libgcc_s_seh-1`, `libstdc++-6`) | GPL-3.0-or-later with the GCC Runtime Library Exception 3.1, which allows it here |
-| mingw-w64 winpthreads (`libwinpthread-1`) | MIT and BSD-3-Clause *(declared upstream)* |
 | OpenSSL 3 (`libssl-3-x64`, `libcrypto-3-x64`), libcurl's TLS since #383 | Apache-2.0 |
-| libarchive (`libarchive-13`) | BSD-2-Clause |
-| bzip2 (`libbz2-1`) | bzip2-1.0.6 (BSD-style) |
-| xz / liblzma (`liblzma-5`) | 0BSD |
-| Zstandard (`libzstd`) | BSD-3-Clause (dual with GPL-2.0; used under BSD-3-Clause) |
-| LZ4 (`liblz4`) | BSD-2-Clause |
-| libb2, BLAKE2 (`libb2-1`) | CC0-1.0 |
-| zlib (`zlib1`) | Zlib |
-| Expat (`libexpat-1`) | MIT |
-| Brotli (`libbrotlidec`, `libbrotlicommon`) | MIT |
-| nghttp2 (`libnghttp2-14`) | MIT |
-| libssh2 (`libssh2-1`) | BSD-3-Clause |
-| GNU libiconv (`libiconv-2`) | LGPL-2.1-or-later |
-| GNU gettext runtime (`libintl-8`) | LGPL-2.1-or-later |
-| GNU libidn2 (`libidn2-0`) | LGPL-3.0-or-later or GPL-2.0-or-later; used under the LGPL |
-| GNU libunistring (`libunistring-5`) | LGPL-3.0-or-later or GPL-2.0-or-later; used under the LGPL |
-| Microsoft Visual C++ runtime (`msvcp140`, `vcruntime140`, `vcruntime140_1`), which ONNX Runtime needs | Microsoft's redistributable terms for the Visual C++ runtime |
+| bzip2 (`bz2`) | bzip2-1.0.6 (BSD-style) |
+| zlib (`z`) | Zlib |
+| Microsoft DirectML (`DirectML`), which ONNX Runtime loads on a GPU | Microsoft's licence terms for DirectML; the text ships as `licenses/directml/LICENSE.txt` |
+| Microsoft Visual C++ runtime (`msvcp140`, `msvcp140_1`, `msvcp140_atomic_wait`, `vcruntime140`, `vcruntime140_1`) | Microsoft's redistributable terms for the Visual C++ runtime |
 
-The four LGPL libraries are separate DLLs beside the program, loaded
-dynamically and unmodified: anyone may replace them with their own build of
-the same interface, which is what the LGPL asks. The Linux `.deb` carries none
-of these: it depends on the distribution's own packages, which `dpkg-shlibdeps`
-names in its `Depends`.
+The GCC runtime, mingw-w64 winpthreads, and GNU libiconv, gettext, libidn2 and
+libunistring (the four LGPL libraries) were listed here while the build used
+MSYS2's UCRT64 toolchain. The MSVC build does not use them, and nothing loaded
+them; releases up to 0.93.11 carried them anyway, as leftovers in the build
+folder, and the next one does not. The Linux `.deb` carries none of these
+libraries: it depends on the distribution's own packages, which
+`dpkg-shlibdeps` names in its `Depends`.
 
 ### Decision — FreeType is used under the FreeType License
 

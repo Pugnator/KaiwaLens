@@ -14,8 +14,14 @@ resolving each name against build/bin itself and a list of DLLs Windows
 always provides, and reports anything left over. It deliberately does NOT
 consult PATH — searching PATH is what hides the bug.
 
+The other half: the glob packages whatever is in build/bin, so a DLL left
+there by an older toolchain (25 MinGW DLLs rode along in 0.93.11 from the GCC
+builds that once shared the folder) ships too, though nothing loads it. So it
+also reports every DLL that neither the application nor the CLI reaches by
+imports, apart from the ones ONNX Runtime loads by name (RUNTIME_LOADED).
+
 Usage:  python tools/check_shipped_dlls.py [build_dir]
-Exit 1 if anything is missing, so it can gate a release.
+Exit 1 if anything is missing or left over, so it can gate a release.
 """
 
 from __future__ import annotations
@@ -48,6 +54,12 @@ SYSTEM_PATTERNS = [
         re.I,
     ),
 ]
+
+
+# DLLs the product loads by name at run time, which no import table shows:
+# ONNX Runtime loads its DirectML provider's library and its shared providers
+# bridge itself. Everything else in bin must be reachable by imports.
+RUNTIME_LOADED = {"directml.dll", "onnxruntime_providers_shared.dll"}
 
 
 def is_system(name: str) -> bool:
@@ -124,20 +136,40 @@ def main() -> int:
         print(f"Checked {len(asr_seen)} binaries in {asrdir}")
 
     print(f"Checked {len(seen)} binaries in {bindir}")
-    if not missing:
-        print("All non-system imports are present. Safe to package.")
-        return 0
 
-    print(f"\nMISSING from {bindir} — these would ship broken:\n")
-    for dep in sorted(missing):
-        importers = ", ".join(sorted(missing[dep]))
-        print(f"  {dep}\n      imported by: {importers}")
-    print(
-        "\nBundle these runtime dependencies in CMakeLists.txt or the toolchain packaging step. They resolve on a\n"
-        "developer machine only because MSYS2's bin is on PATH; a user has no\n"
-        "such directory and the application will not start."
-    )
-    return 1
+    # What the product reaches: the application and the CLI, and what ONNX
+    # Runtime loads by name. A DLL outside that set is packaged for nothing.
+    product = [bindir / n for n in ("kaiwa_app.exe", "kaiwa_cli.exe") if (bindir / n).is_file()]
+    orphans: list[Path] = []
+    if product:
+        reached = walk(product + [present[n] for n in sorted(RUNTIME_LOADED) if n in present], present, "")
+        orphans = sorted((p for low, p in present.items() if low not in reached), key=lambda p: p.name.lower())
+
+    status = 0
+    if missing:
+        status = 1
+        print(f"\nMISSING from {bindir} — these would ship broken:\n")
+        for dep in sorted(missing):
+            importers = ", ".join(sorted(missing[dep]))
+            print(f"  {dep}\n      imported by: {importers}")
+        print(
+            "\nBundle these runtime dependencies in CMakeLists.txt or the toolchain packaging step. They resolve on a\n"
+            "developer machine only because MSYS2's bin is on PATH; a user has no\n"
+            "such directory and the application will not start."
+        )
+    if orphans:
+        status = 1
+        size = sum(p.stat().st_size for p in orphans) / 1048576
+        print(f"\nLEFT OVER in {bindir} — nothing loads these, and the installer would package them ({size:.1f} MB):\n")
+        for p in orphans:
+            print(f"  {p.name}")
+        print(
+            "\nDelete them: they are what an older toolchain left in the folder. If the product does load one at\n"
+            "run time by name, add it to RUNTIME_LOADED in this script."
+        )
+    if status == 0:
+        print("All non-system imports are present, and nothing is left over. Safe to package.")
+    return status
 
 
 if __name__ == "__main__":
