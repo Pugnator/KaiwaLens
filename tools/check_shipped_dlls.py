@@ -61,6 +61,10 @@ SYSTEM_PATTERNS = [
 # bridge itself. Everything else in bin must be reachable by imports.
 RUNTIME_LOADED = {"directml.dll", "onnxruntime_providers_shared.dll"}
 
+# The Visual C++ runtime is deployed as a set, and the licence note names the set,
+# so a member nothing imports directly (concrt140, msvcp140_2) is not left over.
+VC_RUNTIME = re.compile(r"^(msvcp140|vcruntime140|concrt140)[\w]*\.dll$", re.I)
+
 
 def is_system(name: str) -> bool:
     return any(p.search(name) for p in SYSTEM_PATTERNS)
@@ -143,7 +147,10 @@ def main() -> int:
     orphans: list[Path] = []
     if product:
         reached = walk(product + [present[n] for n in sorted(RUNTIME_LOADED) if n in present], present, "")
-        orphans = sorted((p for low, p in present.items() if low not in reached), key=lambda p: p.name.lower())
+        orphans = sorted(
+            (p for low, p in present.items() if low not in reached and not VC_RUNTIME.match(low)),
+            key=lambda p: p.name.lower(),
+        )
 
     status = 0
     if missing:
