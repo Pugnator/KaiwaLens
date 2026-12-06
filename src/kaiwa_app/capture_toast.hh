@@ -18,7 +18,9 @@ namespace CaptureToast
 
 /// Show @p text with its top-left corner at screen pixel (@p x, @p y),
 /// replacing whatever it said before. @p error colours it as a failure.
-void show(const std::string &text, bool error, int32_t x, int32_t y);
+/// With @p seconds above zero it goes away by itself after that long;
+/// without, it stays until the caller hides it.
+void show(const std::string &text, bool error, int32_t x, int32_t y, float seconds = 0.0f);
 
 void hide();
 

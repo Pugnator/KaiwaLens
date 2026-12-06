@@ -1854,7 +1854,7 @@ void requestWatchScreenshot()
         CaptureToast::show(KaiwaUI::Text::fill("capture.watch_screenshot.start_watch",
                                                {{"shortcut", shownShortcut(Settings::SettingsManager::get().getString(
                                                                  "hotkeys.watch", "Ctrl+Alt+W"))}}),
-                           true, 24, 24);
+                           true, 24, 24, 4.0f);
         return;
     }
     if (!g_screenshot.busy)
@@ -1931,7 +1931,7 @@ void finishWatchScreenshot()
                     const auto text =
                         saved ? KaiwaUI::Text::fill("capture.watch_screenshot.saved", {{"path", displayPath}})
                               : std::string(KaiwaUI::Text::tr("capture.watch_screenshot.failed"));
-                    CaptureToast::show(text, !saved, area.x, area.y);
+                    CaptureToast::show(text, !saved, area.x, area.y, 4.0f);
                 });
         });
 }

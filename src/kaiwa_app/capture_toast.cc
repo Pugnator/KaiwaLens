@@ -14,7 +14,9 @@
 #include <cstdint>
 #include <algorithm>
 #include <cfloat>
+#include <chrono>
 #include <cmath>
+#include <optional>
 
 namespace CaptureToast
 {
@@ -27,6 +29,8 @@ float g_scale = 1.0f;
 /// Drawn once per change: a window that is not drawn again keeps what it
 /// showed.
 bool g_dirty = false;
+/// When it hides itself; unset while the caller owns its lifetime.
+std::optional<std::chrono::steady_clock::time_point> g_expires;
 
 // The GDI toast's own sizes and colours, kept for the side-by-side
 // judgement (spec 026 T082): 34 pixels tall, at least 260 wide, 12 pixels
@@ -44,7 +48,7 @@ ImU32 rgba(int32_t r, int32_t g, int32_t b, float a = 1.0f)
 }
 } // namespace
 
-void show(const std::string &text, bool error, int32_t x, int32_t y)
+void show(const std::string &text, bool error, int32_t x, int32_t y, float seconds)
 {
     RECORD_CALL();
     if (!g_host.create())
@@ -71,11 +75,17 @@ void show(const std::string &text, bool error, int32_t x, int32_t y)
     g_host.setInputRegion({}); // every click reaches what is below
     g_host.show();
     g_dirty = true;
+    g_expires.reset();
+    if (seconds > 0.0f)
+    {
+        g_expires = std::chrono::steady_clock::now() + std::chrono::milliseconds(std::lround(seconds * 1000.0f));
+    }
 }
 
 void hide()
 {
     RECORD_CALL();
+    g_expires.reset();
     g_host.hide();
 }
 
@@ -112,6 +122,10 @@ void frame()
 {
     RECORD_CALL();
     g_host.followPointer();
+    if (g_expires && g_host.visible() && std::chrono::steady_clock::now() >= *g_expires)
+    {
+        hide();
+    }
     if (!g_dirty || !g_host.visible())
     {
         return;
